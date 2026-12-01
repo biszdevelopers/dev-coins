@@ -1,0 +1,65 @@
+#pragma once
+
+#include <drogon/HttpController.h>
+
+#include <functional>
+
+namespace dcms::web {
+
+class AdminController : public drogon::HttpController<AdminController>
+{
+  public:
+    METHOD_LIST_BEGIN
+    ADD_METHOD_TO(AdminController::listMembers,
+                  "/api/v1/members",
+                  drogon::Get);
+    ADD_METHOD_TO(AdminController::createMember,
+                  "/api/v1/members",
+                  drogon::Post);
+    ADD_METHOD_TO(AdminController::listDisclosures,
+                  "/api/v1/disclosures",
+                  drogon::Get);
+    ADD_METHOD_TO(AdminController::publishDisclosure,
+                  "/api/v1/disclosures",
+                  drogon::Post);
+    ADD_METHOD_TO(AdminController::fileComplaint,
+                  "/api/v1/complaints",
+                  drogon::Post);
+    ADD_METHOD_TO(AdminController::listComplaints,
+                  "/api/v1/complaints",
+                  drogon::Get);
+    ADD_METHOD_TO(AdminController::resolveComplaint,
+                  "/api/v1/complaints/{id}/resolve",
+                  drogon::Post);
+    METHOD_LIST_END
+
+    void listMembers(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void createMember(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void listDisclosures(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void publishDisclosure(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void fileComplaint(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void listComplaints(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void resolveComplaint(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+};
+
+}  // namespace dcms::web

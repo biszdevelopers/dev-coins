@@ -1,0 +1,106 @@
+#include "web/controllers/AdminController.h"
+
+#include <drogon/HttpRequest.h>
+#include <drogon/HttpResponse.h>
+#include <json/json.h>
+
+#include <string>
+
+#include "application/admin/AdminService.h"
+#include "web/HttpSupport.h"
+
+namespace dcms::web {
+
+void AdminController::listMembers(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, false, [&](const application::AuthContext& context) {
+            return jsonResponse(application::AdminService::listMembers(context));
+        });
+    callback(response);
+}
+
+void AdminController::createMember(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            return jsonResponse(
+                application::AdminService::createMember(context, body), 201);
+        });
+    callback(response);
+}
+
+void AdminController::listDisclosures(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guardedPublic([&]() -> drogon::HttpResponsePtr {
+        return jsonResponse(application::AdminService::listDisclosures());
+    });
+    callback(response);
+}
+
+void AdminController::publishDisclosure(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            return jsonResponse(
+                application::AdminService::publishDisclosure(context, body),
+                201);
+        });
+    callback(response);
+}
+
+void AdminController::fileComplaint(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            return jsonResponse(
+                application::AdminService::fileComplaint(context, body), 201);
+        });
+    callback(response);
+}
+
+void AdminController::listComplaints(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, false, [&](const application::AuthContext& context) {
+            return jsonResponse(application::AdminService::listComplaints(
+                context, limitParameter(request), offsetParameter(request)));
+        });
+    callback(response);
+}
+
+void AdminController::resolveComplaint(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            const std::string complaintId = pathParameter(request, "id");
+            return jsonResponse(
+                application::AdminService::resolveComplaint(
+                    context, complaintId, body));
+        });
+    callback(response);
+}
+
+}  // namespace dcms::web

@@ -1,0 +1,205 @@
+#include "web/controllers/AuthController.h"
+
+#include <drogon/HttpRequest.h>
+#include <drogon/HttpResponse.h>
+#include <json/json.h>
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <string>
+
+#include "application/auth/AuthService.h"
+#include "infrastructure/configuration/Config.h"
+#include "web/HttpSupport.h"
+#include "web/RateLimiter.h"
+
+namespace dcms::web {
+namespace {
+
+RateLimiter& loginLimiter()
+{
+    static RateLimiter limiter(5, std::chrono::minutes(5));
+    return limiter;
+}
+
+std::string lowerCopy(std::string value)
+{
+    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return value;
+}
+
+Json::Value statusBody(const char* status)
+{
+    Json::Value body;
+    body["status"] = status;
+    return body;
+}
+
+}  // namespace
+
+void AuthController::login(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guardedPublic([&]() -> drogon::HttpResponsePtr {
+        requireJsonContentType(request);
+        const Json::Value body = jsonBody(request);
+        const std::string username = requireString(body, "username", 100);
+        const std::string password = requireString(body, "password", 200);
+        const std::string code = optionalString(body, "code", "");
+        const std::string organizationSlug =
+            optionalString(body, "organization_slug", "");
+
+        RateLimiter& limiter = loginLimiter();
+        const std::string key = clientIp(request) + "|" + lowerCopy(username);
+        if (limiter.blocked(key))
+            throw ApiError(429,
+                           "TOO_MANY_ATTEMPTS",
+                           "Too many failed login attempts; try again later");
+
+        std::string userAgent = request->getHeader("user-agent");
+        if (userAgent.size() > 500)
+            userAgent.resize(500);
+
+        try
+        {
+            auto existing = application::findAuthContext(request);
+            const auto session = application::AuthService::login(
+                username,
+                password,
+                code,
+                organizationSlug,
+                clientIp(request),
+                userAgent,
+                existing ? existing->sessionId : "");
+            limiter.clear(key);
+
+            Json::Value payload;
+            const Json::Value profile =
+                application::AuthService::memberProfile(session.member);
+            payload["member"] = profile;
+            payload["roles"] = profile["roles"];
+            payload["organization"] = profile["organization"];
+            payload["csrf_token"] = session.csrfToken;
+            auto result = jsonResponse(payload);
+            const int ttlHours = std::max(
+                1, infrastructure::runtimeConfig().sessionTtlHours);
+            setSessionCookie(result, session.token, ttlHours);
+            return result;
+        }
+        catch (const ApiError& error)
+        {
+            if (error.code() == "INVALID_CREDENTIALS")
+                limiter.recordFailure(key);
+            throw;
+        }
+    });
+    callback(response);
+}
+
+void AuthController::logout(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            application::AuthService::logout(context);
+            auto result = jsonResponse(statusBody("ok"));
+            clearSessionCookie(result);
+            return result;
+        });
+    callback(response);
+}
+
+void AuthController::me(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, false, [&](const application::AuthContext& context) {
+            Json::Value payload;
+            const Json::Value profile =
+                application::AuthService::memberProfile(context.member);
+            payload["member"] = profile;
+            payload["roles"] = profile["roles"];
+            payload["organization"] = profile["organization"];
+            payload["csrf_token"] = context.csrfToken;
+            return jsonResponse(payload);
+        });
+    callback(response);
+}
+
+void AuthController::changePassword(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            const std::string currentPassword =
+                requireString(body, "current_password", 200);
+            const std::string newPassword =
+                requireString(body, "new_password", 200);
+            application::AuthService::changePassword(context,
+                                                     currentPassword,
+                                                     newPassword);
+            return jsonResponse(statusBody("ok"));
+        });
+    callback(response);
+}
+
+void AuthController::enrollMfa(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            const auto enrollment =
+                application::AuthService::beginMfaEnrollment(context);
+            Json::Value payload;
+            payload["secret"] = enrollment.secret;
+            payload["otpauth_uri"] = enrollment.otpauthUri;
+            return jsonResponse(payload);
+        });
+    callback(response);
+}
+
+void AuthController::confirmMfa(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            const std::string code = requireString(body, "code", 20);
+            application::AuthService::confirmMfaEnrollment(context, code);
+            Json::Value payload;
+            payload["mfa_enabled"] = true;
+            return jsonResponse(payload);
+        });
+    callback(response);
+}
+
+void AuthController::disableMfa(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            const std::string code = requireString(body, "code", 20);
+            application::AuthService::disableMfa(context, code);
+            Json::Value payload;
+            payload["mfa_enabled"] = false;
+            return jsonResponse(payload);
+        });
+    callback(response);
+}
+
+}  // namespace dcms::web
