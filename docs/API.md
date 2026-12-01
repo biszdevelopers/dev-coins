@@ -33,7 +33,7 @@ request body, response schema, and security requirement.
 ```
 
 Status codes: `400` validation, `401` no/expired session or failed credentials,
-`403` forbidden, CSRF failure, missing session MFA proof, or a separation-of-
+`403` forbidden, CSRF failure, missing session MFA proof, or a separation of
 duties/recusal restriction, `404` not found, `409` conflict or duplicate, `413`
 body too large, `415` non-JSON content type, `422` business-rule failure, `429`
 login or MFA throttling, `500` internal failure, `503` unhealthy service.
