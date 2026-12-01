@@ -32,6 +32,7 @@ the API suites.
 | Suite | Result | Command |
 |---|---|---|
 | C++ build | Passed | `cmake --build --preset dev` |
+| Release build | Passed | `cmake --preset release -DDCMS_BUILD_TESTS=OFF && cmake --build .build/release` |
 | GoogleTest via CTest | 256 of 256 registrations passed | `ctest --preset dev --output-on-failure` |
 | GoogleTest, `dcms-tests` | 130 cases passed | `.\.build\dev\dcms-tests.exe` |
 | GoogleTest, `dcms-domain-tests` | 125 cases passed | `.\.build\dev\dcms-domain-tests.exe` |
@@ -223,7 +224,6 @@ histories.
 
 The following were not run or not recorded:
 
-- Release build.
 - AddressSanitizer and UndefinedBehaviorSanitizer (the MSYS2 GCC runtime does
   not include the sanitizer libraries; the Windows LLVM install lacks the
   fuzzer/ASan runtimes).

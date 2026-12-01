@@ -32,7 +32,7 @@ features:
 ---
 
 ::: info Verified baseline, not a certification
-The recorded baseline is dated 2026-12-01. The debug build passed, together with 130 unit and security cases, 23 API smoke checks, 10 extended integration checks, 4 browser checks, the simulator self-test, and ledger reconciliation with no unbalanced transactions. This is evidence, not a certification. The release build, sanitizers, static analysis, dependency scans, load testing, IE11 runtime, and independent security, privacy, legal and tax reviews are not recorded. Deployers must obtain their own reviews before using real participant data, money or club assets. See [Known Limitations](/development/KNOWN_LIMITATIONS).
+The recorded baseline is dated 2026-12-01. The debug build passed, together with 130 unit and security cases, 23 API smoke checks, 10 extended integration checks, 4 browser checks, the simulator self-test, and ledger reconciliation with no unbalanced transactions. This is evidence, not a certification. The sanitizers, static analysis, dependency scans, load testing, IE11 runtime, and independent security, privacy, legal and tax reviews are not recorded. Deployers must obtain their own reviews before using real participant data, money or club assets. See [Known Limitations](/development/KNOWN_LIMITATIONS).
 :::
 
 ## What DCMS is, and what it is not
