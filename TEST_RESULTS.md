@@ -32,7 +32,7 @@ the API suites.
 | Suite | Result | Command |
 |---|---|---|
 | C++ build | Passed | `cmake --build --preset dev` |
-| GoogleTest via CTest | 255 of 255 registrations passed | `ctest --preset dev --output-on-failure` |
+| GoogleTest via CTest | 256 of 256 registrations passed | `ctest --preset dev --output-on-failure` |
 | GoogleTest, `dcms-tests` | 130 cases passed | `.\.build\dev\dcms-tests.exe` |
 | GoogleTest, `dcms-domain-tests` | 125 cases passed | `.\.build\dev\dcms-domain-tests.exe` |
 | API smoke and security | 23 of 23 passed | `python scripts/smoke-test.py` |
@@ -66,7 +66,7 @@ A release build (`cmake --preset release` and
 ctest --preset dev --output-on-failure
 ```
 
-Result: 255 of 255 CTest registrations passed. CTest discovered cases from both
+Result: 256 of 256 CTest registrations passed. CTest discovered cases from both
 GoogleTest executables.
 
 Direct executable runs:
@@ -243,5 +243,6 @@ The following were not run or not recorded:
 
 Do not convert any of these into a pass claim without a dated record naming the
 command, environment, commit, and reviewer.
+
 
 
