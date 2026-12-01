@@ -231,6 +231,15 @@ Json::Value AccountService::listWalletTransactions(const AuthContext& context,
     result["items"] = items;
     result["limit"] = static_cast<Json::Int64>(limit);
     result["offset"] = static_cast<Json::Int64>(offset);
+    auto totals = infrastructure::Database::client()->execSqlSync(
+        "SELECT COUNT(*) AS total FROM ledger_transactions t "
+        "WHERE t.organization_id = $1 "
+        "AND EXISTS (SELECT 1 FROM ledger_entries e "
+        "            WHERE e.transaction_id = t.id AND e.wallet_id = $2)",
+        context.member.organizationId,
+        walletId);
+    result["total"] = static_cast<Json::Int64>(
+        totals.empty() ? 0 : totals[0]["total"].as<std::int64_t>());
     return result;
 }
 
