@@ -42,6 +42,8 @@ the API suites.
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.\.build\dev\dcms-sim.exe --self-test` |
 | Backup and restore | Passed against a scratch database | `pg_dump` + `pg_restore`; organization/member/ledger/audit counts matched |
+| JavaScript dependency audit | No known vulnerabilities at high severity | `pnpm audit --audit-level high` |
+| License inventory | Generated; system entries need manual review | `scripts/license-inventory.ps1` |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
 The 255 CTest registrations are not 255 unique test definitions.
@@ -229,7 +231,10 @@ The following were not run or not recorded:
   fuzzer/ASan runtimes).
 - ThreadSanitizer.
 - clang-tidy or another static analyzer.
-- Dependency vulnerability scan and license review.
+- C++ and container dependency vulnerability scanning (the JavaScript
+  `pnpm audit` reported no known high-severity vulnerabilities).
+- License review of system/C++ dependencies (inventory generated, manual review
+  pending).
 - Coverage-guided fuzzing; a deterministic 200,000-input money-parser property
   driver is included and passes.
 - Load or soak test.
