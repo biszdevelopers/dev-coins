@@ -715,6 +715,10 @@ function Invoke-Build {
     if ($LASTEXITCODE -ne 0) {
         throw "Build failed (exit $LASTEXITCODE). Inspect the compiler output above."
     }
+    $frontend = Find-FrontendPackage
+    if ($null -ne $frontend -and ($frontend.Scripts -contains 'build')) {
+        Invoke-FrontendScript 'build' $true
+    }
     Write-Ok "Build complete (.build\$preset)."
 }
 
