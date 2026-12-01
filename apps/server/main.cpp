@@ -1,13 +1,17 @@
 #include <drogon/drogon.h>
 
 #include <cstdlib>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <mutex>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <unordered_map>
 
 #include "infrastructure/configuration/Config.h"
 #include "infrastructure/database/ClassroomSeed.h"
@@ -151,6 +155,39 @@ int runServer()
         },
         {drogon::Get});
 
+    struct ApiWindow
+    {
+        std::chrono::steady_clock::time_point start;
+        int requests{0};
+    };
+    auto requestWindows = std::make_shared<std::unordered_map<std::string, ApiWindow>>();
+    auto requestMutex = std::make_shared<std::mutex>();
+    drogon::app().registerSyncAdvice(
+        [requestWindows, requestMutex](const drogon::HttpRequestPtr& request)
+            -> drogon::HttpResponsePtr {
+            const std::string path = request->path();
+            if (path.rfind("/api/", 0) != 0)
+                return nullptr;
+            const auto now = std::chrono::steady_clock::now();
+            std::lock_guard<std::mutex> lock(*requestMutex);
+            auto& window = (*requestWindows)[request->peerAddr().toIp()];
+            if (window.requests == 0 ||
+                now - window.start >= std::chrono::minutes(1))
+            {
+                window.start = now;
+                window.requests = 0;
+            }
+            ++window.requests;
+            if (requestWindows->size() > 10000)
+                requestWindows->clear();
+            if (window.requests > 600)
+                return dcms::web::errorResponse(
+                    429,
+                    "TOO_MANY_REQUESTS",
+                    "Too many requests; retry later");
+            return nullptr;
+        });
+
     drogon::app().registerPostHandlingAdvice(
         [](const drogon::HttpRequestPtr&, const drogon::HttpResponsePtr& response) {
             if (!response)
@@ -262,3 +299,4 @@ int main(int argc, char* argv[])
         return 1;
     }
 }
+

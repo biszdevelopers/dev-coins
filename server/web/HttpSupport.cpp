@@ -113,6 +113,9 @@ drogon::HttpResponsePtr guarded(const drogon::HttpRequestPtr& request,
     }
     catch (const ApiError& error)
     {
+        if (error.status() == 401 || error.status() == 403)
+            LOG_WARN << "request denied status=" << error.status()
+                     << " code=" << error.code();
         auto response =
             errorResponse(error.status(), error.code(), error.what(),
                           error.details());
@@ -147,6 +150,9 @@ drogon::HttpResponsePtr guardedPublic(const PublicHandler& handler)
     }
     catch (const ApiError& error)
     {
+        if (error.status() == 401 || error.status() == 403)
+            LOG_WARN << "request denied status=" << error.status()
+                     << " code=" << error.code();
         auto response =
             errorResponse(error.status(), error.code(), error.what(),
                           error.details());
