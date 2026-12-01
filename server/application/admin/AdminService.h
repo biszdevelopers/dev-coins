@@ -16,6 +16,11 @@ class AdminService
     static Json::Value createMember(const AuthContext& context,
                                     const Json::Value& body);
 
+    static Json::Value updateMemberState(const AuthContext& context,
+                                         const std::string& memberId,
+                                         const std::string& action,
+                                         const Json::Value& body);
+
     static Json::Value listDisclosures();
 
     static Json::Value publishDisclosure(const AuthContext& context,

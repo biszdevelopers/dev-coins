@@ -72,11 +72,7 @@ struct LoadedVotes
 void requireDmcMemberWithMfa(const AuthContext& context)
 {
     web::requireRole(context, "DMC_MEMBER");
-    if (!context.member.mfaEnabled)
-        throw web::ApiError(403,
-                            "MFA_REQUIRED_FOR_DMC",
-                            "Multi-factor authentication is required for DMC "
-                            "monetary actions");
+    web::requireVerifiedMfa(context);
 }
 
 void requireUuid(const std::string& value, const std::string& field)
@@ -422,6 +418,25 @@ std::string executeApprovedProposal(Transaction& transaction,
 {
     const std::string& organizationId = context.member.organizationId;
 
+    if (proposal.kind == "ASSET_ACQUISITION")
+    {
+        auto updated = transaction.execSqlSync(
+            "UPDATE monetary_proposals SET status = 'APPROVED', "
+            "decided_at = now() WHERE id = $1 AND organization_id = $2 "
+            "RETURNING id::text",
+            proposal.id,
+            organizationId);
+        if (updated.empty())
+            throw std::runtime_error("acquisition approval update failed");
+        Json::Value payload;
+        auditProposalEvent(transaction,
+                           context,
+                           "PROPOSAL_APPROVED_ASSET_ACQUISITION",
+                           proposal,
+                           payload);
+        return "";
+    }
+
     if (proposal.kind == "ISSUANCE_ENVELOPE")
     {
         auto updated = transaction.execSqlSync(
@@ -561,7 +576,7 @@ Json::Value loadProposalDetail(Transaction& transaction,
     detail["has_voted"] = hasVoted;
     detail["can_vote"] = status == "OPEN" &&
                          context.member.hasRole("DMC_MEMBER") &&
-                         context.member.mfaEnabled && !hasVoted;
+                         context.hasVerifiedMfa() && !hasVoted;
     return detail;
 }
 
@@ -627,6 +642,26 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
     const std::string title = web::requireString(body, "title", 200);
     const std::string rationale =
         web::requireString(body, "rationale", 20000);
+    if (kind == "ASSET_ACQUISITION" && category != "ASSET_ACQUISITION")
+        throw web::ApiError(400,
+                            "INVALID_FIELD",
+                            "ASSET_ACQUISITION proposals require the "
+                            "ASSET_ACQUISITION category");
+    if (kind != "ASSET_ACQUISITION" && category == "ASSET_ACQUISITION")
+        throw web::ApiError(400,
+                            "INVALID_FIELD",
+                            "The ASSET_ACQUISITION category is reserved for "
+                            "ASSET_ACQUISITION proposals");
+    if (category == "GENESIS" && kind != "ISSUANCE")
+        throw web::ApiError(400,
+                            "INVALID_FIELD",
+                            "GENESIS issuance must use the ISSUANCE kind");
+    if (kind == "RETIREMENT" && category != "RETIREMENT" &&
+        category != "EXTRAORDINARY")
+        throw web::ApiError(400,
+                            "INVALID_FIELD",
+                            "RETIREMENT proposals require the RETIREMENT or "
+                            "EXTRAORDINARY category");
     const std::string financialImpact =
         web::optionalString(body, "financial_impact");
     const std::string supplyChange =
@@ -635,6 +670,19 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
         web::optionalString(body, "purchasing_power_impact");
 
     return infrastructure::inTransaction([&](Transaction& transaction) {
+        if (category == "GENESIS")
+        {
+            auto existingGenesis = transaction.execSqlSync(
+                "SELECT 1 FROM monetary_proposals "
+                "WHERE organization_id = $1 AND category = 'GENESIS' "
+                "AND status IN ('OPEN', 'APPROVED', 'EXECUTED') LIMIT 1",
+                context.member.organizationId);
+            if (!existingGenesis.empty())
+                throw web::ApiError(
+                    409,
+                    "GENESIS_ALREADY_RECORDED",
+                    "A genesis issuance already exists for this organization");
+        }
         const bool needsRecipient =
             kind == "ISSUANCE" || kind == "ASSET_ACQUISITION";
         std::string recipientMemberId;
@@ -767,6 +815,24 @@ Json::Value GovernanceService::castVote(const AuthContext& context,
             throw web::ApiError(409,
                                 "PROPOSAL_NOT_OPEN",
                                 "Only open proposals accept votes");
+
+        if (!proposal.recipientWalletId.empty())
+        {
+            auto owner = transaction.execSqlSync(
+                "SELECT owner_member_id::text AS owner_member_id FROM wallets "
+                "WHERE id = $1 AND organization_id = $2",
+                proposal.recipientWalletId,
+                context.member.organizationId);
+            if (!owner.empty() && !owner[0]["owner_member_id"].isNull() &&
+                owner[0]["owner_member_id"].as<std::string>() ==
+                    context.member.id &&
+                voteText != "RECUSE")
+                throw web::ApiError(
+                    403,
+                    "CONFLICT_RECUSAL_REQUIRED",
+                    "A member with a direct financial interest in the proposal "
+                    "must recuse");
+        }
 
         auto existing = transaction.execSqlSync(
             "SELECT 1 FROM governance_votes "

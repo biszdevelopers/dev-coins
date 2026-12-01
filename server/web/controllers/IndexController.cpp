@@ -71,6 +71,7 @@ void IndexController::createBasket(
                      true,
                      [request](const application::AuthContext& context) {
         requireRole(context, "DMC_MEMBER");
+        requireVerifiedMfa(context);
         requireJsonContentType(request);
         const Json::Value body = jsonBody(request);
         const std::string name = requireString(body, "name", 200);
@@ -91,7 +92,9 @@ void IndexController::createSnapshot(
     callback(guarded(request,
                      true,
                      [](const application::AuthContext& context) {
-        requireAnyRole(context, {"DMC_MEMBER", "EVALUATOR", "AUDITOR"});
+        requireAnyRole(context, {"DMC_MEMBER", "EVALUATOR"});
+        if (context.member.hasRole("DMC_MEMBER"))
+            requireVerifiedMfa(context);
         return jsonResponse(
             application::computeSnapshot(context.member.organizationId,
                                          context.member.id),

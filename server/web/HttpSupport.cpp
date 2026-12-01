@@ -218,6 +218,15 @@ void requireAnyRole(const application::AuthContext& context,
                    "You do not have permission for this action");
 }
 
+void requireVerifiedMfa(const application::AuthContext& context)
+{
+    if (!context.member.mfaEnabled || !context.sessionMfaVerified)
+        throw ApiError(403,
+                       "MFA_REQUIRED_FOR_DMC",
+                       "A session that passed multi-factor authentication is "
+                       "required for this action");
+}
+
 void requireMcpOrRole(const application::AuthContext& context,
                       const std::string& role)
 {
@@ -331,6 +340,17 @@ std::string requireIdempotencyKey(const drogon::HttpRequestPtr& request)
 
 std::string clientIp(const drogon::HttpRequestPtr& request)
 {
+    if (infrastructure::runtimeConfig().trustProxy)
+    {
+        const std::string forwarded = request->getHeader("x-forwarded-for");
+        if (!forwarded.empty())
+        {
+            const auto comma = forwarded.find(',');
+            const std::string first = forwarded.substr(0, comma);
+            if (!first.empty() && first.size() <= 64)
+                return first;
+        }
+    }
     return request->peerAddr().toIp();
 }
 

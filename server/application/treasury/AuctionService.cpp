@@ -4,6 +4,7 @@
 #include <drogon/orm/Exception.h>
 #include <drogon/orm/Row.h>
 
+#include <algorithm>
 #include <cctype>
 #include <optional>
 #include <regex>
@@ -29,6 +30,7 @@ struct AuctionState
     std::string id;
     std::string assetId;
     std::string sellerId;
+    std::string creatorId;
     std::string status;
     std::string winnerId;
     std::string winningEscrowId;
@@ -112,6 +114,30 @@ void requireAssetId(const std::string& assetId)
         throw web::ApiError(404, "NOT_FOUND", "Asset not found");
 }
 
+std::int64_t referenceCentsPerDc(drogon::orm::Transaction& transaction,
+                                 const std::string& organizationId)
+{
+    auto rows = transaction.execSqlSync(
+        "SELECT COALESCE("
+        "  (SELECT round(dcpi_usd_cents_per_dc)::bigint "
+        "     FROM index_snapshots "
+        "    WHERE organization_id = $1 AND stale = false "
+        "      AND dcpi_usd_cents_per_dc IS NOT NULL "
+        "    ORDER BY computed_at DESC LIMIT 1), "
+        "  (SELECT opening_reference_usd_cents_per_dc "
+        "     FROM organization_settings WHERE organization_id = $1), 0"
+        ") AS reference",
+        organizationId);
+    const std::int64_t reference =
+        rows.empty() ? 0 : rows[0]["reference"].as<std::int64_t>();
+    if (reference <= 0)
+        throw web::ApiError(
+            422,
+            "REFERENCE_PRICE_UNAVAILABLE",
+            "No verified index snapshot or DMC opening reference is available");
+    return reference;
+}
+
 bool looksLikeIsoTimestamp(const std::string& value)
 {
     static const std::regex pattern(
@@ -173,6 +199,7 @@ AuctionState loadAuctionForUpdate(drogon::orm::Transaction& transaction,
     auto rows = transaction.execSqlSync(
         "SELECT id::text, asset_id::text, "
         "COALESCE(seller_member_id::text, '') AS seller_member_id, "
+        "created_by::text AS creator_id, "
         "COALESCE(winner_member_id::text, '') AS winner_member_id, "
         "COALESCE(winning_escrow_id::text, '') AS winning_escrow_id, "
         "COALESCE(winning_bid, 0) AS winning_bid, "
@@ -192,6 +219,7 @@ AuctionState loadAuctionForUpdate(drogon::orm::Transaction& transaction,
     state.id = row["id"].as<std::string>();
     state.assetId = row["asset_id"].as<std::string>();
     state.sellerId = row["seller_member_id"].as<std::string>();
+    state.creatorId = row["creator_id"].as<std::string>();
     state.winnerId = row["winner_member_id"].as<std::string>();
     state.winningEscrowId = row["winning_escrow_id"].as<std::string>();
     state.winningBid = row["winning_bid"].as<std::int64_t>();
@@ -442,7 +470,8 @@ Json::Value getAuction(const AuthContext& context,
 }
 
 Json::Value createAuction(const AuthContext& context,
-                          const AuctionCreateInput& input)
+                          const AuctionCreateInput& input,
+                          const std::string& idempotencyKey)
 {
     requireAssetId(input.assetId);
     if (input.reservePrice <= 0 || input.reservePrice > kMaximumAmount)
@@ -459,9 +488,36 @@ Json::Value createAuction(const AuthContext& context,
 
     const std::string organizationId = context.member.organizationId;
 
+    web::requireRole(context, "DMC_MEMBER");
+    web::requireVerifiedMfa(context);
+
     return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+        const auto existing = beginIdempotentOperation(
+            tx,
+            organizationId,
+            context.member.id,
+            "auction.create",
+            idempotencyKey);
+        if (existing)
+        {
+            auto replay = tx.execSqlSync(
+                auctionSelectSql() +
+                    "WHERE a.id = $1 AND a.organization_id = $2",
+                *existing,
+                organizationId);
+            if (replay.empty())
+                throw web::ApiError(409,
+                                    "IDEMPOTENCY_KEY_REUSED",
+                                    "The idempotency key belongs to another auction");
+            Json::Value response;
+            response["auction"] = auctionJson(replay[0]);
+            response["idempotent_replay"] = true;
+            return response;
+        }
         auto assets = tx.execSqlSync(
-            "SELECT ownership_status, status, quantity FROM assets "
+            "SELECT ownership_status, status, quantity, "
+            "       liquidation_value_usd_cents, fair_market_value_usd_cents "
+            "FROM assets "
             "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
             input.assetId,
             organizationId);
@@ -474,6 +530,30 @@ Json::Value createAuction(const AuthContext& context,
                 409,
                 "ASSET_NOT_AUCTIONABLE",
                 "Only single-quantity club-owned inventory can be auctioned");
+
+        const std::int64_t liquidation =
+            assets[0]["liquidation_value_usd_cents"].as<std::int64_t>();
+        const std::int64_t reference = referenceCentsPerDc(tx, organizationId);
+        const std::int64_t minimumReserve =
+            std::max<std::int64_t>(1, (liquidation * 100 + reference - 1) /
+                                          reference);
+        if (input.reservePrice < minimumReserve)
+            throw web::ApiError(
+                422,
+                "RESERVE_BELOW_LIQUIDATION",
+                "reserve_price must be at least the recorded liquidation value "
+                "expressed in DC");
+
+        auto treasuryRows = tx.execSqlSync(
+            "SELECT id::text AS id FROM members "
+            "WHERE organization_id = $1 AND username = '__treasury__' "
+            "AND is_system = true",
+            organizationId);
+        if (treasuryRows.empty())
+            throw web::ApiError(409, "TREASURY_NOT_CONFIGURED",
+                                "The treasury member is not configured");
+        const std::string treasuryId =
+            treasuryRows[0]["id"].as<std::string>();
 
         auto activeAuctions = tx.execSqlSync(
             "SELECT id::text FROM auctions "
@@ -510,17 +590,24 @@ Json::Value createAuction(const AuthContext& context,
 
         auto inserted = tx.execSqlSync(
             "INSERT INTO auctions "
-            "(organization_id, asset_id, reserve_price, min_increment, "
-            " starts_at, ends_at, status, created_by) "
-            "VALUES ($1, $2, $3, $4, now(), $5::timestamptz, 'OPEN', $6) "
+            "(organization_id, asset_id, seller_member_id, reserve_price, "
+            " min_increment, starts_at, ends_at, status, created_by) "
+            "VALUES ($1, $2, $3, $4, $5, now(), $6::timestamptz, 'OPEN', $7) "
             "RETURNING id::text",
             organizationId,
             input.assetId,
+            treasuryId,
             input.reservePrice,
             input.minIncrement,
             input.endsAt,
             context.member.id);
         const std::string auctionId = inserted[0]["id"].as<std::string>();
+        completeIdempotentOperation(tx,
+                                    organizationId,
+                                    context.member.id,
+                                    "auction.create",
+                                    idempotencyKey,
+                                    auctionId);
 
         tx.execSqlSync(
             "UPDATE assets SET status = 'AUCTIONED' "
@@ -637,6 +724,11 @@ Json::Value placeBid(const AuthContext& context,
             auction.sellerId == context.member.id)
             throw web::ApiError(403, "SELLER_CANNOT_BID",
                                 "The seller cannot bid on their own auction");
+        if (auction.creatorId == context.member.id)
+            throw web::ApiError(
+                403,
+                "AUCTION_CREATOR_CANNOT_BID",
+                "The member who created the auction may not bid on it");
 
         const std::string bidderWallet =
             requireMemberWallet(tx,
@@ -1034,6 +1126,14 @@ Json::Value resolveDispute(const AuthContext& context,
                                 "The auction is not awaiting receipt");
         if (auction.winningEscrowId.empty() || auction.winnerId.empty())
             throw std::runtime_error("winning escrow or winner is missing");
+        if (context.member.id == auction.winnerId ||
+            context.member.id == auction.creatorId ||
+            (!auction.sellerId.empty() &&
+             context.member.id == auction.sellerId))
+            throw web::ApiError(
+                403,
+                "DISPUTE_CONFLICT",
+                "A buyer, seller, or auction creator may not resolve this dispute");
 
         auto disputes = tx.execSqlSync(
             "SELECT id::text FROM dispute_cases "

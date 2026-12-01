@@ -81,12 +81,59 @@ LoginSession AuthService::login(const std::string& username,
             "This username exists in more than one organisation; supply "
             "organization_slug when signing in");
 
-    const auto& row = rows[0];
-    if (!infrastructure::verifyPassword(
-            row["password_hash"].as<std::string>(), password))
+    bool passwordMatches = false;
+    for (const auto& candidate : rows)
+    {
+        if (infrastructure::verifyPassword(
+                candidate["password_hash"].as<std::string>(), password))
+        {
+            passwordMatches = true;
+            break;
+        }
+    }
+    if (!passwordMatches)
+    {
+        // Equalize the expensive path for unknown usernames.
+        static const std::string dummyHash =
+            infrastructure::hashPassword("dcms-dummy-password-value");
+        infrastructure::verifyPassword(dummyHash, password);
         throw web::ApiError(401, "INVALID_CREDENTIALS",
                             "Invalid username or password");
+    }
+    if (rows.size() > 1)
+    {
+        int matchingRows = 0;
+        for (const auto& candidate : rows)
+        {
+            if (infrastructure::verifyPassword(
+                    candidate["password_hash"].as<std::string>(), password))
+                ++matchingRows;
+        }
+        if (matchingRows > 1)
+            throw web::ApiError(
+                409,
+                "ORGANIZATION_REQUIRED",
+                "This username exists in more than one organisation; supply "
+                "organization_slug when signing in");
+    }
 
+    std::size_t selectedIndex = 0;
+    if (rows.size() > 1)
+    {
+        for (std::size_t index = 0; index < rows.size(); ++index)
+        {
+            if (infrastructure::verifyPassword(
+                    rows[index]["password_hash"].as<std::string>(), password))
+            {
+                selectedIndex = index;
+                break;
+            }
+        }
+    }
+    const auto& row = rows[selectedIndex];
+
+    bool mfaVerified = false;
+    long long matchedStep = 0;
     if (row["mfa_enabled"].as<bool>())
     {
         if (totpCode.empty())
@@ -111,9 +158,13 @@ LoginSession AuthService::login(const std::string& username,
             throw web::ApiError(401, "INVALID_CREDENTIALS",
                                 "Invalid username or password");
         }
-        if (!infrastructure::verifyTotp(secret, totpCode, currentUnixSeconds()))
+        if (!infrastructure::verifyTotp(secret,
+                                        totpCode,
+                                        currentUnixSeconds(),
+                                        &matchedStep))
             throw web::ApiError(401, "INVALID_CREDENTIALS",
                                 "Invalid username or password");
+        mfaVerified = true;
     }
 
     MemberIdentity member;
@@ -135,6 +186,21 @@ LoginSession AuthService::login(const std::string& username,
     const std::string safeUserAgent = trimTo(userAgent, kMaximumUserAgentLength);
 
     infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+        if (mfaVerified)
+        {
+            auto locked = transaction.execSqlSync(
+                "SELECT last_totp_step FROM members WHERE id = $1 FOR UPDATE",
+                member.id);
+            const long long lastStep =
+                locked.empty() ? 0 : locked[0]["last_totp_step"].as<long long>();
+            if (matchedStep <= lastStep)
+                throw web::ApiError(401, "INVALID_CREDENTIALS",
+                                    "Invalid username or password");
+            transaction.execSqlSync(
+                "UPDATE members SET last_totp_step = $2 WHERE id = $1",
+                member.id,
+                matchedStep);
+        }
         if (!previousSessionId.empty())
         {
             transaction.execSqlSync("DELETE FROM sessions WHERE id = $1",
@@ -143,15 +209,16 @@ LoginSession AuthService::login(const std::string& username,
         transaction.execSqlSync(
             "INSERT INTO sessions "
             "(member_id, token_hash, csrf_token, expires_at, ip_address, "
-            " user_agent) "
+            " user_agent, mfa_verified, mfa_verified_at) "
             "VALUES ($1, $2, $3, now() + ($4::int * interval '1 hour'), "
-            "        $5, $6)",
+            "        $5, $6, $7, CASE WHEN $7 THEN now() ELSE NULL END)",
             member.id,
             tokenHash,
             csrfToken,
             ttlHours,
             ipAddress,
-            safeUserAgent);
+            safeUserAgent,
+            mfaVerified);
         infrastructure::appendAuditEvent(transaction,
                                          member.organizationId,
                                          member.id,
@@ -229,18 +296,23 @@ void AuthService::changePassword(const AuthContext& context,
     });
 }
 
-MfaEnrollment AuthService::beginMfaEnrollment(const AuthContext& context)
+MfaEnrollment AuthService::beginMfaEnrollment(const AuthContext& context,
+                                             const std::string& currentPassword)
 {
     return infrastructure::inTransaction(
         [&](drogon::orm::Transaction& transaction) -> MfaEnrollment {
             auto rows = transaction.execSqlSync(
-                "SELECT mfa_enabled FROM members "
+                "SELECT password_hash, mfa_enabled FROM members "
                 "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
                 context.member.id,
                 context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(401, "UNAUTHENTICATED",
                                     "A valid session is required");
+            if (!infrastructure::verifyPassword(
+                    rows[0]["password_hash"].as<std::string>(), currentPassword))
+                throw web::ApiError(401, "INVALID_CREDENTIALS",
+                                    "The current password is incorrect");
             if (rows[0]["mfa_enabled"].as<bool>())
                 throw web::ApiError(409, "MFA_ALREADY_ENABLED",
                                     "Multi-factor authentication is already enabled");
@@ -277,7 +349,7 @@ void AuthService::confirmMfaEnrollment(const AuthContext& context,
 {
     infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
         auto rows = transaction.execSqlSync(
-            "SELECT mfa_enabled, mfa_secret FROM members "
+            "SELECT mfa_enabled, mfa_secret, last_totp_step FROM members "
             "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
             context.member.id,
             context.member.organizationId);
@@ -303,11 +375,14 @@ void AuthService::confirmMfaEnrollment(const AuthContext& context,
             throw web::ApiError(409, "MFA_NOT_ENROLLED",
                                 "Start MFA enrollment first");
         }
+        long long matchedStep = 0;
         bool valid = false;
         try
         {
-            valid = infrastructure::verifyTotp(secret, code,
-                                               currentUnixSeconds());
+            valid = infrastructure::verifyTotp(secret,
+                                               code,
+                                               currentUnixSeconds(),
+                                               &matchedStep);
         }
         catch (const std::exception&)
         {
@@ -316,12 +391,26 @@ void AuthService::confirmMfaEnrollment(const AuthContext& context,
         if (!valid)
             throw web::ApiError(401, "INVALID_CODE",
                                 "The verification code is invalid");
+        const long long lastStep = rows[0]["last_totp_step"].as<long long>();
+        if (matchedStep <= lastStep)
+            throw web::ApiError(401, "INVALID_CODE",
+                                "The verification code has already been used");
 
         transaction.execSqlSync(
-            "UPDATE members SET mfa_enabled = true "
+            "UPDATE members SET mfa_enabled = true, last_totp_step = $3 "
             "WHERE id = $1 AND organization_id = $2",
             context.member.id,
-            context.member.organizationId);
+            context.member.organizationId,
+            matchedStep);
+        transaction.execSqlSync(
+            "UPDATE sessions SET mfa_verified = true, mfa_verified_at = now() "
+            "WHERE id = $1 AND member_id = $2",
+            context.sessionId,
+            context.member.id);
+        transaction.execSqlSync(
+            "DELETE FROM sessions WHERE member_id = $1 AND id <> $2",
+            context.member.id,
+            context.sessionId);
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
                                          context.member.id,
@@ -333,17 +422,23 @@ void AuthService::confirmMfaEnrollment(const AuthContext& context,
 }
 
 void AuthService::disableMfa(const AuthContext& context,
+                             const std::string& currentPassword,
                              const std::string& code)
 {
     infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
         auto rows = transaction.execSqlSync(
-            "SELECT mfa_enabled, mfa_secret FROM members "
+            "SELECT password_hash, mfa_enabled, mfa_secret, last_totp_step "
+            "FROM members "
             "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
             context.member.id,
             context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(401, "UNAUTHENTICATED",
                                 "A valid session is required");
+        if (!infrastructure::verifyPassword(
+                rows[0]["password_hash"].as<std::string>(), currentPassword))
+            throw web::ApiError(401, "INVALID_CREDENTIALS",
+                                "The current password is incorrect");
         if (!rows[0]["mfa_enabled"].as<bool>())
             throw web::ApiError(409, "MFA_NOT_ENABLED",
                                 "Multi-factor authentication is not enabled");
@@ -363,15 +458,32 @@ void AuthService::disableMfa(const AuthContext& context,
             throw web::ApiError(409, "MFA_NOT_ENROLLED",
                                 "MFA enrollment is incomplete");
         }
-        if (!infrastructure::verifyTotp(secret, code, currentUnixSeconds()))
+        long long matchedStep = 0;
+        if (!infrastructure::verifyTotp(secret,
+                                        code,
+                                        currentUnixSeconds(),
+                                        &matchedStep))
             throw web::ApiError(401, "INVALID_CODE",
                                 "The verification code is invalid");
+        if (matchedStep <= rows[0]["last_totp_step"].as<long long>())
+            throw web::ApiError(401, "INVALID_CODE",
+                                "The verification code has already been used");
 
         transaction.execSqlSync(
-            "UPDATE members SET mfa_enabled = false, mfa_secret = NULL "
-            "WHERE id = $1 AND organization_id = $2",
+            "UPDATE members SET mfa_enabled = false, mfa_secret = NULL, "
+            "last_totp_step = $3 WHERE id = $1 AND organization_id = $2",
             context.member.id,
-            context.member.organizationId);
+            context.member.organizationId,
+            matchedStep);
+        transaction.execSqlSync(
+            "UPDATE sessions SET mfa_verified = false, mfa_verified_at = NULL "
+            "WHERE id = $1 AND member_id = $2",
+            context.sessionId,
+            context.member.id);
+        transaction.execSqlSync(
+            "DELETE FROM sessions WHERE member_id = $1 AND id <> $2",
+            context.member.id,
+            context.sessionId);
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
                                          context.member.id,

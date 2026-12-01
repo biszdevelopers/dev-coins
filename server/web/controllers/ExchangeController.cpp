@@ -115,13 +115,14 @@ void ExchangeController::placeTreasuryOrder(
         request,
         true,
         [request](const application::AuthContext& auth) {
-            web::requireAnyRole(auth, {"MARKET_ADMIN", "DMC_MEMBER"});
+            web::requireRole(auth, "DMC_MEMBER");
+            web::requireVerifiedMfa(auth);
             web::requireJsonContentType(request);
             const std::string marketId = web::pathParameter(request, "id");
             const Json::Value body = web::jsonBody(request);
             return web::jsonResponse(
                 application::ExchangeService::placeTreasuryOrder(
-                    auth, marketId, body),
+                    auth, marketId, body, web::requireIdempotencyKey(request)),
                 201);
         }));
 }
@@ -134,13 +135,14 @@ void ExchangeController::allocateHoldings(
         request,
         true,
         [request](const application::AuthContext& auth) {
-            web::requireAnyRole(auth, {"MARKET_ADMIN", "DMC_MEMBER"});
+            web::requireRole(auth, "DMC_MEMBER");
+            web::requireVerifiedMfa(auth);
             web::requireJsonContentType(request);
             const std::string marketId = web::pathParameter(request, "id");
             const Json::Value body = web::jsonBody(request);
             return web::jsonResponse(
                 application::ExchangeService::allocateHoldings(
-                    auth, marketId, body));
+                    auth, marketId, body, web::requireIdempotencyKey(request)));
         }));
 }
 

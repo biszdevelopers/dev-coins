@@ -24,7 +24,8 @@ Json::Value listAuctions(const AuthContext& context,
 Json::Value getAuction(const AuthContext& context,
                        const std::string& auctionId);
 Json::Value createAuction(const AuthContext& context,
-                          const AuctionCreateInput& input);
+                          const AuctionCreateInput& input,
+                          const std::string& idempotencyKey);
 Json::Value placeBid(const AuthContext& context,
                      const std::string& auctionId,
                      std::int64_t amount,

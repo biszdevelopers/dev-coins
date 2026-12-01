@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
+    "@rollup/plugin-terser": "1.0.2",
     "acorn": "8.19.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",

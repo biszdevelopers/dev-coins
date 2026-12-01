@@ -1,5 +1,5 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
-import { hasAnyRole } from "../core/application";
+import { getSession, hasAnyRole } from "../core/application";
 import { renderRewards } from "../core/data-view";
 import {
   alertBox,
@@ -385,7 +385,12 @@ export function renderBounties(container: HTMLElement): void {
       submissionsPanel.appendChild(
         wrapTable(tableEl(["Member", "Status", "Created", "Content"], rows)),
       );
-      if (isReviewer) {
+      var session = getSession();
+      if (
+        session &&
+        bounty.reviewer_username &&
+        bounty.reviewer_username === session.member.username
+      ) {
         submissionsPanel.appendChild(renderReviewForm(submissions));
       }
     }

@@ -23,6 +23,12 @@ RateLimiter& loginLimiter()
     return limiter;
 }
 
+RateLimiter& mfaLimiter()
+{
+    static RateLimiter limiter(5, std::chrono::minutes(5));
+    return limiter;
+}
+
 std::string lowerCopy(std::string value)
 {
     std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
@@ -158,8 +164,13 @@ void AuthController::enrollMfa(
 {
     auto response = guarded(
         request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            const std::string currentPassword =
+                requireString(body, "current_password", 200);
             const auto enrollment =
-                application::AuthService::beginMfaEnrollment(context);
+                application::AuthService::beginMfaEnrollment(context,
+                                                             currentPassword);
             Json::Value payload;
             payload["secret"] = enrollment.secret;
             payload["otpauth_uri"] = enrollment.otpauthUri;
@@ -177,7 +188,25 @@ void AuthController::confirmMfa(
             requireJsonContentType(request);
             const Json::Value body = jsonBody(request);
             const std::string code = requireString(body, "code", 20);
-            application::AuthService::confirmMfaEnrollment(context, code);
+            RateLimiter& limiter = mfaLimiter();
+            const std::string key =
+                "mfa|" + clientIp(request) + "|" + context.member.username;
+            if (limiter.blocked(key))
+                throw ApiError(429,
+                               "TOO_MANY_ATTEMPTS",
+                               "Too many MFA attempts; try again later");
+            try
+            {
+                application::AuthService::confirmMfaEnrollment(context, code);
+                limiter.clear(key);
+            }
+            catch (const ApiError& error)
+            {
+                if (error.code() == "INVALID_CODE" ||
+                    error.code() == "INVALID_CREDENTIALS")
+                    limiter.recordFailure(key);
+                throw;
+            }
             Json::Value payload;
             payload["mfa_enabled"] = true;
             return jsonResponse(payload);
@@ -193,8 +222,30 @@ void AuthController::disableMfa(
         request, true, [&](const application::AuthContext& context) {
             requireJsonContentType(request);
             const Json::Value body = jsonBody(request);
+            const std::string currentPassword =
+                requireString(body, "current_password", 200);
             const std::string code = requireString(body, "code", 20);
-            application::AuthService::disableMfa(context, code);
+            RateLimiter& limiter = mfaLimiter();
+            const std::string key =
+                "mfa|" + clientIp(request) + "|" + context.member.username;
+            if (limiter.blocked(key))
+                throw ApiError(429,
+                               "TOO_MANY_ATTEMPTS",
+                               "Too many MFA attempts; try again later");
+            try
+            {
+                application::AuthService::disableMfa(context,
+                                                     currentPassword,
+                                                     code);
+                limiter.clear(key);
+            }
+            catch (const ApiError& error)
+            {
+                if (error.code() == "INVALID_CODE" ||
+                    error.code() == "INVALID_CREDENTIALS")
+                    limiter.recordFailure(key);
+                throw;
+            }
             Json::Value payload;
             payload["mfa_enabled"] = false;
             return jsonResponse(payload);

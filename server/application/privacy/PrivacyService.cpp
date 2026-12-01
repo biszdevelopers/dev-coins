@@ -23,6 +23,8 @@ Json::Value rows(const drogon::orm::Result& result)
             const auto& field = row[column];
             if (field.isNull())
                 item[column] = Json::Value::null;
+            else if (column == "simulated")
+                item[column] = field.as<bool>();
             else if (column == "amount" || column == "balance" ||
                      column == "quantity")
                 item[column] = static_cast<Json::Int64>(field.as<std::int64_t>());
@@ -47,7 +49,8 @@ Json::Value exportMemberData(drogon::orm::DbClient& database,
         "retained after account closure where law or audit obligations require it.";
 
     auto member = database.execSqlSync(
-        "SELECT username, display_name, created_at, status, mfa_enabled "
+        "SELECT username, display_name, mfa_enabled, status, " +
+            web::sqlUtc("created_at") + " AS created_at "
         "FROM members WHERE id = $1 AND organization_id = $2",
         memberId,
         organizationId);
@@ -84,10 +87,21 @@ Json::Value exportMemberData(drogon::orm::DbClient& database,
         "JOIN ledger_transactions t ON t.id = e.transaction_id "
         "JOIN wallets w ON w.id = e.wallet_id "
         "WHERE w.organization_id = $1 AND w.owner_member_id = $2 "
-        "ORDER BY e.id DESC LIMIT 5000",
+        "ORDER BY e.id DESC",
         organizationId,
         memberId);
     exportValue["transactions"] = rows(entries);
+
+    auto orders = database.execSqlSync(
+        "SELECT id::text AS id, market_id::text AS market_id, side, "
+        "       price, quantity, remaining, status, " +
+            web::sqlUtc("created_at") +
+            " AS created_at FROM orders "
+            "WHERE organization_id = $1 AND member_id = $2 "
+            "ORDER BY created_at DESC",
+        organizationId,
+        memberId);
+    exportValue["orders"] = rows(orders);
 
     auto submissions = database.execSqlSync(
         "SELECT id::text AS id, bounty_id::text AS bounty_id, content, status, "

@@ -49,25 +49,9 @@ run_migrations() {
         exit 1
     fi
 
-    local found=0 file name
-    for file in "$MIGRATIONS_DIR"/*.sql; do
-        [ -f "$file" ] || continue
-        found=1
-        name="$(basename "$file")"
-        if migration_applied "$name"; then
-            echo "skip ${name} (already recorded)"
-            continue
-        fi
-        echo "Applying ${name}"
-        psql_url -f "$file"
-        if ! migration_applied "$name"; then
-            echo "warning: ${name} did not record itself in schema_migrations" >&2
-        fi
-    done
-    if [ "$found" -eq 0 ]; then
-        echo "No migrations found in ${MIGRATIONS_DIR}." >&2
-        exit 1
-    fi
+    # The server's migration runner records versions in the same transaction
+    # and is the single source of truth for schema changes.
+    "$SERVER_BIN" --migrate
 }
 
 case "${DCMS_RUN_MIGRATIONS:-0}" in

@@ -32,8 +32,8 @@ function base32Decode(text) {
   return Buffer.from(output);
 }
 
-function totp(secret) {
-  const counter = Math.floor(Date.now() / 30000);
+function totp(secret, offsetSteps = 0) {
+  const counter = Math.floor(Date.now() / 30000) + offsetSteps;
   const message = Buffer.alloc(8);
   message.writeBigUInt64BE(BigInt(counter));
   const digest = crypto
@@ -80,7 +80,7 @@ async function login(page, username, password, organization = "") {
         `MFA is enabled for ${username} but no secret is stored in ${secretFile}`,
       );
     }
-    await page.getByLabel("Authenticator code").fill(totp(secret));
+    await page.getByLabel("Authenticator code").fill(totp(secret, 1));
     await page.getByRole("button", { name: "Sign in" }).click();
   }
 

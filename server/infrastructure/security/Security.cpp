@@ -198,15 +198,21 @@ std::string totpCode(const std::string& base32Secret, long long unixSeconds)
 
 bool verifyTotp(const std::string& base32Secret,
                 const std::string& code,
-                long long unixSeconds)
+                long long unixSeconds,
+                long long* matchedStep)
 {
     if (code.size() != 6)
         return false;
     for (int offset = -1; offset <= 1; ++offset)
     {
-        if (constantTimeEquals(totpCode(base32Secret, unixSeconds + offset * 30),
+        const long long candidateSeconds = unixSeconds + offset * 30;
+        if (constantTimeEquals(totpCode(base32Secret, candidateSeconds),
                                code))
+        {
+            if (matchedStep != nullptr)
+                *matchedStep = candidateSeconds / 30;
             return true;
+        }
     }
     return false;
 }

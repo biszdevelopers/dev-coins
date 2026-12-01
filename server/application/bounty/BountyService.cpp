@@ -574,7 +574,8 @@ Json::Value BountyService::claimBounty(const AuthContext& context,
     requireUuid(bountyId, "bounty id");
     return infrastructure::inTransaction([&](Transaction& transaction) {
         auto rows = transaction.execSqlSync(
-            "SELECT id::text AS id, status, reviewer_id::text AS reviewer_id "
+            "SELECT id::text AS id, status, reviewer_id::text AS reviewer_id, "
+            "       created_by::text AS created_by "
             "FROM bounties "
             "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
             bountyId,
@@ -594,6 +595,10 @@ Json::Value BountyService::claimBounty(const AuthContext& context,
             throw web::ApiError(409,
                                 "REVIEWER_CANNOT_CLAIM",
                                 "A reviewer cannot claim their own bounty");
+        if (rows[0]["created_by"].as<std::string>() == context.member.id)
+            throw web::ApiError(403,
+                                "CREATOR_CANNOT_CLAIM",
+                                "A bounty creator cannot claim their own bounty");
 
         auto updated = transaction.execSqlSync(
             "UPDATE bounties "
@@ -732,12 +737,15 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
                                            ? ""
                                            : rows[0]["reviewer_id"]
                                                  .as<std::string>();
-        if (reviewerId != context.member.id &&
-            !context.member.hasRole("ADMIN"))
+        if (reviewerId != context.member.id)
             throw web::ApiError(403,
                                 "FORBIDDEN",
-                                "Only the bounty reviewer or an administrator "
-                                "may review this submission");
+                                "Only the assigned bounty reviewer may review "
+                                "this submission");
+        if (memberId == context.member.id)
+            throw web::ApiError(403,
+                                "SELF_REVIEW_FORBIDDEN",
+                                "A member may not review their own submission");
         if (rows[0]["submission_status"].as<std::string>() != "SUBMITTED")
             throw web::ApiError(409,
                                 "SUBMISSION_NOT_REVIEWABLE",

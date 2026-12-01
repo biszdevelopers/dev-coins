@@ -55,6 +55,7 @@ void requireRole(const application::AuthContext& context,
                  const std::string& role);
 void requireAnyRole(const application::AuthContext& context,
                     std::initializer_list<const char*> roles);
+void requireVerifiedMfa(const application::AuthContext& context);
 void requireMcpOrRole(const application::AuthContext& context,
                       const std::string& role);
 

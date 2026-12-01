@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import terser from "@rollup/plugin-terser";
 
 function extensionlessResolver() {
   return {
@@ -20,7 +21,15 @@ function extensionlessResolver() {
 function config(input, file) {
   return {
     input,
-    plugins: [extensionlessResolver()],
+    plugins: [
+      extensionlessResolver(),
+      terser({
+        ecma: 5,
+        format: { ecma: 5 },
+        compress: { ecma: 5 },
+        mangle: { reserved: ["DCMS"] },
+      }),
+    ],
     output: {
       file,
       format: "iife",

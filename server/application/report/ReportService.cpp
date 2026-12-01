@@ -178,7 +178,7 @@ Json::Value supplyReport(const std::string& organizationId)
 
     Json::Value reconciliation;
     reconciliation["entries_balanced"] =
-        static_cast<Json::Int64>(unbalancedTransactions);
+        unbalancedTransactions == 0;
     reconciliation["unbalanced_transactions"] =
         static_cast<Json::Int64>(unbalancedTransactions);
     reconciliation["wallet_cache_mismatches"] =

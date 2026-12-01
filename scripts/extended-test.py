@@ -49,6 +49,10 @@ def iso_in(minutes):
     )
 
 
+def wait_next_step():
+    time.sleep(31 - (time.time() % 30))
+
+
 def read_database_url():
     if os.environ.get("DCMS_DATABASE_URL"):
         return os.environ["DCMS_DATABASE_URL"]
@@ -122,7 +126,7 @@ def main():
         username = "flow" + uuid.uuid4().hex[:8]
         initial = "StartPass!1234"
         changed = "ChangedPass!5678"
-        admin.call(
+        _, created = admin.call(
             "POST",
             "/members",
             {
@@ -133,6 +137,8 @@ def main():
             },
             expected=[200, 201],
         )
+        member_id = created.get("id")
+        require(member_id, "created member id missing")
         user = ApiClient(args.base_url)
         payload, error = user.login(username, initial)
         require(payload is not None, f"new member login failed: {error}")
@@ -150,26 +156,52 @@ def main():
         require(fresh is not None, f"changed password login failed: {error}")
 
         _, enrollment = user.call(
-            "POST", "/auth/mfa/enroll", expected=[200, 201]
+            "POST", "/auth/mfa/enroll",
+            {"current_password": changed},
+            expected=[200, 201]
         )
         secret = enrollment["secret"]
         user.call(
             "POST", "/auth/mfa/confirm", {"code": totp(secret)}, expected=200
         )
         user.call("POST", "/auth/logout", None, expected=200)
+        wait_next_step()
         login, error = user.login(username, changed, totp(secret))
         require(login is not None, f"MFA login failed: {error}")
+        wait_next_step()
         user.call(
             "POST",
             "/auth/mfa/disable",
-            {"code": totp(secret)},
+            {"current_password": changed, "code": totp(secret)},
             expected=200,
         )
         user.call("POST", "/auth/logout", None, expected=200)
         login, error = user.login(username, changed)
         require(login is not None, f"login after MFA disable failed: {error}")
 
-    suite.check("password change and MFA lifecycle", password_and_mfa_lifecycle)
+        admin.call("POST", f"/members/{member_id}/suspend", None,
+                   expected=200)
+        user.call("GET", "/auth/me", expected=401)
+        admin.call("POST", f"/members/{member_id}/reactivate", None,
+                   expected=200)
+        login, error = user.login(username, changed)
+        require(login is not None, f"login after reactivation failed: {error}")
+        admin.call("POST", f"/members/{member_id}/revoke-sessions", None,
+                   expected=200)
+        user.call("GET", "/auth/me", expected=401)
+        login, error = user.login(username, changed)
+        require(login is not None, f"login after session revocation failed: {error}")
+        admin.call(
+            "POST",
+            f"/members/{member_id}/anonymize",
+            {"confirmation": "ANONYMIZE"},
+            expected=200,
+        )
+        gone, _ = user.login(username, changed)
+        require(gone is None, "anonymized member can still sign in")
+
+    suite.check("password, MFA, suspension, and anonymization lifecycle",
+                password_and_mfa_lifecycle)
 
     def find_envelope():
         _, listing = admin.call(
@@ -379,6 +411,68 @@ def main():
     suite.check("exchange cancellation and self-trade prevention",
                 exchange_cancel_and_self_trade)
 
+    def treasury_orders_and_allocations():
+        _, markets = admin.call("GET", "/markets", expected=200)
+        market_id = markets["items"][0]["id"]
+        status, _ = admin.call(
+            "POST",
+            f"/markets/{market_id}/treasury-orders",
+            {"price": 1, "quantity": 1},
+            idempotency=str(uuid.uuid4()),
+            expected=[422],
+        )
+        require(status == 422, "below-reference treasury order was accepted")
+        key = str(uuid.uuid4())
+        _, order = admin.call(
+            "POST",
+            f"/markets/{market_id}/treasury-orders",
+            {"price": 900, "quantity": 1},
+            idempotency=key,
+            expected=[200, 201],
+        )
+        order_id = order.get("id") or order.get("order", {}).get("id")
+        require(order_id, "treasury order returned no id")
+        _, replay = admin.call(
+            "POST",
+            f"/markets/{market_id}/treasury-orders",
+            {"price": 900, "quantity": 1},
+            idempotency=key,
+            expected=[200, 201],
+        )
+        replay_id = replay.get("id") or replay.get("order", {}).get("id")
+        require(replay_id == order_id, "treasury order idempotency failed")
+        admin.call("DELETE", f"/orders/{order_id}", None, expected=200)
+
+        admin.call(
+            "POST",
+            f"/markets/{market_id}/allocations",
+            {"member_username": "admin", "quantity": 1},
+            idempotency=str(uuid.uuid4()),
+            expected=[403],
+        )
+        _, holdings_before = alice.call(
+            "GET", f"/markets/{market_id}/holdings", expected=200
+        )
+        _, allocation = admin.call(
+            "POST",
+            f"/markets/{market_id}/allocations",
+            {"member_username": "alice", "quantity": 1},
+            idempotency=str(uuid.uuid4()),
+            expected=[200, 201],
+        )
+        require(allocation.get("quantity") == 1, "allocation quantity missing")
+        _, holdings_after = alice.call(
+            "GET", f"/markets/{market_id}/holdings", expected=200
+        )
+        require(
+            int(holdings_after["quantity"]) ==
+            int(holdings_before["quantity"]) + 1,
+            "market allocation did not credit the member",
+        )
+
+    suite.check("treasury order controls and holdings allocation",
+                treasury_orders_and_allocations)
+
     def double_spend_race():
         _, markets = alice.call("GET", "/markets", expected=200)
         market_id = markets["items"][0]["id"]
@@ -451,10 +545,11 @@ def main():
             "/auctions",
             {
                 "asset_id": asset_id,
-                "reserve_price": 1000,
+                "reserve_price": 2000,
                 "min_increment": 100,
                 "ends_at": iso_in(6),
             },
+            idempotency=str(uuid.uuid4()),
             expected=[200, 201],
         )
         auction_id = auction.get("id") or auction.get("auction", {}).get("id")
@@ -464,11 +559,11 @@ def main():
     def auction_lifecycle():
         asset_id, auction_id = create_asset_and_auction("Extended auction asset")
         alice.call(
-            "POST", f"/auctions/{auction_id}/bids", {"amount": 1100},
+            "POST", f"/auctions/{auction_id}/bids", {"amount": 2100},
             idempotency=str(uuid.uuid4()), expected=[200, 201],
         )
         bob.call(
-            "POST", f"/auctions/{auction_id}/bids", {"amount": 1200},
+            "POST", f"/auctions/{auction_id}/bids", {"amount": 2200},
             idempotency=str(uuid.uuid4()), expected=[200, 201],
         )
         psql(
@@ -492,7 +587,7 @@ def main():
     def auction_dispute():
         asset_id, auction_id = create_asset_and_auction("Dispute auction asset")
         alice.call(
-            "POST", f"/auctions/{auction_id}/bids", {"amount": 1100},
+            "POST", f"/auctions/{auction_id}/bids", {"amount": 2100},
             idempotency=str(uuid.uuid4()), expected=[200, 201],
         )
         psql(
@@ -506,7 +601,7 @@ def main():
             "POST", f"/auctions/{auction_id}/dispute",
             {"reason": "Automated dispute test"}, expected=200,
         )
-        admin.call(
+        evaluator1.call(
             "POST", f"/auctions/{auction_id}/resolve-dispute",
             {"resolution": "RESOLVED_BUYER",
              "notes": "Automated buyer refund."},
@@ -601,3 +696,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

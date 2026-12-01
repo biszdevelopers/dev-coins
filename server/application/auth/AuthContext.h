@@ -28,6 +28,12 @@ struct AuthContext
     MemberIdentity member;
     std::string sessionId;
     std::string csrfToken;
+    bool sessionMfaVerified{false};
+
+    bool hasVerifiedMfa() const
+    {
+        return member.mfaEnabled && sessionMfaVerified;
+    }
 };
 
 std::optional<AuthContext> findAuthContext(

@@ -13,6 +13,7 @@ struct Config
     int sessionTtlHours{12};
     std::string environment{"development"};
     bool cookieSecure{false};
+    bool trustProxy{false};
     int databasePoolSize{8};
     int httpThreads{0};
 

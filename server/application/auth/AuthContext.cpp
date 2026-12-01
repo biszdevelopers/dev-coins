@@ -28,7 +28,7 @@ std::optional<AuthContext> findAuthContext(
         infrastructure::sha256Hex(token);
 
     auto result = infrastructure::Database::client()->execSqlSync(
-        "SELECT s.id::text AS session_id, s.csrf_token, "
+        "SELECT s.id::text AS session_id, s.csrf_token, s.mfa_verified, "
         "       m.id::text AS member_id, m.organization_id::text, "
         "       m.username, m.display_name, m.mfa_enabled, "
         "       o.name AS organization_name, o.slug AS organization_slug, "
@@ -46,6 +46,7 @@ std::optional<AuthContext> findAuthContext(
     const auto& row = result[0];
     context.sessionId = row["session_id"].as<std::string>();
     context.csrfToken = row["csrf_token"].as<std::string>();
+    context.sessionMfaVerified = row["mfa_verified"].as<bool>();
     context.member.id = row["member_id"].as<std::string>();
     context.member.organizationId = row["organization_id"].as<std::string>();
     context.member.username = row["username"].as<std::string>();

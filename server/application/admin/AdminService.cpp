@@ -49,13 +49,11 @@ std::string upperCopy(std::string value)
 
 const std::set<std::string>& assignableRoles()
 {
-    static const std::set<std::string> roles = {"ADMIN",
-                                                "DMC_MEMBER",
-                                                "EVALUATOR",
-                                                "MARKET_ADMIN",
-                                                "BOUNTY_REVIEWER",
-                                                "AUDITOR",
-                                                "MEMBER"};
+    // Monetary and evaluator roles are deliberately not grantable through the
+    // operational member-creation endpoint. Initial DMC seats are provisioned
+    // by the deployment bootstrap and must not be manufacturable by an ADMIN.
+    static const std::set<std::string> roles = {
+        "MARKET_ADMIN", "BOUNTY_REVIEWER", "AUDITOR", "MEMBER"};
     return roles;
 }
 
@@ -471,6 +469,11 @@ Json::Value AdminService::listComplaints(const AuthContext& context,
     result["items"] = items;
     result["limit"] = static_cast<Json::Int64>(limit);
     result["offset"] = static_cast<Json::Int64>(offset);
+    auto totals = infrastructure::Database::client()->execSqlSync(
+        "SELECT COUNT(*) AS total FROM complaints WHERE organization_id = $1",
+        context.member.organizationId);
+    result["total"] = static_cast<Json::Int64>(
+        totals.empty() ? 0 : totals[0]["total"].as<std::int64_t>());
     return result;
 }
 
@@ -525,6 +528,112 @@ Json::Value AdminService::resolveComplaint(const AuthContext& context,
             if (rows.empty())
                 throw std::runtime_error("complaint not found after update");
             return complaintJson(rows[0]);
+        });
+}
+
+Json::Value AdminService::updateMemberState(const AuthContext& context,
+                                            const std::string& memberId,
+                                            const std::string& action,
+                                            const Json::Value& body)
+{
+    web::requireRole(context, "ADMIN");
+    if (!looksLikeUuid(memberId))
+        throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
+    if (action != "SUSPEND" && action != "REACTIVATE" &&
+        action != "REVOKE_SESSIONS" && action != "ANONYMIZE")
+        throw web::ApiError(400, "INVALID_FIELD", "Unknown member action");
+    if (action == "ANONYMIZE")
+    {
+        const std::string confirmation =
+            web::requireString(body, "confirmation", 20);
+        if (confirmation != "ANONYMIZE")
+            throw web::ApiError(400, "INVALID_FIELD",
+                                "confirmation must be ANONYMIZE");
+    }
+    if (memberId == context.member.id)
+        throw web::ApiError(409, "SELF_ACTION_FORBIDDEN",
+                            "You cannot perform this action on your own account");
+
+    return infrastructure::inTransaction(
+        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+            auto members = transaction.execSqlSync(
+                "SELECT id::text AS id, username, display_name, status, "
+                "       is_system FROM members "
+                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
+                memberId,
+                context.member.organizationId);
+            if (members.empty())
+                throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
+            if (members[0]["is_system"].as<bool>())
+                throw web::ApiError(409, "SYSTEM_MEMBER",
+                                    "System members cannot be changed here");
+
+            std::string eventType;
+            if (action == "SUSPEND")
+            {
+                transaction.execSqlSync(
+                    "UPDATE members SET status = 'SUSPENDED' WHERE id = $1",
+                    memberId);
+                transaction.execSqlSync(
+                    "DELETE FROM sessions WHERE member_id = $1", memberId);
+                eventType = "MEMBER_SUSPENDED";
+            }
+            else if (action == "REACTIVATE")
+            {
+                transaction.execSqlSync(
+                    "UPDATE members SET status = 'ACTIVE' WHERE id = $1",
+                    memberId);
+                eventType = "MEMBER_REACTIVATED";
+            }
+            else if (action == "REVOKE_SESSIONS")
+            {
+                transaction.execSqlSync(
+                    "DELETE FROM sessions WHERE member_id = $1", memberId);
+                eventType = "MEMBER_SESSIONS_REVOKED";
+            }
+            else
+            {
+                transaction.execSqlSync(
+                    "UPDATE members SET "
+                    "username = 'deleted-' || substr(id::text, 1, 8), "
+                    "display_name = 'Deleted member', password_hash = '', "
+                    "status = 'SUSPENDED', mfa_enabled = false, "
+                    "mfa_secret = NULL, last_totp_step = 0 "
+                    "WHERE id = $1",
+                    memberId);
+                transaction.execSqlSync(
+                    "DELETE FROM sessions WHERE member_id = $1", memberId);
+                eventType = "MEMBER_ANONYMIZED";
+            }
+
+            Json::Value payload;
+            payload["target_member_id"] = memberId;
+            payload["action"] = action;
+            infrastructure::appendAuditEvent(transaction,
+                                             context.member.organizationId,
+                                             context.member.id,
+                                             eventType,
+                                             "member",
+                                             memberId,
+                                             payload);
+
+            auto updated = transaction.execSqlSync(
+                "SELECT id::text AS id, username, display_name, status, "
+                "       is_system, mfa_enabled, " +
+                    web::sqlUtc("created_at") +
+                    " AS created_at FROM members WHERE id = $1",
+                memberId);
+            Json::Value result;
+            result["id"] = updated[0]["id"].as<std::string>();
+            result["username"] = updated[0]["username"].as<std::string>();
+            result["display_name"] =
+                updated[0]["display_name"].as<std::string>();
+            result["status"] = updated[0]["status"].as<std::string>();
+            result["is_system"] = updated[0]["is_system"].as<bool>();
+            result["mfa_enabled"] = updated[0]["mfa_enabled"].as<bool>();
+            result["created_at"] =
+                updated[0]["created_at"].as<std::string>();
+            return result;
         });
 }
 

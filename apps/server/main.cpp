@@ -122,6 +122,21 @@ int runServer()
         LOG_WARN << "frontend/public not found; serving API only";
 
     drogon::app().setClientMaxBodySize(1024 * 1024);
+    drogon::app().enableServerHeader(false);
+    std::vector<std::pair<std::string, std::string>> staticHeaders = {
+        {"X-Content-Type-Options", "nosniff"},
+        {"X-Frame-Options", "DENY"},
+        {"Referrer-Policy", "same-origin"},
+        {"Permissions-Policy",
+         "camera=(), microphone=(), geolocation=(), payment=()"},
+        {"Content-Security-Policy",
+         "default-src 'self'; script-src 'self'; style-src 'self'; "
+         "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
+         "base-uri 'self'; form-action 'self'; object-src 'none'"}};
+    if (config.cookieSecure)
+        staticHeaders.emplace_back("Strict-Transport-Security",
+                                   "max-age=31536000; includeSubDomains");
+    drogon::app().setStaticFileHeaders(staticHeaders);
     const unsigned int threads =
         config.httpThreads > 0
             ? static_cast<unsigned int>(config.httpThreads)
@@ -146,8 +161,9 @@ int runServer()
             response->addHeader(
                 "Content-Security-Policy",
                 "default-src 'self'; script-src 'self'; style-src 'self'; "
-                "img-src 'self' data:; connect-src 'self' ws: wss:; "
-                "frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+                "img-src 'self' data:; connect-src 'self'; "
+                "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
+                "object-src 'none'");
             if (dcms::infrastructure::runtimeConfig().cookieSecure)
                 response->addHeader(
                     "Strict-Transport-Security",

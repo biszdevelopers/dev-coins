@@ -31,6 +31,18 @@ class AdminController : public drogon::HttpController<AdminController>
     ADD_METHOD_TO(AdminController::resolveComplaint,
                   "/api/v1/complaints/{id}/resolve",
                   drogon::Post);
+    ADD_METHOD_TO(AdminController::suspendMember,
+                  "/api/v1/members/{id}/suspend",
+                  drogon::Post);
+    ADD_METHOD_TO(AdminController::reactivateMember,
+                  "/api/v1/members/{id}/reactivate",
+                  drogon::Post);
+    ADD_METHOD_TO(AdminController::revokeSessions,
+                  "/api/v1/members/{id}/revoke-sessions",
+                  drogon::Post);
+    ADD_METHOD_TO(AdminController::anonymizeMember,
+                  "/api/v1/members/{id}/anonymize",
+                  drogon::Post);
     METHOD_LIST_END
 
     void listMembers(
@@ -58,6 +70,22 @@ class AdminController : public drogon::HttpController<AdminController>
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
 
     void resolveComplaint(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void suspendMember(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void reactivateMember(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void revokeSessions(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void anonymizeMember(
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
 };

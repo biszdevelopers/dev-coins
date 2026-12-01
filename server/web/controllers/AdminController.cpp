@@ -103,4 +103,56 @@ void AdminController::resolveComplaint(
     callback(response);
 }
 
+void AdminController::suspendMember(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            return jsonResponse(application::AdminService::updateMemberState(
+                context, pathParameter(request, "id"), "SUSPEND", Json::Value{}));
+        });
+    callback(response);
+}
+
+void AdminController::reactivateMember(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            return jsonResponse(application::AdminService::updateMemberState(
+                context, pathParameter(request, "id"), "REACTIVATE",
+                Json::Value{}));
+        });
+    callback(response);
+}
+
+void AdminController::revokeSessions(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            return jsonResponse(application::AdminService::updateMemberState(
+                context, pathParameter(request, "id"), "REVOKE_SESSIONS",
+                Json::Value{}));
+        });
+    callback(response);
+}
+
+void AdminController::anonymizeMember(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            return jsonResponse(application::AdminService::updateMemberState(
+                context, pathParameter(request, "id"), "ANONYMIZE", body));
+        });
+    callback(response);
+}
+
 }  // namespace dcms::web

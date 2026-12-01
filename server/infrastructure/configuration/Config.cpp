@@ -47,6 +47,7 @@ Config Config::loadFromEnvironment()
     config.sessionTtlHours = envInt("DCMS_SESSION_TTL_HOURS", 12);
     config.environment = envOr("DCMS_ENV", "development");
     config.cookieSecure = envBool("DCMS_COOKIE_SECURE", false);
+    config.trustProxy = envBool("DCMS_TRUST_PROXY", false);
     config.databasePoolSize = envInt("DCMS_DATABASE_POOL_SIZE", 8);
     config.httpThreads = envInt("DCMS_HTTP_THREADS", 0);
 
@@ -59,6 +60,10 @@ Config Config::loadFromEnvironment()
             "DCMS_MFA_KEY must be 64 hexadecimal characters (32 bytes)");
     if (config.sessionTtlHours <= 0 || config.sessionTtlHours > 24 * 30)
         throw std::runtime_error("DCMS_SESSION_TTL_HOURS must be between 1 and 720");
+    if (config.isProduction() && !config.cookieSecure)
+        throw std::runtime_error(
+            "DCMS_COOKIE_SECURE must be true in production; terminate TLS in "
+            "front of the server and enable secure cookies");
     if (config.databasePoolSize <= 0 || config.databasePoolSize > 64)
         throw std::runtime_error("DCMS_DATABASE_POOL_SIZE must be between 1 and 64");
     return config;

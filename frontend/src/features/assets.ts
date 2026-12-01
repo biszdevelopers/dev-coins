@@ -100,7 +100,7 @@ export function renderAssets(container: HTMLElement): void {
 
   var canManageAssets = hasAnyRole(["DMC_MEMBER", "ADMIN"]);
   var canAcquire = hasRole("DMC_MEMBER");
-  var canManageAuctions = hasAnyRole(["DMC_MEMBER", "MARKET_ADMIN", "ADMIN"]);
+  var canManageAuctions = hasRole("DMC_MEMBER");
   var canCreateAuctions = hasAnyRole(["DMC_MEMBER", "MARKET_ADMIN"]);
 
   container.appendChild(heading("Inventory", 2));
@@ -418,6 +418,7 @@ export function renderAssets(container: HTMLElement): void {
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
     var seller = inputEl("seller_username", "text");
+    var proposal = selectEl("proposal_id", [{ value: "", label: "Loading proposals..." }]);
     var name = inputEl("asset_name", "text");
     var category = inputEl("asset_category", "text");
     var condition = selectEl("condition_grade", conditionOptions);
@@ -438,6 +439,13 @@ export function renderAssets(container: HTMLElement): void {
     var submit = buttonEl("Acquire asset", "submit", "button-primary");
 
     form.appendChild(formField("Seller username", seller));
+    form.appendChild(
+      formField(
+        "Approved acquisition proposal",
+        proposal,
+        "Create and approve an ASSET_ACQUISITION proposal before recording the purchase.",
+      ),
+    );
     form.appendChild(formField("Asset name", name));
     form.appendChild(formField("Category", category));
     form.appendChild(formField("Condition grade", condition));
@@ -452,6 +460,39 @@ export function renderAssets(container: HTMLElement): void {
     panel.appendChild(feedback);
     panel.appendChild(form);
 
+    get<unknown>("/governance/proposals?status=APPROVED", function (error, data) {
+      clearChildren(proposal);
+      if (error) {
+        proposal.appendChild(new Option("Could not load proposals", ""));
+        return;
+      }
+      var items = readItems(data);
+      var found = 0;
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item) || readString(item, "kind") !== "ASSET_ACQUISITION") {
+          continue;
+        }
+        var id = readString(item, "id");
+        if (!id) {
+          continue;
+        }
+        found += 1;
+        proposal.appendChild(
+          new Option(
+            readString(item, "title") +
+              " \u2014 " +
+              formatDc(readString(item, "amount")),
+            id,
+          ),
+        );
+      }
+      if (found === 0) {
+        proposal.appendChild(new Option("No approved acquisition proposals", ""));
+      }
+    });
+
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       setNotice(feedback, "", "error");
@@ -460,6 +501,12 @@ export function renderAssets(container: HTMLElement): void {
       if (sellerError) {
         setNotice(feedback, sellerError, "error");
         seller.focus();
+        return;
+      }
+      var proposalId = proposal.value;
+      if (!proposalId) {
+        setNotice(feedback, "Select an approved acquisition proposal.", "error");
+        proposal.focus();
         return;
       }
       var nameText = readField(form, "asset_name");
@@ -509,6 +556,7 @@ export function renderAssets(container: HTMLElement): void {
       post<unknown>(
         "/assets/acquisitions",
         {
+          proposal_id: proposalId,
           seller_username: sellerText,
           asset: {
             name: nameText,
@@ -534,6 +582,7 @@ export function renderAssets(container: HTMLElement): void {
           form.reset();
           loadAssets();
         },
+        { idempotencyKey: generateIdempotencyKey() },
       );
     });
 
@@ -692,6 +741,7 @@ export function renderAssets(container: HTMLElement): void {
           loadAuctions();
           loadAssets();
         },
+        { idempotencyKey: generateIdempotencyKey() },
       );
     });
   }

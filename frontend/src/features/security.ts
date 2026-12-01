@@ -158,7 +158,12 @@ export function renderSecurity(container: HTMLElement): void {
       var disableCode = inputEl("code", "text");
       disableCode.setAttribute("inputmode", "numeric");
       disableCode.setAttribute("autocomplete", "one-time-code");
+      var disablePassword = inputEl("current_password", "password");
+      disablePassword.setAttribute("autocomplete", "current-password");
       var disableSubmit = buttonEl("Disable MFA", "submit", "button-danger");
+      disableForm.appendChild(
+        formField("Current password", disablePassword, "Required to disable MFA."),
+      );
       disableForm.appendChild(
         formField("Authenticator code", disableCode, "Required to disable MFA."),
       );
@@ -170,6 +175,12 @@ export function renderSecurity(container: HTMLElement): void {
         event.preventDefault();
         setNotice(disableFeedback, "", "error");
         var codeText = readField(disableForm, "code").trim();
+        var passwordText = readField(disableForm, "current_password");
+        if (!passwordText) {
+          setNotice(disableFeedback, "Enter your current password.", "error");
+          disablePassword.focus();
+          return;
+        }
         if (!codeText) {
           setNotice(disableFeedback, "Enter the authenticator code.", "error");
           disableCode.focus();
@@ -178,7 +189,10 @@ export function renderSecurity(container: HTMLElement): void {
         var originalLabel = disableSubmit.textContent;
         disableSubmit.disabled = true;
         disableSubmit.textContent = "Disabling...";
-        post<unknown>("/auth/mfa/disable", { code: codeText }, function (error) {
+        post<unknown>(
+          "/auth/mfa/disable",
+          { code: codeText, current_password: passwordText },
+          function (error) {
           disableSubmit.disabled = false;
           disableSubmit.textContent = originalLabel;
           if (error) {
@@ -197,18 +211,37 @@ export function renderSecurity(container: HTMLElement): void {
         "muted small",
       ),
     );
+    var enrollPassword = inputEl("current_password", "password");
+    enrollPassword.setAttribute("autocomplete", "current-password");
+    mfaBody.appendChild(
+      formField(
+        "Current password",
+        enrollPassword,
+        "Required before enrolling a new authenticator.",
+      ),
+    );
     var enroll = buttonEl("Start MFA enrollment", "button", "button-primary");
     mfaBody.appendChild(enroll);
     enroll.addEventListener("click", function () {
+      var passwordText = enrollPassword.value;
+      if (!passwordText) {
+        setNotice(feedback, "Enter your current password.", "error");
+        enrollPassword.focus();
+        return;
+      }
       enroll.disabled = true;
-      post<unknown>("/auth/mfa/enroll", null, function (error, data) {
-        enroll.disabled = false;
-        if (error) {
-          setNotice(feedback, error.message, "error");
-          return;
-        }
-        showEnrollment(data);
-      });
+      post<unknown>(
+        "/auth/mfa/enroll",
+        { current_password: passwordText },
+        function (error, data) {
+          enroll.disabled = false;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          showEnrollment(data);
+        },
+      );
     });
   }
 

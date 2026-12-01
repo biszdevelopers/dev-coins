@@ -87,11 +87,10 @@ void AssetController::acquisitions(
 {
     callback(guarded(request, true, [&](const application::AuthContext& context) {
         requireRole(context, "DMC_MEMBER");
-        if (!context.member.mfaEnabled)
-            throw ApiError(403, "MFA_REQUIRED",
-                           "MFA must be enabled for asset acquisitions");
+        requireVerifiedMfa(context);
         requireJsonContentType(request);
         const Json::Value body = jsonBody(request);
+        const std::string idempotencyKey = requireIdempotencyKey(request);
 
         if (!body.isMember("asset") || !body["asset"].isObject())
             throw ApiError(400, "INVALID_FIELD",
@@ -99,6 +98,7 @@ void AssetController::acquisitions(
         const Json::Value& asset = body["asset"];
 
         application::AssetAcquisitionInput input;
+        input.proposalId = requireString(body, "proposal_id", 36);
         input.sellerUsername =
             requireString(body, "seller_username", 100);
         input.asset.name = requireString(asset, "name", 200);
@@ -116,10 +116,6 @@ void AssetController::acquisitions(
                            "haircut_bps must be between 0 and 5000");
         input.haircutBps = static_cast<int>(haircutBps);
         input.evidence = requireString(body, "evidence", 8000);
-        if (body.isMember("reference_price_usd_cents_per_dc") &&
-            !body["reference_price_usd_cents_per_dc"].isNull())
-            input.referencePriceUsdCentsPerDc =
-                requireInt64(body, "reference_price_usd_cents_per_dc", 1);
 
         input.procurement = false;
         if (body.isMember("procurement") && !body["procurement"].isNull())
@@ -130,7 +126,8 @@ void AssetController::acquisitions(
             input.procurement = body["procurement"].asBool();
         }
 
-        return jsonResponse(application::acquireAsset(context, input), 201);
+        return jsonResponse(
+            application::acquireAsset(context, input, idempotencyKey), 201);
     }));
 }
 

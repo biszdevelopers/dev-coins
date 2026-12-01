@@ -518,8 +518,14 @@ Json::Value recordValuation(const AuthContext& context,
 }
 
 Json::Value acquireAsset(const AuthContext& context,
-                         const AssetAcquisitionInput& input)
+                         const AssetAcquisitionInput& input,
+                         const std::string& idempotencyKey)
 {
+    web::requireRole(context, "DMC_MEMBER");
+    web::requireVerifiedMfa(context);
+    if (!isUuid(input.proposalId))
+        throw web::ApiError(400, "INVALID_FIELD",
+                            "proposal_id must be a UUID");
     requireText(input.sellerUsername, "seller_username", 100);
     requireText(input.asset.name, "asset.name", 200);
     requireText(input.asset.category, "asset.category", 100);
@@ -535,17 +541,47 @@ Json::Value acquireAsset(const AuthContext& context,
         throw web::ApiError(400, "INVALID_FIELD",
                             "haircut_bps must be between 0 and 5000");
     requireText(input.evidence, "evidence", 8000);
-    if (input.referencePriceUsdCentsPerDc < 0 ||
-        input.referencePriceUsdCentsPerDc > kMaximumUsdCents)
-        throw web::ApiError(
-            400, "INVALID_FIELD",
-            "reference_price_usd_cents_per_dc is outside the supported range");
 
     const std::string organizationId = context.member.organizationId;
     const bool simulated =
         context.member.deploymentProfile == "GAME_SIMULATION";
 
     return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+        const auto existing = beginIdempotentOperation(
+            tx,
+            organizationId,
+            context.member.id,
+            "asset.acquisition",
+            idempotencyKey);
+        if (existing)
+        {
+            auto replay = tx.execSqlSync(
+                "SELECT aa.id::text AS acquisition_id, "
+                "       aa.asset_id::text AS asset_id, "
+                "       aa.ledger_transaction_id::text AS transaction_id, "
+                "       a.name AS asset_name "
+                "FROM asset_acquisitions aa "
+                "JOIN assets a ON a.id = aa.asset_id "
+                "WHERE aa.id = $1 AND aa.organization_id = $2",
+                *existing,
+                organizationId);
+            if (replay.empty())
+                throw web::ApiError(404, "ACQUISITION_NOT_FOUND",
+                                    "Acquisition not found");
+            Json::Value result;
+            result["idempotent_replay"] = true;
+            result["acquisition"]["id"] =
+                replay[0]["acquisition_id"].as<std::string>();
+            result["acquisition"]["asset_id"] =
+                replay[0]["asset_id"].as<std::string>();
+            result["acquisition"]["ledger_transaction_id"] =
+                replay[0]["transaction_id"].as<std::string>();
+            result["asset"]["id"] = replay[0]["asset_id"].as<std::string>();
+            result["asset"]["name"] =
+                replay[0]["asset_name"].as<std::string>();
+            return result;
+        }
+
         auto sellers = tx.execSqlSync(
             "SELECT id::text, username, is_system, status FROM members "
             "WHERE organization_id = $1 AND lower(username) = lower($2) "
@@ -566,6 +602,47 @@ Json::Value acquireAsset(const AuthContext& context,
         if (sellers[0]["status"].as<std::string>() != "ACTIVE")
             throw web::ApiError(422, "SELLER_INACTIVE",
                                 "The seller is not an active member");
+        if (sellerId == context.member.id)
+            throw web::ApiError(403, "SELF_ACQUISITION_FORBIDDEN",
+                                "A DMC member may not acquire their own asset");
+
+        auto proposals = tx.execSqlSync(
+            "SELECT p.kind, p.category, p.status, p.amount, "
+            "       p.recipient_wallet_id::text AS recipient_wallet_id, "
+            "       w.owner_member_id::text AS recipient_member_id "
+            "FROM monetary_proposals p "
+            "LEFT JOIN wallets w ON w.id = p.recipient_wallet_id "
+            "  AND w.organization_id = p.organization_id "
+            "WHERE p.id = $1 AND p.organization_id = $2 "
+            "FOR UPDATE OF p",
+            input.proposalId,
+            organizationId);
+        if (proposals.empty())
+            throw web::ApiError(404, "PROPOSAL_NOT_FOUND",
+                                "Acquisition proposal not found");
+        if (proposals[0]["kind"].as<std::string>() != "ASSET_ACQUISITION" ||
+            proposals[0]["category"].as<std::string>() != "ASSET_ACQUISITION" ||
+            proposals[0]["status"].as<std::string>() != "APPROVED")
+            throw web::ApiError(
+                409,
+                "PROPOSAL_NOT_APPROVED",
+                "The acquisition proposal is not approved for execution");
+        if (proposals[0]["recipient_member_id"].isNull() ||
+            proposals[0]["recipient_member_id"].as<std::string>() != sellerId)
+            throw web::ApiError(
+                409,
+                "PROPOSAL_RECIPIENT_MISMATCH",
+                "The approved proposal names a different seller");
+        auto used = tx.execSqlSync(
+            "SELECT 1 FROM asset_acquisitions WHERE proposal_id = $1",
+            input.proposalId);
+        if (!used.empty())
+            throw web::ApiError(409, "PROPOSAL_ALREADY_EXECUTED",
+                                "This acquisition proposal was already used");
+        const std::int64_t approvedAmount =
+            proposals[0]["amount"].isNull()
+                ? 0
+                : proposals[0]["amount"].as<std::int64_t>();
 
         auto settings = tx.execSqlSync(
             "SELECT procurement_budget_usd_cents, "
@@ -581,15 +658,10 @@ Json::Value acquireAsset(const AuthContext& context,
         const std::int64_t openingReference =
             settings[0]["opening_reference_usd_cents_per_dc"].as<std::int64_t>();
 
-        if (input.referencePriceUsdCentsPerDc > 0)
-            validateUsd(input.referencePriceUsdCentsPerDc,
-                        "reference_price_usd_cents_per_dc",
-                        false);
-
         const ReferencePrice reference = resolveReferencePrice(
             tx,
             organizationId,
-            input.referencePriceUsdCentsPerDc,
+            0,
             openingReference);
         const std::int64_t referencePrice = reference.value;
 
@@ -622,6 +694,13 @@ Json::Value acquireAsset(const AuthContext& context,
 
         const std::int64_t liquidation =
             input.usdValueCents * 70 / 100;
+
+        if (approvedAmount != offer)
+            throw web::ApiError(
+                409,
+                "PROPOSAL_AMOUNT_MISMATCH",
+                "The approved proposal amount does not match the calculated "
+                "DC offer");
 
         auto asset = tx.execSqlSync(
             "INSERT INTO assets "
@@ -678,8 +757,8 @@ Json::Value acquireAsset(const AuthContext& context,
             "INSERT INTO asset_acquisitions "
             "(organization_id, asset_id, seller_member_id, usd_value_cents, "
             " haircut_bps, reference_price_minor, dc_amount, procurement, "
-            " ledger_transaction_id, approved_by) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) "
+            " ledger_transaction_id, approved_by, proposal_id) "
+            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) "
             "RETURNING id::text",
             organizationId,
             assetId,
@@ -690,9 +769,28 @@ Json::Value acquireAsset(const AuthContext& context,
             offer,
             input.procurement,
             ledgerTransactionId,
-            context.member.id);
+            context.member.id,
+            input.proposalId);
         const std::string acquisitionId =
             acquisition[0]["id"].as<std::string>();
+
+        auto executed = tx.execSqlSync(
+            "UPDATE monetary_proposals SET status = 'EXECUTED', "
+            "executed_transaction_id = $3, "
+            "decided_at = COALESCE(decided_at, now()) "
+            "WHERE id = $1 AND organization_id = $2 AND status = 'APPROVED' "
+            "RETURNING id::text",
+            input.proposalId,
+            organizationId,
+            ledgerTransactionId);
+        if (executed.empty())
+            throw std::runtime_error("acquisition proposal execution failed");
+        completeIdempotentOperation(tx,
+                                    organizationId,
+                                    context.member.id,
+                                    "asset.acquisition",
+                                    idempotencyKey,
+                                    acquisitionId);
 
         const std::string treasuryId =
             treasuryMemberId(tx, organizationId);
@@ -727,6 +825,7 @@ Json::Value acquireAsset(const AuthContext& context,
         payload["procurement"] = input.procurement;
         payload["simulated"] = simulated;
         payload["ledger_transaction_id"] = ledgerTransactionId;
+        payload["proposal_id"] = input.proposalId;
         infrastructure::appendAuditEvent(tx,
                                          organizationId,
                                          context.member.id,
@@ -740,6 +839,7 @@ Json::Value acquireAsset(const AuthContext& context,
         Json::Value response;
         response["asset"] = assetJson(rows[0], true);
         response["acquisition"]["id"] = acquisitionId;
+        response["acquisition"]["proposal_id"] = input.proposalId;
         response["acquisition"]["seller_member_id"] = sellerId;
         response["acquisition"]["seller_username"] = sellerUsername;
         response["acquisition"]["usd_value_cents"] =

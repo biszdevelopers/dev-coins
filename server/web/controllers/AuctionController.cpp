@@ -33,7 +33,8 @@ void AuctionController::create(
     std::function<void(const drogon::HttpResponsePtr&)>&& callback)
 {
     callback(guarded(request, true, [&](const application::AuthContext& context) {
-        requireAnyRole(context, {"DMC_MEMBER", "MARKET_ADMIN"});
+        requireRole(context, "DMC_MEMBER");
+        requireVerifiedMfa(context);
         requireJsonContentType(request);
         const Json::Value body = jsonBody(request);
 
@@ -43,7 +44,10 @@ void AuctionController::create(
         input.minIncrement = optionalInt64(body, "min_increment", 1);
         input.endsAt = requireString(body, "ends_at", 64);
 
-        return jsonResponse(application::createAuction(context, input), 201);
+        return jsonResponse(
+            application::createAuction(
+                context, input, requireIdempotencyKey(request)),
+            201);
     }));
 }
 
@@ -70,6 +74,7 @@ void AuctionController::close(
 {
     callback(guarded(request, true, [&](const application::AuthContext& context) {
         requireAnyRole(context, {"DMC_MEMBER", "MARKET_ADMIN"});
+        requireVerifiedMfa(context);
         return jsonResponse(
             application::closeAuction(context, pathParameter(request, "id")));
     }));
@@ -105,6 +110,7 @@ void AuctionController::resolveDispute(
 {
     callback(guarded(request, true, [&](const application::AuthContext& context) {
         requireAnyRole(context, {"ADMIN", "DMC_MEMBER"});
+        requireVerifiedMfa(context);
         requireJsonContentType(request);
         const Json::Value body = jsonBody(request);
         return jsonResponse(application::resolveDispute(

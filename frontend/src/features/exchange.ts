@@ -1,5 +1,5 @@
 import { del, generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
-import { hasAnyRole } from "../core/application";
+import { hasRole } from "../core/application";
 import {
   alertBox,
   appendAll,
@@ -400,6 +400,7 @@ export function renderMarkets(container: HTMLElement): void {
           loadTrades(true);
           loadOrders();
         },
+        { idempotencyKey: generateIdempotencyKey() },
       );
     });
     return panel;
@@ -464,6 +465,7 @@ export function renderMarkets(container: HTMLElement): void {
           );
           form.reset();
         },
+        { idempotencyKey: generateIdempotencyKey() },
       );
     });
     return panel;
@@ -516,7 +518,7 @@ export function renderMarkets(container: HTMLElement): void {
 
     appendAll(detail, [bookPanel, tradesPanel, accountPanel, forms]);
 
-    if (hasAnyRole(["MARKET_ADMIN", "DMC_MEMBER"])) {
+    if (hasRole("DMC_MEMBER")) {
       detail.appendChild(buildAllocationForm(id));
       detail.appendChild(buildTreasuryForm(id));
     }
@@ -618,3 +620,4 @@ export function renderMarkets(container: HTMLElement): void {
   loadMarkets();
   renderDetail();
 }
+

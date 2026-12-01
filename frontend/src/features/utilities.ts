@@ -22,9 +22,6 @@ import { isRecord, readItems, readString } from "../core/json";
 import { readField, parseDateTimeLocal, requireText, selectedValues } from "../core/validation";
 
 var roleOptions = [
-  { value: "ADMIN", label: "ADMIN" },
-  { value: "DMC_MEMBER", label: "DMC_MEMBER" },
-  { value: "EVALUATOR", label: "EVALUATOR" },
   { value: "MARKET_ADMIN", label: "MARKET_ADMIN" },
   { value: "BOUNTY_REVIEWER", label: "BOUNTY_REVIEWER" },
   { value: "AUDITOR", label: "AUDITOR" },

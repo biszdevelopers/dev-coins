@@ -156,11 +156,13 @@ def authenticate(base_url, username, secrets, secret_path, enroll_mfa=False):
     client = ApiClient(base_url)
     stored = secrets.get(username)
     payload, error = client.login(username, PASSWORDS[username],
-                                  totp(stored) if stored else None)
+                                  totp(stored, time.time() + 30) if stored else None)
     if payload is not None:
         if enroll_mfa and not stored:
             status, enrollment = client.call(
-                "POST", "/auth/mfa/enroll", expected=[200, 201]
+                "POST", "/auth/mfa/enroll",
+                {"current_password": PASSWORDS[username]},
+                expected=[200, 201]
             )
             secret = enrollment["secret"]
             status, _ = client.call(
@@ -436,10 +438,41 @@ def main():
     def asset_acquisition():
         _, before_payload = alice.call("GET", "/wallets", expected=200)
         before = before_payload["items"][0]["balance"]
+        _, proposal = admin.call(
+            "POST",
+            "/governance/proposals",
+            {
+                "kind": "ASSET_ACQUISITION",
+                "category": "ASSET_ACQUISITION",
+                "amount": 1800,
+                "recipient_username": "alice",
+                "title": "Smoke test asset acquisition approval",
+                "rationale": "Approve the acquisition of a test USB hub.",
+                "financial_impact": "Issues exactly 18.00 DC to the seller.",
+                "supply_change": "+18.00 DC",
+                "purchasing_power_impact": "Not measured in test",
+            },
+            expected=[200, 201],
+        )
+        proposal_id = proposal.get("id") or (
+            proposal.get("proposal") or {}
+        ).get("id")
+        require(proposal_id, "acquisition proposal returned no id")
+        admin.call(
+            "POST", f"/governance/proposals/{proposal_id}/votes",
+            {"vote": "APPROVE", "reason": "smoke acquisition"},
+            expected=200,
+        )
+        evaluator1.call(
+            "POST", f"/governance/proposals/{proposal_id}/votes",
+            {"vote": "APPROVE", "reason": "smoke acquisition"},
+            expected=200,
+        )
         status, result = admin.call(
             "POST",
             "/assets/acquisitions",
             {
+                "proposal_id": proposal_id,
                 "seller_username": "alice",
                 "asset": {
                     "name": "Smoke test USB hub",
@@ -454,6 +487,7 @@ def main():
                 "procurement": True,
                 "evidence": "Automated smoke test comparable-sales evidence.",
             },
+            idempotency=str(uuid.uuid4()),
             expected=[200, 201],
         )
         _, after_payload = alice.call("GET", "/wallets", expected=200)
@@ -555,6 +589,17 @@ def main():
         candidate = ApiClient(args.base_url)
         payload, error = candidate.login(username, "SmokeTest!1234")
         require(payload is not None, f"new member login failed: {error}")
+        status, _ = admin.call(
+            "POST", "/members",
+            {
+                "username": "puppet" + uuid.uuid4().hex[:8],
+                "display_name": "Puppet",
+                "password": "PuppetPass!1234",
+                "roles": ["DMC_MEMBER"],
+            },
+            expected=[422],
+        )
+        require(status == 422, "administrator could grant a DMC seat")
 
     suite.check("admin member creation", admin_member)
 

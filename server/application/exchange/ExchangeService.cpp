@@ -2,6 +2,7 @@
 
 #include <drogon/orm/DbClient.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -913,6 +914,7 @@ Json::Value ExchangeService::cancelOrder(const AuthContext& auth,
                 if (!treasuryOrder)
                     throw web::ApiError(403, "FORBIDDEN",
                                         "You may only cancel your own orders");
+                web::requireVerifiedMfa(auth);
             }
             if (order.status != "OPEN" && order.status != "PARTIAL")
                 throw web::ApiError(
@@ -970,15 +972,18 @@ Json::Value ExchangeService::cancelOrder(const AuthContext& auth,
                                              payload);
             return loadOrderJson(transaction,
                                  organizationId,
-                                 auth.member.id,
+                                 order.memberId,
                                  order.id);
         });
 }
 
 Json::Value ExchangeService::placeTreasuryOrder(const AuthContext& auth,
                                                 const std::string& marketId,
-                                                const Json::Value& body)
+                                                const Json::Value& body,
+                                                const std::string& idempotencyKey)
 {
+    web::requireRole(auth, "DMC_MEMBER");
+    web::requireVerifiedMfa(auth);
     requireUuid(marketId, "id");
     const std::string side = web::optionalString(body, "side", "SELL");
     if (side != "SELL")
@@ -993,6 +998,38 @@ Json::Value ExchangeService::placeTreasuryOrder(const AuthContext& auth,
         [&](drogon::orm::Transaction& transaction) -> Json::Value {
             const MarketState market =
                 lockMarket(transaction, organizationId, marketId, true);
+            auto referenceRows = transaction.execSqlSync(
+                "SELECT m.reference_usd_cents, COALESCE("
+                "  (SELECT round(dcpi_usd_cents_per_dc)::bigint "
+                "     FROM index_snapshots WHERE organization_id = $2 "
+                "      AND stale = false AND dcpi_usd_cents_per_dc IS NOT NULL "
+                "     ORDER BY computed_at DESC LIMIT 1), "
+                "  (SELECT opening_reference_usd_cents_per_dc "
+                "     FROM organization_settings WHERE organization_id = $2), "
+                "  0) AS reference "
+                "FROM markets m WHERE m.id = $1 AND m.organization_id = $2",
+                marketId,
+                organizationId);
+            if (referenceRows.empty())
+                throw web::ApiError(404, "MARKET_NOT_FOUND", "Market not found");
+            const std::int64_t marketReference =
+                referenceRows[0]["reference_usd_cents"].as<std::int64_t>();
+            const std::int64_t reference =
+                referenceRows[0]["reference"].as<std::int64_t>();
+            if (reference <= 0)
+                throw web::ApiError(
+                    422,
+                    "REFERENCE_PRICE_UNAVAILABLE",
+                    "No verified index snapshot or DMC opening reference is available");
+            const std::int64_t minimumPrice =
+                std::max<std::int64_t>(1,
+                                       (marketReference * 100 + reference - 1) /
+                                           reference);
+            if (price < minimumPrice)
+                throw web::ApiError(
+                    422,
+                    "PRICE_BELOW_REFERENCE",
+                    "Treasury sell price is below the recorded market reference");
             auto treasuryRows = transaction.execSqlSync(
                 "SELECT id::text AS id FROM members "
                 "WHERE organization_id = $1 AND username = '__treasury__' "
@@ -1005,6 +1042,21 @@ Json::Value ExchangeService::placeTreasuryOrder(const AuthContext& auth,
                 treasuryRows[0]["id"].as<std::string>();
             const std::string treasuryWalletId =
                 systemWalletId(transaction, organizationId, "TREASURY");
+            const auto existing = beginIdempotentOperation(
+                transaction,
+                organizationId,
+                auth.member.id,
+                "treasury.order",
+                idempotencyKey);
+            if (existing)
+            {
+                Json::Value replay = loadOrderJson(transaction,
+                                                   organizationId,
+                                                   treasuryMemberId,
+                                                   *existing);
+                replay["idempotent_replay"] = true;
+                return replay;
+            }
             reserveHolding(transaction,
                            organizationId,
                            market.id,
@@ -1037,6 +1089,13 @@ Json::Value ExchangeService::placeTreasuryOrder(const AuthContext& auth,
                           incoming,
                           false);
 
+            completeIdempotentOperation(transaction,
+                                        organizationId,
+                                        auth.member.id,
+                                        "treasury.order",
+                                        idempotencyKey,
+                                        orderId);
+
             Json::Value payload;
             payload["order_id"] = orderId;
             payload["market_id"] = market.id;
@@ -1060,8 +1119,11 @@ Json::Value ExchangeService::placeTreasuryOrder(const AuthContext& auth,
 
 Json::Value ExchangeService::allocateHoldings(const AuthContext& auth,
                                               const std::string& marketId,
-                                              const Json::Value& body)
+                                              const Json::Value& body,
+                                              const std::string& idempotencyKey)
 {
+    web::requireRole(auth, "DMC_MEMBER");
+    web::requireVerifiedMfa(auth);
     requireUuid(marketId, "id");
     const std::string memberUsername =
         web::requireString(body, "member_username", 200);
@@ -1085,6 +1147,11 @@ Json::Value ExchangeService::allocateHoldings(const AuthContext& auth,
                                     "Member not found");
             const std::string memberId =
                 memberRows[0]["id"].as<std::string>();
+            if (memberId == auth.member.id)
+                throw web::ApiError(
+                    403,
+                    "SELF_ALLOCATION_FORBIDDEN",
+                    "A DMC member may not allocate treasury holdings to themselves");
             const std::string status =
                 memberRows[0]["status"].as<std::string>();
             if (status != "ACTIVE")
@@ -1101,6 +1168,22 @@ Json::Value ExchangeService::allocateHoldings(const AuthContext& auth,
                                     "The treasury member is not configured");
             const std::string treasuryMemberId =
                 treasuryRows[0]["id"].as<std::string>();
+
+            const auto existing = beginIdempotentOperation(
+                transaction,
+                organizationId,
+                auth.member.id,
+                "market.allocation",
+                idempotencyKey);
+            if (existing)
+            {
+                Json::Value replay;
+                replay["idempotent_replay"] = true;
+                replay["market_id"] = market.id;
+                replay["member_id"] = memberId;
+                replay["member_username"] = memberUsername;
+                return replay;
+            }
 
             reserveHolding(transaction,
                            organizationId,
@@ -1126,6 +1209,13 @@ Json::Value ExchangeService::allocateHoldings(const AuthContext& auth,
                                              "market",
                                              market.id,
                                              payload);
+
+            completeIdempotentOperation(transaction,
+                                        organizationId,
+                                        auth.member.id,
+                                        "market.allocation",
+                                        idempotencyKey,
+                                        market.id);
 
             Json::Value result;
             result["market_id"] = market.id;

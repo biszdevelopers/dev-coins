@@ -37,10 +37,12 @@ class AuthService
                                const std::string& currentPassword,
                                const std::string& newPassword);
 
-    static MfaEnrollment beginMfaEnrollment(const AuthContext& context);
+    static MfaEnrollment beginMfaEnrollment(const AuthContext& context,
+                                             const std::string& currentPassword);
     static void confirmMfaEnrollment(const AuthContext& context,
                                      const std::string& code);
     static void disableMfa(const AuthContext& context,
+                           const std::string& currentPassword,
                            const std::string& code);
 
     static Json::Value memberProfile(const MemberIdentity& member);

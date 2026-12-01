@@ -44,13 +44,13 @@ struct AcquiredAssetInput
 
 struct AssetAcquisitionInput
 {
+    std::string proposalId;
     std::string sellerUsername;
     AcquiredAssetInput asset;
     std::int64_t usdValueCents{0};
     int haircutBps{0};
     bool procurement{false};
     std::string evidence;
-    std::int64_t referencePriceUsdCentsPerDc{0};
 };
 
 Json::Value listAssets(const AuthContext& context,
@@ -69,7 +69,8 @@ Json::Value recordValuation(const AuthContext& context,
 // accepted the club's offer. The club buys the asset and DC is issued to the
 // seller, so the whole operation is one database transaction.
 Json::Value acquireAsset(const AuthContext& context,
-                         const AssetAcquisitionInput& input);
+                         const AssetAcquisitionInput& input,
+                         const std::string& idempotencyKey);
 
 Json::Value inventorySummary(const AuthContext& context);
 

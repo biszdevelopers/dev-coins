@@ -27,7 +27,7 @@ function base32Decode(text) {
 }
 
 function totp(secret) {
-  const counter = Math.floor(Date.now() / 30000);
+  const counter = Math.floor(Date.now() / 30000) + 1;
   const message = Buffer.alloc(8);
   message.writeBigUInt64BE(BigInt(counter));
   const digest = crypto

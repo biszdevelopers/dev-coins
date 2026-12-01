@@ -20,7 +20,8 @@ std::string generateTotpSecret();
 std::string totpCode(const std::string& base32Secret, long long unixSeconds);
 bool verifyTotp(const std::string& base32Secret,
                 const std::string& code,
-                long long unixSeconds);
+                long long unixSeconds,
+                long long* matchedStep = nullptr);
 
 // MFA secrets are encrypted at rest with a key derived from DCMS_MFA_KEY.
 std::string encryptMfaSecret(const std::string& plaintext,

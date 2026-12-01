@@ -30,10 +30,12 @@ class ExchangeService
                                    const std::string& orderId);
     static Json::Value placeTreasuryOrder(const AuthContext& auth,
                                           const std::string& marketId,
-                                          const Json::Value& body);
+                                          const Json::Value& body,
+                                          const std::string& idempotencyKey);
     static Json::Value allocateHoldings(const AuthContext& auth,
                                         const std::string& marketId,
-                                        const Json::Value& body);
+                                        const Json::Value& body,
+                                        const std::string& idempotencyKey);
     static Json::Value tradeDetail(const AuthContext& auth,
                                    const std::string& tradeId);
 };

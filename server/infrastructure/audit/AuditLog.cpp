@@ -107,15 +107,16 @@ void appendAuditEvent(drogon::orm::Transaction& transaction,
 
 Json::Value verifyAuditChain(const std::string& organizationId, int limit)
 {
-    const int boundedLimit = limit <= 0 ? 1000 : (limit > 10000 ? 10000 : limit);
+    (void)limit;
+    // Verify the full chain, not just the requested page. A partially checked
+    // chain must never be reported as valid.
     auto result = Database::client()->execSqlSync(
         "SELECT seq, actor_member_id::text AS actor_id, event_type, "
         "reference_type, reference_id::text AS reference_id, payload_text, "
         "occurred_at_text, prev_hash, hash "
         "FROM audit_events WHERE organization_id = $1 "
-        "ORDER BY seq ASC LIMIT $2::int",
-        organizationId,
-        boundedLimit);
+        "ORDER BY seq ASC",
+        organizationId);
 
     auto headRows = Database::client()->execSqlSync(
         "SELECT last_seq, last_hash FROM audit_heads WHERE organization_id = $1",
@@ -175,7 +176,13 @@ Json::Value verifyAuditChain(const std::string& organizationId, int limit)
 
     report["checked_through_seq"] = static_cast<Json::Int64>(checkedThrough);
     report["chain_complete"] = checkedThrough == headSeq;
-    if (checkedThrough == headSeq && expectedPrev != headHash)
+    if (checkedThrough != headSeq)
+    {
+        report["valid"] = false;
+        report["verification_note"] =
+            "Chain verification did not reach the recorded audit head";
+    }
+    else if (expectedPrev != headHash)
     {
         report["valid"] = false;
         report["first_invalid_seq"] =
