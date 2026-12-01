@@ -1,0 +1,56 @@
+# Build outputs
+.build/
+build/
+cmake-build-*/
+CMakeCache.txt
+compile_commands.json
+CMakeUserPresets.json
+
+# Local PostgreSQL cluster and runtime state
+.local/
+.pnpm-store/
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Frontend build output (source stays tracked)
+frontend/build/
+frontend/dist/
+frontend/public/assets/*.js
+frontend/public/assets/*.css
+frontend/public/assets/*.map
+frontend/public/assets/*.d.ts
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Test artifacts
+coverage/
+TestResults/
+test-results/
+test-results.xml
+playwright-report/
+blob-report/
+.nyc_output/
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Backups and dumps
+backups/
+*.dump
+*.backup
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

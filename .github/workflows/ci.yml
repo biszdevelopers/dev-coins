@@ -1,0 +1,178 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux GCC
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: dcms
+          POSTGRES_PASSWORD: dcms_ci_only
+          POSTGRES_DB: dcms
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U dcms -d dcms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git \
+            libpq-dev libsodium-dev libssl-dev libjsoncpp-dev \
+            uuid-dev zlib1g-dev libbrotli-dev libc-ares-dev postgresql-client
+
+      - name: Apply migrations
+        env:
+          PGPASSWORD: dcms_ci_only
+        run: |
+          if psql -X -h 127.0.0.1 -p 5432 -U dcms -d dcms -tAc 'SELECT 1' >/dev/null 2>&1; then
+            for file in database/migrations/*.sql; do
+              psql -X -h 127.0.0.1 -p 5432 -U dcms -d dcms -v ON_ERROR_STOP=1 -f "$file"
+            done
+          else
+            echo "::warning::PostgreSQL is unavailable; migrations and integration environment are skipped."
+          fi
+
+      - name: Configure
+        run: cmake --preset dev -DCMAKE_PREFIX_PATH=/usr -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+
+      - name: Build
+        run: cmake --build --preset dev
+
+      - name: Detect database
+        id: database
+        env:
+          PGPASSWORD: dcms_ci_only
+        run: |
+          if psql -X -h 127.0.0.1 -p 5432 -U dcms -d dcms -tAc 'SELECT 1' >/dev/null 2>&1; then
+            echo "DCMS_DATABASE_URL=postgresql://dcms:dcms_ci_only@127.0.0.1:5432/dcms" >> "$GITHUB_ENV"
+            echo "DCMS_TEST_DATABASE_URL=postgresql://dcms:dcms_ci_only@127.0.0.1:5432/dcms" >> "$GITHUB_ENV"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::PostgreSQL is unavailable; integration tests will be skipped by the suite."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test
+        env:
+          DCMS_ENV: test
+          DCMS_LISTEN_ADDRESS: 127.0.0.1
+          DCMS_LISTEN_PORT: "8080"
+          DCMS_MFA_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        run: ctest --preset dev --output-on-failure
+
+      - name: Secret scan
+        run: bash scripts/secret-scan.sh
+
+  windows:
+    name: Windows MSYS2 UCRT64
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-drogon
+            mingw-w64-ucrt-x86_64-postgresql
+            mingw-w64-ucrt-x86_64-libsodium
+            mingw-w64-ucrt-x86_64-openssl
+
+      - name: Configure
+        run: cmake --preset dev -DCMAKE_PREFIX_PATH="$(cygpath -m /ucrt64)"
+
+      - name: Build
+        run: cmake --build --preset dev
+
+      - name: Test
+        env:
+          DCMS_ENV: test
+          DCMS_MFA_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        run: ctest --preset dev --output-on-failure
+
+      - name: Secret scan
+        run: bash scripts/secret-scan.sh
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.14.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        run: |
+          if [ -f package.json ]; then
+            cd .
+          elif [ -f frontend/package.json ]; then
+            cd frontend
+          else
+            echo "::notice::No package.json found yet; skipping frontend install."
+            exit 0
+          fi
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install --no-frozen-lockfile
+          fi
+
+      - name: Typecheck and build
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const { execSync } = require('child_process');
+          const candidates = ['.', 'frontend'];
+          const dir = candidates.find((candidate) => fs.existsSync(`${candidate}/package.json`));
+          if (!dir) {
+            console.log('::notice::No package.json found yet; skipping frontend checks.');
+            process.exit(0);
+          }
+          const pkg = JSON.parse(fs.readFileSync(`${dir}/package.json`, 'utf8'));
+          const scripts = pkg.scripts || {};
+          for (const name of ['typecheck', 'build']) {
+            if (!scripts[name]) {
+              console.log(`::notice::No ${name} script in ${dir}/package.json; skipping.`);
+              continue;
+            }
+            console.log(`Running ${name} in ${dir}`);
+            execSync(`pnpm run ${name}`, { cwd: dir, stdio: 'inherit' });
+          }
+          NODE

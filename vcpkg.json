@@ -1,0 +1,15 @@
+{
+  "name": "dcms",
+  "version-string": "1.0.0",
+  "description": "DevCoin Management System C++ server and tests",
+  "dependencies": [
+    {
+      "name": "drogon",
+      "features": [
+        "postgresql"
+      ]
+    },
+    "libsodium",
+    "gtest"
+  ]
+}

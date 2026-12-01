@@ -1,0 +1,119 @@
+cmake_minimum_required(VERSION 3.24)
+
+project(dcms VERSION 1.0.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(DCMS_BUILD_TESTS "Build the C++ test suite" ON)
+option(DCMS_FETCH_DROGON "Fetch Drogon when it is not installed" ON)
+
+if(MSVC)
+    add_compile_options(/W4 /permissive- /utf-8)
+else()
+    add_compile_options(-Wall -Wextra -Wpedantic -Wno-unused-parameter)
+endif()
+
+include(FetchContent)
+
+find_package(Drogon CONFIG QUIET)
+if(NOT Drogon_FOUND AND DCMS_FETCH_DROGON)
+    set(BUILD_POSTGRESQL ON CACHE BOOL "" FORCE)
+    set(BUILD_SQLITE3 OFF CACHE BOOL "" FORCE)
+    set(BUILD_MYSQL OFF CACHE BOOL "" FORCE)
+    set(BUILD_REDIS OFF CACHE BOOL "" FORCE)
+    set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(BUILD_CTL OFF CACHE BOOL "" FORCE)
+    set(BUILD_DROGON_SHARED OFF CACHE BOOL "" FORCE)
+    set(USE_SUBMODULE ON CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        drogon
+        GIT_REPOSITORY https://github.com/drogonframework/drogon.git
+        GIT_TAG v1.9.9
+        GIT_SHALLOW TRUE
+        GIT_SUBMODULES "trantor"
+        GIT_SUBMODULES_RECURSE FALSE
+    )
+    FetchContent_MakeAvailable(drogon)
+endif()
+
+find_package(OpenSSL REQUIRED)
+find_package(PostgreSQL REQUIRED)
+find_package(Threads REQUIRED)
+find_library(SODIUM_LIBRARY sodium REQUIRED)
+find_path(SODIUM_INCLUDE_DIR sodium.h REQUIRED)
+
+file(GLOB_RECURSE DCMS_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp"
+)
+
+add_library(dcms_core OBJECT ${DCMS_SOURCES})
+target_include_directories(dcms_core PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/server"
+    ${SODIUM_INCLUDE_DIR}
+)
+target_link_libraries(dcms_core PUBLIC
+    OpenSSL::SSL
+    OpenSSL::Crypto
+    PostgreSQL::PostgreSQL
+    Threads::Threads
+    ${SODIUM_LIBRARY}
+)
+
+if(TARGET Drogon::Drogon)
+    set(DCMS_DROGON_TARGET Drogon::Drogon)
+elseif(TARGET drogon)
+    set(DCMS_DROGON_TARGET drogon)
+else()
+    message(FATAL_ERROR "Drogon target was not found")
+endif()
+target_link_libraries(dcms_core PUBLIC ${DCMS_DROGON_TARGET})
+
+add_executable(dcms-server apps/server/main.cpp)
+target_link_libraries(dcms-server PRIVATE dcms_core)
+
+file(GLOB_RECURSE DCMS_SIM_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/simulations/*.cpp"
+)
+add_executable(dcms-sim ${DCMS_SIM_SOURCES})
+target_link_libraries(dcms-sim PRIVATE dcms_core)
+
+if(DCMS_BUILD_TESTS)
+    enable_testing()
+    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG v1.14.0
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(googletest)
+
+    file(GLOB_RECURSE DCMS_TEST_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/*.cpp"
+    )
+    add_executable(dcms-tests ${DCMS_TEST_SOURCES})
+    target_link_libraries(dcms-tests PRIVATE dcms_core GTest::gtest_main)
+    include(GoogleTest)
+    gtest_discover_tests(dcms-tests DISCOVERY_TIMEOUT 30)
+
+    # Domain-only tests stay buildable while HTTP/controller work is in flight.
+    file(GLOB_RECURSE DCMS_DOMAIN_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/server/domain/*.cpp"
+    )
+    file(GLOB DCMS_DOMAIN_TEST_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/domain_*.cpp"
+    )
+    add_executable(dcms-domain-tests ${DCMS_DOMAIN_SOURCES} ${DCMS_DOMAIN_TEST_SOURCES})
+    target_include_directories(dcms-domain-tests PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/server"
+    )
+    target_link_libraries(dcms-domain-tests PRIVATE ${DCMS_DROGON_TARGET} GTest::gtest_main)
+    gtest_discover_tests(dcms-domain-tests DISCOVERY_TIMEOUT 30)
+endif()

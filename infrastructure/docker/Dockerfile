@@ -1,0 +1,88 @@
+# syntax=docker/dockerfile:1
+# Multi-stage image for the DCMS server and static frontend.
+# Build: docker build -f infrastructure/docker/Dockerfile -t dcms:local .
+# Not tested in this repository's development environment; see infrastructure/README.md.
+
+FROM node:24-bookworm-slim AS frontend
+ARG PNPM_VERSION=12.14.0
+WORKDIR /src
+RUN npm install --global "pnpm@${PNPM_VERSION}"
+COPY . .
+RUN if [ -f package.json ]; then \
+        if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install --no-frozen-lockfile; fi \
+        && pnpm run build; \
+    elif [ -f frontend/package.json ]; then \
+        cd frontend \
+        && if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install --no-frozen-lockfile; fi \
+        && pnpm run build; \
+    else \
+        echo "No package.json found for the frontend build" >&2; exit 1; \
+    fi
+
+FROM ubuntu:24.04 AS build
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        cmake \
+        ninja-build \
+        git \
+        pkg-config \
+        ca-certificates \
+        libpq-dev \
+        libsodium-dev \
+        libssl-dev \
+        libjsoncpp-dev \
+        uuid-dev \
+        zlib1g-dev \
+        libbrotli-dev \
+        libc-ares-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+RUN cmake -S . -B .build/release -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DDCMS_BUILD_TESTS=OFF \
+        -DDCMS_FETCH_DROGON=ON \
+    && cmake --build .build/release --target dcms-server --parallel
+
+FROM ubuntu:24.04 AS runtime
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        postgresql-client \
+        libstdc++6 \
+        libpq5 \
+        libsodium23 \
+        libssl3t64 \
+        libjsoncpp25 \
+        libuuid1 \
+        zlib1g \
+        libbrotli1 \
+        libc-ares2 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --system --uid 10001 --create-home --home-dir /var/lib/dcms dcms \
+    && mkdir -p /app /backups /var/lib/dcms \
+    && chown -R dcms:dcms /app /backups /var/lib/dcms
+
+WORKDIR /app
+COPY --from=build /src/.build/release/dcms-server /usr/local/bin/dcms-server
+COPY --from=build /src/database/migrations /app/database/migrations
+COPY --from=frontend /src/frontend/public /app/frontend/public
+COPY infrastructure/docker/entrypoint.sh /usr/local/bin/dcms-entrypoint
+RUN chmod 0755 /usr/local/bin/dcms-entrypoint /usr/local/bin/dcms-server \
+    && chown -R dcms:dcms /app
+
+USER dcms
+ENV DCMS_ENV=production \
+    DCMS_LISTEN_ADDRESS=0.0.0.0 \
+    DCMS_LISTEN_PORT=8080 \
+    DCMS_RUN_MIGRATIONS=0
+EXPOSE 8080
+VOLUME ["/backups"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${DCMS_LISTEN_PORT}/api/v1/health" || exit 1
+ENTRYPOINT ["/usr/local/bin/dcms-entrypoint"]
