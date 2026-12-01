@@ -83,8 +83,8 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             build-essential cmake ninja-build pkg-config git clang-tidy \
             libpq-dev libsodium-dev libssl-dev libjsoncpp-dev \
             uuid-dev zlib1g-dev libbrotli-dev libc-ares-dev
@@ -122,8 +122,8 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             build-essential cmake ninja-build pkg-config git clang \
             libpq-dev libsodium-dev libssl-dev libjsoncpp-dev \
             uuid-dev zlib1g-dev libbrotli-dev libc-ares-dev
