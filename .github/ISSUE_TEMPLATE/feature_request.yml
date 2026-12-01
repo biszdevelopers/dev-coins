@@ -1,0 +1,27 @@
+name: Feature request
+description: Propose a change to the economy, ledger, or interface
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What cannot be done today, and who is affected?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe the smallest change that solves it.
+    validations:
+      required: true
+  - type: textarea
+    id: accounting
+    attributes:
+      label: Accounting and governance impact
+      description: Does this create, move, or destroy DC, or change who can authorize it?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
