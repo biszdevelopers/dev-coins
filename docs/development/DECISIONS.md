@@ -1,27 +1,29 @@
 # Architecture Decisions
 
 This file records architecture decisions in a lightweight ADR format. A
-decision can be accepted while its implementation is incomplete. Check the
-source tree before assuming a decision is implemented.
+decision can be accepted while part of its implementation is incomplete.
+Status labels follow [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md):
+implemented, tested, partially tested, not tested, and deferred.
 
 | ID | Decision | Status |
 |---|---|---|
-| ADR-001 | C++17 with Drogon | Accepted, source present; unverified |
-| ADR-002 | PostgreSQL as system of record and order book | Accepted, schema and ledger services present; matching persistence planned |
-| ADR-003 | Integer minor units for money | Accepted, source present; unverified |
-| ADR-004 | Server-side sessions | Accepted, schema, lookup, and cookie helper present; login routes planned |
-| ADR-005 | ES5 and IE11 frontend baseline | Accepted, source and build output present; unverified |
-| ADR-006 | Weighted median DCPI | Accepted, source present; ingestion planned |
-| ADR-007 | Modular monolith | Accepted, source present; boundaries unverified |
-| ADR-008 | Append-only double-entry ledger | Accepted, schema triggers and posting service present |
-| ADR-009 | Hash-chain audit | Accepted, writer and verifier present; head anchoring incomplete |
-| ADR-010 | No DC/USD market | Accepted, design |
-| ADR-011 | Organization-level simulation isolation | Accepted, schema and UI labels partial |
+| ADR-001 | C++17 with Drogon | Accepted; implemented and tested |
+| ADR-002 | PostgreSQL as system of record and order book | Accepted; implemented and tested |
+| ADR-003 | Integer minor units for money | Accepted; implemented and tested |
+| ADR-004 | Server-side sessions | Accepted; implemented and tested; login throttling is login-only |
+| ADR-005 | ES5 and IE11 frontend baseline | Accepted; ES5 build and browser behavior tested; IE11 runtime not tested |
+| ADR-006 | Weighted median DCPI | Accepted; implemented and tested; no external market calibration |
+| ADR-007 | Modular monolith | Accepted; implemented; boundaries partially tested |
+| ADR-008 | Append-only double-entry ledger | Accepted; implemented and tested |
+| ADR-009 | Hash-chain audit | Accepted; implemented and tested; bounded scan and no signed snapshots |
+| ADR-010 | No DC/USD market | Accepted; implemented |
+| ADR-011 | Organization-level simulation isolation | Accepted; API scoping tested; classroom CLI implemented, not in the recorded suites |
 
 ## ADR-001: C++17 with Drogon
 
-**Status:** Accepted. CMake, server entry point, and core modules are present;
-most HTTP routes are planned.
+**Status:** Accepted. The CMake build, server, simulator, and test executables
+are implemented. The dev preset build and test run are recorded for
+2026-12-01. Sanitizer and static-analysis results are not recorded.
 
 **Context:** DCMS needs a self-hostable service with predictable resource use,
 a single deployable binary, and direct access to PostgreSQL. The expected scale
@@ -43,8 +45,9 @@ executable.
 
 ## ADR-002: PostgreSQL as system of record and order book
 
-**Status:** Accepted. Schema, ledger posting, and matching domain present;
-market persistence and routes planned.
+**Status:** Accepted. Schema, ledger posting, matching, escrow, and routes are
+implemented and covered by the smoke and extended suites. Throughput has not
+been load tested.
 
 **Context:** The ledger, governance records, orders, trades, and audit events
 must be consistent. A separate in-memory order book would create a second
@@ -61,11 +64,12 @@ for balance, append-only, and uniqueness invariants.
 - Negative: per-market lock limits matching throughput; database CPU and I/O
   become the bottleneck; queries must be indexed carefully.
 - Follow-up: measure peak order rate; consider partitioning or an in-memory
-  book only if the measured load requires it.
+  book only if the measured load requires it. No load test is recorded yet.
 
 ## ADR-003: Integer minor units for money
 
-**Status:** Accepted. `Money` type present.
+**Status:** Accepted. `Money` is implemented and covered by unit tests,
+including parse, format, overflow, and negative-value cases.
 
 **Context:** Binary floating point cannot represent decimal money exactly.
 Rounding errors in a ledger are unacceptable, and supply must reconcile.
@@ -81,11 +85,14 @@ settlement. Round issuance down.
 - Negative: every display and input path must convert; fractional minor units
   cannot be represented; large values need overflow checks.
 - Follow-up: property tests for parse, format, overflow, and negative values.
+  Unit tests for these cases are recorded; property-based tests are deferred.
 
 ## ADR-004: Server-side sessions
 
-**Status:** Accepted. Session table, lookup, and cookie helper present; login,
-logout, and rotation routes planned.
+**Status:** Accepted. Session table, lookup, cookie helper, login, logout, MFA,
+and CSRF checks are implemented and tested. Login throttling is 5 failures per
+5 minutes per IP and username. Rotation on privilege change and logout-all are
+deferred.
 
 **Context:** The frontend baseline includes IE11, which limits modern cookie
 and token patterns. Sessions must be revocable after a role change or incident.
@@ -100,13 +107,16 @@ requests. Do not rely on `SameSite` alone.
 - Positive: revocation, simple browser support, no JWT key rotation problem.
 - Negative: a database lookup per request; session cleanup required; cookie
   handling must be reviewed for IE11.
-- Follow-up: session rotation on privilege change; logout-all; idle timeout;
-  rate limiting on login.
+- Follow-up: session rotation on privilege change; logout-all; idle timeout.
+  Login rate limiting is implemented at 5 failures per 5 minutes per IP and
+  username.
 
 ## ADR-005: ES5 and IE11 frontend baseline
 
-**Status:** Accepted. TypeScript source and ES5 build output present;
-behavior unverified.
+**Status:** Accepted. TypeScript source and ES5 Rollup IIFE output are
+implemented. The bundle passes the ES5 parse and forbidden-runtime scan, and
+Playwright passes in headless Chromium at desktop width and 375px. IE11 runtime
+was not tested; IE11 is retired.
 
 **Context:** Some school and club hardware may run old browsers. The project
 wants a small, dependency-light interface that works without a framework.
@@ -128,8 +138,10 @@ untrusted text. Keep the interface small and progressive.
 
 ## ADR-006: Weighted median DCPI
 
-**Status:** Accepted. Weighted median and Fisher helpers present; observation
-ingestion and snapshots planned.
+**Status:** Accepted. Weighted median, Fisher, VWAP, TWAP, Gini, HHI, coverage,
+observation ingestion, and snapshots are implemented. Unit tests and the
+verified index path are recorded. The index has not been calibrated against an
+external market.
 
 **Context:** A thin marketplace produces noisy prices and outliers. A simple
 mean or last trade would be easy to manipulate and would misrepresent a typical
@@ -154,7 +166,9 @@ interpolating.
 ## ADR-007: Modular monolith
 
 **Status:** Accepted. Server, domain, application, infrastructure, and web
-folders are present; module boundaries are not verified by tests.
+folders are implemented. Controllers call application services rather than
+issuing SQL. Module boundaries are reviewed by convention, not enforced by a
+test.
 
 **Context:** The system is small, the team is small, and most operations need
 one transaction across ledger, governance, market, and audit. Microservices
@@ -175,8 +189,9 @@ through application services, not by reaching into each other's tables.
 
 ## ADR-008: Append-only double-entry ledger
 
-**Status:** Accepted. Tables, triggers, ledger domain rules, and posting
-service present; routes and full workflow planned.
+**Status:** Accepted. Tables, triggers, ledger domain rules, posting service,
+and routes are implemented and tested. Transfers, issuance, retirement,
+escrow, trades, and rewards are exercised by the smoke and extended suites.
 
 **Context:** Members and auditors must be able to trust balances. Edits or
 deletes would make reconciliation and investigation unreliable.
@@ -193,11 +208,16 @@ control accounts for issuance and retirement. Forbid negative member balances.
 - Negative: corrections are more work; schema changes are constrained; storage
   grows; all writes must go through the ledger service.
 - Follow-up: tests for every transaction kind and for concurrent posting.
+  Transfers, issuance, retirement, escrow, trades, rewards, and a concurrent
+  double-spend race are recorded.
 
 ## ADR-009: Hash-chain audit
 
-**Status:** Accepted. Tables, writer, and verifier present. The verifier does
-not yet anchor to the genesis value or compare with `audit_heads`.
+**Status:** Accepted. Tables, writer, anchored verifier, and the audit endpoint
+are implemented. The verifier starts at genesis, checks sequence continuity,
+recomputes hashes, and compares the head hash when the scan reaches the head.
+The scan is bounded at 10000 events per call, and signed periodic snapshots are
+deferred.
 
 **Context:** Append-only tables prevent ordinary updates, but a database
 operator could still rewrite rows. The project needs a cheap way to detect
@@ -214,11 +234,13 @@ SHA-256. Provide a read-only verifier for auditors.
 - Negative: not absolute immutability; a database operator can recompute the
   chain; canonicalization must be stable across versions.
 - Follow-up: document the canonical form; consider external anchoring or a
-  separate append-only sink.
+  separate append-only sink. Canonical JSON and hash construction have unit
+  tests; signed periodic snapshots and external anchoring are deferred.
 
 ## ADR-010: No DC/USD market
 
-**Status:** Accepted. Design.
+**Status:** Accepted. No DC/USD pair is implemented. Goods trade in DC; USD
+reference values feed valuation and index observations only.
 
 **Context:** A DC/USD pair would imply convertibility and could create
 securities, money transmission, or commodity regulatory exposure. The project
@@ -238,8 +260,10 @@ an indicative index, not an exchange rate.
 
 ## ADR-011: Organization-level simulation isolation
 
-**Status:** Accepted. Organization profile, simulated flags, and frontend
-labels are partial; end-to-end isolation is not verified.
+**Status:** Accepted. Organization profile, simulated flags, classroom CLI,
+and UI labels are implemented. Cross-organization denial is covered by the
+smoke suite. A full classroom exercise and live-to-simulation boundary audit
+are not part of the recorded suites.
 
 **Context:** Classroom simulations need realistic behavior without mixing
 simulated balances, assets, or trades into live records. A flag on individual

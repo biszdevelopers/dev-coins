@@ -1,0 +1,180 @@
+# Implementation Status
+
+As of 2026-12-01. This file maps the implemented phases to evidence and to the
+work that remains. It is not a certification or a release approval. Exact test
+commands and environment details are in [TEST_RESULTS.md](TEST_RESULTS.md);
+security posture is in [SECURITY_STATUS.md](SECURITY_STATUS.md); remaining
+limitations are in [docs/development/KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md).
+
+Status labels:
+
+- **Tested**: covered by a dated automated suite.
+- **Implemented**: code is reachable, but the recorded suites do not cover the
+  full workflow.
+- **Partially tested**: covered for some paths, roles, or failure modes.
+- **Not tested**: specified or implemented, with no dated result.
+- **Deferred**: design only or intentionally out of the first version.
+
+## 1. Phase summary
+
+| Phase | Scope | Status | Evidence or next step |
+|---|---|---|---|
+| 0 | Repository, CMake, migrations, helper, docs, CI definitions | Tested for build and local setup | Dev build and migrations applied 2026-12-01 |
+| 1 | Identity, sessions, CSRF, MFA, roles, login throttling | Tested | Smoke and extended suites; 130 unit/security cases |
+| 2 | Wallets, transfers, double-entry ledger, escrow, idempotency | Tested | Smoke and extended suites; 0/0 reconciliation |
+| 3 | Governance proposals, votes, thresholds, issuance, retirement, envelopes | Tested | Smoke and extended suites; governance unit tests |
+| 4 | Bounties, submissions, reviews, revisions, reward grants | Tested | Smoke and extended suites |
+| 5 | Assets, acquisitions, valuations, inventory | Tested | Smoke and extended suites; valuation unit tests |
+| 6 | Exchange, orders, matching, holdings, reserved escrow | Tested | Smoke and extended suites, including double-spend race |
+| 7 | Auctions, bids, escrow, settlement, disputes, receipt confirmation | Tested | Smoke and extended suites; close is manual |
+| 8 | Index observations, DCPI, Fisher, VWAP, TWAP, Gini, HHI, coverage | Tested for unit math and verified path | Index unit tests and extended suite; no external calibration |
+| 9 | Reports, supply reconciliation, public stats, audit verification | Tested | Smoke and extended suites; bounded scan |
+| 10 | Privacy export, deletion request, disclosures, complaints | Tested | Smoke suite |
+| 11 | Frontend login, MFA, password, privacy, disclosures, complaints, auctions, allocations | Tested | Playwright 4/4, desktop and 375px |
+| 12 | Classroom mode and simulation isolation | Implemented; partially tested | CLI and seeded workflow; API organization scoping tested |
+| 13 | Operations, backup, restore, deployment | Partially tested | Local database and scripts; no restore drill or TLS |
+| 14 | Security assurance | Partially tested | Functional security tests; no independent review |
+
+## 2. Implemented
+
+The items below are implemented and reachable. The 2026-12-01 suites cover the
+main paths listed in [TEST_RESULTS.md](TEST_RESULTS.md); a bullet does not by
+itself mean every endpoint, role, or failure mode was exercised.
+
+### 2.1 Backend
+
+- C++17, Drogon, PostgreSQL, CMake, Ninja, GCC 16.2.0, MSYS2 UCRT64.
+- Drogon controllers auto-registered for:
+  - auth: login, logout, current member, password change, MFA enroll, confirm,
+    disable;
+  - accounts and ledger: wallets, wallet transactions, transfers, transaction
+    detail;
+  - governance: proposals, proposal detail, votes, cancel, thresholds;
+  - bounties: listings, detail, claim, submissions, reviews, rewards;
+  - exchange: markets, book, trades, holdings, orders, cancel, treasury orders,
+    allocations;
+  - treasury: assets, acquisitions, asset detail, valuations, inventory,
+    auctions, bids, close, confirm, dispute, resolve;
+  - index: current, history, baskets, snapshots;
+  - reports: supply, analytics, audit verification, public stats;
+  - privacy: export, deletion request;
+  - admin: members, disclosures, complaints, complaint resolution.
+- Auth and sessions: Argon2id password hashing, hashed session tokens,
+  `HttpOnly` and `SameSite=Strict` cookies, CSRF tokens, session expiry,
+  TOTP MFA using HMAC-SHA256, login throttling at 5 failures per 5 minutes per
+  IP and username.
+- Multi-organization login: duplicate usernames require `organization_slug`
+  and otherwise return 409 `ORGANIZATION_REQUIRED`.
+- Ledger: balanced double-entry transactions, control accounts, non-negative
+  wallet trigger, append-only entries, deferred balance constraint, escrow,
+  idempotency for retryable commands.
+- Governance: proposal creation, voting, quorum, evaluator participation,
+  recusal-aware quorum, exact 2-of-3 at 6666 bps, atomic issuance and
+  retirement, envelope consumption, cancellation, audit records.
+- Exchange: limit orders, price-time priority, partial fills, resting-price
+  execution, self-trade prevention, reserved holds, per-market locking.
+- Treasury: asset acquisition, valuation, inventory, auction bids and escrow,
+  manual close, settlement, dispute and refund, receipt confirmation.
+- Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
+  coverage, stale detection, snapshots.
+- Audit: append-only events, per-organization hash chain, genesis anchor,
+  sequence continuity, head hash comparison, bounded verification scan.
+- Privacy and disclosures: export, deletion request record, disclosures,
+  complaints, audit events.
+- Classroom CLI: `dcms-server --create-classroom <slug> <name>` creates a
+  `GAME_SIMULATION` organization, teacher and student accounts, simulated
+  genesis balances, a fictional market, a simulation disclosure, and an audit
+  event.
+
+### 2.2 Frontend
+
+- TypeScript 5.9.3 compiled to ES5, Rollup IIFE bundle, no framework, XHR.
+- `textContent` for untrusted text; no untrusted HTML.
+- CSS is generated into `frontend/public/css` by the build.
+- Login with optional multi-organization slug, MFA, password change, privacy
+  export, deletion request, disclosures, complaints, auctions, and
+  allocations.
+- Simulation banner for `GAME_SIMULATION` organizations.
+- Exchange and member views poll every 10 seconds.
+- Playwright covers desktop and 375px layouts, logout, and the evaluator
+  workspace.
+
+### 2.3 Operations and test assets
+
+- `dcms.ps1` helper for setup, doctor, build, test, format, lint, dev, package,
+  and database commands.
+- Migration runner for 001 through 006, plus a present but not-yet-recorded 007
+  security-hardening migration.
+- Smoke and extended Python suites.
+- GoogleTest unit and security suites.
+- Deterministic simulator with 10 scenarios.
+- Playwright browser tests.
+- ES5 parse and forbidden-API guard.
+- Backup, restore, secret-scan, SBOM, and license-inventory scripts.
+
+## 3. Partial, not tested, and deferred
+
+| Item | Status | Why it matters | Next step |
+|---|---|---|---|
+| Proposal deadlines, notice periods, future effective dates | Not tested / not implemented | Policy requires a voting period; implementation executes as soon as quorum and threshold are met and does not wait for the period | Add scheduling, deadlines, and effective-date handling |
+| All-evaluators rule and two filled evaluator seats | Partially tested | Policy requires both evaluator seats to approve constitutional changes | Enable the rule and enforce seat count; add tests |
+| Signed periodic audit snapshots | Deferred | The chain is tamper-evident but the head is not externally anchored | Add signed snapshots or an external sink |
+| Full-chain audit verification | Partially tested | The verifier scans at most 10000 events per call | Add pagination or an offline full-chain run |
+| Global request rate limiting | Not implemented | Only login is throttled; other endpoints have no quota | Add a global limiter and per-endpoint limits |
+| Durable or shared login throttle | Not implemented | The in-process limiter resets on restart and is not shared | Move to a shared store if required |
+| WebSocket live updates | Deferred | Views can be 10 seconds stale | Add a push channel if required |
+| Automatic auction close | Deferred | Auctions stay open until an operator closes them | Add a scheduler or explicit expiry |
+| File uploads | Deferred | Evidence must be handled out of band | Design a reviewed upload path |
+| Database row-level security | Deferred | Organization scope is application-enforced | Add RLS as defense in depth or record the residual |
+| Outbox producer and consumer | Deferred | The table exists but no asynchronous work runs | Add only when external effects are needed |
+| Integration test directory | Deferred | Integration evidence is black-box HTTP, not database-level tests | Add `tests/integration` |
+| Sanitizers, TSan, static analysis, dependency scans | Not tested | C++ memory safety and supply chain are not measured | Run and record |
+| Load and soak test | Not tested | Synchronous ORM calls limit throughput | Measure at expected club size |
+| Backup restore drill | Not tested | Recovery is unproven against a live restored instance | Run a drill and verify the audit chain |
+| TLS and production deployment | Not tested | Tests used loopback HTTP | Deploy behind a reverse proxy and verify |
+| High availability | Deferred | Single primary, no failover | Decide and document |
+| IE11 runtime | Not tested | ES5 bundle is parse verified; IE11 is retired | Decide whether IE11 remains a target |
+| Accessibility audit | Not tested | Playwright checks layout, not WCAG conformance | Audit and fix |
+| Independent security review and penetration test | Not tested | Internal tests are not an adversarial assessment | Commission before live operation |
+| Privacy, legal, and tax review | Not tested | Software cannot establish compliance | Obtain before real data or live use |
+| External index calibration | Deferred | DCPI is model-based and thin-market sensitive | Compare against external data if available |
+| VitePress documentation site | Deferred | `docs-site` is being added separately | Finish and link it without replacing the canonical docs |
+
+## 4. Verification summary
+
+The 2026-12-01 record covers:
+
+- 130 GoogleTest unit and security cases in `dcms-tests`, plus a 125-case
+  domain harness.
+- 23 of 23 API smoke and security checks.
+- 9 of 9 extended integration checks.
+- 4 of 4 Playwright browser checks at desktop and 375px.
+- ES5 parse and forbidden-API scan.
+- 10 of 10 simulator scenarios with deterministic same-seed reports.
+- Zero unbalanced ledger transactions and zero wallet-cache mismatches after
+  live flows.
+
+It does not cover release builds, sanitizers, static analysis, dependency
+scans, load, restore, TLS, IE11 runtime, accessibility, or independent review.
+See [TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
+[docs/development/NEXT_STEPS.md](docs/development/NEXT_STEPS.md) for the
+remaining gates.
+
+## 5. Status of claims
+
+- No certification, FTC approval, legal compliance, or guaranteed value is
+  claimed.
+- DCPI is an indicative index, not a conversion rate or a promise of value.
+- Classroom balances are simulated and have no monetary value.
+- The audit chain is tamper-evident, not tamper-proof.
+- The system is not ready for public internet exposure or real financial data
+  without the gates in [SECURITY_STATUS.md](SECURITY_STATUS.md).
+
+## Related documents
+
+- [Test results](TEST_RESULTS.md)
+- [Security status](SECURITY_STATUS.md)
+- [Architecture](docs/architecture/ARCHITECTURE.md)
+- [Development](docs/development/DEVELOPMENT.md)
+- [Known limitations](docs/development/KNOWN_LIMITATIONS.md)
+- [Next steps](docs/development/NEXT_STEPS.md)

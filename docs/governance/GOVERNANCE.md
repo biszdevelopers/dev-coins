@@ -2,8 +2,11 @@
 
 This document defines how DCMS organizations make monetary decisions. It
 supplements the [Monetary Constitution](../economics/MONETARY_CONSTITUTION.md).
-It describes intended procedure. The current repository contains proposal and
-vote tables, not a working workflow.
+It states the governing policy and notes where the implemented workflow differs.
+The proposal, vote, threshold, envelope, issuance, retirement, and cancellation
+paths are implemented and covered by the smoke and extended suites. Deadline
+and notice handling and evaluator-seat enforcement remain gaps, called out
+below and in [KNOWN_LIMITATIONS.md](../development/KNOWN_LIMITATIONS.md).
 
 ## 1. Roles
 
@@ -112,40 +115,57 @@ recusals.
 | Decision | Threshold | Integer test | Default stored bps |
 |---|---|---|---|
 | Ordinary issuance | More than one half | `A > R` | 5001 |
-| Extraordinary issuance | At least two thirds | `A * 3 >= 2 * (A + R)` | 6667 |
-| Retirement | At least two thirds | `A * 3 >= 2 * (A + R)` | 6667 |
-| Envelope adoption or change | At least two thirds | `A * 3 >= 2 * (A + R)` | 6667 |
+| Extraordinary issuance | At least two thirds | `A * 3 >= 2 * (A + R)` | 6666 |
+| Retirement | At least two thirds | `A * 3 >= 2 * (A + R)` | 6666 |
+| Envelope adoption or change | At least two thirds | `A * 3 >= 2 * (A + R)` | 6666 |
 | Asset acquisition within budget and formula | More than one half | `A > R` | 5001 |
-| Asset acquisition outside budget, outside formula, or with fallback price | At least two thirds | `A * 3 >= 2 * (A + R)` | 6667 |
-| Constitutional amendment | At least two thirds and both evaluators approve | `A * 3 >= 2 * (A + R)` and both evaluator seats vote `APPROVE` | 6667 |
+| Asset acquisition outside budget, outside formula, or with fallback price | At least two thirds | `A * 3 >= 2 * (A + R)` | 6666 |
+| Constitutional amendment | At least two thirds and both evaluators approve | `A * 3 >= 2 * (A + R)` and both evaluator seats vote `APPROVE` | 6666 |
 | Emergency monetary action | Not permitted | n/a | n/a |
 
 Notes:
 
-1. The schema stores thresholds as basis points. The default `6667` is a
-   conservative approximation of two thirds. The policy test is the exact
-   fraction above. Two of three votes is exactly two thirds and should pass.
-2. The current `evaluateVotes` helper computes `approvals * 10000 / decided`
-   with integer truncation and compares the result to `approvalBps`. With
-   `approvalBps = 6667`, a 2-of-3 vote produces 6666 and fails. That is an
-   implementation defect relative to this policy, not a policy choice. Either
-   use the exact integer test above or store `6666` if the organization
-   knowingly adopts truncation. Do not describe the current behavior as
-   two-thirds until this is resolved.
+1. The schema stores thresholds as basis points. Migration 006 sets the default
+   extraordinary and retirement thresholds to `6666`, because two of three is
+   exactly two thirds and must pass. The exact integer test in the table is the
+   policy definition. A stored `6667` would require more than two thirds and
+   fail an exact 2-of-3 vote; the migration normalizes existing `6667` rows to
+   `6666`.
+2. The `evaluateVotes` helper compares `approvals * 10000 / decided` with
+   integer truncation against `approvalBps`. With `approvalBps = 6666`, a
+   2-of-3 vote produces 6666 and passes. This matches the exact test for a
+   two-thirds decision. Do not raise the stored value to `6667` without also
+   changing the policy or accepting that exact 2-of-3 fails.
 3. The helper counts an evaluator only when the voter is also a DMC member. It
-   checks that all existing evaluator seats approve a constitutional change,
-   but it does not require that two evaluator seats exist. A constitutional
-   proposal must be blocked when either seat is vacant.
+   requires at least one evaluator to participate for quorum. When the "all
+   evaluators approve" rule is enabled, it excludes recused evaluators from
+   that check. The governance service currently disables the all-evaluators
+   rule and does not require that two evaluator seats exist. A constitutional
+   proposal must be blocked when either seat is vacant; that enforcement
+   remains a gap.
 4. A tie fails. The status quo prevails.
 5. There is no chair casting vote.
 6. There are no proxies. Each member votes personally.
-7. A vote may be changed before the decision is recorded. After the decision,
-   the record is final and a new proposal is required to change the outcome.
-8. Voting closes at the published deadline or when every eligible non-recused
-   member has voted. At close, a proposal that has not met quorum or the
-   threshold is rejected. The current `evaluateVotes` helper marks a proposal
-   rejected only when every eligible non-recused member has participated; it
-   does not model a deadline. The workflow must add deadline handling.
+7. A vote may be changed before the decision is recorded. In the current
+   implementation a member cannot vote twice: a second vote returns 409
+   `ALREADY_VOTED`. After the decision, the record is final and a new proposal
+   is required to change the outcome.
+8. The current implementation executes a proposal as soon as a recorded vote
+   meets quorum and the approval threshold. It does not wait for all eligible
+   members to vote, for a wall-clock deadline, for a notice period, or for a
+   future effective date. A proposal is marked rejected only when every
+   eligible non-recused member has participated and approval was not reached.
+   Because execution changes the status, a member who has not yet voted may be
+   unable to vote after early execution. The workflow must add deadline,
+   notice, and effective-date handling before the published-period rules can be
+   relied on.
+9. Threshold selection in the current service: `RETIREMENT` uses
+   `retirement_threshold_bps`; category `EXTRAORDINARY` uses
+   `extraordinary_threshold_bps`; every other kind uses
+   `issuance_threshold_bps`. An envelope proposal therefore needs category
+   `EXTRAORDINARY` to receive the 6666 two-thirds setting; with another
+   category it uses 5001. The table states the intended threshold per decision,
+   not an automatic mapping from proposal kind alone.
 
 ## 6. Worked quorum and threshold examples
 
@@ -179,9 +199,9 @@ A * 3 = 6
 Result: approved
 ```
 
-This is the case where the current stored-bps comparison fails: 2 of 3
-truncates to 6666 bps, below the default 6667. The exact integer test passes.
-That divergence must be fixed before the governance workflow is relied on.
+This is the case that a stored `6667` threshold would reject: 2 of 3
+truncates to 6666 bps. Migration 006 stores `6666`, so the implemented
+comparison passes. The exact integer test remains the policy definition.
 
 ### Example C: tie
 
@@ -215,54 +235,64 @@ Only one evaluator approves
 Result: constitutional amendment not adopted
 ```
 
+This is the policy expectation. The current governance service disables the
+"all evaluators approve" rule and does not require two filled seats, so this
+example is not yet enforced. See section 5, note 3, and
+[KNOWN_LIMITATIONS.md](../development/KNOWN_LIMITATIONS.md).
+
 ## 7. Proposal lifecycle
 
+Implemented states:
+
 ```
-DRAFT
+OPEN  (created, published, accepting votes)
   |
-  v
-OPEN  (published, notice period, discussion)
+  +--> REJECTED   (all eligible non-recused members voted; quorum or threshold not met)
   |
-  +--> REJECTED
+  +--> APPROVED and EXECUTED in one transaction (threshold and quorum met)
   |
-  +--> APPROVED
-          |
-          +--> EXECUTED
-          |
-          +--> CANCELLED
+  +--> CANCELLED  (withdrawn before close)
 ```
+
+Policy target, not yet implemented: a `DRAFT` state, a notice period before
+voting, and an `APPROVED` state whose execution waits for a future effective
+date.
 
 Rules:
 
-1. **DRAFT** is visible to the proposer and DMC. It may be edited.
-2. **OPEN** is published with the full text, rationale, and financial impact.
-   Votes are recorded. A notice period applies; constitutional amendments
-   require at least 7 days.
-3. **APPROVED** means the threshold and quorum were met at the close of
-   voting. The proposal is not yet effective if its effective date is in the
-   future. A proposal is not closed merely because an early count crosses the
-   threshold; the published voting period must end.
-4. **EXECUTED** means the ledger transaction or configuration change was
-   applied and linked. It cannot execute twice.
-5. **REJECTED** means the threshold or quorum was not met, or the proposal was
-   withdrawn before approval. The reason is recorded.
-6. **CANCELLED** means an approved proposal was withdrawn before execution by a
-   vote at the same threshold. The cancellation and reason are recorded.
+1. **OPEN** is created with the full text, rationale, and financial impact.
+   DMC members may vote. There is no draft or notice period in the current
+   implementation.
+2. **APPROVED** means the threshold and quorum were met on a recorded vote.
+   The implementation executes the ledger action in the same transaction
+   instead of waiting for a published period. An envelope proposal is marked
+   `APPROVED` and changes the envelope setting; issuance, retirement, and asset
+   acquisitions transition to `EXECUTED`.
+3. **EXECUTED** means the ledger transaction or configuration change was
+   applied and linked through `executed_transaction_id`. It cannot execute
+   twice.
+4. **REJECTED** means the threshold or quorum was not met after every eligible
+   non-recused member had participated. The reason and counts are recorded.
+5. **CANCELLED** means an open proposal was withdrawn before approval or
+   execution. The cancellation and reason are recorded.
 
 Execution rules:
 
 - Execution is one database transaction.
-- The proposal row is locked and checked for `APPROVED` status.
-- The effective date must be reached.
+- The proposal row is locked and checked for `OPEN` status.
+- The effective date must be reached. This is policy; the current
+  implementation has no future effective date.
 - The ledger transaction is balanced and linked through
   `executed_transaction_id`.
-- An idempotency key prevents a duplicate execution on retry.
+- Duplicate execution is prevented by the proposal lock, status check, and
+  one-vote-per-member constraint. A second vote returns 409 `ALREADY_VOTED`.
+  There is no separate execution endpoint or execution idempotency key.
 - An audit event records the executor, time, and result.
-- If execution fails, the proposal remains `APPROVED`; no partial ledger state
-  is kept.
+- If execution fails, the vote and execution roll back together; no partial
+  ledger state is kept.
 
-Editing a proposal after voting starts is prohibited. A change requires a new
-proposal that references the old one.
+Editing a proposal after voting starts is prohibited. The current API has no
+edit endpoint; a change requires a new proposal that references the old one.
 
 ## 8. Record fields
 

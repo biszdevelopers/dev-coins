@@ -1,0 +1,148 @@
+# Security Status
+
+As of 2026-12-01. This file records the security controls exercised by the
+dated tests, the risks that remain, and the gates before any live operation. It
+is not a certification, audit, penetration test, or attestation. The supporting
+evidence is in [TEST_RESULTS.md](TEST_RESULTS.md); the design analysis is in
+[docs/security/THREAT_MODEL.md](docs/security/THREAT_MODEL.md).
+
+Verification environment: Windows 11, GCC 16.2.0, CMake/Ninja (MSYS2 UCRT64),
+PostgreSQL 18, Node 24, pnpm 12.14.0, TypeScript 5.9.3, headless Chromium.
+
+## 1. Verified controls
+
+"Verified" means exercised by a dated suite on 2026-12-01. It does not mean
+proven for every path, role, or deployment.
+
+| Control | Evidence | Status |
+|---|---|---|
+| Argon2id password hashing and verification | GoogleTest security and unit cases | Tested |
+| TOTP HMAC-SHA256 known vector and adjacent steps | GoogleTest security cases | Tested |
+| Opaque session tokens; only token hash stored | Schema and session tests; smoke login/logout | Tested |
+| `HttpOnly`, `SameSite=Strict`, `Secure` when configured | Cookie helper; smoke login | Tested |
+| CSRF token required on state-changing requests | Smoke suite | Tested |
+| Login throttling, 5 failures per 5 minutes per IP and username | Smoke suite returns 429 | Tested |
+| Parameterized SQL; SQL injection attempt on login | Smoke suite | Tested for covered endpoints |
+| Server-side authorization and IDOR denial | Wallet IDOR and cross-organization smoke checks | Tested |
+| Privilege escalation denial | Smoke suite | Tested |
+| Organization scoping; duplicate username requires `organization_slug` | Smoke suite; 409 `ORGANIZATION_REQUIRED` path | Tested |
+| MFA enrollment, confirmation, login, and disable | Extended suite | Tested |
+| Session-bound MFA proof, TOTP single-use, password re-auth for enrollment/disable | Extended suite; migration 007 | Tested |
+| Proposal-backed asset acquisition with exact approved amount | Smoke suite | Tested |
+| Admin cannot grant DMC, evaluator, or admin roles | Smoke suite | Tested |
+| Admin suspension, session revocation, and pseudonymization | Extended suite | Tested |
+| Full audit-chain verification (genesis to head) | Smoke and extended suites | Tested |
+| API and static security headers; production Secure-cookie guard | Live HTTP assertion; configuration test | Tested |
+| Password change and session behavior | Extended suite | Tested |
+| Stored XSS rendered as plain text; no untrusted HTML | Smoke suite; frontend uses `textContent` | Tested |
+| Content Security Policy and security headers | Server post-handling advice | Implemented; not directly asserted by the recorded suites |
+| 1 MiB request body limit | Oversized request smoke check | Tested |
+| Balanced double-entry ledger; non-negative member wallets | Database triggers, domain tests, live flows | Tested |
+| Idempotent transfers and order commands | Smoke and extended suites | Tested |
+| Concurrent double-spend prevention | Extended suite race | Tested |
+| Self-trade prevention and order escrow | Smoke and extended suites | Tested |
+| Audit chain genesis anchor, sequence continuity, head hash | GoogleTest and smoke audit verification; full chain scan | Tested |
+| Governance DMC authorization and MFA gate | Smoke and extended suites | Tested |
+| Exact 2-of-3 threshold at 6666 bps; recusal-aware quorum | GoogleTest and smoke issuance | Tested |
+| Envelope consumption and retirement | Smoke and extended suites | Tested |
+| Privacy export and pseudonymization workflow | Smoke and extended suites | Tested |
+| Disclosures and complaints | Smoke suite | Tested |
+| Backup, restore, secret-scan, SBOM, and license scripts | Present | Not executed as a security gate |
+
+## 2. Open risks
+
+| Risk | Current state | Consequence | Mitigation before live operation |
+|---|---|---|---|
+| No independent security audit or penetration test | Not performed | Unknown exploitable defects | Commission an external review |
+| No TLS or production deployment exercised | Loopback HTTP in tests | Credential and session exposure if deployed plainly | Terminate TLS at a reviewed reverse proxy; verify cookies and headers |
+| Login-only rate limiting | In-process, 5 failures per 5 minutes per IP and username | Other endpoints have no quota; restart clears the limiter; not shared across processes | Add a global limiter and per-endpoint quotas; decide on a shared store |
+| Synchronous Drogon ORM calls | Each request holds a thread while waiting on PostgreSQL | Throughput and DoS resilience are limited | Add a load test; keep transactions short; scale vertically |
+| No database row-level security | Organization scope is application-enforced | A missing filter would not be blocked by the database | Add RLS as defense in depth or record the accepted residual |
+| No signed audit snapshots | Chain head is not externally anchored | A database operator could rewrite the chain consistently | Add signed periodic snapshots or an external sink |
+| No backup restore drill | Scripts exist, no live restored instance | Recovery is unproven | Run a restore and verify the audit chain |
+| No high availability | Single PostgreSQL primary | Outage stops the service | Decide and document; use backups and maintenance windows |
+| Evaluator seat enforcement gap | Service disables the all-evaluators rule and does not require two filled seats | A constitutional proposal could pass with vacant seats | Enable the rule and enforce seats with tests |
+| Governance deadline gap | No wall-clock deadline, draft, notice period, or future effective date | A proposal can close earlier than policy expects | Add scheduling and deadline handling |
+| Manual auction close | No scheduler | Auctions can remain open indefinitely | Add a scheduled close or an operator runbook |
+| 10-second polling | No WebSocket or server-sent events | Data can lag; extra requests | Add a push channel if required |
+| No file uploads | Do not add without review | Evidence handling is out of band | Keep the surface closed or design a reviewed upload path |
+| IE11 is retired | ES5 bundle parse verified; runtime not tested | Old browser has no security updates | Isolate old machines; plan a modern baseline |
+| No sanitizer or static-analysis results | CI definitions only | Memory-safety and undefined-behavior defects are unmeasured | Run ASan, UBSan, TSan, and static analysis; record results |
+| No dependency-scan results | Pinned JS versions; C++ fetch by tag, no hash | Supply-chain risk is unmeasured | Run vulnerability, license, and SBOM checks; pin artifacts by hash |
+| No privacy, legal, or tax review | Not performed | Compliance obligations are unresolved | Obtain review before real student or financial data |
+| No accessibility audit | Playwright checks layout only | WCAG conformance is unknown | Audit before claiming conformance |
+| No certification | None claimed | Users may over-trust the system | Keep claims limited to the dated test record |
+
+## 3. Controls that are partially tested
+
+- Authorization: representative IDOR, cross-organization, and privilege
+  escalation paths are covered. The full role and resource matrix is not.
+- XSS: a stored payload is rendered as plain text, and the frontend uses
+  `textContent`. Other output contexts and browser quirks are not exhaustively
+  tested.
+- Audit: the anchored verifier passes within its scan bound. Tamper detection
+  for truncation beyond the bound and head replacement by a database operator
+  is not covered.
+- Rate limiting: login is covered. Order spam, report export, and global
+  request limits are not.
+- MFA: enrollment, login, and disable are covered for the test accounts.
+  Recovery, reset, and lost-device procedures are not implemented as a tested
+  flow.
+- Privacy: export and member pseudonymization are covered. Retention
+  enforcement and downstream copies are not.
+- Session management: login, logout, and expiry are covered. Rotation on
+  privilege change and logout-all are not implemented as tested flows.
+
+## 4. Gates before live operation
+
+Do not expose the system to the public internet, real student data, or real
+assets until these gates are closed or explicitly accepted in writing by the
+deployment owner:
+
+- [x] Re-run the full suites after `007_security_hardening.sql` and the auth/MFA
+      hardening land; record the result (23 smoke, 10 extended, 4 browser,
+      130 unit tests on 2026-12-01).
+- [ ] Independent security review and penetration test completed, findings
+      triaged.
+- [ ] Threat model reviewed with an independent reviewer.
+- [ ] TLS reverse proxy deployed; cookies, headers, redirects, and proxy limits
+      verified.
+- [ ] Global request limiting and per-endpoint quotas in place.
+- [ ] Login throttling durability and multi-process behavior decided.
+- [ ] ASan, UBSan, TSan, static analysis, dependency scan, and SBOM results
+      recorded and reviewed.
+- [ ] Backup and restore drill completed against a live restored instance,
+      with audit chain verification.
+- [ ] Monitoring, alerting, log retention, and incident response runbook in
+      place.
+- [ ] High availability and failover decision recorded.
+- [ ] Evaluator seat enforcement and governance deadline handling completed, or
+      the gaps accepted in writing.
+- [ ] Signed audit snapshots or external anchoring plan approved.
+- [ ] Privacy, legal, and tax reviews completed for the intended use.
+- [ ] Student-data approvals, parent notice, and consent requirements confirmed
+      for classroom use.
+- [ ] IE11 support decision recorded; modern browser baseline planned.
+- [ ] Accessibility audit completed.
+- [ ] Deployment owner has accepted the remaining limitations in
+      [docs/development/KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md).
+
+## 5. Claim limits
+
+- No certification, FTC approval, legal compliance, or guaranteed value is
+  claimed.
+- No statement in this file should be read as a guarantee that the system is
+  secure against a determined attacker.
+- The audit chain is tamper-evident, not tamper-proof.
+- DCPI is an indicative index, not a conversion rate.
+- Classroom balances are simulated and have no monetary value.
+
+## Related documents
+
+- [Test results](TEST_RESULTS.md)
+- [Implementation status](IMPLEMENTATION_STATUS.md)
+- [Threat model](docs/security/THREAT_MODEL.md)
+- [Known limitations](docs/development/KNOWN_LIMITATIONS.md)
+- [Security policy](SECURITY.md)
+- [Next steps](docs/development/NEXT_STEPS.md)
+

@@ -1,16 +1,16 @@
 # Development
 
-This document describes the intended development workflow for DCMS. Commands
-are not claims that the current tree builds, starts, or passes tests. The
-repository is under active implementation. Record actual results in
-`docs/development/IMPLEMENTATION_STATUS.md` if that file exists, or in
-[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) until it does.
+This document describes the DCMS development workflow. The commands and
+results below were exercised on Windows 11 on 2026-12-01 unless marked
+otherwise. Items without a dated result are marked as not tested or deferred.
+The full record is in [TEST_RESULTS.md](../../TEST_RESULTS.md).
 
 Related documents:
 
 - [Architecture](../architecture/ARCHITECTURE.md)
 - [Decisions](DECISIONS.md)
 - [Known limitations](KNOWN_LIMITATIONS.md)
+- [Implementation status](../../IMPLEMENTATION_STATUS.md)
 - [Contributing](../../CONTRIBUTING.md)
 
 ## 1. Toolchain
@@ -19,28 +19,30 @@ Related documents:
 |---|---|---|
 | CMake | 3.24 or newer | `CMakeLists.txt` |
 | C++ | C++17, extensions off | `CMakeLists.txt` |
-| Compiler | MSVC 2022, or GCC/Clang with C++17; the helper uses MSYS2 UCRT64 GCC | Presets, `dcms.ps1`, CI |
-| Ninja | Any recent version | `CMakePresets.json` |
+| Compiler | GCC 16.2.0 (MSYS2 UCRT64) used for the recorded build; MSVC 2022 or Clang with C++17 supported by CMake | Presets, `dcms.ps1`, CI |
+| Ninja | Used with the MSYS2 UCRT64 preset | `CMakePresets.json` |
 | Drogon | v1.9.9 when fetched by CMake | `CMakeLists.txt` |
-| PostgreSQL | 18 used by the helper and CI; schema minimum 13 because it calls `gen_random_uuid()` | `dcms.ps1`, CI, schema |
+| PostgreSQL | 18 used for the recorded tests; schema minimum 13 because it calls `gen_random_uuid()` | `dcms.ps1`, CI, schema |
 | libsodium | Development headers and library | `CMakeLists.txt` |
 | OpenSSL | Development headers and library | `CMakeLists.txt` |
 | jsoncpp, zlib, brotli, c-ares, libuuid | Drogon dependencies | CI and MSYS2 package list |
 | GoogleTest | v1.14.0 when fetched by CMake | `CMakeLists.txt` |
 | PowerShell | 5.1 or newer; 7 recommended | `dcms.ps1` |
-| Node.js | 24 recommended; 20 minimum in the helper check | `dcms.ps1`, CI |
+| Node.js | 24 used for the recorded build; 20 minimum in the helper check | `dcms.ps1`, CI |
 | pnpm | 12.14.0 | `package.json`, CI |
 | TypeScript | 5.9.3 | `package.json` |
-| Rollup | 4.69.1, IIFE bundle for ES5 output | `package.json`, `rollup.config.mjs` |
-| oxlint, oxfmt | 1.96.0 / 0.81.0 | `package.json` |
+| Rollup | 4.69.0, IIFE bundle for ES5 output | `package.json`, `rollup.config.mjs` |
+| oxlint, oxfmt | 1.95.0 / 0.80.0 | `package.json` |
+| Playwright | 1.56.1, headless Chromium | `package.json`, `playwright.config.mjs` |
 
 No version has been certified as a supported production combination. The
 CMake presets are Windows-oriented and assume dependencies under
-`C:/msys64/ucrt64`.
+`C:/msys64/ucrt64`. The helper and CI run on Linux as well, but the Linux path
+was not exercised in the recorded results.
 
-## 2. First-time setup (intended)
+## 2. First-time setup
 
-With MSYS2 UCRT64, the intended development packages are:
+With MSYS2 UCRT64, the tested development packages are:
 
 - `mingw-w64-ucrt-x86_64-cmake`
 - `mingw-w64-ucrt-x86_64-ninja`
@@ -86,6 +88,9 @@ cmake --preset release
 cmake --build --preset release
 ```
 
+The release build has not been recorded. The `dev` preset compiled the server,
+simulator, and test executables on 2026-12-01.
+
 Run the development server:
 
 ```powershell
@@ -94,26 +99,40 @@ Run the development server:
 
 The server loads `.env` in non-production environments, requires
 `DCMS_DATABASE_URL` and a 64-hex `DCMS_MFA_KEY`, connects to PostgreSQL, serves
-`frontend/public` when present, and exposes `GET /api/v1/health`. It listens on
-`127.0.0.1:8080` by default. Most application routes are not implemented yet.
-Do not treat a successful start as evidence that the workflows work.
+`frontend/public` when present, and registers the full controller set plus
+`GET /api/v1/health`. It listens on `127.0.0.1:8080` by default. A successful
+start is not itself evidence that a workflow works; use the suites in section 5
+and the recorded results.
 
 If Drogon is installed locally, CMake uses it. Otherwise, with
 `DCMS_FETCH_DROGON=ON`, it fetches Drogon v1.9.9 and its `trantor` submodule.
 This requires network access and Git. A failed fetch is a dependency or network
 problem, not evidence that the code is complete.
 
+Other server commands:
+
+```powershell
+.\.build\dev\dcms-server.exe --migrate
+.\.build\dev\dcms-server.exe --seed-dev
+.\.build\dev\dcms-server.exe --create-classroom classroom-one "Classroom One"
+```
+
+The classroom command creates a `GAME_SIMULATION` organization, a teacher
+account with administrative and DMC roles, a demo student, simulated genesis
+balances, fictional inventory, and a simulation disclosure. The generated
+passwords are printed once. See [CLASSROOM_MODE.md](../classroom/CLASSROOM_MODE.md).
+
 ## 4. Helper commands
 
-| Command | Intended behavior |
+| Command | Behavior |
 |---|---|
 | `.\dcms.ps1 setup` | Create `.env`, initialize/start local PostgreSQL, migrate, configure CMake, install frontend dependencies |
 | `.\dcms.ps1 doctor` | Report toolchain, database, config, and frontend readiness with fixes |
 | `.\dcms.ps1 configure` | Configure the `dev` preset; add `-Release` for release |
 | `.\dcms.ps1 build` | Build the `dev` preset; add `-Release` for release |
 | `.\dcms.ps1 test` | Run CTest for the configured preset |
-| `.\dcms.ps1 test:security` | Run tests plus the secret scan; sanitizers run in CI |
-| `.\dcms.ps1 test:browser` | Run the frontend browser test script, once one exists |
+| `.\dcms.ps1 test:security` | Run tests plus the secret scan; sanitizers run in CI definitions, not in this command |
+| `.\dcms.ps1 test:browser` | Run the Playwright browser tests |
 | `.\dcms.ps1 format` | Format C++ and frontend sources |
 | `.\dcms.ps1 lint` | Check C++ formatting, frontend lint, and shell syntax |
 | `.\dcms.ps1 dev` | Start local PostgreSQL, the server, and the frontend dev server |
@@ -128,31 +147,105 @@ tools. It requires PowerShell 5.1 or newer.
 
 ## 5. Tests
 
-CMake globs `tests/unit/*.cpp` and `tests/integration/*.cpp` and links them
-against GoogleTest. Those directories are not present in the current tree, so
-the test target is not usable yet. A configure with `DCMS_BUILD_TESTS=ON` may
-fail because `dcms-tests` has no sources. For a server-only build, configure
-with `-DDCMS_BUILD_TESTS=OFF`; that is a workaround, not a test result.
-
-When tests exist, the intended commands are:
+### 5.1 Build and unit tests
 
 ```powershell
+cmake --preset dev
 cmake --build --preset dev
 ctest --preset dev --output-on-failure
 ```
 
-Test expectations:
+CTest registers GoogleTest cases from two executables:
 
-- Unit tests for money parsing, formatting, ledger posting, thresholds,
-  weighted median, Fisher index, and matching edge cases.
-- Integration tests against a disposable PostgreSQL database for constraints,
-  triggers, concurrency, idempotency, and organization isolation.
-- Authorization tests for every role and cross-organization boundary.
-- Golden tests for audit chain construction and tamper detection.
-- Property tests for supply invariants and balance non-negativity.
+- `dcms-tests`: 130 cases covering money, ledger, matching, voting, weighted
+  median and Fisher, valuation, canonical JSON, password hashing, TOTP, and
+  encryption helpers.
+- `dcms-domain-tests`: 125 domain cases, a subset of the same domain tests
+  compiled without the server layer.
+
+CTest therefore reports 255 registrations, which are not 255 unique test
+definitions. The recorded run passed. You can also run either executable
+directly:
+
+```powershell
+.\.build\dev\dcms-tests.exe
+.\.build\dev\dcms-domain-tests.exe
+```
+
+### 5.2 API smoke suite
+
+With the server running against a freshly seeded development database:
+
+```powershell
+python scripts/smoke-test.py
+```
+
+The suite passed 23 of 23 on 2026-12-01. It covers health, login, CSRF, SQL
+injection on login, wallet IDOR, transfer and idempotency, a DMC proposal with
+atomic issuance, bounty lifecycle and envelope, market matching, asset
+acquisition and issuance, auction bids and escrow, stale index behavior,
+reports and authorization, audit verification, privacy export and deletion
+request, admin member creation, disclosures, privilege escalation, stored XSS
+treated as plain text, oversized requests, login throttling, and logout.
+
+### 5.3 Extended integration suite
+
+The smoke and extended suites mutate the development database. Reset and
+reseed before repeating them.
+
+```powershell
+python scripts/extended-test.py
+```
+
+The suite passed 9 of 9 on 2026-12-01. It covers password change plus MFA
+lifecycle, bounty revision and reward, retirement with unanimous rejection,
+exchange cancel and self-trade prevention, a concurrent double-spend race,
+auction settlement, auction dispute and refund, asset valuation, and the
+verified index path with sufficient observations.
+
+### 5.4 Browser and frontend checks
+
+```powershell
+pnpm build
+pnpm test:browser
+```
+
+`pnpm build` runs TypeScript type checking, compiles to ES5, bundles with
+Rollup as an IIFE, copies CSS into `frontend/public/css`, and scans the bundle
+for ES5 parse errors and forbidden runtime APIs. The browser suite passed 4 of
+4 in headless Chromium at desktop width and 375px on 2026-12-01. It signs in,
+traverses every member section, checks the narrow viewport, verifies logout,
+and opens the evaluator review workspace.
+
+`pnpm check:es5` can be run separately after a build.
+
+### 5.5 Simulator
+
+```powershell
+.\.build\dev\dcms-sim.exe --self-test
+```
+
+All 10 scenarios passed on 2026-12-01. Re-running with the same seed produced
+identical reports.
+
+### 5.6 Ledger reconciliation
+
+After the live API flows, the supply report returned zero unbalanced ledger
+transactions and zero wallet-cache mismatches. The smoke suite asserts the
+reconciliation fields. See [TEST_RESULTS.md](../../TEST_RESULTS.md).
+
+### 5.7 What is not covered
 
 Do not record a test as passing unless it was run on the stated commit and
-environment. Do not commit generated test reports without the command used.
+environment. The following are not covered by the recorded suites:
+
+- IE11 runtime. The bundle is ES5-parse checked; IE11 is retired and was not
+  available.
+- Sanitizers, ThreadSanitizer, static analysis, dependency scans, and load
+  tests. CI definitions exist; results are not recorded.
+- Backup restore against a live restored instance.
+- An exhaustive authorization matrix for every role and resource.
+- Independent security, privacy, legal, or tax review.
 
 ## 6. Local database
 
@@ -183,9 +276,10 @@ psql "postgresql://dcms:change-me@localhost:5432/dcms" -v ON_ERROR_STOP=1 -f dat
 psql "postgresql://dcms:change-me@localhost:5432/dcms" -v ON_ERROR_STOP=1 -f database/migrations/002_roles.sql
 ```
 
-The runner applies each file in its own transaction. A migration that does not
-record itself in `schema_migrations` may run again on the next invocation; the
-helper warns about this.
+Continue through `006_two_thirds_thresholds.sql` in order. The runner applies
+each file in its own transaction. A migration that does not record itself in
+`schema_migrations` may run again on the next invocation; the helper warns
+about this.
 
 Local database rules:
 
@@ -202,7 +296,8 @@ Local database rules:
    roll back a committed file. Do not add down migrations.
 2. Use a new, ordered file for every change. The current naming pattern is
    `NNN_description.sql`.
-3. Never edit an applied migration. Add a corrective migration.
+3. Never edit an applied migration. Add a corrective migration. Migration 006
+   is an example: it normalizes existing threshold rows instead of editing 001.
 4. Wrap related statements in a transaction when PostgreSQL allows it. Some
    operations, such as certain `ALTER TYPE` changes, require separate steps.
 5. Test on a copy of a realistic schema, not only an empty database.
@@ -214,9 +309,12 @@ Local database rules:
 10. A migration that changes money, thresholds, or audit behavior requires a
     second reviewer.
 
+The runner does not support checksums, down migrations, or a dry run. See
+[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+
 ## 8. Formatting and linting
 
-Intended and configured checks:
+Configured checks:
 
 - C++ compiler warnings: `/W4 /permissive-` on MSVC, or
   `-Wall -Wextra -Wpedantic` on GCC/Clang. Warnings should be fixed, not
@@ -225,12 +323,14 @@ Intended and configured checks:
   `.clang-format` exists, the helper uses the LLVM style. Add a project
   configuration before enforcing a different style.
 - `clang-tidy` in the security workflow. The check set is the tool default; it
-  is not yet a project-specific policy.
+  is not yet a project-specific policy, and no result is recorded.
 - Sanitizers: the security workflow builds with AddressSanitizer and
   UndefinedBehaviorSanitizer. ThreadSanitizer is a design requirement but is
-  not in the current workflow.
+  not in the current workflow. No sanitizer result is recorded.
 - Frontend: `oxlint` and `oxfmt` through pnpm scripts. The TypeScript target is
-  ES5 and the bundle is Rollup IIFE. A browser test script is not present yet.
+  ES5 and the bundle is Rollup IIFE. `pnpm test:browser` runs Playwright.
+- ES5 guard: `pnpm check:es5` parses the bundle and rejects forbidden runtime
+  APIs.
 - Shell: `bash -n` syntax check through `.\dcms.ps1 lint` when bash is
   available.
 - Documentation: ASCII punctuation, working relative links, and no claims of
@@ -278,11 +378,14 @@ a logic change.
 - No third-party scripts without a CSP and privacy review.
 - Keep forms accessible: labels, focus states, keyboard operation, error text.
 - Do not hide authorization logic in the client.
+- Refresh dynamic lists by polling. The exchange uses a 10-second interval;
+  live push is deferred.
 
 ### Documentation
 
 - ASCII punctuation only.
-- State whether a component is present, partial, or planned.
+- State whether a component is implemented, tested, partially tested, not
+  tested, or deferred.
 - Distinguish policy from implementation.
 - Link related documents.
 - Do not invent API endpoints, test results, certifications, or legal
@@ -314,8 +417,8 @@ a logic change.
 8. Squash or merge according to the repository policy. Keep the DCO sign-off.
 
 Security-sensitive changes require a reviewer who is not the author. A change
-to money, ledger, governance thresholds, audit, authentication, or authorization
-requires a second reviewer with relevant experience.
+to money, ledger, governance thresholds, audit, authentication, or
+authorization requires a second reviewer with relevant experience.
 
 ## 11. Definition of done
 
@@ -329,7 +432,8 @@ A change is done when:
 - [ ] Audit events are written for material actions.
 - [ ] Idempotency is handled for retryable commands.
 - [ ] A migration is added if the schema changes, and it is tested.
-- [ ] Tests are added or updated, and the result is recorded.
+- [ ] Tests are added or updated, and the result is recorded with date,
+      command, commit, and environment.
 - [ ] The build is warning-clean on the supported toolchain.
 - [ ] No secrets or personal data are added to source control.
 - [ ] Documentation and the changelog are updated when behavior changes.
@@ -347,37 +451,53 @@ behavior is labeled.
 | CMake cannot find Drogon | Install Drogon or allow the fetch; check network and Git |
 | CMake cannot find libsodium or OpenSSL | Check `CMAKE_PREFIX_PATH` and package installation |
 | PostgreSQL rejects `gen_random_uuid()` | Use PostgreSQL 13 or newer, or enable the extension |
-| Test target has no sources | Add tests under `tests/unit` or `tests/integration`; the directories are currently absent |
-| Server starts but most routes 404 | Expected: only `GET /api/v1/health` is registered |
+| Test target has no sources | Confirm tests exist under `tests/unit`; CTest registers two executables from that directory |
+| Server starts but a route returns 404 | Confirm the controller header is included and auto-registered, the path matches `METHOD_LIST_BEGIN`, and the binary was rebuilt |
 | Server exits with `DCMS_MFA_KEY must be 64 hexadecimal characters` | Run `.\dcms.ps1 setup` or provide a 64-hex key in `.env` |
 | Server exits with `DCMS_DATABASE_URL is not set` | Run `.\dcms.ps1 setup` or set the variable in `.env` |
+| Login returns 409 `ORGANIZATION_REQUIRED` | The username exists in more than one organization; supply `organization_slug` |
+| Login returns 429 `TOO_MANY_ATTEMPTS` | Five failures in five minutes from the same IP and username; wait or restart the local server to clear the in-process limiter |
 | Migration fails midway | Use `ON_ERROR_STOP=1`; inspect the transaction state; restore from a disposable database |
-| IE11 script error | Check for unsupported syntax or APIs; the build target is ES5, not a guarantee that every API exists |
+| Smoke or extended suite fails after a first run | Both mutate the development database; reset and reseed before repeating |
+| `pnpm check:es5` fails | Find the unsupported syntax or forbidden API in the bundle; do not weaken the check |
+| IE11 script error | The bundle is ES5-parse verified but IE11 runtime is not tested; check unsupported APIs and polyfills |
 
 ## 13. Current status
 
-Present, unverified:
+Implemented and tested on 2026-12-01:
 
-- CMake build definition and presets.
-- Server entry point with configuration, database initialization, static
-  frontend serving, health route, migration command, and development seed.
-- Money, ledger rules and posting, voting, valuation, matching, and index math.
-- Audit writer and verifier.
-- Session lookup, Argon2id/TOTP helpers, CSRF guard, and security headers.
-- Schema migrations 001 through 004 and role seed.
-- TypeScript frontend source and ES5 build output.
-- Operations scripts, Docker files, backup/restore helpers, and CI workflows.
-- `dcms.ps1` helper.
+- CMake build, server, simulator, and test executables on the Windows UCRT64
+  toolchain.
+- Full HTTP controller set for auth, members, wallets, transfers, governance,
+  bounties, exchange, treasury and auctions, index, reports, audit, privacy,
+  disclosures, and complaints.
+- Ledger, matching, voting, valuation, and index domain logic with 130
+  assertions across unit and security tests.
+- Audit writer and anchored verifier.
+- Argon2id and TOTP helpers, sessions, CSRF guard, security headers, and login
+  throttling.
+- Schema migrations 001 through 006 (tested) and 007 security hardening
+  (present, not covered by the recorded run).
+- TypeScript frontend, ES5 bundle, and Playwright browser tests.
+- Smoke and extended API suites.
+- Deterministic simulator self-test.
+- `dcms.ps1` helper build and test paths.
 
-Partial or absent:
+Implemented, not covered by the recorded suites:
 
-- HTTP routes beyond `GET /api/v1/health`.
-- Login, logout, and account management routes.
-- Governance proposal, vote, and execution workflow.
-- Bounty, asset, auction, market, index, and disclosure workflows.
-- Tests and recorded test results.
-- Audit head anchoring in the verifier.
+- Classroom CLI and the seeded classroom workflow.
+- Outbox events. The table exists, with no producer or consumer.
+
+Not tested or deferred:
+
+- IE11 runtime.
+- Release build, sanitizers, static analysis, dependency scans, load test, and
+  backup restore.
+- TLS and production deployment.
 - Independent security, privacy, legal, and tax review.
+- Signed audit snapshots, WebSocket push, automatic auction close, and
+  database row-level security.
 
-See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and
-[NEXT_STEPS.md](NEXT_STEPS.md).
+See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md),
+[NEXT_STEPS.md](NEXT_STEPS.md), and
+[IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md).

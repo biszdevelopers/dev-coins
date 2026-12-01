@@ -4,9 +4,10 @@ Classroom mode lets a teacher run a DCMS economy as a simulation for teaching
 economics, governance, record-keeping, and software behavior. It is designed to
 be an isolated `GAME_SIMULATION` organization, not a live economy.
 
-This document describes intended use. The current repository has the
-organization profile and simulated flags in the schema, not a complete
-classroom workflow.
+The classroom CLI and seeded classroom workflow are implemented. The recorded
+automated suites cover organization isolation at the API level, but they do not
+run a full classroom exercise. Validate the flow on your instance before class
+and record the result.
 
 Related documents:
 
@@ -51,29 +52,59 @@ Related documents:
 9. Cross-organization queries are denied even when both organizations belong to
    the same teacher.
 
-## 4. Intended teacher setup
-
-These steps describe the intended workflow. They are not a claim that the
-current software provides the screens or commands.
+## 4. Teacher setup
 
 1. **Deploy or access a DCMS instance.** Confirm the operator, privacy contact,
-   and retention policy.
-2. **Create an organization.** Choose `GAME_SIMULATION`. Use a name that makes
-   the simulation obvious.
-3. **Adopt a simulation policy.** State that DC is simulated, has no value, and
+   and retention policy. A production deployment requires the reviews in
+   [SECURITY_STATUS.md](../../SECURITY_STATUS.md); do not use a loopback
+   development server for real student data.
+2. **Create the classroom organization.** Run the server command from the
+   build output:
+
+   ```bash
+   ./dcms-server --create-classroom classroom-one "Classroom One"
+   ```
+
+   On Windows:
+
+   ```powershell
+   .\.build\dev\dcms-server.exe --create-classroom classroom-one "Classroom One"
+   ```
+
+   The slug must be 3 to 40 characters of lowercase letters, digits, and
+   hyphens. The name must be 1 to 120 characters. The command creates a
+   `GAME_SIMULATION` organization and records a `CLASSROOM_CREATED` audit
+   event.
+3. **Store the generated credentials.** The command prints a one-time teacher
+   password and student password. The teacher account is `teacher` with
+   `MEMBER`, `ADMIN`, `DMC_MEMBER`, `EVALUATOR`, `MARKET_ADMIN`,
+   `BOUNTY_REVIEWER`, and `AUDITOR` roles. The demo student is `student1` with
+   `MEMBER`. Change both passwords before class.
+4. **Sign in to the classroom.** Enter the classroom slug in the optional
+   Organization field on the login page. When a username exists in more than
+   one organization, login requires `organization_slug`; otherwise the API
+   returns 409 `ORGANIZATION_REQUIRED`.
+5. **Review the seeded economy.** The command creates simulated genesis
+   balances (500 DC for the teacher and 100 DC for the student), a fictional
+   stationery market with a treasury sell order, and a simulation disclosure.
+   It also sets a simulation-only opening reference and index minimums. Review
+   settings and envelopes before the lesson.
+6. **Adopt a simulation policy.** State that DC is simulated, has no value, and
    cannot be redeemed.
-4. **Configure limits.** Use small genesis amounts and envelopes. Disable or
-   restrict features that are not part of the lesson.
-5. **Create accounts.** Prefer pseudonymous usernames. Do not require real
-   names, photos, or contact details unless the school requires them.
-6. **Assign roles.** Teacher as `ADMIN` and `DMC_MEMBER`; students as `MEMBER`;
-   appoint evaluators for governance exercises.
-7. **Seed the economy.** Record a genesis proposal and vote, even in
-   simulation, so students see the process.
-8. **Publish the rules.** Share the constitution, thresholds, rubric, and
-   assessment criteria.
-9. **Run the activity.** Use bounties, markets, auctions, and proposals.
-10. **Close the term.** Export results, review records, and apply the retention
+7. **Create accounts.** Prefer pseudonymous usernames. An administrator can
+   create additional members through the admin API. Do not require real names,
+   photos, or contact details unless the school requires them.
+8. **Assign roles.** Teacher as `ADMIN` and `DMC_MEMBER`; students as `MEMBER`;
+   appoint evaluators for governance exercises. A person may hold more than one
+   role, but one person counts once for quorum.
+9. **Record a governance exercise.** The CLI seeds balances directly and does
+   not create a genesis proposal. If the lesson requires the process, create a
+   proposal and vote in class and show the audit record.
+10. **Publish the rules.** Share the constitution, thresholds, rubric, and
+    assessment criteria.
+11. **Run the activity.** Use bounties, markets, auctions, and proposals.
+    Close auctions explicitly; there is no automatic auction timer.
+12. **Close the term.** Export results, review records, and apply the retention
     policy.
 
 ## 5. Suggested classroom activities
@@ -149,7 +180,8 @@ Do not use the system for medical, disciplinary, or crisis records.
 Before class:
 
 - [ ] Organization profile is `GAME_SIMULATION`.
-- [ ] Simulation banner is visible.
+- [ ] The interface shows the simulation banner.
+- [ ] Generated teacher and student passwords have been changed.
 - [ ] Privacy contact and retention policy are published.
 - [ ] Accounts use pseudonyms where possible.
 - [ ] Roles are assigned correctly.
@@ -167,11 +199,20 @@ After class:
 
 ## 10. Limitations
 
+- Classroom creation and the seeded workflow are implemented through the CLI.
+  There is no dedicated teacher setup screen; use the CLI and the existing
+  admin and member interfaces.
+- Organization isolation is tested at the API level, but a full classroom
+  exercise is not part of the recorded suites. Run a dry run before class.
 - No gradebook integration is claimed.
 - No learning management system integration is claimed.
 - No file upload is available in the first version.
-- IE11 support constrains the interface.
-- The classroom workflow is not implemented end to end yet.
+- Auctions close only on an explicit authorized request; there is no automatic
+  timer.
+- Live market and member views refresh by polling every 10 seconds.
+- IE11 runtime was not tested. The ES5 bundle is parse verified, and IE11 is
+  retired.
+- Accessibility has not been audited.
 - The teacher must provide the educational context; the software does not teach
   by itself.
 - Legal and privacy review is the school's responsibility.

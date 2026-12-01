@@ -1,0 +1,94 @@
+import login from '../../../docs/screenshots/login.png'
+import dashboard from '../../../docs/screenshots/dashboard.png'
+import markets from '../../../docs/screenshots/markets.png'
+import governance from '../../../docs/screenshots/governance.png'
+import assets from '../../../docs/screenshots/assets.png'
+import analytics from '../../../docs/screenshots/analytics.png'
+import security from '../../../docs/screenshots/security.png'
+import admin from '../../../docs/screenshots/admin.png'
+
+export interface Screenshot {
+  src: string
+  title: string
+  alt: string
+  caption: string
+  width: number
+  height: number
+}
+
+export const screenshots = {
+  login: {
+    src: login,
+    title: 'Login',
+    alt: 'DCMS sign-in screen with username, organization and password fields',
+    caption:
+      'Sign-in includes an optional organization slug so classroom economies stay separate from the live records.',
+    width: 1440,
+    height: 1000,
+  },
+  dashboard: {
+    src: dashboard,
+    title: 'Dashboard',
+    alt: 'DCMS member dashboard showing wallet balance, transfer form and recent ledger activity',
+    caption:
+      'Member dashboard: wallet balance, direct transfers, recent ledger entries, disclosures and complaints.',
+    width: 1440,
+    height: 1629,
+  },
+  markets: {
+    src: markets,
+    title: 'Markets',
+    alt: 'DCMS market page with order book, recent trades and buy and sell forms',
+    caption:
+      'Limit-order market for a club-recognized good: order book, recent trades, holdings and order entry.',
+    width: 1440,
+    height: 1526,
+  },
+  governance: {
+    src: governance,
+    title: 'Governance',
+    alt: 'DCMS governance page showing DMC thresholds, proposals, rationale, tally and votes',
+    caption:
+      'Proposal review: thresholds, rationale, financial impact, quorum checks, tally and recorded votes.',
+    width: 1440,
+    height: 2468,
+  },
+  assets: {
+    src: assets,
+    title: 'Assets and auctions',
+    alt: 'DCMS assets page showing club inventory, valuations, auctions, bids and a bid form',
+    caption:
+      'Club inventory, comparable-based valuations, asset auctions and bid history.',
+    width: 1440,
+    height: 1385,
+  },
+  analytics: {
+    src: analytics,
+    title: 'Analytics',
+    alt: 'DCMS analytics page showing index snapshot, basket and observations',
+    caption:
+      'Price-index snapshot, basket weights, observations and stale-data indicators.',
+    width: 1440,
+    height: 1018,
+  },
+  security: {
+    src: security,
+    title: 'Security and privacy',
+    alt: 'DCMS security page with MFA status, password change, data export and deletion request',
+    caption:
+      'Account security: MFA, password change, personal data export and deletion requests.',
+    width: 1440,
+    height: 1271,
+  },
+  admin: {
+    src: admin,
+    title: 'Administration',
+    alt: 'DCMS administration page listing member complaints and resolution details',
+    caption:
+      'Administration: complaint queue and resolution records, scoped by role.',
+    width: 1440,
+    height: 1000,
+  },
+} satisfies Record<string, Screenshot>
+
+export type ScreenshotName = keyof typeof screenshots

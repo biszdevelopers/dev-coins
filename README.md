@@ -1,300 +1,294 @@
 # DCMS - DevCoin Monetary System
 
-DCMS is self-hostable, Apache-2.0 software for running a small internal
-educational economy. It provides a double-entry ledger, governed issuance and
-retirement, bounties, club asset records, a limit-order marketplace, a
-purchasing-power index, and tamper-evident audit records. The first intended
-deployment is a Developers' Club.
+**A self-hostable, double-entry educational economy with real monetary governance,
+a continuous commodity market, and an audit trail you can verify.**
 
-> **Implementation status: in progress and unverified.** The repository now
-> contains a C++17 server, domain and application modules, an initial
-> PostgreSQL schema, a TypeScript frontend, operations scripts, and CI
-> definitions. There are no recorded build or test results, the HTTP API
-> currently exposes only a health route, and many workflows are not wired end
-> to end. Treat behavior as unverified. See [Status honesty](#status-honesty).
+DCMS is Apache-2.0 software for running a small internal economy - starting with
+a Developers' Club. It is deliberately not a points app, a cryptocurrency, or a
+prototype. Every balance comes from a balanced journal, every issuance needs a
+recorded DMC decision, every trade settles atomically, and every important
+administrative action enters a hash-chained audit log.
 
-## What it is
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="DCMS member dashboard with wallet, transfer form, ledger activity, disclosures, and complaint form" width="900">
+</p>
 
-- An internal accounting and governance system for a defined organization.
-- A double-entry ledger in which every DC amount is an integer number of minor
-  units. 1 DC = 100 minor units.
-- A governance workflow in which only the DevCoin Monetary Council (DMC) can
-  authorize issuance or retirement, with recorded rationale and votes.
-- A marketplace for club-recognized goods priced in DC. Trades are matched by
-  price and time, with partial fills and escrow for physical goods.
-- A record-keeping system for club-owned assets, valuations, bounties, and
-  educational rewards.
-- An audit tool: append-only ledger entries, append-only audit events, and a
-  per-organization hash chain that makes silent edits detectable.
-- A classroom simulation option (`GAME_SIMULATION`) that is visibly separate
-  from live records.
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
+  <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C">
+  <img alt="Drogon" src="https://img.shields.io/badge/server-Drogon-2E8B57">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/database-PostgreSQL-336791">
+  <img alt="TypeScript 5.9.3" src="https://img.shields.io/badge/frontend-TypeScript%205.9.3-3178C6">
+  <img alt="ES5 output" src="https://img.shields.io/badge/output-ES5-orange">
+</p>
 
-## What it is not
+## Why this exists
 
-- **Not legal tender, a security, a deposit, e-money, or a claim on any
-  reserve.** DevCoin is internally issued and has no par value, no redemption
-  right, and no guaranteed value.
-- **Not convertible to cash through the system.** There are no cash deposits or
-  redemptions, no interest, and no dividends.
-- **Not an investment or savings product.** No appreciation, return, or
-  backing is promised.
-- **Not a bank, payment processor, custodian, or money transmitter.**
-- **Not a blockchain or cryptocurrency.** There is no distributed consensus,
-  token sale, or external ledger.
-- **Not a compliance certification.** Apache-2.0 licensing, a security target,
-  or this documentation does not establish legal or regulatory compliance.
-  Deployers must obtain their own legal, privacy, tax, and security review.
-- **Not finished software.** Do not use it with real student data, real money,
-  or real club assets until the gates in
-  [SECURITY.md](SECURITY.md) and
-  [docs/compliance/LEGAL_SAFEGUARDS.md](docs/compliance/LEGAL_SAFEGUARDS.md)
-  have been met.
+Student clubs and classrooms hand out points with no accounting, no policy, and
+no way to audit what happened. DCMS replaces that with a small monetary system
+that is understandable by beginners and rigorous enough for an auditor:
 
-## Feature overview
+- **Money is exact.** Every amount is an integer number of minor units
+  (`1 DC = 100`). No floating-point balances.
+- **The ledger is authoritative.** Wallet balances are a trigger-maintained
+  cache of double-entry postings. A transaction cannot commit unless its
+  postings sum to zero.
+- **Only the DMC can create or destroy DC.** Issuance and retirement execute
+  only after recorded proposals, votes, quorum, and evaluator participation.
+- **Markets are real.** A PostgreSQL-backed continuous limit-order book with
+  price-time priority, partial fills, escrowed DC, reserved holdings, and
+  self-trade prevention. No invented volume, no market orders, no DC/USD pair.
+- **Assets are traceable.** Acquisitions require an approved
+  `ASSET_ACQUISITION` proposal, valuation evidence, a haircut, a physical
+  movement, and exactly one matching DC issuance.
+- **Separation of duties.** Bounty creators cannot claim their work, reviewers
+  cannot review their own submissions, auction creators cannot bid, and DMC
+  members cannot grant themselves DMC seats through the admin API.
+- **The index cannot be faked.** DCPI is a category-balanced weighted median of
+  settled trades with documented USD references. Insufficient data produces a
+  visibly stale index with observation counts - not a made-up number.
+- **Audit is tamper-evident.** Financial records are append-only, audit events
+  are hash-chained per organization, and the verifier checks the genesis link,
+  every sequence number, and the head hash over the full chain.
 
-Status values: **Present** means source exists at the time of writing.
-**Partial** means some layers exist but the workflow is not complete.
-**Unverified** means the source exists but this documentation does not claim it
-builds, runs, or passes tests.
+## Screenshots
 
-| Area | Intended behavior | Status |
-|---|---|---|
-| Money | Integer minor units, strict parse and format, no floating-point money | Present, unverified |
-| Ledger | Double-entry, append-only entries, balanced transactions, non-negative member balances, control accounts | Partial: schema, triggers, domain and posting service present; no HTTP routes |
-| Governance | DMC proposals, votes, quorum, recusal, thresholds, execution records | Partial: schema and voting domain present; proposal workflow and execution absent |
-| Issuance and retirement | DMC-only, proposal-backed, envelope limits, no silent mint or burn | Partial: schema and ledger primitives present; proposal execution absent |
-| Bounties | Rubrics, submissions, reviews, revision cycle, reward grants | Partial: schema present; workflow absent |
-| Assets | Acquisition, comparables-based valuation, haircut, inventory movements | Partial: schema and valuation helper present; workflow absent |
-| Marketplace | Continuous double auction, limit orders, price-time priority, partial fills, self-trade prevention, escrow | Partial: schema and matching domain present; persistence and routes absent |
-| Index | DCPI weighted median, chained Fisher DC-CPI, analytics, stale indicators | Partial: schema and index math present; observation ingestion and snapshots absent |
-| Audit | Append-only audit events, per-organization hash chain, auditor verification | Partial: schema, writer, and verifier present; head-anchoring gap and no routes |
-| Identity | Argon2id password hashing, server sessions, CSRF tokens, roles | Partial: schema, session lookup, and crypto helpers present; login and logout routes absent |
-| Web interface | TypeScript 5.9.3 to ES5, Rollup IIFE, no framework, XHR, IE11 baseline | Partial: source and build output present; behavior unverified |
-| Classroom mode | Isolated `GAME_SIMULATION` organizations with simulated records | Partial: organization profile and simulated flags present; workflow absent |
-| Deployment tooling | `dcms.ps1` helper, Docker files, backup scripts, CI | Present, unverified |
+| Member dashboard | Continuous market |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Market](docs/screenshots/markets.png) |
 
-## Architecture summary
+| Governance and voting | Assets and auctions |
+|---|---|
+| ![Governance](docs/screenshots/governance.png) | ![Assets](docs/screenshots/assets.png) |
 
-DCMS is a layered modular monolith. One native server process owns the HTTP API
-and application logic; PostgreSQL is the system of record.
+| Index and reports | Security and privacy |
+|---|---|
+| ![Analytics](docs/screenshots/analytics.png) | ![Security](docs/screenshots/security.png) |
 
+## What you can do
+
+- Join an organization and hold a personal DC wallet.
+- Send DC to another member atomically, with idempotency protection.
+- Propose issuance, retirement, or a term reward envelope; vote as a DMC member;
+  require evaluator participation; execute approved policy automatically.
+- Claim an educational bounty, submit work, receive revision feedback, and get
+  an authorized reward paid from an approved envelope.
+- Trade standardized goods through a limit-order book with escrow and partial
+  fills; inspect the book, trades, holdings, and your order history.
+- Acquire member assets for the club only through an approved
+  `ASSET_ACQUISITION` proposal, with comparables, a haircut, and a physical
+  inventory record.
+- Auction unique club assets with escrowed bids, receipt confirmation, and a
+  dispute/refund path.
+- Compute and inspect the indicative purchasing-power index and DC-CPI.
+- Audit supply, velocity, concentration, inventory coverage, and the full
+  hash-chained event history.
+- Run an isolated `GAME_SIMULATION` classroom with its own economy and visible
+  simulation banner.
+- Export your own data and file a deletion request without destroying records
+  that must be retained.
+
+## Economic safeguards
+
+- **No cash rails.** No deposits, withdrawals, redemption, interest, dividends,
+  or external investment returns. DC is not legal tender or a security.
+- **The $500 procurement ceiling is a budget, not a reserve.** It limits initial
+  USD inventory spending; it is not a supply cap or a promise of value.
+- **No silent minting or burning.** Every issuance and retirement references an
+  approved proposal and a ledger transaction.
+- **Member balances are not confiscated.** Retirement operates on the treasury;
+  member-level action would require a documented, reviewed process.
+- **Transfers never change supply.** A transfer is a debit and a credit.
+- **Escrow is a compensating account, not deletion.** Refunds and disputes are
+  new balanced transactions that reference the original.
+- **The index is indicative.** It is not an exchange rate, a redemption promise,
+  or evidence that every DC can be converted to USD.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B["Browser<br/>TypeScript 5.9.3 -> ES5 IIFE<br/>XHR, no framework"] -->|"HTTPS / JSON"| R["Reverse proxy<br/>TLS, rate limits"]
+  R --> W["Drogon HTTP server<br/>C++17"]
+  W --> C["Controllers<br/>validation, auth, CSRF"]
+  C --> A["Application services<br/>use cases and transactions"]
+  A --> D["Domain<br/>ledger, voting, matching, index, valuation"]
+  A --> I["Infrastructure<br/>PostgreSQL, libsodium, audit, config"]
+  I --> P[("PostgreSQL<br/>authoritative record")]
+  P --> L["Double-entry ledger"]
+  P --> G["Governance and votes"]
+  P --> M["Orders, trades, escrow"]
+  P --> X["Audit hash chain"]
 ```
-Browser (TypeScript -> ES5, XHR)
-        |
-        v
-Reverse proxy (TLS)
-        |
-        v
-Drogon HTTP server (C++17)
-  controllers -> application services -> domain modules
-        |
-        v
-PostgreSQL (ledger, governance, market, audit)
-        |
-        +-- libsodium (password hashing)
-        +-- audit hash chain
-```
 
-- **Layers:** presentation, application, domain, infrastructure, database.
-- **Database authority:** all balances, orders, trades, proposals, and audit
-  events are persisted in PostgreSQL. Wallet balances are a cache maintained
-  from ledger entries by trigger.
-- **Transaction boundaries:** one command is one database transaction. Ledger
-  balance, audit event, idempotency record, and outbox event commit together.
-- **Matching:** per-market serialization in PostgreSQL, price-time priority,
-  limit orders only, no DC/USD pair. The matching algorithm exists as domain
-  code; persistence and HTTP wiring are not complete.
-- **Isolation:** every organization-owned row carries `organization_id`.
-  Live and simulation data are separated by organization and marked.
+- **Modular monolith:** one deployable C++ process; clear layers; PostgreSQL is
+  the system of record.
+- **Concurrency:** every financial mutation is one database transaction. The
+  exchange locks the market row, then resting orders, wallets, and holdings in a
+  deterministic order. PostgreSQL is the order book.
+- **Identity:** Argon2id password hashing (libsodium), server-side sessions,
+  hashed session tokens, HttpOnly cookies, CSRF tokens, single-use TOTP MFA
+  bound to the authenticated session for DMC actions, and login throttling.
+- **Isolation:** every organization-owned row carries `organization_id`; live
+  and simulation economies are separate organizations with explicit profiles.
 
-The HTTP API surface currently consists of `GET /api/v1/health`. Most
-application routes are not implemented yet. A separate `docs/API.md` route
-draft exists; treat it as a design proposal, not as evidence that those
-endpoints are registered.
+## Verified in this repository
 
-Read [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) for
-the full design, including planned components.
+These checks were run on Windows 11 with GCC 16.2.0, PostgreSQL 18, Node 24,
+pnpm 12, TypeScript 5.9.3, and headless Chromium. See
+[TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and environment details.
+
+| Check | Result |
+|---|---|
+| Domain/security unit tests (GoogleTest) | **130 passed** |
+| Black-box API and security smoke suite | **23 passed** |
+| Extended integration suite (MFA, revisions, retirement, rejection, races, auction settlement/dispute, verified index) | **10 passed** |
+| Browser tests (Playwright, Chromium, desktop and 375px) | **4 passed** |
+| ES5 bundle parse and forbidden-runtime scan | **passed** |
+| Economic simulator self-test (10 scenarios, deterministic) | **passed** |
+| Ledger reconciliation after live API flows | **0 unbalanced transactions, 0 wallet-cache mismatches** |
+
+Not yet verified: actual IE11 runtime (the bundle is ES5-parse checked, but IE11
+is retired and not available in this environment), independent penetration
+testing, legal/tax review, and a production TLS deployment. These are real
+limitations, not footnotes.
 
 ## Quick start
 
-These are the intended development commands. They are not a claim that the
-current tree builds, starts, or passes tests. No build or test result is
-recorded in this repository yet.
-See [docs/development/KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md).
-
 ### Prerequisites
 
-- Windows 10 or 11 (the presets are Windows-oriented), PowerShell 5.1 or 7
-- CMake 3.24 or newer and Ninja
-- A C++17 compiler (MSVC 2022, or GCC/Clang through MSYS2 UCRT64)
-- PostgreSQL 18 is the version used by the helper and CI; the schema itself
-  requires at least 13 because it calls `gen_random_uuid()`
-- libsodium, OpenSSL, jsoncpp, zlib, brotli, c-ares, and libuuid development
-  files as required by Drogon
-- Git and network access for the first Drogon and GoogleTest fetch
-- Node.js 24 and pnpm 12 for the frontend
+- Windows 11, Linux, or macOS.
+- GCC/Clang with C++17, CMake 3.24+, Ninja.
+- PostgreSQL 18 client/server binaries (the setup script can create a
+  project-local cluster).
+- Node.js 24 and pnpm 12.
+- On Windows, MSYS2 UCRT64 is the tested toolchain; Visual Studio is supported by
+  CMake but not exercised here.
 
-### Helper workflow
-
-The helper script is present. Its behavior is not verified by this document.
+### Windows
 
 ```powershell
 .\dcms.ps1 setup
 .\dcms.ps1 doctor
+.\dcms.ps1 db:init
+.\dcms.ps1 db:migrate
+.\dcms.ps1 db:seed
 .\dcms.ps1 build
 .\dcms.ps1 test
 .\dcms.ps1 dev
 ```
 
-`setup` creates a local `.env`, initializes a project-local PostgreSQL cluster
-under `.local/pgdata`, applies migrations, configures CMake, and installs
-frontend dependencies when pnpm is available. `doctor` reports toolchain and
-database readiness. `dev` starts PostgreSQL, the server, and the frontend dev
-server.
+### Linux / macOS
 
-Because `tests/` is currently absent, CMake may fail at configure with
-`DCMS_BUILD_TESTS=ON`. See
-[docs/development/KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md)
-for the workaround. This is not a test result.
-
-Useful database commands:
-
-```powershell
-.\dcms.ps1 db:init
-.\dcms.ps1 db:migrate
-.\dcms.ps1 db:seed
+```bash
+./dcms setup
+./dcms doctor
+./dcms db:init
+./dcms db:migrate
+./dcms db:seed
+./dcms build
+./dcms test
+./dcms dev
 ```
 
-`db:reset -Force` deletes the local database. It is destructive.
+Open <http://127.0.0.1:8080/>. Development seed accounts are printed by
+`db:seed`; change their passwords before any shared deployment. The seed data is
+for development only.
 
-### CMake workflow
+### Run the API and browser checks
 
-```powershell
-cmake --preset dev
-cmake --build --preset dev
-ctest --preset dev
-.\.build\dev\dcms-server.exe
+With the server running and a freshly seeded development database:
+
+```bash
+python scripts/smoke-test.py
+python scripts/extended-test.py
+pnpm test:browser
 ```
 
-The server reads `.env` (except in production), requires `DCMS_DATABASE_URL`
-and a 64-hex `DCMS_MFA_KEY`, connects to PostgreSQL, serves `frontend/public`
-when present, and exposes `GET /api/v1/health`. The API surface beyond that
-route is planned. The `dev` preset assumes dependencies under
-`C:/msys64/ucrt64`; adjust `CMAKE_PREFIX_PATH` if your toolchain differs.
+The smoke and extended suites mutate the development database; reset and reseed
+before repeating them.
 
-### Database
+### Ports and production
 
-The preferred path is the helper:
+The listener is configured with `DCMS_LISTEN_ADDRESS` and `DCMS_LISTEN_PORT`.
+Docker Compose maps `${DCMS_HOST_PORT}` on `${DCMS_APP_BIND_ADDRESS}` to the
+container listener; nothing requires port 8080. For production, set
+`DCMS_ENV=production` and `DCMS_COOKIE_SECURE=true`, terminate TLS at a trusted
+reverse proxy, and set `DCMS_TRUST_PROXY=true` only when that proxy overwrites
+`X-Forwarded-For`. The server refuses to start in production with insecure
+cookies.
 
-```powershell
-.\dcms.ps1 db:init
-.\dcms.ps1 db:migrate
+### Classroom mode
+
+```bash
+./dcms-server --create-classroom classroom-one "Classroom One"
 ```
 
-The server also has a migration runner:
-
-```powershell
-$env:DCMS_DATABASE_URL = "postgresql://dcms:change-me@127.0.0.1:55432/dcms"
-.\.build\dev\dcms-server.exe --migrate
-```
-
-Manual `psql` is available as a fallback:
-
-```powershell
-psql -v ON_ERROR_STOP=1 -f database/migrations/001_initial_schema.sql
-psql -v ON_ERROR_STOP=1 -f database/migrations/002_roles.sql
-```
-
-The runner records applied files in `schema_migrations`. See
-[docs/development/DEVELOPMENT.md](docs/development/DEVELOPMENT.md) for the
-migration policy.
+This creates a separate `GAME_SIMULATION` organization, a teacher account, a
+student account, fictional inventory, and simulated genesis balances. Sign in
+with the classroom slug in the optional Organization field. Simulation records
+are marked simulated and cannot touch the live organization.
 
 ## Repository map
 
-| Path | Contents | Status |
-|---|---|---|
-| `apps/server/` | Native server entry point, configuration, health route, migration and seed commands | Present, unverified |
-| `server/domain/` | Money, ledger rules, voting, valuation, matching, index math | Present, unverified |
-| `server/application/` | Auth context and ledger posting service | Present, unverified |
-| `server/infrastructure/` | Database, migrations, security, audit, configuration, development seed | Present, unverified |
-| `server/web/` | HTTP support, auth guard, CSRF, error mapping, security headers | Present, unverified |
-| `frontend/src/`, `frontend/public/` | TypeScript source, build output, HTML and CSS | Present, unverified |
-| `database/migrations/` | Ordered PostgreSQL migrations and role seed | Present, draft |
-| `tests/unit/`, `tests/integration/` | Test sources expected by CMake | Directory absent |
-| `infrastructure/`, `scripts/` | Docker files, backup/restore, secret scan, SBOM, license inventory | Present, unverified |
-| `.github/workflows/` | CI, security, sanitizer, frontend jobs | Present, results not recorded |
-| `dcms.ps1` | Developer operations helper | Present, unverified |
-| `docs/` | Architecture, economics, governance, privacy, security, development | Present |
-| `CMakeLists.txt`, `CMakePresets.json` | Build definition and presets | Present |
+```text
+apps/server/          Process entry point, migrations, seed, classroom CLI
+server/domain/        Pure money, ledger, voting, matching, valuation, index logic
+server/application/   Auth, accounts, governance, bounties, exchange, treasury,
+                      index, reporting, privacy use cases
+server/infrastructure PostgreSQL, libsodium, configuration, audit, migrations
+server/web/           Drogon controllers, auth/CSRF helpers, rate limiting
+database/migrations/  Versioned schema and integrity hardening
+frontend/             TypeScript 5.9.3 -> ES5, Rollup IIFE, plain CSS
+tests/                GoogleTest domain/security tests, Playwright browser tests
+simulations/          Deterministic ten-scenario economic simulator
+scripts/              Smoke, extended, security, backup, SBOM, screenshot tools
+docs/                 Constitution, economics, governance, security, API, ops
+docs-site/            Separate VitePress documentation site
+infrastructure/       Docker and self-hosting assets
+```
 
-## Documentation index
+## Documentation
 
-| Document | Purpose |
-|---|---|
-| [Architecture](docs/architecture/ARCHITECTURE.md) | Layers, modules, request flow, database authority, matching, audit chain, isolation, deployment |
-| [Economic model](docs/economics/ECONOMIC_MODEL.md) | Issuance, retirement, valuation formula, DCPI, Fisher index, analytics, worked examples |
-| [Monetary constitution](docs/economics/MONETARY_CONSTITUTION.md) | Canonical policy for the nature of DC, issuance, retirement, envelopes, DMC powers, amendment |
-| [Governance](docs/governance/GOVERNANCE.md) | Roles, proposal lifecycle, thresholds, quorum, recusal, records, emergency limits |
-| [Data protection](docs/privacy/DATA_PROTECTION.md) | Data inventory, purposes, retention, export, deletion, children, China |
-| [Legal safeguards](docs/compliance/LEGAL_SAFEGUARDS.md) | FTC-oriented disclosures, claims register, tax, education law, independent review |
-| [Threat model](docs/security/THREAT_MODEL.md) | Assets, actors, boundaries, STRIDE threats, controls, residual risks, verification |
-| [Classroom mode](docs/classroom/CLASSROOM_MODE.md) | Teacher setup, isolation, assessment use, privacy |
-| [Development](docs/development/DEVELOPMENT.md) | Toolchain, build, test, migrations, conventions, PR flow, definition of done |
-| [Decisions](docs/development/DECISIONS.md) | Architecture decision records and consequences |
-| [Known limitations](docs/development/KNOWN_LIMITATIONS.md) | Honest structural limits and unverified areas |
-| [Next steps](docs/development/NEXT_STEPS.md) | Implementation-owner checklist and open work |
-| [Security policy](SECURITY.md) | Reporting, supported versions, gates, out of scope |
-| [Privacy notice](PRIVACY.md) | Plain-language data handling summary |
-| [Contributing](CONTRIBUTING.md) | DCO, standards, tests, PR checklist, migrations |
-| [Code of conduct](CODE_OF_CONDUCT.md) | Community expectations |
-| [Changelog](CHANGELOG.md) | Unreleased changes |
+- [Monetary constitution](docs/economics/MONETARY_CONSTITUTION.md)
+- [Economic model and index mathematics](docs/economics/ECONOMIC_MODEL.md)
+- [Governance and voting rules](docs/governance/GOVERNANCE.md)
+- [Architecture](docs/architecture/ARCHITECTURE.md)
+- [HTTP API](docs/API.md) and [OpenAPI](docs/api/openapi.yaml)
+- [Threat model](docs/security/THREAT_MODEL.md)
+- [Privacy and data protection](docs/privacy/DATA_PROTECTION.md)
+- [Legal safeguards](docs/compliance/LEGAL_SAFEGUARDS.md)
+- [Classroom mode](docs/classroom/CLASSROOM_MODE.md)
+- [Development guide](docs/development/DEVELOPMENT.md)
+- [Decisions](docs/development/DECISIONS.md), [known limitations](docs/development/KNOWN_LIMITATIONS.md), [next steps](docs/development/NEXT_STEPS.md)
+- [VitePress documentation site](docs-site/README.md)
 
-## Status honesty
+## Security and legal posture
 
-At the time of writing, the source tree contains:
+DCMS targets OWASP ASVS 5.0 Level 2 as a verification baseline. It is not
+certified. Before operating with real participants, personal data, or physical
+assets:
 
-- CMake build definition and presets for a C++17 build with Drogon,
-  PostgreSQL, OpenSSL, libsodium, jsoncpp, and GoogleTest.
-- A server entry point that loads configuration, connects to PostgreSQL,
-  serves the frontend when present, exposes `GET /api/v1/health`, and supports
-  `--migrate` and `--seed-dev`.
-- Domain and application source for money, ledger rules and posting, voting,
-  valuation, matching, index math, audit chain writing and verification,
-  authentication context, sessions, and Argon2id/TOTP helpers.
-- PostgreSQL migrations 001 through 004, including an initial schema, role
-  seed, bounty claim fields, and an opening-reference setting.
-- A TypeScript 5.9.3 frontend compiled to ES5 with Rollup, plus HTML and CSS.
-- Operations scripts, Docker files, backup/restore helpers, and CI/security
-  workflows.
-- `dcms.ps1` with setup, doctor, build, test, format, lint, dev, package, and
-  database commands.
+1. Read [SECURITY.md](SECURITY.md) and the [threat model](docs/security/THREAT_MODEL.md).
+2. Obtain an independent security review and run the security gates.
+3. Obtain jurisdiction-specific legal, privacy, tax, and education review.
+4. Use HTTPS, rotate the MFA key deliberately, and back up the database.
 
-It does not contain, as of the same snapshot:
+The audit hash chain is tamper-evident, not proof that a compromised database
+can never be altered. Software alone does not establish legal or regulatory
+compliance.
 
-- HTTP routes beyond the health endpoint;
-- login, logout, or account-management routes;
-- governance proposal, vote, and execution routes;
-- marketplace, bounty, asset, auction, index, or disclosure routes;
-- end-to-end tests or a `tests/` directory;
-- recorded build, test, sanitizer, dependency-scan, load, or restore results;
-- an independent security, privacy, legal, or tax review;
-- any certification or regulatory approval.
+## Contributing
 
-The presence of a source file is not evidence that it compiles, is reachable,
-or is correct. Documents mark components as present, partial, or planned; none
-is a test result.
-
-No claim in this repository means that a control was tested, that a review was
-completed, that a certification was obtained, or that a deployment is legally
-compliant. This status reflects the tree at the time the documentation was
-written; concurrent implementation may have changed it. If
-`docs/development/IMPLEMENTATION_STATUS.md` exists, it supersedes this summary
-for build and test state; if it is absent, treat build and test state as
-unverified.
+Contributions are welcome under the Developer Certificate of Origin. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) for coding standards, test requirements, and
+the pull-request checklist. Security reports should follow
+[SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE). The license covers software and
-documentation in this repository. It does not grant permission to use club or
-project trademarks, and it does not make DevCoin a regulated or approved
-financial instrument.
+Apache License 2.0. See [LICENSE](LICENSE).
+
+DCMS is an educational economic system, not a financial product. Use it to teach
+and to run a transparent club economy - not to promise returns.
+

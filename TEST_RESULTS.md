@@ -1,0 +1,246 @@
+# Test Results
+
+Verification date: 2026-12-01. The results were recorded against the current working tree after the security hardening in migration 007 and the session-bound MFA changes.
+
+Migration 007 and the session-bound MFA, proposal-backed acquisition, and separation-of-duties changes are included in this run.
+
+This record reports what was run. It is not a certification, audit, or
+penetration test. Checks that were not run are listed as not tested in
+[KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md).
+
+## 1. Environment
+
+| Item | Value |
+|---|---|
+| OS | Windows 11 |
+| Compiler | GCC 16.2.0 |
+| Build system | CMake with Ninja, MSYS2 UCRT64 |
+| Database | PostgreSQL 18, project-local cluster |
+| Node.js | 24 |
+| pnpm | 12.14.0 |
+| TypeScript | 5.9.3 |
+| Rollup | 4.69.0 |
+| Browser | Headless Chromium via Playwright 1.56.1 |
+| Server | `dcms-server` on `http://127.0.0.1:8080` |
+| Database URL | Development database from `.env` / `.local/pgdata` |
+
+The suites mutate the development database. Reset and reseed before repeating
+the API suites.
+
+## 2. Summary
+
+| Suite | Result | Command |
+|---|---|---|
+| C++ build | Passed | `cmake --build --preset dev` |
+| GoogleTest via CTest | 255 of 255 registrations passed | `ctest --preset dev --output-on-failure` |
+| GoogleTest, `dcms-tests` | 130 cases passed | `.\.build\dev\dcms-tests.exe` |
+| GoogleTest, `dcms-domain-tests` | 125 cases passed | `.\.build\dev\dcms-domain-tests.exe` |
+| API smoke and security | 23 of 23 passed | `python scripts/smoke-test.py` |
+| Extended integration | 10 of 10 passed | `python scripts/extended-test.py` |
+| Browser | 4 of 4 passed | `pnpm test:browser` |
+| ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
+| Simulator self-test | 10 of 10 scenarios passed | `.\.build\dev\dcms-sim.exe --self-test` |
+| Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
+
+The 255 CTest registrations are not 255 unique test definitions.
+`dcms-domain-tests` recompiles 125 domain cases that are also present in
+`dcms-tests`; `dcms-tests` adds the security cases.
+
+## 3. Build
+
+```powershell
+cmake --preset dev
+cmake --build --preset dev
+```
+
+Result: passed. The build produced `dcms-server`, `dcms-sim`, `dcms-tests`,
+and `dcms-domain-tests`.
+
+A release build (`cmake --preset release` and
+`cmake --build --preset release`) was not run. Sanitizer builds were not run.
+
+## 4. Unit and security tests
+
+```powershell
+ctest --preset dev --output-on-failure
+```
+
+Result: 255 of 255 CTest registrations passed. CTest discovered cases from both
+GoogleTest executables.
+
+Direct executable runs:
+
+```powershell
+.\.build\dev\dcms-tests.exe
+.\.build\dev\dcms-domain-tests.exe
+```
+
+Results: 130 passed in `dcms-tests`; 125 passed in `dcms-domain-tests`.
+
+Covered areas:
+
+- Money parsing, formatting, overflow, and negative values.
+- Double-entry ledger rules, balance checks, checked addition, and posting.
+- Matching: price-time priority, partial fills, self-trade prevention, and
+  invalid orders.
+- Voting: quorum, recusal exclusion, weighted approval, and exact two-thirds.
+- Valuation: haircut and issuance calculation.
+- Weighted median and Fisher index calculations.
+- Canonical JSON serialization and audit hash construction.
+- Password hashing and verification.
+- TOTP HMAC-SHA256 known vectors and adjacent time steps.
+- Encryption helpers.
+
+## 5. API smoke and security suite
+
+Prerequisites: a freshly seeded development database and a running server.
+
+```powershell
+.\.build\dev\dcms-server.exe --seed-dev
+.\.build\dev\dcms-server.exe
+```
+
+In another terminal:
+
+```powershell
+python scripts/smoke-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 23 of 23 checks passed on 2026-12-01.
+
+Covered checks:
+
+- Health endpoint and database reachability.
+- Login, session cookie, and logout.
+- CSRF enforcement on state-changing requests.
+- SQL injection attempt on login.
+- Wallet IDOR attempt.
+- Transfer and idempotency behavior.
+- DMC proposal with atomic issuance.
+- Bounty lifecycle and envelope consumption.
+- Market matching.
+- Asset acquisition and issuance.
+- Auction bids and escrow.
+- Stale index behavior.
+- Reports and authorization.
+- Audit chain verification.
+- Privacy export and deletion request.
+- Admin member creation.
+- Disclosures.
+- Privilege escalation attempt.
+- Stored XSS payload rendered as plain text.
+- Oversized request rejection.
+- Login throttling.
+- Logout.
+
+The smoke suite also asserts the supply report reconciliation fields:
+`unbalanced_transactions == 0` and no wallet-cache mismatch. Both held after
+the live flows.
+
+## 6. Extended integration suite
+
+Prerequisites are the same as the smoke suite. The suite imports the smoke
+helpers and uses a fresh seeded database.
+
+```powershell
+python scripts/extended-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 10 of 10 checks passed on 2026-12-01.
+
+Covered checks:
+
+- Password change, session-bound MFA lifecycle, suspension, session revocation,
+  and pseudonymization.
+- Bounty revision and reward.
+- Retirement with unanimous rejection.
+- Exchange cancel and self-trade prevention.
+- Treasury sell-order price floor, idempotency, and holdings allocation controls.
+- Concurrent double-spend race.
+- Auction settlement.
+- Auction dispute and refund.
+- Asset valuation.
+- Verified index path with sufficient observations.
+
+## 7. Browser and frontend checks
+
+Build the frontend and run the browser suite:
+
+```powershell
+pnpm build
+pnpm test:browser
+```
+
+`pnpm build` runs:
+
+```powershell
+pnpm typecheck
+pnpm build:ts
+pnpm bundle
+pnpm copy:css
+pnpm check:es5
+```
+
+Result: passed. TypeScript compiles to ES5, Rollup emits an IIFE bundle, CSS is
+copied to `frontend/public/css`, and the ES5 check parses the bundle and rejects
+forbidden runtime APIs.
+
+Playwright result: 4 of 4 passed in headless Chromium on 2026-12-01.
+
+Covered tests:
+
+- Member signs in and traverses every member section.
+- Member screens remain usable at a 375px viewport.
+- Logout clears the browser session.
+- Evaluator opens the review workspace.
+
+The browser suite uses the seeded accounts and the MFA secrets written to
+`.local/smoke-secrets.json` by the smoke suite. IE11 was not tested. The ES5
+parse result is not an IE11 runtime result.
+
+## 8. Simulator
+
+```powershell
+.\.build\dev\dcms-sim.exe --self-test
+```
+
+Result: 10 of 10 scenarios passed. Re-running with the same seed produced
+identical reports. The reports are written under `simulations/reports`.
+
+## 9. Ledger reconciliation
+
+After the live API flows, the supply report returned:
+
+- 0 unbalanced ledger transactions.
+- 0 wallet-cache mismatches.
+
+The smoke suite asserts these fields. This is a reconciliation check against
+the development database used for the run, not a proof for all possible
+histories.
+
+## 10. Not tested
+
+The following were not run or not recorded:
+
+- Post-verification security hardening: `database/migrations/007_security_hardening.sql`
+  and the concurrent auth/MFA session-binding changes were not part of the
+  recorded run.
+- Release build.
+- AddressSanitizer and UndefinedBehaviorSanitizer.
+- ThreadSanitizer.
+- clang-tidy or another static analyzer.
+- Dependency vulnerability scan and license review.
+- Fuzzing.
+- Load or soak test.
+- Backup restore against a live restored instance.
+- Real IE11 runtime.
+- Accessibility audit.
+- Independent security review or penetration test.
+- Privacy, legal, or tax review.
+- Production TLS deployment and reverse proxy behavior.
+- High availability or failover.
+
+Do not convert any of these into a pass claim without a dated record naming the
+command, environment, commit, and reviewer.
+
+

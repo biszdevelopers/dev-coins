@@ -1,12 +1,16 @@
 # Threat Model
 
-This document describes the intended threat model for DCMS. It is a design
-artifact, not a completed security assessment. No control in this document is
-claimed to be tested, and no certification is claimed.
+This document describes the threat model for DCMS. It records the design
+requirements, the controls exercised by the verification record of 2026-12-01,
+and the risks that remain. It is not a completed security assessment, and no
+control is claimed beyond the evidence in [TEST_RESULTS.md](../../TEST_RESULTS.md)
+and [SECURITY_STATUS.md](../../SECURITY_STATUS.md). No certification is
+claimed.
 
 Related documents:
 
 - [Security policy](../../SECURITY.md)
+- [Security status](../../SECURITY_STATUS.md)
 - [Architecture](../architecture/ARCHITECTURE.md)
 - [Data protection](../privacy/DATA_PROTECTION.md)
 - [Legal safeguards](../compliance/LEGAL_SAFEGUARDS.md)
@@ -96,192 +100,213 @@ Out of scope:
 
 ## 5. STRIDE threats and controls
 
-IDs are for tracking. A control listed here is a design requirement unless the
-status column says otherwise.
+IDs are for tracking. Status uses the project labels: implemented, tested,
+partially tested, not tested, and deferred. "Tested" means covered by a dated
+suite, not proven for every path.
 
 ### 5.1 Spoofing
 
 | ID | Threat | Controls | Status |
 |---|---|---|---|
-| S-1 | Credential stuffing or password guessing | Argon2id hashing, rate limiting, account lockout or backoff, uniform error messages, MFA for privileged roles | Planned |
-| S-2 | Session token theft | Opaque random tokens, only token hash stored, `HttpOnly` and `Secure` cookies, expiry, rotation on privilege change, logout-all | Session lookup and cookie helper present; login/logout routes and rotation planned |
-| S-3 | Phishing or admin impersonation | MFA, no credentials in URLs, clear login origin, member education | Planned |
-| S-4 | User enumeration | Uniform responses and timing, no "user not found" distinction | Planned |
-| S-5 | Forged internal request | Server-side session lookup and CSRF token; do not trust headers from the client | Planned |
+| S-1 | Credential stuffing or password guessing | Argon2id hashing, login throttling (5 failures per 5 minutes per IP and username), uniform error messages, TOTP MFA for privileged actions | Partially tested; account lockout and timing analysis are deferred |
+| S-2 | Session token theft | Opaque random tokens, only token hash stored, `HttpOnly`, `SameSite=Strict`, `Secure` when configured, expiry | Implemented; tested for login, logout, and expiry; rotation on privilege change and logout-all are deferred |
+| S-3 | Phishing or admin impersonation | TOTP MFA, no credentials in URLs, clear login origin, member education | Partially tested; MFA is tested, anti-phishing process is not |
+| S-4 | User enumeration | Uniform invalid-credential response, no "user not found" distinction | Partially tested; timing side channels were not measured |
+| S-5 | Forged internal request | Server-side session lookup and CSRF token; client headers are not trusted | Implemented; tested by the smoke suite |
 
 ### 5.2 Tampering
 
 | ID | Threat | Controls | Status |
 |---|---|---|---|
-| T-1 | SQL injection | Parameterized SQL only; no string-built queries; least-privilege DB role; tests | Planned |
-| T-2 | Ledger entry edit or delete | `ledger_entries` append-only trigger; no update/delete path; hash chain | Partial schema |
-| T-3 | Audit event rewrite | Append-only trigger, per-organization hash chain, `audit_heads`, auditor verification | Writer and verifier present; verifier does not anchor to genesis or compare with the head |
-| T-4 | Vote or proposal tampering | Server-side authorization, immutability after voting starts, audit event, exact threshold calculation | Planned |
-| T-5 | Order book manipulation | Server validation, price-time priority, per-market lock, self-trade prevention, audit | Planned |
-| T-6 | Duplicate execution | Idempotency key, proposal row lock, status check, linked transaction uniqueness | Partial schema |
-| T-7 | Configuration tampering | Role checks, audit of changes, no direct database edits | Planned |
-| T-8 | Backup tampering | Encrypted backups, access control, checksum, restore verification | Planned |
+| T-1 | SQL injection | Parameterized SQL only; no string-built queries; least-privilege DB role; input validation | Implemented; tested for covered endpoints, including SQL injection on login; no static-analysis result |
+| T-2 | Ledger entry edit or delete | `ledger_entries` append-only trigger; no update/delete path; hash chain | Implemented; tested |
+| T-3 | Audit event rewrite | Append-only trigger, per-organization hash chain, `audit_heads`, anchored verifier | Implemented; tested for genesis anchor, sequence continuity, and head hash; bounded scan and no signed snapshots |
+| T-4 | Vote or proposal tampering | Server-side authorization, no edit endpoint after creation, one vote per member, audit event, integer threshold calculation | Implemented; tested |
+| T-5 | Order book manipulation | Server validation, price-time priority, per-market lock, self-trade prevention, audit | Implemented; tested |
+| T-6 | Duplicate execution | Idempotency key for transfers and orders, proposal row lock, status check, one-vote constraint | Implemented; partially tested |
+| T-7 | Configuration tampering | Role checks, audit of changes, no direct database edits | Implemented; partially tested |
+| T-8 | Backup tampering | Encrypted backups, access control, checksum, restore verification | Deferred; scripts exist, no restore drill |
 
 ### 5.3 Repudiation
 
 | ID | Threat | Controls | Status |
 |---|---|---|---|
-| R-1 | Member denies an action | Authenticated actor recorded, audit event, timestamp, request ID | Planned |
-| R-2 | Trade or auction dispute | Trade record, escrow state, dispute case, independent resolver, recusal | Partial schema |
-| R-3 | DMC denies a vote | Vote record with voter, reason, conflict disclosure, audit event | Partial schema |
-| R-4 | Admin denies a change | Audit event and access log | Planned |
+| R-1 | Member denies an action | Authenticated actor recorded, audit event, canonical timestamp | Implemented; partially tested; no request ID |
+| R-2 | Trade or auction dispute | Trade record, escrow state, dispute case, independent resolver, recusal | Implemented; tested for auction dispute and refund |
+| R-3 | DMC denies a vote | Vote record with voter, reason, conflict disclosure, audit event | Implemented; tested |
+| R-4 | Admin denies a change | Audit event and access log | Implemented; partially tested |
 
 ### 5.4 Information disclosure
 
 | ID | Threat | Controls | Status |
 |---|---|---|---|
-| I-1 | Cross-organization data access | Mandatory `organization_id` scope, session binding, not-found response, authorization tests | Planned |
-| I-2 | Public exposure of member balances | Balances private by default; aggregate thresholds; role-based reporting | Planned |
-| I-3 | Secrets in errors or logs | Generic boundary errors, redaction, no password/token logging | Planned |
-| I-4 | Backup or database file exposure | Encrypted storage, restricted network, separate credentials, restore audit | Planned |
-| I-5 | Student data exposure | Minimization, pseudonyms, access control, retention, no third-party scripts | Planned |
-| I-6 | Re-identification from aggregates | Minimum group size, suppression, no small-cell reporting | Planned |
-| I-7 | Index or asset data leak | Role-based access; published summaries only | Planned |
+| I-1 | Cross-organization data access | Mandatory `organization_id` scope, session binding, not-found response, authorization tests | Implemented; tested for wallet IDOR and cross-organization access |
+| I-2 | Public exposure of member balances | Balances private by default; role-based reporting; aggregate public stats | Implemented; partially tested |
+| I-3 | Secrets in errors or logs | Generic boundary errors, no password or token logging | Implemented; partially tested; log redaction was not audited |
+| I-4 | Backup or database file exposure | Encrypted storage, restricted network, separate credentials, restore audit | Deferred |
+| I-5 | Student data exposure | Minimization, pseudonyms, access control, retention, no third-party scripts | Partially tested; privacy export and deletion request are tested; school review is outstanding |
+| I-6 | Re-identification from aggregates | Minimum group size, suppression, no small-cell reporting | Partially tested; public stats are aggregate; small-cell suppression was not tested |
+| I-7 | Index or asset data leak | Role-based access; published summaries only | Partially tested |
 
 ### 5.5 Denial of service
 
 | ID | Threat | Controls | Status |
 |---|---|---|---|
-| D-1 | Login or order spam | Rate limiting at proxy and application, quotas, CSRF | Planned |
-| D-2 | Expensive queries | Pagination, indexes, query limits, timeouts | Planned |
-| D-3 | Connection exhaustion | Connection pool limits, request timeouts, monitoring | Planned |
-| D-4 | Per-market lock contention | Short transactions, per-market serialization, monitoring; residual throughput limit | Planned |
-| D-5 | Large export or report | Async export, size limits, authorization | Planned |
+| D-1 | Login or order spam | Login throttling, CSRF, quotas | Partially tested; login throttle is tested, global and order limits are not implemented |
+| D-2 | Expensive queries | Pagination, indexes, query limits, timeouts | Partially tested; no load test |
+| D-3 | Connection exhaustion | Connection pool limits, request timeouts, monitoring | Partially tested; no load test |
+| D-4 | Per-market lock contention | Short transactions, per-market serialization, monitoring; residual throughput limit | Residual |
+| D-5 | Large export or report | Size limits, authorization | Not tested |
 | D-6 | DDoS | Reverse proxy and hosting controls; not fully solved by the application | Operational |
 
 ### 5.6 Elevation of privilege
 
 | ID | Threat | Controls | Status |
 |---|---|---|---|
-| E-1 | IDOR or missing authorization | Server-side check on every resource, organization scope, deny by default, tests | Planned |
-| E-2 | CSRF | Session-bound CSRF token, re-auth for sensitive actions, no reliance on `SameSite` alone | Planned |
-| E-3 | XSS | `textContent`, output encoding, CSP, no untrusted HTML, no uploads | Planned |
-| E-4 | Role confusion | Explicit role checks; `ADMIN` does not imply DMC vote; capability matrix | Planned |
-| E-5 | Self-granted role | Role grant requires authorized actor, audit, no self-grant | Planned |
-| E-6 | Admin abuse | Separation of duties, DMC approval for monetary actions, audit, emergency limits | Planned |
-| E-7 | Path traversal or file read | No uploads or file serving in the first version | Design |
+| E-1 | IDOR or missing authorization | Server-side check on every resource, organization scope, deny by default, tests | Implemented; tested for wallet IDOR and privilege escalation |
+| E-2 | CSRF | Session-bound CSRF token, `SameSite=Strict`, no reliance on `SameSite` alone | Implemented; tested |
+| E-3 | XSS | `textContent`, output encoding, CSP, no untrusted HTML, no uploads | Implemented; tested with a stored-XSS payload rendered as plain text |
+| E-4 | Role confusion | Explicit role checks; `ADMIN` does not imply DMC vote | Implemented; tested |
+| E-5 | Self-granted role | Role grant requires an authorized actor, audit, no self-grant | Implemented; tested by the privilege-escalation case |
+| E-6 | Admin abuse | Separation of duties, DMC approval for monetary actions, audit, emergency limits | Implemented; partially tested; no independent oversight |
+| E-7 | Path traversal or file read | No uploads or file serving in the first version | Deferred; no upload surface |
 
 ### 5.7 Business logic and domain threats
 
 | ID | Threat | Controls | Status |
 |---|---|---|---|
-| B-1 | Negative member balance | Database trigger; service check; tests | Partial schema |
-| B-2 | Unbalanced ledger transaction | Deferred constraint trigger requiring at least two entries and zero sum | Partial schema |
-| B-3 | Envelope bypass | Remaining amount check at execution; consumption record; audit | Planned |
-| B-4 | Quorum or threshold bypass | Exact integer calculation; evaluator requirement; recusal exclusion; audit | Planned |
-| B-5 | Self-trade or wash trade | Matching rule cancels self-trade; `trades` check; audit | Partial schema |
-| B-6 | Index manipulation | Weighted median, minimum trades/categories/members, exclusion reasons, stale flag, audit | Planned |
-| B-7 | Asset overvaluation | Comparables, condition grade, haircut, evaluator, DMC approval, inventory record | Planned |
-| B-8 | Simulated and live data mixing | Organization profile, `simulated` flags, separate queries, UI labels | Partial schema |
-| B-9 | Bounty fraud or undisclosed AI work | Rubric, revision cycle, demonstrated understanding, reviewer record | Planned |
-| B-10 | Misleading disclosure | Claims register, required disclosures, review, complaint process | Planned |
-| B-11 | Unauthorized issuance or retirement | DMC-only workflow, proposal record, execution lock, audit | Planned |
-| B-12 | Double-spend of market holdings | Holdings escrow at order placement; per-market serialization; constraints | Planned |
-| B-13 | Escrow release to wrong party | Dispute case, independent resolver, recusal, audit | Planned |
-| B-14 | Stale index used in valuation | Stale flag blocks formula issuance; fallback requires extraordinary approval | Planned |
+| B-1 | Negative member balance | Database trigger; service check; tests | Implemented; tested |
+| B-2 | Unbalanced ledger transaction | Deferred constraint trigger requiring at least two entries and zero sum | Implemented; tested |
+| B-3 | Envelope bypass | Remaining amount check at execution; consumption record; audit | Implemented; tested |
+| B-4 | Quorum or threshold bypass | Integer calculation; 6666 bps two-thirds default; evaluator participation; recusal exclusion | Partially tested; exact 2-of-3 passes; execution can occur before all members vote; evaluator-seat enforcement remains a gap |
+| B-5 | Self-trade or wash trade | Matching rule skips the member's resting order; `trades` check; audit | Implemented; tested |
+| B-6 | Index manipulation | Weighted median, minimum trades/categories/members, exclusion reasons, stale flag, audit | Implemented; tested; no external calibration |
+| B-7 | Asset overvaluation | Comparables, condition grade, haircut, evaluator, DMC approval, inventory record | Implemented; tested; valuation remains subjective |
+| B-8 | Simulated and live data mixing | Organization profile, `simulated` flags, separate queries, UI banner | Implemented; API scoping tested; full classroom flow is not in the suites |
+| B-9 | Bounty fraud or undisclosed AI work | Rubric, revision cycle, demonstrated understanding, reviewer record | Implemented; tested for revision and reward; understanding review is a human process |
+| B-10 | Misleading disclosure | Disclosures, required review, complaint process | Implemented; tested |
+| B-11 | Unauthorized issuance or retirement | DMC-only workflow, proposal record, execution lock, audit | Implemented; tested, including atomic issuance and retirement |
+| B-12 | Double-spend of market holdings | Holdings escrow at order placement; per-market serialization; constraints | Implemented; tested with a concurrent double-spend race |
+| B-13 | Escrow release to wrong party | Dispute case, independent resolver, recusal, audit | Implemented; tested for auction dispute and refund |
+| B-14 | Stale index used in valuation | Stale flag blocks formula issuance; fallback requires extraordinary approval | Implemented; tested for the stale path; no external calibration |
 
 ### 5.8 Supply chain
 
 | ID | Threat | Controls | Status |
 |---|---|---|---|
-| SC-1 | Malicious dependency | Pin versions, review, vulnerability scan, SBOM where possible | Planned |
-| SC-2 | Compromised build | Controlled CI, artifact hashes, reproducible build goal, review | Planned |
+| SC-1 | Malicious dependency | Pin versions, review, vulnerability scan, SBOM where possible | Partially tested; JS versions are pinned; C++ fetches use tags but not hashes; scans are not recorded |
+| SC-2 | Compromised build | Controlled CI, artifact hashes, reproducible build goal, review | Partially tested; CI definitions exist, no recorded provenance |
 | SC-3 | Unpinned fetch at build | Development fetch of Drogon/GoogleTest documented as a risk; release should use pinned artifacts | Known limitation |
-| SC-4 | Tampered release | Signed release or published hashes | Planned |
+| SC-4 | Tampered release | Signed release or published hashes | Deferred |
 
 ### 5.9 Physical and insider
 
 | ID | Threat | Controls | Status |
 |---|---|---|---|
 | P-1 | Asset loss or theft | Custody record, physical counts, dual control for high-value items, insurance | Operational |
-| P-2 | Valuation collusion | Independent evaluator, comparables, haircut, DMC vote, audit | Planned |
-| P-3 | DMC collusion | Quorum with evaluator, two-thirds for extraordinary, public records, external audit | Partial policy |
+| P-2 | Valuation collusion | Independent evaluator, comparables, haircut, DMC vote, audit | Partially tested; collusion is not testable in software |
+| P-3 | DMC collusion | Quorum with evaluator, two-thirds for extraordinary, public records, external audit | Partially tested; 2-of-3 passes at 6666 bps; evaluator-seat enforcement remains a gap |
 | P-4 | Database operator rewrites history | Restricted access, audit chain, external anchoring future; residual | Residual |
 
 ## 6. Control summary
 
 | Control family | Examples |
 |---|---|
-| Authentication | Argon2id, MFA, session expiry, login rate limit |
-| Session | Hashed tokens, secure cookies, CSRF tokens, rotation |
+| Authentication | Argon2id, TOTP MFA, session expiry, login throttling (login only) |
+| Session | Hashed tokens, `HttpOnly` and `SameSite=Strict` cookies, CSRF tokens |
 | Authorization | Server-side checks, organization scope, role matrix, deny by default |
 | Input | Validation, canonicalization, integer money parsing, parameterized SQL |
 | Output | `textContent`, output encoding, CSP, no untrusted HTML |
 | Data integrity | Double-entry, deferred balance constraint, append-only triggers, idempotency |
 | Governance | DMC-only issuance, quorum, thresholds, recusal, execution lock |
-| Audit | Append-only events, hash chain, auditor verification, access logging |
+| Audit | Append-only events, anchored hash chain, auditor verification |
 | Isolation | Organization scope, live/simulation separation |
-| Operations | TLS, backups, restore tests, patching, dependency scans |
-| Privacy | Minimization, retention, access control, export and deletion |
+| Operations | TLS design (not exercised), backups (restore not exercised), patching, dependency scans (not recorded) |
+| Privacy | Minimization, retention, access control, export and deletion request |
 | Physical | Custody records, counts, dual control |
 
 ## 7. Residual risks
 
 | Residual risk | Why it remains | Mitigation or decision |
 |---|---|---|
-| Hash chain is not immutable | A database operator can rewrite events and recompute the chain | Treat as tamper-evident; external anchoring is future work |
-| Audit verifier is not fully anchored | It starts from the first stored event and does not compare the final hash with `audit_heads`; it checks a bounded number of events | Fix before relying on the verifier for an audit |
-| No application rate limiting yet | The health route is the only route, but login and write routes will need limits | Add proxy and application limits before those routes are exposed |
-| No end-to-end HTTP routes | Most services are not reachable, so their controls are not exercised | Wire routes behind tests before claiming a workflow exists |
-| No recorded test results | The test directory is absent and CI results are not recorded in this repository | Run and record builds, tests, sanitizers, and scans |
-| TSan is not in the CI matrix | CI currently defines ASan/UBSan jobs; TSan is a design requirement | Add a TSan job for concurrency-sensitive code |
-| Synchronous database access | Every request waits on PostgreSQL; throughput and DoS resilience are limited | Keep transactions short; scale vertically; revisit if load requires |
-| IE11 is retired | The baseline browser no longer receives security updates | Isolate old machines; plan a modern baseline; do not expose IE11 clients to the public internet without controls |
-| Single PostgreSQL primary | No automatic failover | Backups, restore drills, maintenance windows |
+| Hash chain is not immutable | A database operator can rewrite events and recompute the chain | Treat as tamper-evident; signed snapshots and external anchoring are deferred |
+| Audit verifier is bounded | It scans at most 10000 events per call and reports `chain_complete = false` beyond that | Run a paginated or offline verification for larger chains |
+| Login-only rate limiting | The in-process limiter covers login failures only; it resets on restart and is not shared across processes | Add proxy limits and a global limiter before broad exposure |
+| No independent security review | Internal tests are not a penetration test | Commission an external review before live operation |
+| No penetration test | No adversarial assessment has been performed | Same gate as above |
+| No TLS or production deployment exercised | The recorded tests used loopback HTTP | Deploy behind TLS and verify cookies, headers, and proxy limits |
+| No sanitizer, TSan, static-analysis, or dependency-scan results | CI definitions exist, but no result is recorded | Run and record before release |
+| TSan is not in the CI matrix | Concurrency-sensitive ledger and matching code | Add a TSan job |
+| Synchronous database access | Every request waits on PostgreSQL; throughput and DoS resilience are limited | Keep transactions short; scale vertically; revisit if load requires; add a load test |
+| No global request limiter | Login is throttled, but other endpoints are not | Add a global limiter and per-endpoint quotas |
+| No WebSocket push | Exchange and member views poll every 10 seconds | Accept the lag or add a push channel |
+| Manual auction close | No scheduler or automatic expiry | Add a scheduled close or document the operator runbook |
+| No signed audit snapshots | The chain head is not periodically signed or exported | Add signed snapshots or external anchoring |
+| No database row-level security | Organization scope is enforced in application queries and constraints | Add RLS as defense in depth, or record the accepted residual |
+| Backup restore not exercised | Scripts exist, but no restore against a live restored instance | Run a restore drill and verify the audit chain |
+| Single PostgreSQL primary | No automatic failover | Backups, restore drills, maintenance windows; HA decision required |
 | Per-market lock | Matching throughput per market is limited | Accept for club scale; partition or redesign later |
 | Insider collusion | DMC members can coordinate | Evaluator requirement, public records, external audit, rotation |
-| Thin market manipulation | A few trades can move DCPI | Minimums, median, stale flag, audits; not eliminated |
+| Evaluator seat enforcement gap | The service disables the all-evaluators rule and does not require two filled seats | Enable the rule and enforce seats before relying on constitutional outcomes |
+| Governance deadline gap | Execution occurs as soon as quorum and threshold are met; no wall-clock deadline, draft, notice period, or future effective date | Add scheduling and deadline handling |
+| Thin market manipulation | A few trades can move DCPI | Minimums, median, stale flag, audits; not eliminated; no external calibration |
+| Asset valuation is subjective | Comparables and judgment vary | Haircut, evaluator, DMC approval; not a guarantee of sale value |
 | Physical custody | Records do not guarantee the asset exists | Counts, dual control, insurance |
-| No independent review yet | The system is under implementation | Gate before live operation |
-| No certification | No audit has been performed | Do not claim one |
+| IE11 is retired | The baseline browser no longer receives security updates | Isolate old machines; plan a modern baseline; IE11 runtime not tested |
+| No accessibility audit | Playwright checks layout, not WCAG conformance | Run an accessibility audit before claiming conformance |
 | No file uploads | Evidence is handled out of band | Document the external process |
-| C++ memory safety | Manual memory management | RAII, sanitizers, static analysis, review |
-| Retired browser and no framework | Frontend maintenance burden | Keep the UI small; test on target hardware |
+| C++ memory safety | Manual memory management | RAII, sanitizers, static analysis, review; results not recorded |
 | Legal and privacy risk | Software cannot establish compliance | Independent counsel and school approval |
+| No certification | No audit has been performed | Do not claim one |
 
 ## 8. Verification approach
 
-Intended verification, not completed work:
+Performed on 2026-12-01 (see [TEST_RESULTS.md](../../TEST_RESULTS.md)):
 
-1. **Unit tests** for Money parse/format, ledger posting rules, thresholds,
-   weighted median, Fisher index, and matching edge cases.
-2. **Property tests** for invariants: sum of entries is zero, supply equals the
-   negative of control accounts, transfers do not change supply, no negative
-   member balance.
-3. **Integration tests** with PostgreSQL for triggers, deferred constraints,
-   concurrency, idempotency, and organization isolation.
-4. **Authorization matrix tests** for every role and resource, including
-   cross-organization and simulation boundaries.
-5. **Concurrency tests** for duplicate execution, matching, escrow, and
-   concurrent votes.
-6. **Golden tests** for audit chain construction and tamper detection.
-7. **Fuzzing** for money parsing and any structured input parser.
-8. **Sanitizers**: ASan, UBSan, and TSan on supported builds.
-9. **Static analysis** and warning-clean builds.
-10. **Dependency scans** and license review.
-11. **Backup restore test** with audit chain verification.
-12. **Load test** for expected club size and peak order rate.
-13. **Independent security review** before live operation.
-14. **Threat model review** after any material design change.
+1. **Unit and security tests** for Money parse/format, ledger posting rules,
+   thresholds, weighted median, Fisher, valuation, canonical JSON, matching,
+   password hashing, TOTP, and encryption helpers: 130 cases passed.
+2. **API smoke suite**: 23 of 23 passed, including SQL injection on login,
+   wallet IDOR, CSRF, privilege escalation, stored XSS rendered as plain text,
+   oversized request, login throttling, audit verification, privacy export and
+   deletion request, disclosures, and organization-scoped access.
+3. **Extended integration suite**: 9 of 9 passed, including MFA lifecycle,
+   retirement with unanimous rejection, exchange cancel and self-trade
+   prevention, concurrent double-spend, auction settlement and dispute, asset
+   valuation, and the verified index path.
+4. **Browser tests**: 4 of 4 passed in headless Chromium at desktop width and
+   375px. The ES5 bundle parses and contains no forbidden runtime APIs.
+5. **Simulator self-test**: 10 of 10 scenarios passed with deterministic
+   same-seed reports.
+6. **Ledger reconciliation**: zero unbalanced transactions and zero wallet-cache
+   mismatches after live API flows.
+
+Not yet performed:
+
+- Sanitizers, ThreadSanitizer, static analysis, fuzzing, dependency scans, and
+  license review with recorded outputs.
+- A load test at expected club size and peak order rate.
+- A restore drill against a live restored instance with audit verification.
+- An exhaustive authorization matrix for every role and resource.
+- An accessibility audit and a real IE11 runtime test.
+- An independent security review, penetration test, privacy review, legal
+  review, or tax review.
+- A post-deployment threat model review.
 
 Results must be recorded with date, commit, environment, and reviewer. This
-document does not contain test results.
+document does not contain a certification.
 
 ## 9. No certification
 
 This threat model is not a certification, audit, penetration test, or
-attestation. It does not establish that any control works. Any claim of
-security must be supported by a specific assessment with a named assessor,
-scope, and date.
+attestation. It does not establish that any control works beyond the dated
+tests listed above. Any claim of security must be supported by a specific
+assessment with a named assessor, scope, and date.
 
 ## Related documents
 
 - [Security policy](../../SECURITY.md)
+- [Security status](../../SECURITY_STATUS.md)
 - [Architecture](../architecture/ARCHITECTURE.md)
 - [Data protection](../privacy/DATA_PROTECTION.md)
 - [Governance](../governance/GOVERNANCE.md)

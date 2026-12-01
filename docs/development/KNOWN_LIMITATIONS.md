@@ -1,57 +1,76 @@
 # Known Limitations
 
-This document lists limitations that are visible from the design and the
-current source tree. It does not contain test results. The implementation owner
-must update it after running builds, tests, sanitizers, dependency scans, and
-reviews.
+This document lists limitations that remain after the verified baseline of
+2026-12-01. Test results, commands, and environment details are in
+[TEST_RESULTS.md](../../TEST_RESULTS.md). Phase-level status is in
+[IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md). Security posture is
+in [SECURITY_STATUS.md](../../SECURITY_STATUS.md).
 
-If `IMPLEMENTATION_STATUS.md` exists, it supersedes this file for build and test
-state. Do not treat an empty result table as a pass.
+Status labels: implemented, tested, partially tested, not tested, and deferred.
+A limitation is not automatically accepted risk. The deployment owner must
+decide which limitations are acceptable for a specific use and record the
+decision.
 
 ## 1. Verification status
 
 | Check | Result | Evidence |
 |---|---|---|
-| Debug build | Not recorded; CI workflow defined | None |
-| Release build | Not recorded | None |
-| Unit tests | Not recorded; test sources absent | None |
-| Integration tests | Not recorded; test sources absent | None |
-| ASan | Not recorded; CI job defined | None |
-| UBSan | Not recorded; CI job defined | None |
-| TSan | Not configured | None |
-| Static analysis | Not recorded; clang-tidy job defined | None |
-| Dependency scan | Not recorded; JS audit and partial SBOM jobs defined | None |
-| Backup restore | Not recorded; scripts present | None |
-| Authorization matrix | Not recorded | None |
-| Load test | Not recorded | None |
+| Debug build | Passed 2026-12-01 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
+| Release build | Not tested | No dated result |
+| Unit and security tests | Passed 130 cases | `dcms-tests`; see TEST_RESULTS.md |
+| Domain test harness | Passed 125 cases | `dcms-domain-tests`; subset of the domain tests |
+| API smoke suite | Passed 23/23 | `scripts/smoke-test.py` |
+| Extended integration suite | Passed 9/9 | `scripts/extended-test.py` |
+| Browser tests | Passed 4/4 | Playwright, headless Chromium, desktop and 375px |
+| ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
+| Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
+| Ledger reconciliation | 0 unbalanced, 0 wallet-cache mismatches | Supply report after live flows |
+| ASan | Not tested | CI job defined, no recorded result |
+| UBSan | Not tested | CI job defined, no recorded result |
+| TSan | Not tested | Not in the current CI matrix |
+| Static analysis | Not tested | clang-tidy job defined, no recorded result |
+| Dependency scan | Not tested | JS audit and partial SBOM jobs defined, no recorded result |
+| Backup restore | Not tested against a live restored instance | Scripts present |
+| Authorization matrix | Partially tested | Smoke covers IDOR, cross-organization access, and privilege escalation |
+| Load test | Not tested | No measured scenario |
+| IE11 runtime | Not tested | Bundle is ES5-parse verified; IE11 is retired |
 | Independent security review | Not performed | None |
+| Penetration test | Not performed | None |
 | Privacy review | Not performed | None |
 | Legal review | Not performed | None |
 | Tax review | Not performed | None |
 
-"Not recorded" means unknown, not passing. A CI workflow definition is not a
-result. Do not publish a claim that a check passed without a dated record
-naming the commit, environment, command, and reviewer.
+A CI workflow definition is not a result. Do not publish a claim that a check
+passed without a dated record naming the commit, environment, command, and
+reviewer.
 
-## 2. Implementation gaps
+## 2. Remaining implementation gaps
 
-At the time of writing, the source tree does not contain:
+The recorded suites do not cover:
 
-- HTTP routes beyond `GET /api/v1/health`;
-- login, logout, or account-management routes;
-- governance proposal, vote, and execution routes;
-- marketplace persistence, escrow orchestration, or trading routes;
-- bounty, asset, auction, index, or disclosure workflows;
-- index observation ingestion or snapshot generation;
-- tests or a `tests/` directory;
-- recorded build, test, sanitizer, dependency-scan, load, or restore results;
-- audit head anchoring in the verifier;
-- rate limiting;
+- the post-verification `007_security_hardening.sql` migration and concurrent
+  auth/MFA session-binding changes;
+- global request rate limiting; only login is throttled;
+- WebSocket live updates; the exchange polls every 10 seconds;
+- automatic auction close; an operator closes each auction;
+- signed periodic audit snapshots or external anchoring;
+- a full-chain audit scan for organizations with more than 10000 events;
+- database row-level security;
+- outbox production or consumption;
+- file uploads;
+- backup restore against a live restored instance;
+- high availability or multi-region deployment;
+- external calibration of the index against market data;
+- a `tests/integration` directory with database-level tests; the current
+  integration evidence is the black-box Python suites;
+- proposal deadlines, notice periods, or future effective dates;
+- enforcement of two filled evaluator seats for constitutional changes;
+- IE11 runtime behavior;
+- an accessibility audit or WCAG conformance;
 - independent security, privacy, legal, or tax review.
 
-Domain and service code exists for money, ledger posting, voting, valuation,
-matching, index math, audit, sessions, and crypto helpers. Presence is not
-evidence of correctness or reachability.
+Implemented workflows are listed in [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md).
+Presence of code is not evidence that every role or failure mode is covered.
 
 ## 3. Structural limitations
 
@@ -66,17 +85,18 @@ hardware, but IE11 receives no security updates. It constrains:
 - accessibility and testing;
 - frontend performance.
 
-Mitigation: isolate old machines, keep the UI small, plan a modern baseline,
-and do not expose IE11 clients to the public internet without controls. This is
-a known limitation, not a recommendation to keep IE11.
+The ES5 bundle parses cleanly and the browser tests pass in Chromium, but IE11
+itself was not available for a runtime test. Mitigation: isolate old machines,
+keep the UI small, plan a modern baseline, and do not expose IE11 clients to
+the public internet without controls.
 
 ### 3.2 Synchronous database access
 
-The current services use synchronous PostgreSQL calls (`execSqlSync`). Each
-request occupies a thread while waiting on the database. Throughput and
+The services use synchronous PostgreSQL calls (`execSqlSync`). Each request
+occupies a thread while waiting on the database. Throughput and
 denial-of-service resilience are limited. Keep transactions short, use a
 bounded connection pool, and measure before scaling. An asynchronous design is
-future work.
+future work. No load test is recorded.
 
 ### 3.3 Single PostgreSQL primary
 
@@ -93,15 +113,15 @@ acceptable for club scale and not for a high-frequency exchange.
 ### 3.5 Hash chain is tamper-evident only
 
 A database operator with sufficient access can rewrite audit events and
-recompute the chain. The chain detects edits only when verified against a
-trusted head. External anchoring, a separate append-only log, or notarization
-is not implemented.
+recompute the chain. The verifier now anchors at genesis, checks sequence
+continuity, and compares the head hash, but it cannot prove that the head
+itself is trusted. Signed periodic snapshots, a separate append-only log, and
+notarization are not implemented.
 
-The current verifier also starts from the first stored event rather than
-proving the chain against the genesis value, does not compare the final hash
-with `audit_heads`, and checks only a bounded number of events per call. Those
-gaps mean a partial rewrite or truncation may not be detected by the current
-verifier.
+The verifier scans a bounded number of events per call: 1000 by default, 10000
+maximum. When the head lies beyond the scanned prefix it reports
+`chain_complete = false`; a caller must not treat that as a full verification.
+Chains larger than the bound require a paginated or offline run.
 
 ### 3.6 No DC/USD market or conversion
 
@@ -114,18 +134,14 @@ feature to be added casually.
 
 DCPI can be noisy, stale, or influenced in a small market. Minimum trade,
 category, and member counts reduce but do not eliminate manipulation. The index
-is not a price at which anyone must trade.
+is not a price at which anyone must trade. The index has not been calibrated
+against an external market.
 
 ### 3.8 Asset valuation is subjective
 
 Fair market value depends on comparables, condition, and judgment. A haircut
 reduces but does not eliminate overvaluation. A recorded value is not a
 guarantee that the asset can be sold for that amount.
-
-The current acquisition helper computes the offer with a single division and
-rounds down, which matches policy. Its header comment says "rounds half up";
-the comment is wrong and should be corrected so it does not invite a behavior
-change.
 
 ### 3.9 Distribution metrics on small samples
 
@@ -149,9 +165,10 @@ first version.
 ### 3.12 C++ memory safety
 
 C++ requires manual attention to lifetimes, bounds, and integer overflow.
-Sanitizers, static analysis, code review, and tests are required. The current
-tree contains parsers, money arithmetic, SQL access, and cryptography helpers,
-so the risk is present, not theoretical. No sanitizer result is recorded.
+Sanitizers, static analysis, code review, and tests are required. The tree
+contains parsers, money arithmetic, SQL access, and cryptography helpers, so
+the risk is present, not theoretical. No sanitizer or static-analysis result is
+recorded.
 
 ### 3.13 No file uploads
 
@@ -171,10 +188,12 @@ manual recovery may still be needed.
 
 ### 3.15 Platform coverage
 
-The presets assume MSYS2 UCRT64 at `C:/msys64/ucrt64`. CI defines Linux GCC and
-Windows MSYS2 jobs, but no CI result is recorded in this repository. macOS is
-not covered. The helper is PowerShell and Windows-oriented; the `dcms` shell
-entry point and scripts provide a POSIX path but are unverified here.
+The recorded build and tests ran on Windows 11 with MSYS2 UCRT64 and GCC 16.2.0.
+The presets assume dependencies under `C:/msys64/ucrt64`. CI defines Linux GCC
+and Windows MSYS2 jobs, but no CI result is recorded in this repository. macOS
+is not covered. The PowerShell helper is Windows-oriented; the `dcms` shell
+entry point and scripts provide a POSIX path that was not exercised in the
+recorded results.
 
 ### 3.16 Unpinned build-time fetch
 
@@ -183,69 +202,98 @@ are pinned, but the fetch is a network and supply-chain dependency. A release
 build should use pinned artifacts with recorded hashes. The Drogon submodule
 fetch is a separate dependency.
 
-### 3.17 Schema is a draft
+### 3.17 Schema is not a stable public API
 
-The initial migration is a design draft. It may change before the first
-release. Do not treat table names or columns as a stable public API.
+Migrations 001 through 006 are applied and tested, but table names and columns
+may still change before a public release. Do not treat the schema as a stable
+integration contract.
 
 ### 3.18 No certification or independent review
 
 DCMS targets OWASP ASVS 5.0 Level 2 as a design goal. It is not certified,
 audited, or independently reviewed. No legal, privacy, or tax review has been
-completed. See [SECURITY.md](../../SECURITY.md) and
+completed. See [SECURITY.md](../../SECURITY.md),
+[SECURITY_STATUS.md](../../SECURITY_STATUS.md), and
 [LEGAL_SAFEGUARDS.md](../compliance/LEGAL_SAFEGUARDS.md).
 
 ### 3.19 Operational maturity
 
 Backups, restore drills, monitoring, alerting, incident response, and patching
-are design requirements, not proven operations. A deployment without them is
-not ready for real data.
+are design requirements, not proven operations. A restore has not been executed
+against a live restored instance. A deployment without these controls is not
+ready for real data.
 
 ### 3.20 Frontend and accessibility
 
-The frontend source and ES5 build output are present, but the interface has not
-been verified end to end. IE11 compatibility increases testing burden.
+The frontend is tested by Playwright in headless Chromium at desktop width and
+375px, and the ES5 bundle is parse verified. IE11 runtime was not tested.
 Accessibility has not been audited. Do not claim WCAG conformance.
 
-### 3.21 HTTP API surface
+### 3.21 Only login is rate limited
 
-Only `GET /api/v1/health` is registered in `apps/server/main.cpp`. Domain and
-service code is not reachable through the API. Do not describe a workflow as
-available because its domain function exists. A separate `docs/API.md` route
-draft exists; it is a proposal, not evidence that the routes are registered.
+Login throttling is 5 failed attempts per 5 minutes per IP and username. The
+limiter is in-process: it resets on server restart and is not shared across
+multiple processes. There is no global request limiter, per-account lockout, or
+order-spam quota. Proxy-level limits are an operational control and are not
+part of this tree.
 
-### 3.22 Voting threshold conversion
+### 3.22 Governance execution timing
 
-The vote evaluator compares a truncated basis-point ratio with a stored
-threshold. With the default `6667`, a 2-of-3 vote yields 6666 and fails, even
-though policy defines two thirds as passing. See
-[GOVERNANCE.md](../governance/GOVERNANCE.md). This must be fixed or the policy
-must explicitly adopt truncation.
+The implemented workflow creates a proposal in `OPEN` status and executes it as
+soon as a recorded vote meets quorum and the approval threshold. It does not
+wait for all eligible members to vote, a wall-clock voting deadline, a draft or
+notice period, or a future effective date. A proposal is marked rejected only
+when every eligible non-recused member has participated and approval was not
+reached. Early execution can leave a member unable to vote. The policy in
+[GOVERNANCE.md](../governance/GOVERNANCE.md) requires a published period; add
+scheduling and deadline handling before relying on it.
 
 ### 3.23 Evaluator seat enforcement
 
-The vote evaluator checks that every existing evaluator approves a
-constitutional change, but it does not require that two evaluator seats exist.
-A constitutional proposal could pass with vacant evaluator seats if the quorum
-configuration permits it. Policy requires both seats to be filled and approve.
+The vote evaluator excludes recused members from the quorum base and, when the
+"all evaluators approve" rule is enabled, excludes recused evaluators from that
+check. The governance service currently disables that rule and does not require
+that two evaluator seats exist and approve. A constitutional proposal could
+pass with vacant evaluator seats if the quorum configuration permits it. Policy
+requires both seats to be filled and approve. This remains a gap.
 
-### 3.24 No rate limiting
+### 3.24 No live push
 
-No application-level rate limiting is implemented. The health route is the only
-current route, but login and write routes will need limits before exposure.
-Proxy-level limits are an operational control, not part of this tree.
+The exchange and member views refresh by polling every 10 seconds. There is no
+WebSocket or server-sent event channel. Data can be up to 10 seconds stale, and
+polling adds request load. Live push is deferred.
 
-### 3.25 Test coverage is absent
+### 3.25 Automatic auction close
 
-There are no test sources and no recorded test results. The CI workflows are
-definitions. Core invariants such as ledger balance, idempotency, matching
-concurrency, organization isolation, and audit tamper detection are not
-demonstrated by a test in this repository.
+Auctions are closed by an explicit authorized request. There is no scheduler or
+automatic expiry, so an auction remains open until an operator closes it. Plan
+the close as part of the class or operational runbook.
 
-Because `dcms-tests` is created from an empty glob, a CMake configure with
-`DCMS_BUILD_TESTS=ON` may fail before any test exists. `.\dcms.ps1 setup` and
-`.\dcms.ps1 configure` use that default. Configure with
-`-DDCMS_BUILD_TESTS=OFF` for a server-only build, or add tests.
+### 3.26 No signed audit snapshots
+
+The audit chain is not periodically signed or exported to an independent sink.
+A database operator who can rewrite events and the head can still produce a
+self-consistent chain. Signed snapshots and external anchoring are deferred.
+
+### 3.27 No database row-level security
+
+Organization isolation is enforced in application queries and reinforced by
+constraints. Row-level security is not enabled. A defect that omits an
+organization filter would not be blocked by the database. The smoke suite
+covers representative cross-organization and IDOR paths, not every query.
+
+### 3.28 Test coverage gaps
+
+There is no `tests/integration` directory with database-level tests. The
+recorded integration evidence is the black-box smoke and extended suites. There
+are no recorded sanitizer, ThreadSanitizer, static-analysis, dependency-scan,
+fuzz, load, or restore results. The authorization matrix is not exhaustive.
+
+### 3.29 Documentation site is separate
+
+A VitePress documentation site under `docs-site` is being added separately. The
+Markdown files under `docs/` remain the source of truth. Do not assume the site
+is deployed, versioned with a release, or complete.
 
 ## 4. What this document is not
 
@@ -256,6 +304,9 @@ approved.
 
 ## Related documents
 
+- [Test results](../../TEST_RESULTS.md)
+- [Implementation status](../../IMPLEMENTATION_STATUS.md)
+- [Security status](../../SECURITY_STATUS.md)
 - [Next steps](NEXT_STEPS.md)
 - [Development](DEVELOPMENT.md)
 - [Threat model](../security/THREAT_MODEL.md)
