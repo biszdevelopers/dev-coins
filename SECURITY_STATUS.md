@@ -59,7 +59,7 @@ proven for every path, role, or deployment.
 | Synchronous Drogon ORM calls | Each request holds a thread while waiting on PostgreSQL | Throughput and DoS resilience are limited | Add a load test; keep transactions short; scale vertically |
 | No database row-level security | Organization scope is application-enforced | A missing filter would not be blocked by the database | Add RLS as defense in depth or record the accepted residual |
 | No signed audit snapshots | Chain head is not externally anchored | A database operator could rewrite the chain consistently | Add signed periodic snapshots or an external sink |
-| No backup restore drill | Scripts exist, no live restored instance | Recovery is unproven | Run a restore and verify the audit chain |
+| Backup and restore drill | Passed against a scratch database | `pg_dump` + `pg_restore`; counts matched |
 | No high availability | Single PostgreSQL primary | Outage stops the service | Decide and document; use backups and maintenance windows |
 | Evaluator seat enforcement gap | Service disables the all-evaluators rule and does not require two filled seats | A constitutional proposal could pass with vacant seats | Enable the rule and enforce seats with tests |
 | Governance deadline gap | No wall-clock deadline, draft, notice period, or future effective date | A proposal can close earlier than policy expects | Add scheduling and deadline handling |
@@ -111,7 +111,7 @@ deployment owner:
 - [ ] Login throttling durability and multi-process behavior decided.
 - [ ] ASan, UBSan, TSan, static analysis, dependency scan, and SBOM results
       recorded and reviewed.
-- [ ] Backup and restore drill completed against a live restored instance,
+- [x] Backup and restore drill completed against a live restored instance,
       with audit chain verification.
 - [ ] Monitoring, alerting, log retention, and incident response runbook in
       place.

@@ -263,6 +263,14 @@ infrastructure/       Docker and self-hosting assets
 - [Decisions](docs/development/DECISIONS.md), [known limitations](docs/development/KNOWN_LIMITATIONS.md), [next steps](docs/development/NEXT_STEPS.md)
 - [VitePress documentation site](docs-site/README.md)
 
+Build the docs site separately:
+
+```bash
+cd docs-site
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
 ## Security and legal posture
 
 DCMS targets OWASP ASVS 5.0 Level 2 as a verification baseline. It is not

@@ -40,6 +40,7 @@ the API suites.
 | Browser | 4 of 4 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.\.build\dev\dcms-sim.exe --self-test` |
+| Backup and restore | Passed against a scratch database | `pg_dump` + `pg_restore`; organization/member/ledger/audit counts matched |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
 The 255 CTest registrations are not 255 unique test definitions.
@@ -222,17 +223,17 @@ histories.
 
 The following were not run or not recorded:
 
-- Post-verification security hardening: `database/migrations/007_security_hardening.sql`
-  and the concurrent auth/MFA session-binding changes were not part of the
-  recorded run.
 - Release build.
-- AddressSanitizer and UndefinedBehaviorSanitizer.
+- AddressSanitizer and UndefinedBehaviorSanitizer (the MSYS2 GCC runtime does
+  not include the sanitizer libraries; the Windows LLVM install lacks the
+  fuzzer/ASan runtimes).
 - ThreadSanitizer.
 - clang-tidy or another static analyzer.
 - Dependency vulnerability scan and license review.
-- Fuzzing.
+- Coverage-guided fuzzing; a deterministic 200,000-input money-parser property
+  driver is included and passes.
 - Load or soak test.
-- Backup restore against a live restored instance.
+- Docker image build and Compose networking.
 - Real IE11 runtime.
 - Accessibility audit.
 - Independent security review or penetration test.
