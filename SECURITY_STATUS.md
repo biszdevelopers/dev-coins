@@ -55,7 +55,7 @@ proven for every path, role, or deployment.
 |---|---|---|---|
 | No independent security audit or penetration test | Not performed | Unknown exploitable defects | Commission an external review |
 | No TLS or production deployment exercised | Loopback HTTP in tests | Credential and session exposure if deployed plainly | Terminate TLS at a reviewed reverse proxy; verify cookies and headers |
-| Login-only rate limiting | In-process, 5 failures per 5 minutes per IP and username | Other endpoints have no quota; restart clears the limiter; not shared across processes | Add a global limiter and per-endpoint quotas; decide on a shared store |
+| In-process rate limiting only | 600 API requests/minute/IP plus 5 login/MFA failures per 5 minutes per IP+username | Restart clears limits; not shared across processes; proxy IP aggregation | Add a shared limiter at the proxy or in PostgreSQL/Redis for multi-instance deployments |
 | Synchronous Drogon ORM calls | Each request holds a thread while waiting on PostgreSQL | Throughput and DoS resilience are limited | Add a load test; keep transactions short; scale vertically |
 | No database row-level security | Organization scope is application-enforced | A missing filter would not be blocked by the database | Add RLS as defense in depth or record the accepted residual |
 | No signed audit snapshots | Chain head is not externally anchored | A database operator could rewrite the chain consistently | Add signed periodic snapshots or an external sink |

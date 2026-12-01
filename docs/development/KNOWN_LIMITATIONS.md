@@ -48,13 +48,9 @@ reviewer.
 
 The recorded suites do not cover:
 
-- the post-verification `007_security_hardening.sql` migration and concurrent
-  auth/MFA session-binding changes;
-- global request rate limiting; only login is throttled;
 - WebSocket live updates; the exchange polls every 10 seconds;
 - automatic auction close; an operator closes each auction;
 - signed periodic audit snapshots or external anchoring;
-- a full-chain audit scan for organizations with more than 10000 events;
 - database row-level security;
 - outbox production or consumption;
 - file uploads;
@@ -229,13 +225,13 @@ The frontend is tested by Playwright in headless Chromium at desktop width and
 375px, and the ES5 bundle is parse verified. IE11 runtime was not tested.
 Accessibility has not been audited. Do not claim WCAG conformance.
 
-### 3.21 Only login is rate limited
+### 3.21 Rate limiting is per process
 
-Login throttling is 5 failed attempts per 5 minutes per IP and username. The
-limiter is in-process: it resets on server restart and is not shared across
-multiple processes. There is no global request limiter, per-account lockout, or
-order-spam quota. Proxy-level limits are an operational control and are not
-part of this tree.
+API requests are limited to 600 per minute per peer IP, and login/MFA failures
+to 5 per 5 minutes per IP and username. The limiter is in-process: it resets on
+server restart and is not shared across multiple processes. There is no
+per-account lockout or order-spam quota beyond the global window. Proxy-level
+limits are an operational control and are not part of this tree.
 
 ### 3.22 Governance execution timing
 

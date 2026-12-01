@@ -334,7 +334,7 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
-          description: Missing session or invalid verification code.
+          description: Missing session, incorrect current password, or invalid verification code.
           content:
             application/json:
               schema:
@@ -1539,7 +1539,7 @@ paths:
         `Idempotency-Key`. Places a `SELL` order from the organisation treasury
         against the market. Only `SELL` is accepted. The price must be at least
         the market's recorded USD reference converted to DC using the latest
-        verified DCPI, otherwise the organisation opening reference.
+        verified DCPI, otherwise the organisation opening reference, rounded up.
       operationId: placeTreasuryOrder
       security:
         - sessionCookie: []
@@ -1573,7 +1573,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Market is inactive or the treasury is not configured.
+          description: Market is inactive, the treasury is not configured, or the idempotency key is in progress.
           content:
             application/json:
               schema:
@@ -1990,9 +1990,9 @@ paths:
 
         `reserve_price` must be at least the asset's recorded liquidation value
         expressed in DC using the latest verified DCPI, otherwise the
-        organisation opening reference. The auction creator is recorded as the
-        creator; the seller is the treasury. Neither the seller nor the creator
-        may bid on the auction.
+        organisation opening reference, rounded up. The auction creator is
+        recorded as the creator; the seller is the treasury. Neither the seller
+        nor the creator may bid on the auction.
       operationId: createAuction
       security:
         - sessionCookie: []
@@ -2024,7 +2024,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Asset is not auctionable, already has an active auction, or the treasury is not configured.
+          description: Asset is not auctionable, already has an active auction, the treasury is not configured, or the idempotency key belongs to another auction/is in progress.
           content:
             application/json:
               schema:
@@ -4081,7 +4081,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          description: Must be at least the market reference converted to DC via the latest verified DCPI or opening reference.
+          description: Must be at least the market reference converted to DC via the latest verified DCPI or opening reference, rounded up.
         quantity:
           type: integer
           format: int64
@@ -4691,7 +4691,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          description: Must be at least the asset's liquidation value in DC using the latest verified DCPI or opening reference.
+          description: Must be at least the asset's liquidation value in DC using the latest verified DCPI or opening reference, rounded up.
         min_increment:
           type: integer
           format: int64

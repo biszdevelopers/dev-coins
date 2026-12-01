@@ -224,9 +224,9 @@ Buy orders escrow DC immediately. Sell orders reserve commodity holdings
 immediately. Cancellations refund only the unfilled remainder.
 
 Treasury sell prices must meet the market's recorded USD reference converted
-to DC using the latest verified DCPI or opening reference. Allocation targets
-must be different active members; allocating treasury holdings to oneself is
-forbidden.
+to DC using the latest verified DCPI or opening reference, rounded up.
+Allocation targets must be different active members; allocating treasury
+holdings to oneself is forbidden.
 
 ### Assets and auctions
 
@@ -284,9 +284,9 @@ The division is integer truncation. Procurement spending cannot exceed the
 configured USD budget.
 
 Auction reserves must be at least the asset's recorded liquidation value
-expressed in DC using the latest verified DCPI or opening reference. The seller
-and the auction creator cannot bid. The buyer, seller, and auction creator
-cannot resolve the auction's dispute.
+expressed in DC using the latest verified DCPI or opening reference, rounded
+up. The seller and the auction creator cannot bid. The buyer, seller, and
+auction creator cannot resolve the auction's dispute.
 
 ### Index and reports
 
