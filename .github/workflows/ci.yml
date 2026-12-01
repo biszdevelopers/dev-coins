@@ -102,10 +102,13 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-drogon
             mingw-w64-ucrt-x86_64-postgresql
             mingw-w64-ucrt-x86_64-libsodium
             mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-jsoncpp
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-brotli
+            mingw-w64-ucrt-x86_64-c-ares
 
       - name: Configure
         run: cmake --preset dev -DCMAKE_PREFIX_PATH="$(cygpath -m /ucrt64)"
