@@ -1,6 +1,6 @@
 import { clearChildren, el, heading, paragraph, tableEl, wrapTable } from "./dom";
 import { formatDc, formatUsd, formatUtc, humanize, truncate } from "./format";
-import { isRecord, jsonText } from "./json";
+import { isRecord, jsonText, readString } from "./json";
 
 export interface RecordFormatters {
   [key: string]: ((value: unknown) => string) | undefined;
@@ -203,9 +203,33 @@ export function renderData(container: HTMLElement, data: unknown): void {
 }
 
 export function renderRewards(container: HTMLElement, records: unknown[]): void {
-  renderRecords(container, records, {
-    amount: function (value: unknown): string {
-      return formatDc(value as number | string | null | undefined);
-    },
-  });
+  clearChildren(container);
+  if (records.length === 0) {
+    container.appendChild(paragraph("No rewards yet.", "muted"));
+    return;
+  }
+  var rows: string[][] = [];
+  var index: number;
+  for (index = 0; index < records.length; index += 1) {
+    var record = records[index];
+    if (!isRecord(record)) {
+      continue;
+    }
+    rows.push([
+      formatDc(record["amount"] as number | string | null | undefined),
+      readString(record, "member_username") || "\u2014",
+      readString(record, "approved_by_username") || "\u2014",
+      readString(record, "bounty_title") || "\u2014",
+      readString(record, "envelope_title") || "\u2014",
+      formatUtc(readString(record, "created_at")),
+    ]);
+  }
+  container.appendChild(
+    wrapTable(
+      tableEl(
+        ["Amount", "Member", "Approved by", "Bounty", "Envelope", "Created"],
+        rows,
+      ),
+    ),
+  );
 }

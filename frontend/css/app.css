@@ -129,8 +129,19 @@ ol {
   border-bottom: 1px solid #c8c8c8;
 }
 
+.nav-links {
+  overflow: hidden;
+}
+
+.nav-links:after {
+  content: "";
+  display: block;
+  clear: both;
+}
+
 .nav-links a {
-  display: inline-block;
+  display: block;
+  float: left;
   padding: 9px 11px;
   color: #0645ad;
   text-decoration: none;
@@ -185,6 +196,42 @@ main {
 
 .split .panel.last {
   margin-right: 0;
+}
+
+.dashboard-split .panel:first-child {
+  width: 34%;
+}
+
+.dashboard-split .panel.last {
+  width: 64%;
+}
+
+.dashboard-split .panel.last td:nth-child(2),
+.dashboard-split .panel.last td:last-child {
+  white-space: nowrap;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  white-space: nowrap;
+}
+
+td:last-child,
+th:last-child {
+  white-space: nowrap;
+}
+
+td button {
+  white-space: nowrap;
+}
+
+td {
+  word-break: break-word;
+  vertical-align: top;
 }
 
 .alert {

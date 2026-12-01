@@ -1,6 +1,5 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
 import { hasAnyRole, hasRole } from "../core/application";
-import { renderRecords } from "../core/data-view";
 import {
   alertBox,
   buttonEl,
@@ -19,7 +18,7 @@ import {
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatDc, formatInteger, formatUsd, formatUtc, toNumber } from "../core/format";
+import { formatDc, formatInteger, formatUsd, formatUtc, humanize, toNumber } from "../core/format";
 import type { Numeric } from "../core/format";
 import { isRecord, readItems, readString } from "../core/json";
 import type { Asset, Auction, AuctionDetail } from "../core/models";
@@ -52,13 +51,13 @@ function assetMeta(asset: Asset): string {
   var meta: string[] = [];
   meta.push("Category: " + asset.category);
   if (asset.condition_grade) {
-    meta.push("Condition: " + asset.condition_grade);
+    meta.push("Condition: " + humanize(asset.condition_grade));
   }
   if (typeof asset.quantity !== "undefined") {
     meta.push("Quantity: " + formatInteger(asset.quantity));
   }
   if (asset.status) {
-    meta.push("Status: " + asset.status);
+    meta.push("Status: " + humanize(asset.status));
   }
   if (asset.custodian) {
     meta.push("Custodian: " + asset.custodian);
@@ -254,9 +253,9 @@ export function renderAssets(container: HTMLElement): void {
       rows.push([
         asset.name,
         asset.category,
-        asset.condition_grade ? asset.condition_grade : "\u2014",
+        asset.condition_grade ? humanize(asset.condition_grade) : "\u2014",
         formatInteger(asset.quantity),
-        asset.status ? asset.status : "\u2014",
+        asset.status ? humanize(asset.status) : "\u2014",
         formatUsd(asset.fair_market_value_usd_cents),
         asset.custodian ? asset.custodian : "\u2014",
         select,
@@ -854,7 +853,7 @@ export function renderAssets(container: HTMLElement): void {
     var title = data.asset && data.asset.name ? data.asset.name : "Auction";
     auctionDetail.appendChild(heading(title, 3));
     var meta: string[] = [];
-    meta.push("Status: " + auction.status);
+    meta.push("Status: " + humanize(auction.status));
     meta.push("Reserve: " + formatDc(auction.reserve_price));
     meta.push("Minimum increment: " + formatDc(auction.min_increment));
     meta.push("Ends: " + formatUtc(auction.ends_at));
@@ -882,7 +881,28 @@ export function renderAssets(container: HTMLElement): void {
     bidsPanel.appendChild(heading("Bids", 4));
     var bidsBody = el("div");
     bidsPanel.appendChild(bidsBody);
-    renderRecords(bidsBody, data.bids ? data.bids : []);
+    var bidRows: string[][] = [];
+    var bidItems = data.bids ? data.bids : [];
+    var bidIndex: number;
+    for (bidIndex = 0; bidIndex < bidItems.length; bidIndex += 1) {
+      var bid = bidItems[bidIndex];
+      if (!bid) {
+        continue;
+      }
+      bidRows.push([
+        formatDc(bid.amount),
+        bid.bidder_username ? bid.bidder_username : "\u2014",
+        formatUtc(bid.created_at),
+        humanize(bid.status ? bid.status : ""),
+      ]);
+    }
+    if (bidRows.length === 0) {
+      bidsBody.appendChild(paragraph("No bids yet.", "muted"));
+    } else {
+      bidsBody.appendChild(
+        wrapTable(tableEl(["Amount", "Bidder", "Created", "Status"], bidRows)),
+      );
+    }
     auctionDetail.appendChild(bidsPanel);
 
     if (auction.status === "OPEN") {
@@ -946,7 +966,7 @@ export function renderAssets(container: HTMLElement): void {
         formatDc(readString(auction, "reserve_price")),
         formatDc(readString(auction, "min_increment")),
         formatUtc(readString(auction, "ends_at")),
-        readString(auction, "status"),
+        humanize(readString(auction, "status")),
         formatDc(readString(auction, "winning_bid")),
         select,
       ]);

@@ -18,7 +18,7 @@ import {
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatDc, formatUtc, truncate } from "../core/format";
+import { formatDc, formatUtc, humanize, truncate } from "../core/format";
 import { readItems } from "../core/json";
 import type { Bounty, BountyDetail, Submission } from "../core/models";
 import {
@@ -265,12 +265,12 @@ export function renderBounties(container: HTMLElement): void {
     var bountyId = bounty.id;
 
     var meta: string[] = [];
-    meta.push("Status: " + bounty.status);
+    meta.push("Status: " + humanize(bounty.status));
     if (bounty.category) {
-      meta.push("Category: " + bounty.category);
+      meta.push("Category: " + humanize(bounty.category));
     }
     if (bounty.difficulty) {
-      meta.push("Difficulty: " + bounty.difficulty);
+      meta.push("Difficulty: " + humanize(bounty.difficulty));
     }
     meta.push("Reward: " + rewardRange(bounty));
     if (bounty.deadline) {
@@ -359,7 +359,9 @@ export function renderBounties(container: HTMLElement): void {
       });
     }
 
-    detail.appendChild(actionsPanel);
+    if (actionsPanel.childNodes.length > 1) {
+      detail.appendChild(actionsPanel);
+    }
 
     var submissionsPanel = el("div", "panel");
     submissionsPanel.appendChild(heading("Submissions", 3));
@@ -375,7 +377,7 @@ export function renderBounties(container: HTMLElement): void {
         }
         rows.push([
           submission.member_username ? submission.member_username : "\u2014",
-          submission.status ? submission.status : "\u2014",
+          submission.status ? humanize(submission.status) : "\u2014",
           formatUtc(submission.created_at),
           truncate(submission.content ? submission.content : "\u2014", 240),
         ]);
@@ -436,9 +438,9 @@ export function renderBounties(container: HTMLElement): void {
       });
       rows.push([
         bounty.title,
-        bounty.category ? bounty.category : "\u2014",
-        bounty.difficulty ? bounty.difficulty : "\u2014",
-        bounty.status,
+        bounty.category ? humanize(bounty.category) : "\u2014",
+        bounty.difficulty ? humanize(bounty.difficulty) : "\u2014",
+        humanize(bounty.status),
         rewardRange(bounty),
         formatUtc(bounty.deadline),
         select,

@@ -188,7 +188,7 @@ export function renderMarkets(container: HTMLElement): void {
       }
       var quantity = data && typeof data.quantity !== "undefined" ? data.quantity : 0;
       clearChildren(holdingsBody);
-      holdingsBody.appendChild(paragraph("Your holdings: " + formatInteger(quantity) + " units."));
+      holdingsBody.appendChild(paragraph("Your holdings: " + formatInteger(quantity) + (quantity === 1 ? " unit." : " units.")));
     });
   }
 
@@ -276,7 +276,7 @@ export function renderMarkets(container: HTMLElement): void {
     if (side === "SELL") {
       panel.className = "panel last";
     }
-    panel.appendChild(heading(side === "BUY" ? "Buy DC" : "Sell DC", 3));
+    panel.appendChild(heading(side === "BUY" ? "Buy units" : "Sell units", 3));
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
     var feedback = alertBox();

@@ -179,10 +179,19 @@ export interface Auction {
   created_at?: string;
 }
 
+export interface AuctionBid {
+  id?: string;
+  bidder_id?: string;
+  bidder_username?: string;
+  amount: Numeric;
+  status?: string;
+  created_at?: string;
+}
+
 export interface AuctionDetail {
   auction?: Auction;
   asset?: Asset | null;
-  bids?: unknown[];
+  bids?: AuctionBid[];
 }
 
 export interface IndexSnapshot {

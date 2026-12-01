@@ -18,7 +18,7 @@ import {
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatCounterparty, formatDc, formatUtc, humanize, toNumber } from "../core/format";
+import { formatDc, formatUtc, humanize, toNumber } from "../core/format";
 import { isRecord } from "../core/json";
 import type {
   DisclosureList,
@@ -185,6 +185,7 @@ function transactionAmount(transaction: Transaction, walletId: string): number |
 }
 
 function renderTransactions(container: HTMLElement, data: TransactionList, walletId: string): void {
+  clearChildren(container);
   var items = data.items ? data.items : [];
   if (items.length === 0) {
     showEmpty(container, "No transactions yet.");
@@ -198,21 +199,20 @@ function renderTransactions(container: HTMLElement, data: TransactionList, walle
       continue;
     }
     var amount = transactionAmount(transaction, walletId);
-    var counterparty = formatCounterparty(transaction.counterparty);
     rows.push([
       formatUtc(transaction.created_at),
       humanize(transaction.kind ? transaction.kind : ""),
       transaction.description ? transaction.description : "\u2014",
-      counterparty ? counterparty : "\u2014",
       amount === null ? "\u2014" : formatDc(amount),
     ]);
   }
   container.appendChild(
-    wrapTable(tableEl(["Date", "Type", "Description", "Counterparty", "Amount"], rows)),
+    wrapTable(tableEl(["Date", "Type", "Description", "Amount"], rows)),
   );
+  var total = typeof data.total === "undefined" ? items.length : toNumber(data.total);
   container.appendChild(
     paragraph(
-      "Showing " + items.length + " of " + String(data.total) + " transactions.",
+      "Showing " + items.length + " of " + total + " transactions.",
       "muted small",
     ),
   );
@@ -233,7 +233,7 @@ export function renderDashboard(container: HTMLElement): void {
   summaryPanel.appendChild(summaryBody);
   container.appendChild(summaryPanel);
 
-  var split = el("div", "split");
+  var split = el("div", "split dashboard-split");
 
   var transferPanel = el("div", "panel");
   transferPanel.appendChild(heading("Send DC", 2));
