@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(dcms VERSION 1.0.0 LANGUAGES CXX)
+project(dcms VERSION 0.1.0 LANGUAGES CXX)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -133,3 +137,19 @@ if(DCMS_BUILD_TESTS)
     )
     add_test(NAME money_fuzz_driver COMMAND dcms-fuzz-money 200000)
 endif()
+
+install(TARGETS dcms-server dcms-sim RUNTIME DESTINATION bin COMPONENT dcms)
+install(DIRECTORY database/migrations/ DESTINATION share/dcms/migrations COMPONENT dcms)
+install(DIRECTORY frontend/public/ DESTINATION share/dcms/frontend COMPONENT dcms)
+
+set(CPACK_PACKAGE_NAME "dcms")
+set(CPACK_PACKAGE_VENDOR "DCMS contributors")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
+    "Self-hostable educational monetary system")
+set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_COMPONENTS_ALL dcms)
+set(CPACK_GENERATOR "TGZ")
+set(CPACK_PACKAGE_FILE_NAME "dcms-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}")
+set(CPACK_PRE_BUILD_SCRIPTS
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/PrunePackage.cmake")
+include(CPack)

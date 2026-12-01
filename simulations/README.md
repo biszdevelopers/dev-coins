@@ -11,11 +11,11 @@ database.
 files and links `dcms_core` for the pure domain helpers.
 
 ```sh
-cmake --build .build/dev --target dcms-sim
-./.build/dev/dcms-sim --scenario all --seed 2026
+cmake --build build/dev --target dcms-sim
+./build/dev/dcms-sim --scenario all --seed 2026
 ```
 
-On Windows PowerShell the executable is `.\.build\dev\dcms-sim.exe`.
+On Windows PowerShell the executable is `.\build\dev\dcms-sim.exe`.
 
 Defaults: scenario `all`, seed `2026`, 180 days, 40 agents, output directory
 `simulations/reports`.
@@ -147,3 +147,4 @@ python scripts/cpp-syntax-check.py \
 `--self-test` additionally checks ledger conservation, trade balance, absence
 of self-trades, non-negative balances/holdings, finite positive index values,
 and identical signatures for repeated same-seed runs.
+

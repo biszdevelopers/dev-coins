@@ -40,11 +40,11 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY . .
-RUN cmake -S . -B .build/release -G Ninja \
+RUN cmake -S . -B build/release -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DDCMS_BUILD_TESTS=OFF \
         -DDCMS_FETCH_DROGON=ON \
-    && cmake --build .build/release --target dcms-server --parallel
+    && cmake --build build/release --target dcms-server --parallel
 
 FROM ubuntu:24.04 AS runtime
 ENV DEBIAN_FRONTEND=noninteractive
@@ -69,7 +69,7 @@ RUN useradd --system --uid 10001 --create-home --home-dir /var/lib/dcms dcms \
     && chown -R dcms:dcms /app /backups /var/lib/dcms
 
 WORKDIR /app
-COPY --from=build /src/.build/release/dcms-server /usr/local/bin/dcms-server
+COPY --from=build /src/build/release/dcms-server /usr/local/bin/dcms-server
 COPY --from=build /src/database/migrations /app/database/migrations
 COPY --from=frontend /src/frontend/public /app/frontend/public
 COPY infrastructure/docker/entrypoint.sh /usr/local/bin/dcms-entrypoint
@@ -86,3 +86,4 @@ VOLUME ["/backups"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${DCMS_LISTEN_PORT}/api/v1/health" || exit 1
 ENTRYPOINT ["/usr/local/bin/dcms-entrypoint"]
+

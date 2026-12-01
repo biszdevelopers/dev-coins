@@ -174,7 +174,7 @@ review.
 
 ### 3.14 Migration runner limitations
 
-A migration runner exists in `dcms-server --migrate` and in `dcms.ps1`. It
+A migration runner exists in `dcms-server --migrate`, exposed as `make migrate`. It
 applies each file once in lexical order, each inside its own transaction, and
 records the filename in `schema_migrations`. It does not support down
 migrations, checksums, or a dry run. If a migration does not record itself, it
@@ -308,3 +308,4 @@ approved.
 - [Threat model](../security/THREAT_MODEL.md)
 - [Security policy](../../SECURITY.md)
 - [Legal safeguards](../compliance/LEGAL_SAFEGUARDS.md)
+

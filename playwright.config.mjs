@@ -2,8 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 const serverCommand =
   process.platform === "win32"
-    ? ".build\\dev\\dcms-server.exe"
-    : ".build/dev/dcms-server";
+    ? "build\\dev\\dcms-server.exe"
+    : "build/dev/dcms-server";
 
 export default defineConfig({
   testDir: "tests/browser",
@@ -27,3 +27,4 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
 });
+

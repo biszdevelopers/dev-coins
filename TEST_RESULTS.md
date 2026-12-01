@@ -15,7 +15,7 @@ penetration test. Checks that were not run are listed as not tested in
 | OS | Windows 11 |
 | Compiler | GCC 16.2.0 |
 | Build system | CMake with Ninja, MSYS2 UCRT64 |
-| Database | PostgreSQL 18, project-local cluster |
+| Database | PostgreSQL 18, local cluster |
 | Node.js | 24 |
 | pnpm | 12.14.0 |
 | TypeScript | 5.9.3 |
@@ -32,15 +32,15 @@ the API suites.
 | Suite | Result | Command |
 |---|---|---|
 | C++ build | Passed | `cmake --build --preset dev` |
-| Release build | Passed | `cmake --preset release -DDCMS_BUILD_TESTS=OFF && cmake --build .build/release` |
+| Release build | Passed | `cmake --preset release && cmake --build --preset release` |
 | GoogleTest via CTest | 256 of 256 registrations passed | `ctest --preset dev --output-on-failure` |
-| GoogleTest, `dcms-tests` | 130 cases passed | `.\.build\dev\dcms-tests.exe` |
-| GoogleTest, `dcms-domain-tests` | 125 cases passed | `.\.build\dev\dcms-domain-tests.exe` |
+| GoogleTest, `dcms-tests` | 130 cases passed | `.build\dev\dcms-tests.exe` |
+| GoogleTest, `dcms-domain-tests` | 125 cases passed | `.build\dev\dcms-domain-tests.exe` |
 | API smoke and security | 23 of 23 passed | `python scripts/smoke-test.py` |
 | Extended integration | 10 of 10 passed | `python scripts/extended-test.py` |
 | Browser | 4 of 4 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
-| Simulator self-test | 10 of 10 scenarios passed | `.\.build\dev\dcms-sim.exe --self-test` |
+| Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
 | Backup and restore | Passed against a scratch database | `pg_dump` + `pg_restore`; organization/member/ledger/audit counts matched |
 | JavaScript dependency audit | No known vulnerabilities at high severity | `pnpm audit --audit-level high` |
 | License inventory | Generated; system entries need manual review | `scripts/license-inventory.ps1` |
@@ -78,8 +78,8 @@ GoogleTest executables.
 Direct executable runs:
 
 ```powershell
-.\.build\dev\dcms-tests.exe
-.\.build\dev\dcms-domain-tests.exe
+.build\dev\dcms-tests.exe
+.build\dev\dcms-domain-tests.exe
 ```
 
 Results: 130 passed in `dcms-tests`; 125 passed in `dcms-domain-tests`.
@@ -103,8 +103,8 @@ Covered areas:
 Prerequisites: a freshly seeded development database and a running server.
 
 ```powershell
-.\.build\dev\dcms-server.exe --seed-dev
-.\.build\dev\dcms-server.exe
+.build\dev\dcms-server.exe --seed-dev
+.build\dev\dcms-server.exe
 ```
 
 In another terminal:
@@ -208,7 +208,7 @@ parse result is not an IE11 runtime result.
 ## 8. Simulator
 
 ```powershell
-.\.build\dev\dcms-sim.exe --self-test
+.build\dev\dcms-sim.exe --self-test
 ```
 
 Result: 10 of 10 scenarios passed. Re-running with the same seed produced
@@ -247,6 +247,8 @@ The following were not run or not recorded:
 
 Do not convert any of these into a pass claim without a dated record naming the
 command, environment, commit, and reviewer.
+
+
 
 
 

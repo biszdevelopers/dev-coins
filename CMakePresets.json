@@ -3,23 +3,21 @@
   "configurePresets": [
     {
       "name": "dev",
-      "displayName": "Local development (Ninja)",
+      "displayName": "Development (Ninja, Debug, tests)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/.build/dev",
+      "binaryDir": "${sourceDir}/build/dev",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_PREFIX_PATH": "C:/msys64/ucrt64",
         "DCMS_BUILD_TESTS": "ON"
       }
     },
     {
       "name": "release",
-      "displayName": "Release (Ninja)",
+      "displayName": "Release (Ninja, optimized, no tests)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/.build/release",
+      "binaryDir": "${sourceDir}/build/release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_PREFIX_PATH": "C:/msys64/ucrt64",
         "DCMS_BUILD_TESTS": "OFF"
       }
     }

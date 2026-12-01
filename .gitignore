@@ -57,3 +57,5 @@ Thumbs.db
 
 # Generated CSS copy (source lives in frontend/css)
 frontend/public/css/*.css
+dist/
+

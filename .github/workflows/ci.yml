@@ -179,3 +179,29 @@ jobs:
             execSync(`pnpm run ${name}`, { cwd: dir, stdio: 'inherit' });
           }
           NODE
+
+  docs:
+    name: Documentation build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.14.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: docs-site/pnpm-lock.yaml
+
+      - name: Install documentation dependencies
+        working-directory: docs-site
+        run: pnpm install --frozen-lockfile
+
+      - name: Build documentation site
+        working-directory: docs-site
+        env:
+          DOCS_BASE: /${{ github.event.repository.name }}/
+        run: pnpm build

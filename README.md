@@ -17,6 +17,7 @@ administrative action enters a hash-chained audit log.
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml"><img alt="Security" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml/badge.svg"></a>
   <a href="https://biszdevelopers.github.io/dev-coins/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-2E8B57"></a>
+  <a href="https://github.com/biszdevelopers/dev-coins/releases"><img alt="Release: 0.1.0-alpha.1" src="https://img.shields.io/badge/release-0.1.0--alpha.1-orange"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C">
   <img alt="Drogon" src="https://img.shields.io/badge/server-Drogon-2E8B57">
@@ -26,6 +27,10 @@ administrative action enters a hash-chained audit log.
 </p>
 
 **Documentation:** <https://biszdevelopers.github.io/dev-coins/>
+
+**Status:** `0.1.0-alpha.1` pre-release. Features and API may change. Do not use
+it with real money or real student data until the deployment gates in
+[SECURITY_STATUS.md](SECURITY_STATUS.md) are closed for your environment.
 
 **Jump to:** [Why](#why-this-exists) · [Screenshots](#screenshots) · [Features](#what-you-can-do) · [Architecture](#architecture) · [Verified](#verified-in-this-repository) · [Quick start](#quick-start) · [Repository map](#repository-map) · [Documentation](#documentation) · [Security](#security-and-legal-posture) · [Contributing](#contributing)
 
@@ -169,52 +174,53 @@ limitations, not footnotes.
 
 - Windows 11, Linux, or macOS.
 - GCC/Clang with C++17, CMake 3.24+, Ninja.
-- PostgreSQL 18 client/server binaries (the setup script can create a
-  project-local cluster).
-- Node.js 24 and pnpm 12.
-- On Windows, MSYS2 UCRT64 is the tested toolchain; Visual Studio is supported by
-  CMake but not exercised here.
+- PostgreSQL 18 client/server binaries, or Docker for the bundled Compose
+  database.
+- Node.js 20+ and pnpm 10+ for the ES5 frontend and documentation.
+- GNU Make 4+ for the short commands (optional; every step has a CMake
+  equivalent).
+- On Windows, MSYS2 UCRT64 is the tested toolchain. Run `make` from the MSYS2
+  UCRT64 shell.
 
-### Windows
-
-```powershell
-.\dcms.ps1 setup
-.\dcms.ps1 doctor
-.\dcms.ps1 configure
-.\dcms.ps1 build
-.\dcms.ps1 db:init
-.\dcms.ps1 db:migrate
-.\dcms.ps1 db:seed
-.\dcms.ps1 test
-.\dcms.ps1 dev
-```
-
-### Linux / macOS
+### Build and run
 
 ```bash
-./dcms setup
-./dcms doctor
-./dcms configure
-./dcms build
-./dcms db:init
-./dcms db:migrate
-./dcms db:seed
-./dcms test
-./dcms dev
+make setup      # create .env, generate the database password and MFA key
+make db-up      # start PostgreSQL 18 with Docker Compose (optional)
+make migrate    # apply database/migrations
+make seed       # development data only; refuses production
+make run        # http://127.0.0.1:8080/
+```
+
+`make` on its own builds the server, tests, and frontend assets. The equivalent
+CMake flow is:
+
+```bash
+cmake --preset dev
+cmake --build --preset dev --parallel
+ctest --preset dev --output-on-failure
 ```
 
 Open <http://127.0.0.1:8080/>. Development seed accounts are printed by
-`db:seed`; change their passwords before any shared deployment. The seed data is
-for development only.
+`make seed`; change their passwords before any shared deployment. The seed data
+is for development only.
+
+### Configure
+
+All runtime settings are environment variables. `.env.example` documents every
+key, `make setup` generates the required secrets, and
+[Configuration](docs/CONFIGURATION.md) is the complete reference: precedence,
+required values, ports, Docker Compose, production systemd, TLS, and
+troubleshooting.
 
 ### Run the API and browser checks
 
 With the server running and a freshly seeded development database:
 
 ```bash
-python scripts/smoke-test.py
-python scripts/extended-test.py
-pnpm test:browser
+make smoke
+make extended
+make e2e
 ```
 
 The smoke and extended suites mutate the development database; reset and reseed
@@ -228,12 +234,13 @@ container listener; nothing requires port 8080. For production, set
 `DCMS_ENV=production` and `DCMS_COOKIE_SECURE=true`, terminate TLS at a trusted
 reverse proxy, and set `DCMS_TRUST_PROXY=true` only when that proxy overwrites
 `X-Forwarded-For`. The server refuses to start in production with insecure
-cookies.
+cookies. See [Configuration](docs/CONFIGURATION.md) and
+[Deployment](docs/DEPLOYMENT.md).
 
 ### Classroom mode
 
 ```bash
-./dcms-server --create-classroom classroom-one "Classroom One"
+./build/dev/dcms-server --create-classroom classroom-one "Classroom One"
 ```
 
 This creates a separate `GAME_SIMULATION` organization, a teacher account, a
@@ -244,6 +251,8 @@ are marked simulated and cannot touch the live organization.
 ## Repository map
 
 ```text
+Makefile              Task runner: build, test, run, db, docs, package
+CMakePresets.json     dev and release presets (Ninja)
 apps/server/          Process entry point, migrations, seed, classroom CLI
 server/domain/        Pure money, ledger, voting, matching, valuation, index logic
 server/application/   Auth, accounts, governance, bounties, exchange, treasury,
@@ -262,6 +271,7 @@ infrastructure/       Docker and self-hosting assets
 
 ## Documentation
 
+- [Configuration and .env reference](docs/CONFIGURATION.md)
 - [Monetary constitution](docs/economics/MONETARY_CONSTITUTION.md)
 - [Economic model and index mathematics](docs/economics/ECONOMIC_MODEL.md)
 - [Governance and voting rules](docs/governance/GOVERNANCE.md)
@@ -274,14 +284,13 @@ infrastructure/       Docker and self-hosting assets
 - [Classroom mode](docs/classroom/CLASSROOM_MODE.md)
 - [Development guide](docs/development/DEVELOPMENT.md)
 - [Decisions](docs/development/DECISIONS.md), [known limitations](docs/development/KNOWN_LIMITATIONS.md), [next steps](docs/development/NEXT_STEPS.md)
-- [VitePress documentation site](docs-site/README.md)
 
-Build the docs site separately:
+The VitePress site is built by GitHub Actions and published at
+<https://biszdevelopers.github.io/dev-coins/>. Build it locally with:
 
 ```bash
-cd docs-site
-pnpm install --frozen-lockfile
-pnpm dev
+make docs          # production build
+make docs-dev      # live preview
 ```
 
 ## Security and legal posture

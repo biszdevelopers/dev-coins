@@ -32,6 +32,8 @@ features:
 ---
 
 ::: info Verified baseline, not a certification
+DCMS `0.1.0-alpha.1` is a pre-release: features and the HTTP API may change, and the gaps in [Known Limitations](/development/KNOWN_LIMITATIONS) are not closed. Do not use it with real money or real student data.
+
 The recorded baseline is dated 2026-12-01. The debug and release builds passed, together with 130 unit and security cases, 23 API smoke checks, 10 extended integration checks, 4 browser checks, the simulator self-test, and ledger reconciliation with no unbalanced transactions. The GitHub Actions matrix also passes: Linux GCC, Windows MSYS2, frontend, ASan/UBSan with GCC and Clang, clang-tidy, dependency audit, and documentation deployment. This is evidence, not a certification. ThreadSanitizer, load testing, IE11 runtime, and independent security, privacy, legal and tax reviews are not recorded. Deployers must obtain their own reviews before using real participant data, money or club assets. See [Known Limitations](/development/KNOWN_LIMITATIONS).
 :::
 
@@ -163,20 +165,26 @@ pnpm build
 pnpm preview
 ```
 
-The commands below are the documented development workflow. The recorded baseline used them on Windows 11. Database commands mutate local data; reseed or use a disposable database when repeating the test suites.
+The commands below are the documented development workflow. The recorded
+baseline used them on Windows 11. Database commands mutate local data; reseed or
+use a disposable database when repeating the test suites.
 
-```powershell
-.\dcms.ps1 setup
-.\dcms.ps1 doctor
-.\dcms.ps1 db:init
-.\dcms.ps1 db:migrate
-.\dcms.ps1 db:seed
-.\dcms.ps1 build
-.\dcms.ps1 test
-.\dcms.ps1 dev
+```bash
+make setup
+make doctor
+make db-up
+make migrate
+make seed
+make
+make test
+make run
 ```
 
-The recorded baseline used this Windows workflow. Linux and macOS use `./dcms` with the same commands. See [Development](/development/DEVELOPMENT) for prerequisites, CMake and migration details, and [Known Limitations](/development/KNOWN_LIMITATIONS) before treating the baseline as release approval.
+The same commands work on Linux and macOS. See
+[Configuration](/CONFIGURATION) for `.env`, ports, and production values, and
+[Development](/development/DEVELOPMENT) for prerequisites, CMake details, and
+[Known Limitations](/development/KNOWN_LIMITATIONS) before treating the baseline
+as release approval.
 
 ## License and status
 

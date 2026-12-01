@@ -19,8 +19,8 @@ body:
       label: Reproduction steps
       description: Include the exact commands, requests, or screens.
       placeholder: |
-        1. ./dcms db:migrate
-        2. ./dcms dev
+        1. make migrate
+        2. make run
         3. ...
     validations:
       required: true
@@ -47,3 +47,4 @@ body:
     attributes:
       label: Logs
       render: shell
+

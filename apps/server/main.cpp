@@ -119,7 +119,8 @@ int runServer()
     dcms::infrastructure::setRuntimeConfig(config);
     dcms::infrastructure::Database::initialize(config);
 
-    const auto webRoot = std::filesystem::absolute("frontend/public");
+    const auto webRoot =
+        std::filesystem::absolute(envOr("DCMS_STATIC_DIR", "frontend/public"));
     if (std::filesystem::exists(webRoot))
         drogon::app().setDocumentRoot(webRoot.string());
     else

@@ -101,8 +101,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 ### 2.3 Operations and test assets
 
-- `dcms.ps1` helper for setup, doctor, build, test, format, lint, dev, package,
-  and database commands.
+- GNU Make task runner and portable CMake presets for build, test, run,\n  database, documentation, and packaging workflows.
 - Migration runner for 001 through 006, plus a present but not-yet-recorded 007
   security-hardening migration.
 - Smoke and extended Python suites.
@@ -178,3 +177,4 @@ remaining gates.
 - [Development](docs/development/DEVELOPMENT.md)
 - [Known limitations](docs/development/KNOWN_LIMITATIONS.md)
 - [Next steps](docs/development/NEXT_STEPS.md)
+

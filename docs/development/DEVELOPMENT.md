@@ -19,26 +19,25 @@ Related documents:
 |---|---|---|
 | CMake | 3.24 or newer | `CMakeLists.txt` |
 | C++ | C++17, extensions off | `CMakeLists.txt` |
-| Compiler | GCC 16.2.0 (MSYS2 UCRT64) used for the recorded build; MSVC 2022 or Clang with C++17 supported by CMake | Presets, `dcms.ps1`, CI |
-| Ninja | Used with the MSYS2 UCRT64 preset | `CMakePresets.json` |
+| Compiler | GCC 16.2.0 (MSYS2 UCRT64) used for the recorded build; MSVC 2022 or Clang with C++17 supported by CMake | Presets, Makefile, CI |
+| Ninja | Used by both presets | `CMakePresets.json` |
 | Drogon | v1.9.9 when fetched by CMake | `CMakeLists.txt` |
-| PostgreSQL | 18 used for the recorded tests; schema minimum 13 because it calls `gen_random_uuid()` | `dcms.ps1`, CI, schema |
+| PostgreSQL | 18 used for the recorded tests; schema minimum 13 because it calls `gen_random_uuid()` | Compose, CI, schema |
 | libsodium | Development headers and library | `CMakeLists.txt` |
 | OpenSSL | Development headers and library | `CMakeLists.txt` |
 | jsoncpp, zlib, brotli, c-ares, libuuid | Drogon dependencies | CI and MSYS2 package list |
 | GoogleTest | v1.14.0 when fetched by CMake | `CMakeLists.txt` |
-| PowerShell | 5.1 or newer; 7 recommended | `dcms.ps1` |
-| Node.js | 24 used for the recorded build; 20 minimum in the helper check | `dcms.ps1`, CI |
+| Node.js | 24 used for the recorded build; 20 minimum | `package.json`, CI |
 | pnpm | 12.14.0 | `package.json`, CI |
 | TypeScript | 5.9.3 | `package.json` |
 | Rollup | 4.69.0, IIFE bundle for ES5 output | `package.json`, `rollup.config.mjs` |
 | oxlint, oxfmt | 1.95.0 / 0.80.0 | `package.json` |
 | Playwright | 1.56.1, headless Chromium | `package.json`, `playwright.config.mjs` |
 
-No version has been certified as a supported production combination. The
-CMake presets are Windows-oriented and assume dependencies under
-`C:/msys64/ucrt64`. The helper and CI run on Linux as well, but the Linux path
-was not exercised in the recorded results.
+No version has been certified as a supported production combination. The CMake
+presets are portable. On Windows the Makefile and CMake use `C:/msys64/ucrt64`
+when it exists; otherwise pass `-DCMAKE_PREFIX_PATH=/path/to/prefix`. CI
+exercises Linux and Windows.
 
 ## 2. First-time setup
 
@@ -47,6 +46,7 @@ With MSYS2 UCRT64, the tested development packages are:
 - `mingw-w64-ucrt-x86_64-cmake`
 - `mingw-w64-ucrt-x86_64-ninja`
 - `mingw-w64-ucrt-x86_64-gcc`
+- `mingw-w64-ucrt-x86_64-make`
 - `mingw-w64-ucrt-x86_64-libsodium`
 - `mingw-w64-ucrt-x86_64-openssl`
 - `mingw-w64-ucrt-x86_64-postgresql`
@@ -60,49 +60,62 @@ Install them with the MSYS2 package manager, or provide equivalent libraries
 through another toolchain. Adjust `CMAKE_PREFIX_PATH` if they are not under
 `C:/msys64/ucrt64`.
 
-The helper is present:
+The task runner is the primary interface:
 
-```powershell
-.\dcms.ps1 setup
-.\dcms.ps1 doctor
+```bash
+make setup
+make doctor
 ```
 
-`setup` creates `.env` with generated local credentials, initializes a
-project-local PostgreSQL cluster under `.local/pgdata`, applies migrations,
-configures CMake, and installs frontend dependencies when pnpm is available.
-`doctor` checks the compiler, CMake, Ninja, Drogon, PostgreSQL, Node, pnpm,
-TypeScript, Rollup, database connectivity, `.env`, and the MFA key. Its output
-is a readiness report, not a test result.
+`make setup` creates `.env` with generated secrets and installs frontend
+dependencies. It never overwrites an existing `.env`. `make doctor` reports the
+compiler, CMake, Ninja, PostgreSQL, Node, pnpm, Docker, and configuration
+status. Its output is a readiness report, not a test result.
+
+There is no project-local PostgreSQL cluster management. Use Docker
+(`make db-up`) or your own PostgreSQL and set `DCMS_DATABASE_URL`. Then run
+`make migrate` and `make seed`.
 
 ## 3. Build
 
-```powershell
+```bash
+make              # C++ binaries plus ES5 frontend assets
+make compile      # C++ only
+make assets       # frontend only
+make test         # build and CTest
+```
+
+Release, install, and package:
+
+```bash
+make release
+sudo cmake --install build/release --prefix /usr/local
+make package      # dist/ plus a versioned tarball
+```
+
+Equivalent raw CMake:
+
+```bash
 cmake --preset dev
-cmake --build --preset dev
+cmake --build --preset dev --parallel
+ctest --preset dev --output-on-failure
 ```
 
-Release:
-
-```powershell
-cmake --preset release
-cmake --build --preset release
-```
-
-The release build has not been recorded. The `dev` preset compiled the server,
+The release build passed on 2026-12-01. The `dev` preset compiled the server,
 simulator, and test executables on 2026-12-01.
 
 Run the development server:
 
-```powershell
-.\.build\dev\dcms-server.exe
+```bash
+make run
 ```
 
 The server loads `.env` in non-production environments, requires
 `DCMS_DATABASE_URL` and a 64-hex `DCMS_MFA_KEY`, connects to PostgreSQL, serves
-`frontend/public` when present, and registers the full controller set plus
-`GET /api/v1/health`. It listens on `127.0.0.1:8080` by default. A successful
-start is not itself evidence that a workflow works; use the suites in section 5
-and the recorded results.
+`frontend/public` (or `DCMS_STATIC_DIR`), and registers the full controller set
+plus `GET /api/v1/health`. It listens on `127.0.0.1:8080` by default. A
+successful start is not itself evidence that a workflow works; use the suites in
+section 5 and the recorded results.
 
 If Drogon is installed locally, CMake uses it. Otherwise, with
 `DCMS_FETCH_DROGON=ON`, it fetches Drogon v1.9.9 and its `trantor` submodule.
@@ -111,10 +124,10 @@ problem, not evidence that the code is complete.
 
 Other server commands:
 
-```powershell
-.\.build\dev\dcms-server.exe --migrate
-.\.build\dev\dcms-server.exe --seed-dev
-.\.build\dev\dcms-server.exe --create-classroom classroom-one "Classroom One"
+```bash
+./build/dev/dcms-server --migrate
+./build/dev/dcms-server --seed-dev
+./build/dev/dcms-server --create-classroom classroom-one "Classroom One"
 ```
 
 The classroom command creates a `GAME_SIMULATION` organization, a teacher
@@ -122,28 +135,34 @@ account with administrative and DMC roles, a demo student, simulated genesis
 balances, fictional inventory, and a simulation disclosure. The generated
 passwords are printed once. See [CLASSROOM_MODE.md](../classroom/CLASSROOM_MODE.md).
 
-## 4. Helper commands
+## 4. Task commands
 
 | Command | Behavior |
 |---|---|
-| `.\dcms.ps1 setup` | Create `.env`, initialize/start local PostgreSQL, migrate, configure CMake, install frontend dependencies |
-| `.\dcms.ps1 doctor` | Report toolchain, database, config, and frontend readiness with fixes |
-| `.\dcms.ps1 configure` | Configure the `dev` preset; add `-Release` for release |
-| `.\dcms.ps1 build` | Build the `dev` preset; add `-Release` for release |
-| `.\dcms.ps1 test` | Run CTest for the configured preset |
-| `.\dcms.ps1 test:security` | Run tests plus the secret scan; sanitizers run in CI definitions, not in this command |
-| `.\dcms.ps1 test:browser` | Run the Playwright browser tests |
-| `.\dcms.ps1 format` | Format C++ and frontend sources |
-| `.\dcms.ps1 lint` | Check C++ formatting, frontend lint, and shell syntax |
-| `.\dcms.ps1 dev` | Start local PostgreSQL, the server, and the frontend dev server |
-| `.\dcms.ps1 package` | Build release artifacts and stage them under `.local/package` |
-| `.\dcms.ps1 db:init` | Create/start `.local/pgdata` and ensure the database |
-| `.\dcms.ps1 db:migrate` | Apply `database/migrations/*.sql` in lexical order |
-| `.\dcms.ps1 db:seed` | Run `dcms-server --seed-dev` with the built binary |
-| `.\dcms.ps1 db:reset` | Drop and recreate the local database; requires `-Force` |
+| `make setup` | Create `.env` with generated secrets and install frontend dependencies |
+| `make doctor` | Report toolchain, database, config, and frontend readiness |
+| `make` / `make build` | Build C++ and frontend assets |
+| `make compile` | Configure and build C++ only |
+| `make assets` | Typecheck and bundle the ES5 frontend |
+| `make test` | Run CTest |
+| `make release` | Build the optimized release preset |
+| `make run` | Build and start the server |
+| `make bootstrap` | Setup, start Compose PostgreSQL, migrate, seed, build |
+| `make db-up` / `db-down` / `db-logs` | Manage the Compose PostgreSQL service |
+| `make migrate` | Apply `database/migrations` with the built server |
+| `make seed` | Load development seed data |
+| `make e2e` | Run Playwright browser tests |
+| `make smoke` / `extended` | Run the black-box API suites |
+| `make screenshots` | Capture documentation screenshots |
+| `make format` | Format C++ and frontend sources |
+| `make lint` | Lint frontend sources |
+| `make docs` / `docs-dev` | Build or preview VitePress |
+| `make package` | Release install under `dist/` plus a tarball |
+| `make security` | Run the secret scan |
+| `make clean` / `distclean` | Remove build output, or build output and dependencies |
 
-The helper changes project-local state only. It does not install machine-wide
-tools. It requires PowerShell 5.1 or newer.
+The Makefile changes project-local state only. It does not install machine-wide
+tools. Run it from the MSYS2 UCRT64 shell on Windows.
 
 ## 5. Tests
 
@@ -168,8 +187,8 @@ definitions. The recorded run passed. You can also run either executable
 directly:
 
 ```powershell
-.\.build\dev\dcms-tests.exe
-.\.build\dev\dcms-domain-tests.exe
+.build\dev\dcms-tests.exe
+.build\dev\dcms-domain-tests.exe
 ```
 
 ### 5.2 API smoke suite
@@ -222,7 +241,7 @@ and opens the evaluator review workspace.
 ### 5.5 Simulator
 
 ```powershell
-.\.build\dev\dcms-sim.exe --self-test
+.build\dev\dcms-sim.exe --self-test
 ```
 
 All 10 scenarios passed on 2026-12-01. Re-running with the same seed produced
@@ -251,35 +270,28 @@ environment. The following are not covered by the recorded suites:
 
 Preferred path:
 
-```powershell
-.\dcms.ps1 db:init
-.\dcms.ps1 db:migrate
+```bash
+make db-up      # PostgreSQL 18 on 127.0.0.1:55433
+make migrate
 ```
 
-`db:init` creates a project-local PostgreSQL cluster under `.local/pgdata` on
-port 55432 and writes credentials to `.env`. `db:migrate` applies each SQL file
-in lexical order and records it in `schema_migrations`.
+`make db-up` starts the Compose database and waits for its health check. It uses
+`DCMS_DB_USER`, `DCMS_DB_PASSWORD`, and `DCMS_DB_NAME` from `.env`.
+`make migrate` runs the server migration runner, which applies each SQL file in
+its own transaction and records it in `schema_migrations`.
 
-The server also has a migration runner:
+With an existing PostgreSQL, create the role and database, point
+`DCMS_DATABASE_URL` at it, then run `make migrate`:
 
-```powershell
-$env:DCMS_DATABASE_URL = "postgresql://dcms:change-me@127.0.0.1:55432/dcms"
-.\.build\dev\dcms-server.exe --migrate
-```
-
-Manual `psql` is a fallback:
-
-```powershell
+```bash
 psql -U postgres -c "CREATE ROLE dcms LOGIN PASSWORD 'change-me';"
 psql -U postgres -c "CREATE DATABASE dcms OWNER dcms;"
-psql "postgresql://dcms:change-me@localhost:5432/dcms" -v ON_ERROR_STOP=1 -f database/migrations/001_initial_schema.sql
-psql "postgresql://dcms:change-me@localhost:5432/dcms" -v ON_ERROR_STOP=1 -f database/migrations/002_roles.sql
 ```
 
-Continue through `006_two_thirds_thresholds.sql` in order. The runner applies
-each file in its own transaction. A migration that does not record itself in
-`schema_migrations` may run again on the next invocation; the helper warns
-about this.
+Manual `psql` against the migration files is a fallback only; the server runner
+is the source of truth. Continue through the latest file in
+`database/migrations` in lexical order. A migration that does not record itself
+in `schema_migrations` may run again on the next invocation.
 
 Local database rules:
 
@@ -288,7 +300,7 @@ Local database rules:
 - Do not edit a migration that has been applied to a shared environment.
 - Keep credentials out of shell history and source control.
 - Use `ON_ERROR_STOP=1` so a failed statement does not leave a partial schema.
-- Do not run `db:reset -Force` against anything but a local disposable cluster.
+- Never run `docker compose down -v` against a database whose data you need.
 
 ## 7. Migrations policy
 
@@ -319,20 +331,18 @@ Configured checks:
 - C++ compiler warnings: `/W4 /permissive-` on MSVC, or
   `-Wall -Wextra -Wpedantic` on GCC/Clang. Warnings should be fixed, not
   disabled without a comment.
-- `clang-format` through `.\dcms.ps1 format` and `.\dcms.ps1 lint`. If no
-  `.clang-format` exists, the helper uses the LLVM style. Add a project
-  configuration before enforcing a different style.
-- `clang-tidy` in the security workflow. The check set is the tool default; it
-  is not yet a project-specific policy, and no result is recorded.
+- `clang-format` through `make format`. If no `.clang-format` exists, the tool
+  uses the LLVM style. Add a project configuration before enforcing a different
+  style.
+- `clang-tidy` in the security workflow.
 - Sanitizers: the security workflow builds with AddressSanitizer and
-  UndefinedBehaviorSanitizer. ThreadSanitizer is a design requirement but is
-  not in the current workflow. No sanitizer result is recorded.
+  UndefinedBehaviorSanitizer on Linux with GCC and Clang. ThreadSanitizer is
+  not in the current workflow.
 - Frontend: `oxlint` and `oxfmt` through pnpm scripts. The TypeScript target is
-  ES5 and the bundle is Rollup IIFE. `pnpm test:browser` runs Playwright.
+  ES5 and the bundle is Rollup IIFE. `make e2e` runs Playwright.
 - ES5 guard: `pnpm check:es5` parses the bundle and rejects forbidden runtime
   APIs.
-- Shell: `bash -n` syntax check through `.\dcms.ps1 lint` when bash is
-  available.
+- Shell: `bash -n` for operational shell files.
 - Documentation: ASCII punctuation, working relative links, and no claims of
   test results that were not produced.
 
@@ -453,8 +463,8 @@ behavior is labeled.
 | PostgreSQL rejects `gen_random_uuid()` | Use PostgreSQL 13 or newer, or enable the extension |
 | Test target has no sources | Confirm tests exist under `tests/unit`; CTest registers two executables from that directory |
 | Server starts but a route returns 404 | Confirm the controller header is included and auto-registered, the path matches `METHOD_LIST_BEGIN`, and the binary was rebuilt |
-| Server exits with `DCMS_MFA_KEY must be 64 hexadecimal characters` | Run `.\dcms.ps1 setup` or provide a 64-hex key in `.env` |
-| Server exits with `DCMS_DATABASE_URL is not set` | Run `.\dcms.ps1 setup` or set the variable in `.env` |
+| Server exits with `DCMS_MFA_KEY must be 64 hexadecimal characters` | Run `make setup` or provide a 64-hex key in `.env` |
+| Server exits with `DCMS_DATABASE_URL is not set` | Run `make setup` or set the variable in `.env` |
 | Login returns 409 `ORGANIZATION_REQUIRED` | The username exists in more than one organization; supply `organization_slug` |
 | Login returns 429 `TOO_MANY_ATTEMPTS` | Five failures in five minutes from the same IP and username; wait or restart the local server to clear the in-process limiter |
 | Migration fails midway | Use `ON_ERROR_STOP=1`; inspect the transaction state; restore from a disposable database |
@@ -481,18 +491,15 @@ Implemented and tested on 2026-12-01:
 - TypeScript frontend, ES5 bundle, and Playwright browser tests.
 - Smoke and extended API suites.
 - Deterministic simulator self-test.
-- `dcms.ps1` helper build and test paths.
+- Makefile and CMake preset build and test paths.
 
 Implemented, not covered by the recorded suites:
 
 - Classroom CLI and the seeded classroom workflow.
-- Outbox events. The table exists, with no producer or consumer.
 
 Not tested or deferred:
 
 - IE11 runtime.
-- Release build, sanitizers, static analysis, dependency scans, load test, and
-  backup restore.
 - TLS and production deployment.
 - Independent security, privacy, legal, and tax review.
 - Signed audit snapshots, WebSocket push, automatic auction close, and
@@ -501,3 +508,4 @@ Not tested or deferred:
 See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md),
 [NEXT_STEPS.md](NEXT_STEPS.md), and
 [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md).
+

@@ -20,58 +20,50 @@ a live database.
 Prerequisites detected by `doctor`, not installed automatically:
 
 - MSYS2 UCRT64 GCC, CMake and Ninja at `C:\msys64\ucrt64\bin`
-- PostgreSQL 18 at `C:\Program Files\PostgreSQL\18` (or `DCMS_PG_BIN`)
-- Node.js 24 and pnpm
+- PostgreSQL 18 client/server libraries
+- Node.js 20+ and pnpm
 
-```powershell
-.\dcms.ps1 doctor
-.\dcms.ps1 setup
-.\dcms.ps1 build
-.\dcms.ps1 test
+```bash
+make doctor
+make setup
+make
+make test
 ```
 
-`setup` creates `.env` if missing, initializes a project-local PostgreSQL
-cluster under `.local/pgdata` on port 55432, applies migrations, configures the
-`dev` CMake preset, and installs frontend dependencies with pnpm. It only
-changes project-local paths; it does not change machine-wide settings.
+`make setup` creates `.env` if missing, generates the database password and MFA
+key, and installs frontend dependencies. It does not create a database. Use
+`make db-up` for the Compose PostgreSQL service, or create a database and set
+`DCMS_DATABASE_URL`, then run `make migrate`. It only changes project-local
+paths; it does not change machine-wide settings.
 
 ### Linux and macOS
 
-```bash
-./dcms doctor
-./dcms setup
-./dcms build
-./dcms test
-```
-
-The bash entry point uses `initdb`, `pg_ctl` and `psql` when available. When
-they are not available it uses an external `DCMS_DATABASE_URL` instead of
-creating a local cluster.
+The same commands work. Make and CMake discover system libraries; pass
+`-DCMAKE_PREFIX_PATH=...` when they are installed elsewhere.
 
 ### Commands
 
 | Command | Purpose |
 | --- | --- |
-| `setup` | Environment plus local database plus CMake configure plus frontend install |
-| `doctor` | Toolchain, Drogon, PostgreSQL, Node/TypeScript/Rollup, DB and config checks |
-| `configure` | `cmake --preset dev` (add `-Release` / `--release` for release) |
-| `build` | Build the selected preset |
-| `test` | CTest for the selected preset |
-| `test:security` | Tests plus the secret scan; sanitizers are in CI |
-| `test:browser` | Runs the `test:browser` or `test:e2e` package script |
-| `format` | clang-format plus the frontend format script when present |
-| `lint` | C++ format check, frontend lint, `bash -n` for shell entry points |
-| `dev` | Local database, `dcms-server`, and frontend dev script |
-| `package` | Release build staged under `.local/package` |
-| `db:init` | Create/start `.local/pgdata` and ensure the `dcms` database |
-| `db:migrate` | Apply `database/migrations/*.sql` in lexical order |
-| `db:seed` | Run `dcms-server --seed-dev` from the built binary |
-| `db:reset` | Drop and recreate the local database; requires `-Force`/`--force` |
+| `make setup` | `.env` with generated secrets and frontend dependencies |
+| `make doctor` | Toolchain, PostgreSQL, Node, pnpm, Docker, and config report |
+| `make` / `make build` | C++ binaries plus ES5 assets |
+| `make compile` | C++ only |
+| `make assets` | Frontend only |
+| `make test` | CTest |
+| `make run` | Build and start the server |
+| `make bootstrap` | Setup, Compose database, migrate, seed, build |
+| `make db-up` / `db-down` / `db-logs` | Compose PostgreSQL lifecycle |
+| `make migrate` / `make seed` | Apply migrations or development seed |
+| `make e2e` | Playwright browser suite |
+| `make format` / `make lint` | Formatting and lint |
+| `make package` | Release install under `dist/` and a tarball |
+| `make docs` | Build the VitePress site |
 
-The local cluster is development infrastructure. It listens on 127.0.0.1:55432
-with SCRAM authentication. Credentials are generated and written to `.env`,
-which is gitignored. `db:migrate` checks `schema_migrations.version` before each
-file and never records versions on the SQL files' behalf.
+Database commands read `.env` through the server. The Compose database listens
+on 127.0.0.1:55433 with the generated password; credentials are gitignored.
+`make migrate` uses the server migration runner, which records versions
+transactionally.
 
 ## Self-hosting with Docker Compose
 
@@ -168,13 +160,14 @@ for the security and inventory helpers.
 
 ## Limitations
 
-- No deployment was performed or verified from this repository.
+- No production deployment was performed from this repository.
 - The Docker image and compose stack were not built or run on the development
   machine; only their syntax and configuration were reviewed.
-- `GET /health` is assumed by the container health check.
-- `db:migrate` expects `schema_migrations` to have a `version` column and refuses
-  to guess if the column is absent.
-- Local migrations are applied as the cluster superuser created by `initdb`.
+- The container health check uses `GET /api/v1/health`.
+- `make migrate` expects `schema_migrations` to have a `version` column and
+  refuses to guess if the column is absent.
+- Migrations run as the role in `DCMS_DATABASE_URL`; grant only the privileges
+  that role needs.
 - Frontend and server start commands depend on scripts that other parts of the
   project own; missing scripts are reported instead of fabricated.
 - CI pins action major versions and uses no secrets. Jobs that need a database

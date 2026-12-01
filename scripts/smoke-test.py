@@ -5,7 +5,7 @@ Requires a freshly seeded development database (dcms-server --seed-dev) and a
 server listening on the given base URL. Uses only the Python standard library.
 
 Example:
-    .\\dcms.ps1 dev            # in another terminal
+    .\\Makefile dev            # in another terminal
     python scripts/smoke-test.py --base-url http://127.0.0.1:8080
 
 MFA secrets are stored in .local/smoke-secrets.json so the checks can be rerun

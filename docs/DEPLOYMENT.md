@@ -16,7 +16,7 @@ TLS reverse proxy (Caddy, nginx, Apache, or a managed load balancer)
     v
 dcms-server (Drogon, C++17)  --->  PostgreSQL 18
     |                                  |
-    +-- static frontend/public         +-- project-local or managed database
+    +-- static frontend/public         +-- managed or Compose database
 ```
 
 DCMS is a modular monolith. PostgreSQL is the authoritative ledger, order book,
@@ -26,45 +26,81 @@ matching engine.
 ## Build
 
 Prerequisites: C++17 compiler, CMake 3.24+, Ninja, PostgreSQL client/server
-libraries, libsodium, OpenSSL, Node.js 24, pnpm 12.
+libraries, libsodium, OpenSSL, Node.js 20+, pnpm 10+. GNU Make is optional but
+used by the short commands below.
 
 ```bash
-./dcms setup
-./dcms configure
-./dcms build
-./dcms test
+make setup       # copies .env.example, generates secrets, installs pnpm deps
+make             # CMake dev build plus ES5 frontend assets
+make test        # CTest
 ```
 
-Windows equivalents are in `dcms.ps1`. The build produces
-`.build/dev/dcms-server` (or `.exe`), `dcms-sim`, `dcms-tests`, and
-`dcms-domain-tests`. The frontend build produces
+CMake works without Make:
+
+```bash
+cmake --preset dev
+cmake --build --preset dev --parallel
+ctest --preset dev --output-on-failure
+```
+
+The build produces `build/dev/dcms-server` (or `.exe`), `dcms-sim`,
+`dcms-tests`, and `dcms-domain-tests`. The frontend build produces
 `frontend/public/assets/{app,login}.js` and `frontend/public/css/app.css`.
+
+Release, install, and package:
+
+```bash
+make release                     # optimized binaries without tests
+sudo cmake --install build/release --prefix /usr/local
+make package                     # installs into dist/ and writes a .tar.gz
+```
+
+The installed layout is:
+
+```text
+bin/dcms-server
+bin/dcms-sim
+share/dcms/frontend/
+share/dcms/migrations/
+```
+
+Set `DCMS_STATIC_DIR=/usr/local/share/dcms/frontend` and
+`DCMS_MIGRATIONS_DIR=/usr/local/share/dcms/migrations` when the server does not
+run from a repository checkout.
 
 ## Configuration
 
-Runtime configuration comes from environment variables. A local `.env` is
-loaded only outside production; production must supply environment variables
-through the process manager or container secret mechanism.
+Configuration is entirely environment-based. The complete reference, examples,
+and troubleshooting table live in [Configuration](CONFIGURATION.md).
+
+The two required values are:
+
+```dotenv
+DCMS_DATABASE_URL=postgresql://dcms:secret@127.0.0.1:55433/dcms
+DCMS_MFA_KEY=<64 hexadecimal characters>
+```
+
+Other frequently changed values:
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `DCMS_DATABASE_URL` | PostgreSQL connection URI | required |
+| `DCMS_ENV` | `development`, `test`, or `production` | `development` |
 | `DCMS_LISTEN_ADDRESS` | Bind address | `127.0.0.1` |
 | `DCMS_LISTEN_PORT` | HTTP listener port | `8080` |
-| `DCMS_ENV` | `development`, `test`, or `production` | `development` |
 | `DCMS_COOKIE_SECURE` | Add `Secure` to cookies and HSTS | `false` |
 | `DCMS_TRUST_PROXY` | Trust `X-Forwarded-For` from a controlled proxy | `false` |
-| `DCMS_MFA_KEY` | 32-byte TOTP secret-encryption key, 64 hex characters | required |
+| `DCMS_STATIC_DIR` | Frontend document root | `frontend/public` |
+| `DCMS_MIGRATIONS_DIR` | Migration directory | `database/migrations` |
 | `DCMS_SESSION_TTL_HOURS` | Session lifetime | `12` |
-| `DCMS_DATABASE_POOL_SIZE` | ORM connection pool | `8` |
-| `DCMS_HTTP_THREADS` | Drogon worker threads | hardware-based |
-| `DCMS_PUBLIC_ORG_SLUG` | Organisation for unauthenticated stats/index | single org |
-| `DCMS_RUN_MIGRATIONS` | Container entrypoint migration switch | `1` |
-| `DCMS_HOST_PORT` | Compose host port for the app | `8080` |
-| `DCMS_DB_HOST_PORT` | Compose host port for PostgreSQL | `55433` |
+| `DCMS_DATABASE_POOL_SIZE` | Connection pool | `8` |
+| `DCMS_PUBLIC_ORG_SLUG` | Organisation for public endpoints | single org |
+
+A local `.env` is read only outside production. Production must supply the same
+variables through systemd `EnvironmentFile`, Compose, or a secret manager.
+Values are literal: no quotes, no shell expansion, no spaces around `=`.
 
 Store `DCMS_MFA_KEY` in a secret manager. Rotating it makes existing MFA
-enrollments undecryptable; plan re-enrollment before rotation.
+enrolments undecryptable; plan re-enrolment before rotation.
 
 In production, `DCMS_ENV=production` requires `DCMS_COOKIE_SECURE=true`; the
 server refuses to start otherwise. Terminate TLS at a trusted proxy and set
@@ -77,7 +113,13 @@ server binary (the migration runner records versions transactionally):
 
 ```bash
 DCMS_DATABASE_URL='postgresql://dcms:MIGRATOR_PASSWORD@db:5432/dcms' \
-  ./.build/dev/dcms-server --migrate
+  ./build/dev/dcms-server --migrate
+```
+
+or, with the local `.env`:
+
+```bash
+make migrate
 ```
 
 Then start the server with a runtime role that has only `SELECT`, `INSERT`,
@@ -96,13 +138,13 @@ reviewed configuration, not a tested production release in this tree.
 ## Frontend
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm build
+make assets
 ```
 
-The server serves `frontend/public`. The bundle is minified ES5 with an IIFE
-format and no framework. Serve it through the same origin as the API; there is
-no wildcard CORS.
+The server serves `frontend/public` by default; set `DCMS_STATIC_DIR` for an
+installed layout. The bundle is minified ES5 with an IIFE format and no
+framework. Serve it through the same origin as the API; there is no wildcard
+CORS.
 
 ## TLS and headers
 
@@ -143,6 +185,8 @@ recorded in [TEST_RESULTS.md](../TEST_RESULTS.md).
 4. Create the treasury/control wallets and record a genesis decision.
 5. Configure `DCMS_PUBLIC_ORG_SLUG` if more than one organisation exists.
 6. Put TLS in front of the app and verify Secure cookies/HSTS.
-7. Run `doctor`, the API smoke suite, the browser suite, and a backup restore.
+7. Run `make doctor`, the API smoke suite, the browser suite, and a backup
+   restore.
 8. Obtain independent security, privacy, legal, and tax review before real
    participants or assets.
+

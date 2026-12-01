@@ -5,7 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning when it begins publishing releases.
 
-## [Unreleased]
+## [0.1.0-alpha.1] - 2026-12-01
+
+This is the first public pre-release. It is alpha software: features and the
+HTTP API may still change, and the gaps listed in
+[docs/development/KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md)
+are not closed. Do not use it with real money, real student data, or as a
+production service.
 
 ### Added
 
@@ -26,8 +32,7 @@ Versioning when it begins publishing releases.
 - TypeScript 5.9.3 frontend compiled to ES5 with Rollup, plus HTML and CSS.
 - Operations scripts, Docker files, backup/restore helpers, and CI/security
   workflow definitions.
-- `dcms.ps1` helper for setup, doctor, build, test, format, lint, dev, package,
-  and database commands.
+- GNU Make task runner and portable CMake presets for build, test, run,\n  database, documentation, and packaging workflows.
 
 ### Changed
 
@@ -37,6 +42,12 @@ Versioning when it begins publishing releases.
 
 - Nothing yet.
 
+### Removed
+
+- Replaced the `dcms` and `dcms.ps1` task helpers with a GNU Makefile and
+  portable CMake presets.
+
 ### Security
 
 - Nothing yet. No security review has been completed.
+

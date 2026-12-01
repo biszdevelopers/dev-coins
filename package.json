@@ -1,6 +1,6 @@
 {
   "name": "dcms-frontend",
-  "version": "1.0.0",
+  "version": "0.1.0-alpha.1",
   "private": true,
   "description": "ES5 browser client for the DCMS educational monetary system",
   "keywords": [

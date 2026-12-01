@@ -18,7 +18,7 @@ if command -v rg >/dev/null 2>&1; then
     set +e
     FOUND="$(rg -l --hidden \
         --glob '!.git/**' \
-        --glob '!.build/**' \
+        --glob '!build/**' \
         --glob '!.local/**' \
         --glob '!node_modules/**' \
         --glob '!frontend/node_modules/**' \
@@ -42,7 +42,7 @@ else
     echo "secret-scan: ripgrep not found; falling back to grep (slower)." >&2
     FOUND="$(
         "$FIND_BIN" "$ROOT" \
-            \( -name .git -o -name .build -o -name .local -o -name node_modules -o -name assets -o -name backups \) -prune -o \
+            \( -name .git -o -name build -o -name .local -o -name node_modules -o -name assets -o -name backups \) -prune -o \
             -type f \
             ! -name '*.md' \
             ! -name '*.lock' \
@@ -75,3 +75,4 @@ if [ -n "${FOUND//[$'\r\n']/}" ]; then
 fi
 
 echo "secret-scan: no obvious credential patterns found."
+

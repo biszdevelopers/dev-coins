@@ -21,7 +21,7 @@ Related documents:
 
 ## 1. Verified baseline
 
-Completed on 2026-12-01 against `v1.0.0`:
+Completed on 2026-12-01 against `v0.1.0-alpha.1`:
 
 - [x] Configured and built the `dev` preset on Windows 11 with GCC 16.2.0 and
       CMake/Ninja (MSYS2 UCRT64).
