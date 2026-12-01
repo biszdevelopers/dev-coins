@@ -47,7 +47,8 @@ proven for every path, role, or deployment.
 | Envelope consumption and retirement | Smoke and extended suites | Tested |
 | Privacy export and pseudonymization workflow | Smoke and extended suites | Tested |
 | Disclosures and complaints | Smoke suite | Tested |
-| Backup, restore, secret-scan, SBOM, and license scripts | Present | Not executed as a security gate |
+| Secret scan, license inventory, and partial SBOM | GitHub Actions Security workflow | Executed |
+| Backup and restore drill | Scratch database restore with row counts compared | Tested |
 
 ## 2. Open risks
 
@@ -67,8 +68,8 @@ proven for every path, role, or deployment.
 | 10-second polling | No WebSocket or server-sent events | Data can lag; extra requests | Add a push channel if required |
 | No file uploads | Do not add without review | Evidence handling is out of band | Keep the surface closed or design a reviewed upload path |
 | IE11 is retired | ES5 bundle parse verified; runtime not tested | Old browser has no security updates | Isolate old machines; plan a modern baseline |
-| No sanitizer or static-analysis results | CI definitions only | Memory-safety and undefined-behavior defects are unmeasured | Run ASan, UBSan, TSan, and static analysis; record results |
-| No dependency-scan results | Pinned JS versions; C++ fetch by tag, no hash | Supply-chain risk is unmeasured | Run vulnerability, license, and SBOM checks; pin artifacts by hash |
+| Sanitizers only in CI | ASan/UBSan (GCC and Clang) and clang-tidy pass on Linux in CI; TSan is not run | Windows-local builds and concurrent paths remain unmeasured | Add a TSan job; keep the sanitizer matrix green |
+| C++ dependency scanning incomplete | JavaScript audit, license inventory, and partial SBOM run in CI; C++ dependencies are fetched by tag | Supply-chain risk is partially unmeasured | Pin fetched artifacts by hash and add a C++ advisory scan |
 | No privacy, legal, or tax review | Not performed | Compliance obligations are unresolved | Obtain review before real student or financial data |
 | No accessibility audit | Playwright checks layout only | WCAG conformance is unknown | Audit before claiming conformance |
 | No certification | None claimed | Users may over-trust the system | Keep claims limited to the dated test record |
@@ -109,8 +110,9 @@ deployment owner:
       verified.
 - [ ] Global request limiting and per-endpoint quotas in place.
 - [ ] Login throttling durability and multi-process behavior decided.
-- [ ] ASan, UBSan, TSan, static analysis, dependency scan, and SBOM results
-      recorded and reviewed.
+- [x] ASan, UBSan, clang-tidy, JavaScript dependency audit, license inventory,
+      and SBOM executed in CI (run 46663221293).
+- [ ] ThreadSanitizer executed and reviewed.
 - [x] Backup and restore drill completed against a live restored instance,
       with audit chain verification.
 - [ ] Monitoring, alerting, log retention, and incident response runbook in

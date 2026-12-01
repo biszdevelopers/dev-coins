@@ -21,17 +21,17 @@ Related documents:
 
 ## 1. Verified baseline
 
-Completed on 2026-12-01 against commit `9b9e86f`:
+Completed on 2026-12-01 against `v1.0.0`:
 
 - [x] Configured and built the `dev` preset on Windows 11 with GCC 16.2.0 and
       CMake/Ninja (MSYS2 UCRT64).
 - [x] Started `dcms-server` against PostgreSQL 18 and confirmed health plus the
       full controller set.
-- [x] Applied migrations 001 through 006 to the local database.
+- [x] Applied migrations 001 through 007 to the local database.
 - [x] Ran 130 GoogleTest unit and security cases, plus the 125-case domain
       harness.
 - [x] Ran `scripts/smoke-test.py`: 23/23 passed.
-- [x] Ran `scripts/extended-test.py`: 9/9 passed.
+- [x] Ran `scripts/extended-test.py`: 10/10 passed.
 - [x] Ran Playwright in headless Chromium at desktop and 375px: 4/4 passed.
 - [x] Ran the ES5 parse and forbidden-runtime scan.
 - [x] Ran `dcms-sim --self-test`: 10/10 scenarios, deterministic same-seed
@@ -125,22 +125,22 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Gate | Command or method | Result | Date | Reviewer |
 |---|---|---|---|---|
 | Debug build | `cmake --build --preset dev` | Passed | 2026-12-01 | Automated |
-| Release build | `cmake --build --preset release` | Not run | | |
+| Release build | `cmake --build --preset release` | Passed | 2026-12-01 | Automated |
 | Unit tests | `ctest --preset dev` | 130 unique cases passed | 2026-12-01 | Automated |
 | Domain harness | `dcms-domain-tests.exe` | 125 cases passed | 2026-12-01 | Automated |
 | API smoke | `python scripts/smoke-test.py` | 23/23 passed | 2026-12-01 | Automated |
-| Extended integration | `python scripts/extended-test.py` | 9/9 passed | 2026-12-01 | Automated |
+| Extended integration | `python scripts/extended-test.py` | 10/10 passed | 2026-12-01 | Automated |
 | Browser tests | `pnpm test:browser` | 4/4 passed | 2026-12-01 | Automated |
 | ES5 guard | `pnpm check:es5` | Passed | 2026-12-01 | Automated |
 | Simulator | `dcms-sim --self-test` | 10/10 passed | 2026-12-01 | Automated |
 | Ledger reconciliation | Supply report after live flows | 0/0 | 2026-12-01 | Automated |
-| ASan | Sanitizer build | Not run | | |
-| UBSan | Sanitizer build | Not run | | |
+| ASan | CI sanitizer job | Passed | 2026-12-01 | CI |
+| UBSan | CI sanitizer job | Passed | 2026-12-01 | CI |
 | TSan | Sanitizer build | Not run | | |
-| Static analysis | clang-tidy or equivalent | Not run | | |
-| Dependency scan | Scanner output | Not run | | |
+| Static analysis | CI clang-tidy job | Passed | 2026-12-01 | CI |
+| Dependency scan | CI audit, license, SBOM | Passed | 2026-12-01 | CI |
 | Authorization matrix | Test suite | Partial | 2026-12-01 | Automated |
-| Backup restore | Restore drill | Not run | | |
+| Backup restore | Restore drill | Passed | 2026-12-01 | Automated |
 | Load test | Measured scenario | Not run | | |
 | Threat model review | Review record | Not run | | |
 | Independent security review | External report | Not run | | |

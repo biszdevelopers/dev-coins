@@ -128,9 +128,9 @@ itself mean every endpoint, role, or failure mode was exercised.
 | Database row-level security | Deferred | Organization scope is application-enforced | Add RLS as defense in depth or record the residual |
 | Outbox producer and consumer | Deferred | The table exists but no asynchronous work runs | Add only when external effects are needed |
 | Integration test directory | Deferred | Integration evidence is black-box HTTP, not database-level tests | Add `tests/integration` |
-| Sanitizers, TSan, static analysis, dependency scans | Not tested | C++ memory safety and supply chain are not measured | Run and record |
+| Sanitizers, TSan, static analysis, dependency scans | Partially tested | ASan/UBSan and clang-tidy pass in CI; TSan and C++ advisory scanning are absent | Add TSan and a C++ dependency scanner |
 | Load and soak test | Not tested | Synchronous ORM calls limit throughput | Measure at expected club size |
-| Backup restore drill | Not tested | Recovery is unproven against a live restored instance | Run a drill and verify the audit chain |
+| Backup restore drill | Passed | Scratch database restored with matching row counts | Repeat against the production topology |
 | TLS and production deployment | Not tested | Tests used loopback HTTP | Deploy behind a reverse proxy and verify |
 | High availability | Deferred | Single primary, no failover | Decide and document |
 | IE11 runtime | Not tested | ES5 bundle is parse verified; IE11 is retired | Decide whether IE11 remains a target |
@@ -138,7 +138,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 | Independent security review and penetration test | Not tested | Internal tests are not an adversarial assessment | Commission before live operation |
 | Privacy, legal, and tax review | Not tested | Software cannot establish compliance | Obtain before real data or live use |
 | External index calibration | Deferred | DCPI is model-based and thin-market sensitive | Compare against external data if available |
-| VitePress documentation site | Deferred | `docs-site` is being added separately | Finish and link it without replacing the canonical docs |
+| VitePress documentation site | Implemented | Deployed to GitHub Pages; `docs/` remains canonical | Keep the site in sync with the Markdown sources |
 
 ## 4. Verification summary
 
@@ -147,7 +147,7 @@ The 2026-12-01 record covers:
 - 130 GoogleTest unit and security cases in `dcms-tests`, plus a 125-case
   domain harness.
 - 23 of 23 API smoke and security checks.
-- 9 of 9 extended integration checks.
+- 10 of 10 extended integration checks.
 - 4 of 4 Playwright browser checks at desktop and 375px.
 - ES5 parse and forbidden-API scan.
 - 10 of 10 simulator scenarios with deterministic same-seed reports.

@@ -27,6 +27,8 @@ administrative action enters a hash-chained audit log.
 
 **Documentation:** <https://biszdevelopers.github.io/dev-coins/>
 
+**Jump to:** [Why](#why-this-exists) · [Screenshots](#screenshots) · [Features](#what-you-can-do) · [Architecture](#architecture) · [Verified](#verified-in-this-repository) · [Quick start](#quick-start) · [Repository map](#repository-map) · [Documentation](#documentation) · [Security](#security-and-legal-posture) · [Contributing](#contributing)
+
 ## Why this exists
 
 Student clubs and classrooms hand out points with no accounting, no policy, and
@@ -139,9 +141,11 @@ flowchart LR
 
 ## Verified in this repository
 
-These checks were run on Windows 11 with GCC 16.2.0, PostgreSQL 18, Node 24,
-pnpm 12, TypeScript 5.9.3, and headless Chromium. See
-[TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and environment details.
+Local checks were run on Windows 11 with GCC 16.2.0, PostgreSQL 18, Node 24,
+pnpm 12, TypeScript 5.9.3, and headless Chromium. GitHub Actions repeats the
+build, tests, sanitizers, static analysis, and documentation deploy on hosted
+runners. See [TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
+environment details.
 
 | Check | Result |
 |---|---|
@@ -152,6 +156,7 @@ pnpm 12, TypeScript 5.9.3, and headless Chromium. See
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
 | Ledger reconciliation after live API flows | **0 unbalanced transactions, 0 wallet-cache mismatches** |
+| GitHub Actions (Linux, Windows, frontend, ASan/UBSan, clang-tidy, dependency audit, docs) | **all jobs passed** |
 
 Not yet verified: actual IE11 runtime (the bundle is ES5-parse checked, but IE11
 is retired and not available in this environment), independent penetration

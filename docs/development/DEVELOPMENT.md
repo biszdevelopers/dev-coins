@@ -197,11 +197,11 @@ reseed before repeating them.
 python scripts/extended-test.py
 ```
 
-The suite passed 9 of 9 on 2026-12-01. It covers password change plus MFA
-lifecycle, bounty revision and reward, retirement with unanimous rejection,
-exchange cancel and self-trade prevention, a concurrent double-spend race,
-auction settlement, auction dispute and refund, asset valuation, and the
-verified index path with sufficient observations.
+The suite passed 10 of 10 on 2026-12-01. It covers password change, session-bound
+MFA lifecycle, suspension and pseudonymization, bounty revision and reward,
+retirement with unanimous rejection, exchange cancel and self-trade prevention,
+a concurrent double-spend race, auction settlement, auction dispute and refund,
+asset valuation, and the verified index path with sufficient observations.
 
 ### 5.4 Browser and frontend checks
 

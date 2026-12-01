@@ -44,9 +44,10 @@ the API suites.
 | Backup and restore | Passed against a scratch database | `pg_dump` + `pg_restore`; organization/member/ledger/audit counts matched |
 | JavaScript dependency audit | No known vulnerabilities at high severity | `pnpm audit --audit-level high` |
 | License inventory | Generated; system entries need manual review | `scripts/license-inventory.ps1` |
+| GitHub Actions | All jobs passed | Runs [46663221242](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221242), [46663221293](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221293), [46663257419](https://github.com/biszdevelopers/dev-coins/actions/runs/46663257419) |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
-The 255 CTest registrations are not 255 unique test definitions.
+The 256 CTest registrations are not 256 unique test definitions.
 `dcms-domain-tests` recompiles 125 domain cases that are also present in
 `dcms-tests`; `dcms-tests` adds the security cases.
 
@@ -61,7 +62,9 @@ Result: passed. The build produced `dcms-server`, `dcms-sim`, `dcms-tests`,
 and `dcms-domain-tests`.
 
 A release build (`cmake --preset release` and
-`cmake --build --preset release`) was not run. Sanitizer builds were not run.
+`cmake --build --preset release`) passed and served a healthy release binary.
+AddressSanitizer and UndefinedBehaviorSanitizer builds run in the Security
+workflow on Linux with GCC and Clang; ThreadSanitizer is not run.
 
 ## 4. Unit and security tests
 
@@ -226,13 +229,9 @@ histories.
 
 The following were not run or not recorded:
 
-- AddressSanitizer and UndefinedBehaviorSanitizer (the MSYS2 GCC runtime does
-  not include the sanitizer libraries; the Windows LLVM install lacks the
-  fuzzer/ASan runtimes).
 - ThreadSanitizer.
-- clang-tidy or another static analyzer.
 - C++ and container dependency vulnerability scanning (the JavaScript
-  `pnpm audit` reported no known high-severity vulnerabilities).
+  `pnpm audit` and the license/SBOM jobs run in CI and pass).
 - License review of system/C++ dependencies (inventory generated, manual review
   pending).
 - Coverage-guided fuzzing; a deterministic 200,000-input money-parser property

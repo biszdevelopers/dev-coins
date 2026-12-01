@@ -269,11 +269,11 @@ Performed on 2026-12-01 (see [TEST_RESULTS.md](../../TEST_RESULTS.md)):
 2. **API smoke suite**: 23 of 23 passed, including SQL injection on login,
    wallet IDOR, CSRF, privilege escalation, stored XSS rendered as plain text,
    oversized request, login throttling, audit verification, privacy export and
-   deletion request, disclosures, and organization-scoped access.
-3. **Extended integration suite**: 9 of 9 passed, including MFA lifecycle,
-   retirement with unanimous rejection, exchange cancel and self-trade
-   prevention, concurrent double-spend, auction settlement and dispute, asset
-   valuation, and the verified index path.
+   pseudonymization, disclosures, and organization-scoped access.
+3. **Extended integration suite**: 10 of 10 passed, including MFA lifecycle,
+   suspension and pseudonymization, retirement with unanimous rejection,
+   exchange cancel and self-trade prevention, concurrent double-spend, auction
+   settlement and dispute, asset valuation, and the verified index path.
 4. **Browser tests**: 4 of 4 passed in headless Chromium at desktop width and
    375px. The ES5 bundle parses and contains no forbidden runtime APIs.
 5. **Simulator self-test**: 10 of 10 scenarios passed with deterministic

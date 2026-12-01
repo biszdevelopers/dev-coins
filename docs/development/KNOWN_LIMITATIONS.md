@@ -20,17 +20,16 @@ decision.
 | Unit and security tests | Passed 130 cases | `dcms-tests`; see TEST_RESULTS.md |
 | Domain test harness | Passed 125 cases | `dcms-domain-tests`; subset of the domain tests |
 | API smoke suite | Passed 23/23 | `scripts/smoke-test.py` |
-| Extended integration suite | Passed 9/9 | `scripts/extended-test.py` |
+| Extended integration suite | Passed 10/10 | `scripts/extended-test.py` |
 | Browser tests | Passed 4/4 | Playwright, headless Chromium, desktop and 375px |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
 | Ledger reconciliation | 0 unbalanced, 0 wallet-cache mismatches | Supply report after live flows |
-| ASan | Not tested | CI job defined, no recorded result |
-| UBSan | Not tested | CI job defined, no recorded result |
+| ASan and UBSan | Passed in CI (GCC and Clang) | Linux GitHub Actions run 46663221293 |
 | TSan | Not tested | Not in the current CI matrix |
-| Static analysis | Not tested | clang-tidy job defined, no recorded result |
-| Dependency scan | Not tested | JS audit and partial SBOM jobs defined, no recorded result |
-| Backup restore | Not tested against a live restored instance | Scripts present |
+| Static analysis | Passed in CI | clang-tidy on the Linux build |
+| Dependency scan | JavaScript audit and SBOM pass in CI; C++ scan absent | Security workflow |
+| Backup restore | Passed against a scratch database | `pg_dump` + `pg_restore`, counts compared |
 | Authorization matrix | Partially tested | Smoke covers IDOR, cross-organization access, and privilege escalation |
 | Load test | Not tested | No measured scenario |
 | IE11 runtime | Not tested | Bundle is ES5-parse verified; IE11 is retired |
@@ -163,8 +162,8 @@ first version.
 C++ requires manual attention to lifetimes, bounds, and integer overflow.
 Sanitizers, static analysis, code review, and tests are required. The tree
 contains parsers, money arithmetic, SQL access, and cryptography helpers, so
-the risk is present, not theoretical. No sanitizer or static-analysis result is
-recorded.
+the risk is present, not theoretical. ASan/UBSan and clang-tidy pass on Linux
+in CI; ThreadSanitizer and Windows-local sanitizer runs are not recorded.
 
 ### 3.13 No file uploads
 
@@ -282,14 +281,15 @@ covers representative cross-organization and IDOR paths, not every query.
 
 There is no `tests/integration` directory with database-level tests. The
 recorded integration evidence is the black-box smoke and extended suites. There
-are no recorded sanitizer, ThreadSanitizer, static-analysis, dependency-scan,
-fuzz, load, or restore results. The authorization matrix is not exhaustive.
+are no recorded ThreadSanitizer, coverage-guided fuzz, or load results. The
+authorization matrix is not exhaustive.
 
 ### 3.29 Documentation site is separate
 
-A VitePress documentation site under `docs-site` is being added separately. The
-Markdown files under `docs/` remain the source of truth. Do not assume the site
-is deployed, versioned with a release, or complete.
+The VitePress documentation site under `docs-site` is deployed to GitHub Pages
+at <https://biszdevelopers.github.io/dev-coins/> by the Documentation workflow.
+The Markdown files under `docs/` remain the source of truth. The site is not
+versioned with a release.
 
 ## 4. What this document is not
 

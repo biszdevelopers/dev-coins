@@ -14,6 +14,14 @@
     "typescript",
     "es5"
   ],
+  "homepage": "https://biszdevelopers.github.io/dev-coins/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/biszdevelopers/dev-coins.git"
+  },
+  "bugs": {
+    "url": "https://github.com/biszdevelopers/dev-coins/issues"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build:ts": "tsc -p tsconfig.json",
