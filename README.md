@@ -170,10 +170,11 @@ limitations, not footnotes.
 ```powershell
 .\dcms.ps1 setup
 .\dcms.ps1 doctor
+.\dcms.ps1 configure
+.\dcms.ps1 build
 .\dcms.ps1 db:init
 .\dcms.ps1 db:migrate
 .\dcms.ps1 db:seed
-.\dcms.ps1 build
 .\dcms.ps1 test
 .\dcms.ps1 dev
 ```
@@ -183,10 +184,11 @@ limitations, not footnotes.
 ```bash
 ./dcms setup
 ./dcms doctor
+./dcms configure
+./dcms build
 ./dcms db:init
 ./dcms db:migrate
 ./dcms db:seed
-./dcms build
 ./dcms test
 ./dcms dev
 ```
