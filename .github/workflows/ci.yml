@@ -111,7 +111,7 @@ jobs:
             mingw-w64-ucrt-x86_64-c-ares
 
       - name: Configure
-        run: cmake --preset dev -DCMAKE_PREFIX_PATH="$(cygpath -m /ucrt64)"
+        run: cmake --preset dev -DCMAKE_PREFIX_PATH="$(cygpath -m /ucrt64)" -DDCMS_DROGON_TLS=OFF
 
       - name: Build
         run: cmake --build --preset dev

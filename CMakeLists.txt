@@ -9,6 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(DCMS_BUILD_TESTS "Build the C++ test suite" ON)
 option(DCMS_FETCH_DROGON "Fetch Drogon when it is not installed" ON)
+option(DCMS_DROGON_TLS "Enable TLS in the fetched Drogon/trantor build" ON)
 
 if(MSVC)
     add_compile_options(/W4 /permissive- /utf-8)
@@ -29,6 +30,11 @@ if(NOT Drogon_FOUND AND DCMS_FETCH_DROGON)
     set(BUILD_CTL OFF CACHE BOOL "" FORCE)
     set(BUILD_DROGON_SHARED OFF CACHE BOOL "" FORCE)
     set(USE_SUBMODULE ON CACHE BOOL "" FORCE)
+    if(NOT DCMS_DROGON_TLS)
+        # The application terminates TLS at the reverse proxy. Disabling the
+        # provider also avoids trantor's incompatibility with OpenSSL 4.
+        set(TRANTOR_USE_TLS "none" CACHE STRING "" FORCE)
+    endif()
     FetchContent_Declare(
         drogon
         GIT_REPOSITORY https://github.com/drogonframework/drogon.git
