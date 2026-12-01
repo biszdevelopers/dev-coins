@@ -116,4 +116,14 @@ if(DCMS_BUILD_TESTS)
     )
     target_link_libraries(dcms-domain-tests PRIVATE ${DCMS_DROGON_TARGET} GTest::gtest_main)
     gtest_discover_tests(dcms-domain-tests DISCOVERY_TIMEOUT 30)
+
+    add_executable(dcms-fuzz-money
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/fuzz/fuzz_money_driver.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/server/domain/common/Money.cpp"
+    )
+    target_include_directories(dcms-fuzz-money PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/server"
+    )
+    add_test(NAME money_fuzz_driver COMMAND dcms-fuzz-money 200000)
 endif()
