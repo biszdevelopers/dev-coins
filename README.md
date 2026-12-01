@@ -255,6 +255,7 @@ infrastructure/       Docker and self-hosting assets
 - [Governance and voting rules](docs/governance/GOVERNANCE.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [HTTP API](docs/API.md) and [OpenAPI](docs/api/openapi.yaml)
+- [Deployment](docs/DEPLOYMENT.md)
 - [Threat model](docs/security/THREAT_MODEL.md)
 - [Privacy and data protection](docs/privacy/DATA_PROTECTION.md)
 - [Legal safeguards](docs/compliance/LEGAL_SAFEGUARDS.md)

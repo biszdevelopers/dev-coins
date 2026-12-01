@@ -118,6 +118,7 @@ export default defineConfig({
       },
       { text: 'Governance', link: '/governance/GOVERNANCE' },
       { text: 'Security', link: '/security/THREAT_MODEL' },
+      { text: 'Deployment', link: '/DEPLOYMENT' },
       { text: 'API', link: '/API' },
       {
         text: 'Development',
@@ -161,6 +162,7 @@ export default defineConfig({
       },
       { text: 'Compliance', link: '/compliance/LEGAL_SAFEGUARDS' },
       { text: 'Classroom Mode', link: '/classroom/CLASSROOM_MODE' },
+      { text: 'Deployment', link: '/DEPLOYMENT' },
       { text: 'API', link: '/API' },
       {
         text: 'Development',
