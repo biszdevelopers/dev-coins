@@ -14,6 +14,9 @@ administrative action enters a hash-chained audit log.
 </p>
 
 <p align="center">
+  <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml"><img alt="Security" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml/badge.svg"></a>
+  <a href="https://biszdevelopers.github.io/dev-coins/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-2E8B57"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C">
   <img alt="Drogon" src="https://img.shields.io/badge/server-Drogon-2E8B57">
@@ -21,6 +24,8 @@ administrative action enters a hash-chained audit log.
   <img alt="TypeScript 5.9.3" src="https://img.shields.io/badge/frontend-TypeScript%205.9.3-3178C6">
   <img alt="ES5 output" src="https://img.shields.io/badge/output-ES5-orange">
 </p>
+
+**Documentation:** <https://biszdevelopers.github.io/dev-coins/>
 
 ## Why this exists
 

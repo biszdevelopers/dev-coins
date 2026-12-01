@@ -2,6 +2,18 @@
   "name": "dcms-frontend",
   "version": "1.0.0",
   "private": true,
+  "description": "ES5 browser client for the DCMS educational monetary system",
+  "keywords": [
+    "dcms",
+    "monetary-system",
+    "double-entry-accounting",
+    "ledger",
+    "economics",
+    "education",
+    "governance",
+    "typescript",
+    "es5"
+  ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build:ts": "tsc -p tsconfig.json",
