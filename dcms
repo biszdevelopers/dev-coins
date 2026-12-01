@@ -574,6 +574,7 @@ build_preset() {
     have cmake || die "cmake was not found."
     step "Building preset '${preset}'"
     cmake --build --preset "$preset"
+    run_frontend_script build 1
     ok "Build complete (.build/${preset})."
 }
 
