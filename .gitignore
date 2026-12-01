@@ -54,3 +54,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Generated CSS copy (source lives in frontend/css)
+frontend/public/css/*.css

@@ -99,9 +99,9 @@ class ApiClient:
         if code:
             body["code"] = code
         status, payload = self.call(
-            "POST", "/auth/login", body, csrf=False, expected=[200, 401]
+            "POST", "/auth/login", body, csrf=False, expected=[200, 401, 429]
         )
-        if status == 401:
+        if status != 200:
             error = (payload or {}).get("error", {})
             return None, error
         self.csrf = payload.get("csrf_token", "")
@@ -152,13 +152,13 @@ def totp(secret, at=None):
     return f"{value % 1000000:06d}"
 
 
-def authenticate(base_url, username, secrets, secret_path):
+def authenticate(base_url, username, secrets, secret_path, enroll_mfa=False):
     client = ApiClient(base_url)
     stored = secrets.get(username)
     payload, error = client.login(username, PASSWORDS[username],
                                   totp(stored) if stored else None)
     if payload is not None:
-        if not stored:
+        if enroll_mfa and not stored:
             status, enrollment = client.call(
                 "POST", "/auth/mfa/enroll", expected=[200, 201]
             )
@@ -222,14 +222,17 @@ def main():
     )
 
     try:
-        admin = authenticate(args.base_url, "admin", secrets, args.secrets)
+        admin = authenticate(args.base_url, "admin", secrets, args.secrets,
+                              enroll_mfa=True)
         alice = authenticate(args.base_url, "alice", secrets, args.secrets)
         bob = authenticate(args.base_url, "bob", secrets, args.secrets)
         evaluator1 = authenticate(
-            args.base_url, "evaluator1", secrets, args.secrets
+            args.base_url, "evaluator1", secrets, args.secrets,
+            enroll_mfa=True
         )
         evaluator2 = authenticate(
-            args.base_url, "evaluator2", secrets, args.secrets
+            args.base_url, "evaluator2", secrets, args.secrets,
+            enroll_mfa=True
         )
     except CheckFailure as error:
         print(f"FATAL: {error}")
@@ -430,6 +433,37 @@ def main():
 
     suite.check("order matching and settlement", market_flow)
 
+    def asset_acquisition():
+        _, before_payload = alice.call("GET", "/wallets", expected=200)
+        before = before_payload["items"][0]["balance"]
+        status, result = admin.call(
+            "POST",
+            "/assets/acquisitions",
+            {
+                "seller_username": "alice",
+                "asset": {
+                    "name": "Smoke test USB hub",
+                    "description": "Used hub acquired in automated test.",
+                    "category": "Computer peripherals",
+                    "condition_grade": "USED_GOOD",
+                    "custodian": "Club Administrator",
+                    "location": "Test shelf",
+                },
+                "usd_value_cents": 2000,
+                "haircut_bps": 1000,
+                "procurement": True,
+                "evidence": "Automated smoke test comparable-sales evidence.",
+            },
+            expected=[200, 201],
+        )
+        _, after_payload = alice.call("GET", "/wallets", expected=200)
+        after = after_payload["items"][0]["balance"]
+        require(after == before + 1800,
+                f"asset acquisition issued {after - before} instead of 1800")
+        admin.call("GET", "/inventory", expected=200)
+
+    suite.check("treasury asset acquisition and issuance", asset_acquisition)
+
     def auction_flow():
         _, listing = alice.call("GET", "/auctions", expected=200)
         auctions = [item for item in listing.get("items", [])
@@ -529,6 +563,82 @@ def main():
         require(status == 200, "public disclosures failed")
 
     suite.check("public disclosures", disclosures)
+
+    def privilege_escalation():
+        for method, path, body in [
+            ("POST", "/members", {"username": "intruder", "display_name": "X",
+                                  "password": "Intruder!1234", "roles": []}),
+            ("POST", "/bounties", {"title": "x", "description": "x",
+                                   "category": "x", "reward_min": 1,
+                                   "reward_max": 1}),
+            ("POST", "/governance/proposals", {"kind": "ISSUANCE",
+                                                "category": "GENESIS",
+                                                "amount": 1, "title": "x",
+                                                "rationale": "x"}),
+            ("POST", "/index/snapshots", None),
+            ("GET", "/audit/verify", None),
+        ]:
+            status, _ = alice.call(method, path, body, expected=403)
+            require(status == 403, f"{method} {path} was not forbidden")
+
+    suite.check("privilege escalation blocked", privilege_escalation)
+
+    def stored_xss_is_plain_text():
+        payload = "<script>alert('xss')</script>"
+        status, complaint = alice.call(
+            "POST", "/complaints",
+            {"subject": payload, "body": "<img src=x onerror=alert(1)>"},
+            expected=[200, 201],
+        )
+        complaint_id = complaint.get("id") or (
+            complaint.get("complaint") or {}
+        ).get("id")
+        require(complaint_id, "complaint id missing")
+        status, listing = admin.call("GET", "/complaints?limit=100",
+                                     expected=200)
+        found = [item for item in listing.get("items", [])
+                 if item.get("id") == complaint_id]
+        require(found and found[0]["subject"] == payload,
+                "stored content was altered or missing")
+        admin.call("POST", f"/complaints/{complaint_id}/resolve",
+                   {"resolution": "XSS test closed."}, expected=200)
+
+    suite.check("stored content remains plain text", stored_xss_is_plain_text)
+
+    def oversized_request_rejected():
+        huge = "x" * (1024 * 1024 + 100)
+        status, _ = anonymous.call(
+            "POST", "/auth/login",
+            {"username": huge, "password": "irrelevant"},
+            csrf=False, expected=[413, 400],
+        )
+        require(status == 413, f"oversized body returned {status}")
+
+    suite.check("oversized request rejected", oversized_request_rejected)
+
+    def login_throttle():
+        attacker = ApiClient(args.base_url)
+        username = "nobody" + uuid.uuid4().hex[:8]
+        statuses = []
+        for _ in range(6):
+            _, error = attacker.login(username, "wrong-password")
+            statuses.append(
+                (error or {}).get("code") if isinstance(error, dict) else None
+            )
+        require(statuses[-1] == "TOO_MANY_ATTEMPTS",
+                f"login throttle not applied: {statuses}")
+
+    suite.check("login throttling", login_throttle)
+
+    def logout_invalidates_session():
+        victim = ApiClient(args.base_url)
+        payload, error = victim.login("bob", PASSWORDS["bob"])
+        require(payload is not None, f"logout test login failed: {error}")
+        victim.call("POST", "/auth/logout", None, expected=200)
+        status, _ = victim.call("GET", "/auth/me", expected=401)
+        require(status == 401, "session remained valid after logout")
+
+    suite.check("logout invalidates session", logout_invalidates_session)
 
     print()
     print(f"{len(suite.passed)} passed, {len(suite.failed)} failed")

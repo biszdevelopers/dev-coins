@@ -7,11 +7,16 @@
     "build:ts": "tsc -p tsconfig.json",
     "bundle": "rollup -c",
     "check:es5": "node scripts/check-es5.mjs",
-    "build": "pnpm typecheck && pnpm build:ts && pnpm bundle && pnpm check:es5",
+    "build": "pnpm typecheck && pnpm build:ts && pnpm bundle && pnpm copy:css && pnpm check:es5",
     "lint": "oxlint frontend/src scripts/check-es5.mjs",
-    "format": "oxfmt frontend/src frontend/css frontend/public/index.html frontend/public/login.html scripts/check-es5.mjs package.json tsconfig.json rollup.config.mjs"
+    "format": "oxfmt frontend/src frontend/css frontend/public/index.html frontend/public/login.html scripts/check-es5.mjs package.json tsconfig.json rollup.config.mjs",
+    "test:browser": "playwright test",
+    "copy:css": "node scripts/copy-css.mjs",
+    "test:api": "python scripts/smoke-test.py",
+    "screenshots": "node scripts/capture-screenshots.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "1.56.1",
     "acorn": "8.19.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
