@@ -245,7 +245,7 @@ Json::Value createClassroomOrganization(const Config& config,
         tx.execSqlSync(
             "INSERT INTO market_holdings "
             "(organization_id, market_id, member_id, quantity) "
-            "VALUES ($1, $2, $3, 5)",
+            "VALUES ($1, $2, $3, 0)",
             organizationId,
             marketId,
             treasuryMember);
