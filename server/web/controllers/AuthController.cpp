@@ -168,9 +168,27 @@ void AuthController::enrollMfa(
             const Json::Value body = jsonBody(request);
             const std::string currentPassword =
                 requireString(body, "current_password", 200);
-            const auto enrollment =
-                application::AuthService::beginMfaEnrollment(context,
-                                                             currentPassword);
+            RateLimiter& limiter = mfaLimiter();
+            const std::string key =
+                "mfa-enroll|" + clientIp(request) + "|" +
+                context.member.username;
+            if (limiter.blocked(key))
+                throw ApiError(429,
+                               "TOO_MANY_ATTEMPTS",
+                               "Too many MFA enrollment attempts; try again later");
+            application::MfaEnrollment enrollment;
+            try
+            {
+                enrollment = application::AuthService::beginMfaEnrollment(
+                    context, currentPassword);
+                limiter.clear(key);
+            }
+            catch (const ApiError& error)
+            {
+                if (error.code() == "INVALID_CREDENTIALS")
+                    limiter.recordFailure(key);
+                throw;
+            }
             Json::Value payload;
             payload["secret"] = enrollment.secret;
             payload["otpauth_uri"] = enrollment.otpauthUri;
