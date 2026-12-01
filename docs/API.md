@@ -1,59 +1,124 @@
 # DCMS HTTP API
 
-Version prefix: `/api/v1`. All responses are JSON. The browser interface is a
-same-origin client; there is no wildcard CORS.
+Base URL: `http://127.0.0.1:8080/api/v1`. All responses are JSON. The browser
+interface is a same-origin client; there is no wildcard CORS.
+
+The normative machine-readable description is the OpenAPI 3.1 document at
+[`api/openapi.yaml`](api/openapi.yaml). It contains every registered route,
+request body, response schema, and security requirement.
 
 ## Conventions
 
-- Money is always an integer number of DC minor units. `1 DC = 100`.
-  A field named `amount` with value `1250` means `12.50 DC`.
+- Money is an integer number of DC minor units. `1 DC = 100`. A field named
+  `amount` with value `1250` means `12.50 DC`.
 - USD valuations are integer USD cents (`50000` means `$500.00`).
 - Timestamps are UTC ISO-8601 strings, for example
-  `2026-11-30T12:00:00.000Z`.
-- List endpoints accept `limit` (1-200, default 50) and `offset` and return
-  `{ "items": [...], "total": <number> }` where noted.
+  `2026-11-30T12:00:00.000Z`, unless a field description says otherwise.
+- `limit` accepts 1-200. Values above 200 are capped; `GET /index/history`
+  defaults to 30 and `GET /audit/verify` defaults to 1000 when omitted. `offset`
+  is zero-based.
+- Endpoints that support pagination return `{ "items": [...], "limit": n,
+  "offset": n }`; most also return `total`. Some lists (markets, orders,
+  disclosures, baskets, members) return only `items`.
 - Errors use:
 
 ```json
 {
   "error": {
-    "code": "INSUFFICIENT_FUNDS",
-    "message": "A wallet has insufficient funds",
+    "code": "INVALID_FIELD",
+    "message": "amount must be at least 1",
     "details": {}
   }
 }
 ```
 
-Status codes: `400` validation, `401` no/expired session, `403` forbidden or
-CSRF failure, `404` not found, `409` conflict/duplicate, `413` body too large,
-`415` non-JSON content type, `422` business-rule failure, `429` throttled,
-`500` internal failure.
+Status codes: `400` validation, `401` no/expired session or failed credentials,
+`403` forbidden, CSRF failure, missing session MFA proof, or a separation-of-
+duties/recusal restriction, `404` not found, `409` conflict or duplicate, `413`
+body too large, `415` non-JSON content type, `422` business-rule failure, `429`
+login or MFA throttling, `500` internal failure, `503` unhealthy service.
 
 ## Authentication and CSRF
 
-- `POST /api/v1/auth/login` sets an `HttpOnly`, `SameSite=Strict` session
-  cookie and returns a CSRF token.
-- Send the token in `X-CSRF-Token` on every state-changing request (`POST`,
-  `PUT`, `PATCH`, `DELETE`) except login.
-- The session token is never stored by JavaScript.
-- If MFA is enabled, login also requires a six-digit TOTP `code`.
-- Money-moving and governance actions performed by DMC members require MFA to
-  be enabled.
-- Responses are `Cache-Control: no-store`.
+`POST /auth/login` accepts:
+
+```json
+{
+  "username": "alice",
+  "password": "current password",
+  "code": "123456",
+  "organization_slug": "developers-club"
+}
+```
+
+`code` is required only when MFA is enabled. `organization_slug` is optional
+when the username is unique; if the same username exists in more than one
+organisation and the slug is omitted, login returns
+`409 ORGANIZATION_REQUIRED`. Invalid credentials, an invalid TOTP code, or a
+missing TOTP code return `401` (the missing-code case is `MFA_REQUIRED` with
+`details.mfa_required = true`). Repeated failed attempts for the same client IP
+and username return `429`. A TOTP time step can be used only once; a successful
+TOTP login marks only that session as MFA-verified.
+
+A successful login sets an `HttpOnly`, `SameSite=Strict` `dcms_session` cookie
+and returns the member, roles, organisation, and a CSRF token. Send the CSRF
+token in `X-CSRF-Token` on every state-changing request. Login is the only
+unauthenticated state-changing endpoint. `GET /auth/me` returns the same payload
+without setting a new cookie.
+
+### MFA
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/auth/mfa/enroll` | Begin TOTP enrollment with `{current_password}` |
+| POST | `/auth/mfa/confirm` | Confirm with an unused `{code}`; marks this session MFA-verified |
+| POST | `/auth/mfa/disable` | Disable with `{current_password, code}` |
+
+MFA state is session-bound. A member with MFA enabled must complete TOTP during
+login, or confirm enrollment on the current session, before DMC actions that
+require an MFA proof. Enabling or disabling MFA deletes the member's other
+sessions. TOTP codes are single-use within the accepted time window. MFA
+confirmation and disable attempts are rate-limited and return `429` when
+throttled.
+
+Other authentication rules:
+
+- The session token is never exposed to JavaScript.
+- Creating or voting on monetary proposals, asset acquisitions, auction
+  creation/close/dispute resolution, treasury orders, allocations, and index
+  basket/snapshot operations require a session-level MFA proof where noted.
+- Logout deletes the session and clears the cookie. Password changes delete the
+  member's other sessions.
+- Responses from the guarded API handlers are `Cache-Control: no-store` and
+  include the usual security headers.
+
+Public endpoints are `POST /auth/login`, `GET /index`, `GET /index/history`,
+`GET /public/stats`, `GET /disclosures`, and `GET /health`.
 
 ## Idempotency
 
-Transfers, order placement and auction bids require an `Idempotency-Key`
-header (8-128 characters). Replaying the same key for the same member, scope
-and operation returns the original resource rather than performing the
-operation twice. A concurrent replay returns `409 IDEMPOTENCY_IN_PROGRESS`.
+The following value-moving endpoints require an `Idempotency-Key` header
+(8-128 characters):
+
+- `POST /transfers`
+- `POST /orders`
+- `POST /assets/acquisitions`
+- `POST /auctions`
+- `POST /auctions/{id}/bids`
+- `POST /markets/{id}/treasury-orders`
+- `POST /markets/{id}/allocations`
+
+Replaying the same key for the same member, scope, and operation returns the
+original resource instead of performing the operation twice. A concurrent
+replay returns `409 IDEMPOTENCY_IN_PROGRESS`.
 
 ## Roles
 
 `MEMBER`, `ADMIN`, `DMC_MEMBER`, `EVALUATOR`, `MARKET_ADMIN`,
-`BOUNTY_REVIEWER`, `AUDITOR`. Marketplace and bounty administration never
-convey monetary authority. Only `DMC_MEMBER` can authorise issuance or
-retirement.
+`BOUNTY_REVIEWER`, `AUDITOR`. Marketplace and bounty administration roles do
+not by themselves authorise new issuance; bounty rewards require an approved
+issuance envelope. Only `DMC_MEMBER` can authorise issuance or retirement
+through governance. Asset acquisitions additionally require MFA.
 
 ## Endpoints
 
@@ -61,39 +126,37 @@ retirement.
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/auth/login` | `{username,password,code?}`; sets session cookie |
+| POST | `/auth/login` | `{username,password,code?,organization_slug?}`; sets the session cookie |
 | POST | `/auth/logout` | Ends the current session |
 | GET | `/auth/me` | Current member, roles, organisation, CSRF token |
-| POST | `/auth/password` | Change own password |
-| POST | `/auth/mfa/enroll` | Create an unconfirmed TOTP secret |
-| POST | `/auth/mfa/confirm` | Confirm TOTP with `{code}` |
-| POST | `/auth/mfa/disable` | Disable TOTP with `{code}` |
+| POST | `/auth/password` | Change own password (`current_password`, `new_password`) |
+| POST | `/auth/mfa/enroll` | `{current_password}`; create an unconfirmed TOTP secret |
+| POST | `/auth/mfa/confirm` | `{code}`; confirm TOTP and mark this session MFA-verified |
+| POST | `/auth/mfa/disable` | `{current_password, code}`; disable TOTP |
 
 ### Members and wallets
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/members` | Member directory (privileged roles) |
-| POST | `/members` | Create member (`ADMIN`) |
+| GET | `/members` | Member directory (`ADMIN`/`DMC_MEMBER`/`EVALUATOR`/`AUDITOR`) |
+| POST | `/members` | Create member (`ADMIN`); username, display name, password, roles |
 | GET | `/wallets` | Own wallet, or `?member_username=` for privileged roles |
-| GET | `/wallets/{id}/transactions` | Wallet statement, paginated |
-| GET | `/transactions/{id}` | Transaction and its entries (parties/privileged) |
+| GET | `/wallets/{id}/transactions` | Wallet statement, `limit` and `offset` |
+| GET | `/transactions/{id}` | Transaction and entries (parties/privileged) |
 | POST | `/transfers` | Member-to-member DC transfer |
-| GET | `/disclosures` | Public claims and disclosures |
-| POST | `/disclosures` | Publish a versioned disclosure (`ADMIN`) |
-| POST | `/complaints` | File a complaint |
-| GET | `/complaints` | Complaint register (`ADMIN`/`EVALUATOR`/`AUDITOR`) |
-| POST | `/complaints/{id}/resolve` | Resolve a complaint (`ADMIN`) |
+
+The wallet list returns the caller's `MEMBER` wallet as a one-item list. The
+legacy `total` and `total_balance` fields both carry the wallet balance.
 
 ### Monetary governance
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/governance/proposals` | List proposals |
+| GET | `/governance/proposals` | List proposals (`status`, `limit`, `offset`) |
 | GET | `/governance/proposals/{id}` | Proposal, votes, tally, thresholds |
-| POST | `/governance/proposals` | Create proposal (`DMC_MEMBER` + MFA) |
-| POST | `/governance/proposals/{id}/votes` | Vote (`DMC_MEMBER` + MFA) |
-| POST | `/governance/proposals/{id}/cancel` | Cancel an open proposal |
+| POST | `/governance/proposals` | Create proposal (`DMC_MEMBER` + session MFA) |
+| POST | `/governance/proposals/{id}/votes` | Vote (`DMC_MEMBER` + session MFA) |
+| POST | `/governance/proposals/{id}/cancel` | Cancel an open proposal (proposer/`ADMIN`) |
 | GET | `/governance/thresholds` | Current settings and DMC composition |
 
 Proposal kinds: `ISSUANCE`, `ISSUANCE_ENVELOPE`, `RETIREMENT`,
@@ -101,23 +164,41 @@ Proposal kinds: `ISSUANCE`, `ISSUANCE_ENVELOPE`, `RETIREMENT`,
 `PROJECT_CONTRIBUTION`, `ASSET_ACQUISITION`, `MONETARY_POLICY`, `RETIREMENT`,
 `EXTRAORDINARY`.
 
-When a vote reaches quorum and the configured threshold, the proposal is
-executed in the same database transaction as the vote. Issuance credits the
-approved recipient from the issuance-control account. Retirement debits the
-treasury into the retirement-control account. Envelopes become approved
-spending limits and do not create DC until a reward grant is accepted.
+Kind/category validation applies:
+
+- `ASSET_ACQUISITION` must use the `ASSET_ACQUISITION` category.
+- `GENESIS` must use the `ISSUANCE` kind.
+- `RETIREMENT` must use `RETIREMENT` or `EXTRAORDINARY`.
+- A second `GENESIS` proposal is rejected once one is open, approved, or
+  executed.
+- `recipient_username` is required for `ISSUANCE` and `ASSET_ACQUISITION`, and
+  must not be supplied for other kinds.
+
+Approving an `ASSET_ACQUISITION` moves it to `APPROVED`; no DC is issued at
+approval. Issuance happens only through `POST /assets/acquisitions` after the
+proposal is approved and its amount matches the computed offer. When a vote
+reaches quorum and the configured threshold, other executable proposal kinds
+are settled in the same database transaction as the vote.
+
+A voter whose member wallet is the proposal recipient has a direct financial
+interest and must vote `RECUSE`; any other vote returns
+`403 CONFLICT_RECUSAL_REQUIRED`.
 
 ### Educational rewards
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/bounties` | List bounties |
+| GET | `/bounties` | List bounties (`status`, `limit`, `offset`) |
 | GET | `/bounties/{id}` | Bounty, reviewer, submissions visible to caller |
 | POST | `/bounties` | Create bounty (`BOUNTY_REVIEWER`/`ADMIN`) |
 | POST | `/bounties/{id}/claim` | Claim an open bounty |
-| POST | `/bounties/{id}/submissions` | Submit work |
+| POST | `/bounties/{id}/submissions` | Submit work (claimant only) |
 | POST | `/submissions/{id}/reviews` | Review/accept/reject; accepted work grants DC |
-| GET | `/rewards` | Reward grants visible to caller |
+| GET | `/rewards` | Reward grants visible to caller (`limit`, `offset`) |
+
+A bounty reviewer cannot claim their own bounty, and only the claimant may
+submit work. An accepted review requires `reward_amount` within the bounty
+range and an approved reward envelope with sufficient remaining balance.
 
 ### Markets
 
@@ -125,87 +206,187 @@ spending limits and do not create DC until a reward grant is accepted.
 |---|---|---|
 | GET | `/markets` | Market list and last/best prices |
 | GET | `/markets/{id}/book` | Aggregated bids and asks |
-| GET | `/markets/{id}/trades` | Recent executions |
+| GET | `/markets/{id}/trades` | Recent executions (`limit`) |
 | GET | `/markets/{id}/holdings` | Caller's commodity holdings |
-| GET | `/orders?mine=1` | Caller's orders |
-| POST | `/orders` | Place a limit order; partially fills immediately |
-| DELETE | `/orders/{id}` | Cancel and refund remainder |
-| POST | `/markets/{id}/treasury-orders` | Treasury sell order (`MARKET_ADMIN`/`DMC`) |
-| POST | `/markets/{id}/allocations` | Allocate club stock to a member |
+| GET | `/orders` | Caller's orders |
+| POST | `/orders` | Place a limit order; may fill immediately |
+| DELETE | `/orders/{id}` | Cancel and refund the unfilled remainder |
+| POST | `/markets/{id}/treasury-orders` | Treasury sell order (`DMC_MEMBER` + session MFA) |
+| POST | `/markets/{id}/allocations` | Allocate club stock (`DMC_MEMBER` + session MFA) |
 | GET | `/trades/{id}` | Trade detail (parties/privileged) |
 
 Orders have `side` `BUY` or `SELL`, a positive integer `price` in DC minor
-units per unit, and a positive integer `quantity`. Market orders are not
+units per unit, and a positive integer `quantity`. Only limit orders are
 supported. Trades execute at the resting order's price with price-time
 priority. A member never trades with their own resting order.
 
 Buy orders escrow DC immediately. Sell orders reserve commodity holdings
 immediately. Cancellations refund only the unfilled remainder.
 
+Treasury sell prices must meet the market's recorded USD reference converted
+to DC using the latest verified DCPI or opening reference. Allocation targets
+must be different active members; allocating treasury holdings to oneself is
+forbidden.
+
 ### Assets and auctions
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/assets` | Asset register |
-| GET | `/assets/{id}` | Asset detail and valuation history |
-| POST | `/assets` | Register club-owned asset |
-| POST | `/assets/{id}/valuations` | Record valuation evidence |
-| POST | `/assets/acquisitions` | DMC-authorised acquisition and issuance |
+| GET | `/assets` | Asset register (`status`, `category`, `limit`, `offset`) |
+| GET | `/assets/{id}` | Asset detail; privileged roles also see valuations/acquisitions |
+| POST | `/assets` | Register club-owned asset (`ADMIN`/`DMC_MEMBER`) |
+| POST | `/assets/{id}/valuations` | Record valuation evidence (`DMC_MEMBER`/`EVALUATOR`) |
+| POST | `/assets/acquisitions` | Proposal-backed acquisition and issuance (`DMC_MEMBER` + session MFA) |
 | GET | `/inventory` | Inventory aggregates |
-| GET | `/auctions` | Auction list |
+| GET | `/auctions` | Auction list (`status`, `limit`, `offset`) |
 | GET | `/auctions/{id}` | Auction, asset, bids |
-| POST | `/auctions` | Open auction for a club-owned asset |
+| POST | `/auctions` | Open auction (`DMC_MEMBER` + session MFA) |
 | POST | `/auctions/{id}/bids` | Bid; escrows the bid amount |
-| POST | `/auctions/{id}/close` | Close after the deadline |
+| POST | `/auctions/{id}/close` | Close after the deadline (`DMC_MEMBER`/`MARKET_ADMIN` + MFA) |
 | POST | `/auctions/{id}/confirm` | Winner confirms receipt; releases escrow |
 | POST | `/auctions/{id}/dispute` | Winner opens a dispute |
-| POST | `/auctions/{id}/resolve-dispute` | Resolve a dispute (leadership/DMC) |
+| POST | `/auctions/{id}/resolve-dispute` | Resolve a dispute (`ADMIN`/`DMC_MEMBER` + MFA) |
+
+`POST /assets/acquisitions` requires:
+
+```json
+{
+  "proposal_id": "approved ASSET_ACQUISITION proposal UUID",
+  "seller_username": "alice",
+  "asset": {
+    "name": "Used USB-C dock",
+    "description": "Club acquisition from a member offer",
+    "category": "Computer peripherals",
+    "condition_grade": "USED_GOOD",
+    "quantity": 1
+  },
+  "usd_value_cents": 5000,
+  "haircut_bps": 1000,
+  "evidence": "Member offer and condition photographs",
+  "procurement": false
+}
+```
+
+The proposal must be `APPROVED`, its category must be `ASSET_ACQUISITION`, its
+recipient must be the seller, and its amount must exactly equal the computed DC
+offer. A proposal can back only one acquisition, and the DMC member cannot
+acquire their own asset. Callers cannot supply a reference price; the server
+uses a non-stale index snapshot or the opening reference.
 
 Acquisition calculation:
 
 ```
-DC minor units = round(USD cents * (10000 - haircut_bps) * 100
-                       / (10000 * reference USD cents per DC))
+DC minor units = usd_cents * (10000 - haircut_bps) * 100
+                 / (10000 * reference_usd_cents_per_dc)
 ```
 
-The reference comes from a non-stale index snapshot if available, otherwise
-from the DMC-approved opening valuation. Procurement spending cannot exceed
-the configured USD budget.
+The division is integer truncation. Procurement spending cannot exceed the
+configured USD budget.
+
+Auction reserves must be at least the asset's recorded liquidation value
+expressed in DC using the latest verified DCPI or opening reference. The seller
+and the auction creator cannot bid. The buyer, seller, and auction creator
+cannot resolve the auction's dispute.
 
 ### Index and reports
 
 | Method | Path | Description |
 |---|---|---|
 | GET | `/index` | Latest indicative purchasing-power snapshot |
-| GET | `/index/history` | Snapshot history |
+| GET | `/index/history` | Snapshot history (`limit`, default 30) |
 | GET | `/index/baskets` | Basket versions |
-| POST | `/index/baskets` | Create basket version (`DMC`) |
-| POST | `/index/snapshots` | Compute and persist a snapshot (privileged) |
-| GET | `/reports/supply` | Supply, retirement and reconciliation |
+| POST | `/index/baskets` | Create basket version (`DMC_MEMBER` + session MFA) |
+| POST | `/index/snapshots` | Compute and persist a snapshot (`DMC_MEMBER` + MFA, or `EVALUATOR`) |
+| GET | `/reports/supply` | Supply, retirement and reconciliation (`ADMIN`/`DMC`/`EVALUATOR`/`AUDITOR`) |
 | GET | `/reports/analytics` | Velocity, concentration, market, inventory |
-| GET | `/reports/audit` | Audit events and chain verification |
-| GET | `/audit/verify` | Verify the audit hash chain |
+| GET | `/reports/audit` | Audit events and chain verification (`limit`, `offset`) |
+| GET | `/audit/verify` | Verify the audit hash chain (`limit`) |
 | GET | `/public/stats` | Public aggregate statistics |
 | GET | `/health` | Liveness and database connectivity |
 
 The index is an indicative reference derived from settled transactions and
-documented USD valuations. It is not a cash conversion rate, a redemption
-promise, or a claim of guaranteed purchasing power. When the configured
-minimum observations are not met, the previous verified value is preserved,
-marked stale, and the observation counts are reported. Synthetic, self, gift
-or uncompleted transactions are never used as price observations.
+documented USD valuations. It is not money, a security, a cash conversion rate,
+a redemption promise, or a claim of guaranteed purchasing power. When the
+configured minimum observations are not met, the previous verified value is
+preserved, marked stale, and the observation counts are reported. Only settled
+trades with positive price and quantity are used; the pilot excludes MAD
+outliers and does not apply a member-dominance filter.
+
+`GET /reports/supply` returns `reconciliation.entries_balanced` as a boolean and
+`reconciliation.unbalanced_transactions` as the count. `GET /complaints`
+includes a `total`.
+
+### Privacy
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/privacy/export` | Export own profile, wallets, ledger entries, orders, submissions, rewards, votes, and complaints |
+| POST | `/privacy/deletion-request` | Record an account-deletion request (`reason`); returns `202` |
+
+An export is sent as a JSON attachment named `dcms-export.json`. It normalises
+timestamps and booleans, and includes the caller's orders. The current exporter
+serialises order `price` and `remaining` as text; `quantity` is numeric.
+
+A deletion request is recorded as an `ACCOUNT_DELETION_REQUEST` complaint for
+review; it does not immediately destroy financial or audit records that may be
+retained for legal or audit purposes.
+
+### Administration
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/disclosures` | Public disclosure list |
+| POST | `/disclosures` | Publish a versioned disclosure (`ADMIN`) |
+| POST | `/complaints` | File a complaint |
+| GET | `/complaints` | Complaint register (`ADMIN`/`EVALUATOR`/`AUDITOR`) |
+| POST | `/complaints/{id}/resolve` | Resolve a complaint (`ADMIN`) |
+| POST | `/members/{id}/suspend` | Suspend a member and revoke sessions (`ADMIN`) |
+| POST | `/members/{id}/reactivate` | Reactivate a member (`ADMIN`) |
+| POST | `/members/{id}/revoke-sessions` | Revoke a member's sessions (`ADMIN`) |
+| POST | `/members/{id}/anonymize` | Anonymize with `{confirmation:"ANONYMIZE"}` (`ADMIN`) |
+
+Administrators cannot suspend, reactivate, revoke sessions for, or anonymize
+their own account through these routes. System members cannot be changed here.
+
+## Security invariants
+
+- **Session-bound MFA:** MFA verification belongs to the current session. A
+  member with MFA enabled must complete TOTP at login, or confirm enrollment on
+  the current session, before DMC actions that require an MFA proof.
+- **Proposal-backed acquisition:** `POST /assets/acquisitions` executes only an
+  approved `ASSET_ACQUISITION` proposal whose amount matches the computed offer
+  and whose recipient is the seller. Approval itself does not issue DC.
+- **Separation of duties:** bounty reviewers cannot claim their own bounties;
+  auction sellers and creators cannot bid, and conflicted parties cannot
+  resolve disputes; allocations and acquisitions cannot target the acting DMC
+  member; governance voters with a direct recipient interest must RECUSE.
+- **Idempotency:** transfers, order placement, acquisitions, auction creation
+  and bids, treasury orders, and allocations require `Idempotency-Key`.
+- **Audit integrity:** `GET /reports/audit` returns audit events plus chain
+  verification, and `GET /audit/verify` checks hash linkage from genesis through
+  the requested window, reporting `chain_complete` and the first invalid
+  sequence if any.
+- **Security headers:** static and API responses receive CSP, frame, content-
+  type, referrer, cache, and HSTS headers where configured.
+- **Production cookies:** production startup requires
+  `DCMS_COOKIE_SECURE=true`; TLS must terminate in front of the server so the
+  session cookie is sent with `Secure`.
 
 ## Data visibility
 
-- Public: aggregate statistics and disclosures only.
-- Members: own balances, own transactions, own submissions, market data.
+- Public: aggregate statistics, the indicative index, disclosures, and health.
+- Members: own balances, own transactions, own orders, own submissions, market
+  data.
 - Trading parties: their own trades and escrow states.
 - Marketplace administrators: marketplace operations.
-- DMC and evaluators: monetary records and read-only audit access.
+- DMC, evaluators, and auditors: monetary and audit visibility; evaluators can
+  also record asset valuations and index snapshots.
 - Auditors: read-only financial and governance history.
 - No response exposes password hashes, MFA secrets, session tokens or another
   organisation's data.
 
 ## OpenAPI
 
-A machine-readable description is maintained in `docs/api/openapi.yaml`.
+The complete OpenAPI 3.1 description is
+[`docs/api/openapi.yaml`](api/openapi.yaml). Every path in this document is
+present there with its security requirements and response schemas.
