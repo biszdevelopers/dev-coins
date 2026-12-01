@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"
+    />
+    <title>Sign in - DCMS</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body class="login-page">
+    <main class="login-box">
+      <h1>DevCoin Member System</h1>
+      <p class="muted">Sign in to manage wallets, markets, bounties, and governance.</p>
+
+      <div id="login-notice" class="alert alert-info" role="status" hidden></div>
+      <div id="login-alert" class="alert alert-error" role="alert" hidden></div>
+
+      <form id="login-form" novalidate>
+        <fieldset>
+          <legend>Account</legend>
+          <div class="form-row">
+            <label for="username">Username</label>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              autocapitalize="none"
+              required
+            />
+          </div>
+          <div class="form-row">
+            <label for="organization">Organization</label>
+            <input
+              id="organization"
+              name="organization_slug"
+              type="text"
+              autocomplete="organization"
+              autocapitalize="none"
+              aria-describedby="organization-hint"
+            />
+            <p class="hint" id="organization-hint">
+              Leave blank for the default developers club, or enter the classroom slug.
+            </p>
+          </div>
+          <div class="form-row">
+            <label for="password">Password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <div class="form-row" id="mfa-row" hidden>
+            <label for="mfa-code">Authenticator code</label>
+            <input
+              id="mfa-code"
+              name="mfa_code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              aria-describedby="mfa-hint"
+            />
+            <p class="hint" id="mfa-hint">Enter the current code from your authenticator app.</p>
+          </div>
+          <button type="submit" class="button-primary" id="login-submit">Sign in</button>
+        </fieldset>
+      </form>
+
+      <p class="muted small">Access is restricted to organization members.</p>
+    </main>
+    <script src="/assets/login.js"></script>
+  </body>
+</html>

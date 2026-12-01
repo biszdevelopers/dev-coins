@@ -1,0 +1,1004 @@
+import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
+import { hasAnyRole, hasRole } from "../core/application";
+import { renderRecords } from "../core/data-view";
+import {
+  alertBox,
+  buttonEl,
+  checkboxField,
+  clearChildren,
+  el,
+  formField,
+  heading,
+  inputEl,
+  paragraph,
+  selectEl,
+  setNotice,
+  showEmpty,
+  showLoading,
+  tableEl,
+  textAreaEl,
+  wrapTable,
+} from "../core/dom";
+import { formatDc, formatInteger, formatUsd, formatUtc, toNumber } from "../core/format";
+import type { Numeric } from "../core/format";
+import { isRecord, readItems, readString } from "../core/json";
+import type { Asset, Auction, AuctionDetail } from "../core/models";
+import {
+  parseDc,
+  parseDateTimeLocal,
+  parseNonNegativeInteger,
+  parsePositiveInteger,
+  parseUsd,
+  readChecked,
+  readField,
+  requireText,
+} from "../core/validation";
+
+interface AssetList {
+  items?: Asset[];
+  total?: Numeric;
+}
+
+var conditionOptions = [
+  { value: "NEW", label: "NEW" },
+  { value: "LIKE_NEW", label: "LIKE_NEW" },
+  { value: "USED_EXCELLENT", label: "USED_EXCELLENT" },
+  { value: "USED_GOOD", label: "USED_GOOD" },
+  { value: "USED_FAIR", label: "USED_FAIR" },
+  { value: "FOR_PARTS", label: "FOR_PARTS" },
+];
+
+function assetMeta(asset: Asset): string {
+  var meta: string[] = [];
+  meta.push("Category: " + asset.category);
+  if (asset.condition_grade) {
+    meta.push("Condition: " + asset.condition_grade);
+  }
+  if (typeof asset.quantity !== "undefined") {
+    meta.push("Quantity: " + formatInteger(asset.quantity));
+  }
+  if (asset.status) {
+    meta.push("Status: " + asset.status);
+  }
+  if (asset.custodian) {
+    meta.push("Custodian: " + asset.custodian);
+  }
+  if (asset.location) {
+    meta.push("Location: " + asset.location);
+  }
+  return meta.join(" | ");
+}
+
+function auctionLabel(record: unknown): string {
+  var direct = readString(record, "asset_name");
+  if (!direct) {
+    direct = readString(record, "title");
+  }
+  if (direct) {
+    return direct;
+  }
+  if (isRecord(record)) {
+    var asset = record["asset"];
+    if (isRecord(asset)) {
+      var name = readString(asset, "name");
+      if (name) {
+        return name;
+      }
+    }
+  }
+  var id = readString(record, "id");
+  return id ? "Auction " + id : "Auction";
+}
+
+export function renderAssets(container: HTMLElement): void {
+  container.appendChild(heading("Assets and auctions", 1));
+  container.appendChild(
+    paragraph("Club inventory, valuations, acquisitions, and asset auctions.", "muted"),
+  );
+
+  var sectionError = alertBox();
+  container.appendChild(sectionError);
+
+  var canManageAssets = hasAnyRole(["DMC_MEMBER", "ADMIN"]);
+  var canAcquire = hasRole("DMC_MEMBER");
+  var canManageAuctions = hasAnyRole(["DMC_MEMBER", "MARKET_ADMIN", "ADMIN"]);
+  var canCreateAuctions = hasAnyRole(["DMC_MEMBER", "MARKET_ADMIN"]);
+
+  container.appendChild(heading("Inventory", 2));
+  var inventoryPanel = el("div", "panel");
+  var inventoryBody = el("div");
+  inventoryPanel.appendChild(inventoryBody);
+  container.appendChild(inventoryPanel);
+
+  var assetNotice = alertBox();
+  container.appendChild(assetNotice);
+  var assetDetail = el("div");
+  container.appendChild(assetDetail);
+
+  var selectedAssetId = "";
+  var assets: Asset[] = [];
+
+  function findAsset(id: string): Asset | null {
+    var index: number;
+    for (index = 0; index < assets.length; index += 1) {
+      var asset = assets[index];
+      if (asset && asset.id === id) {
+        return asset;
+      }
+    }
+    return null;
+  }
+
+  function buildValuationForm(assetId: string): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Record a valuation", 3));
+    var feedback = alertBox();
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var value = inputEl("usd_value_cents", "text");
+    value.setAttribute("inputmode", "decimal");
+    var method = inputEl("method", "text");
+    var condition = selectEl("condition_grade", conditionOptions);
+    var evidence = textAreaEl("evidence", 3);
+    var submit = buttonEl("Save valuation", "submit", "button-primary");
+
+    form.appendChild(formField("Value in USD", value, "For example 1250.00."));
+    form.appendChild(formField("Method", method, "For example: comparable sales, appraisal."));
+    form.appendChild(formField("Condition grade", condition));
+    form.appendChild(formField("Evidence", evidence));
+    form.appendChild(submit);
+    panel.appendChild(feedback);
+    panel.appendChild(form);
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      setNotice(feedback, "", "error");
+      var parsedValue = parseUsd(readField(form, "usd_value_cents"), true);
+      if (!parsedValue.ok) {
+        setNotice(feedback, parsedValue.message, "error");
+        value.focus();
+        return;
+      }
+      var methodText = readField(form, "method");
+      var methodError = requireText(methodText, "a valuation method", 200);
+      if (methodError) {
+        setNotice(feedback, methodError, "error");
+        method.focus();
+        return;
+      }
+      var originalLabel = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = "Saving...";
+      post<unknown>(
+        "/assets/" + encodeURIComponent(assetId) + "/valuations",
+        {
+          usd_value_cents: parsedValue.value,
+          method: methodText,
+          condition_grade: readField(form, "condition_grade"),
+          evidence: readField(form, "evidence"),
+        },
+        function (error) {
+          submit.disabled = false;
+          submit.textContent = originalLabel;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          setNotice(assetNotice, "Valuation recorded.", "success");
+          form.reset();
+          loadAssets();
+        },
+      );
+    });
+    return panel;
+  }
+
+  function renderAssetDetail(asset: Asset): void {
+    clearChildren(assetDetail);
+    assetDetail.appendChild(heading(asset.name, 2));
+    assetDetail.appendChild(paragraph(assetMeta(asset), "muted"));
+    if (asset.description) {
+      assetDetail.appendChild(paragraph(asset.description, "pre-wrap"));
+    }
+    var values = el("div", "panel");
+    values.appendChild(
+      paragraph(
+        "Fair market value: " +
+          formatUsd(asset.fair_market_value_usd_cents) +
+          " | Acquisition cost: " +
+          formatUsd(asset.acquisition_cost_usd_cents),
+      ),
+    );
+    assetDetail.appendChild(values);
+    if (canManageAssets) {
+      assetDetail.appendChild(buildValuationForm(asset.id));
+    }
+  }
+
+  function selectAsset(id: string): void {
+    selectedAssetId = id;
+    setNotice(assetNotice, "", "error");
+    var asset = findAsset(id);
+    if (asset) {
+      renderAssetDetail(asset);
+    } else {
+      showEmpty(assetDetail, "Asset not found.");
+    }
+  }
+
+  function renderInventory(items: Asset[]): void {
+    clearChildren(inventoryBody);
+    if (items.length === 0) {
+      inventoryBody.appendChild(paragraph("No assets in inventory.", "muted"));
+      clearChildren(assetDetail);
+      selectedAssetId = "";
+      return;
+    }
+    var rows: Array<Array<string | HTMLElement>> = [];
+    var index: number;
+    for (index = 0; index < items.length; index += 1) {
+      var asset = items[index];
+      if (!asset) {
+        continue;
+      }
+      var select = buttonEl("Select", "button");
+      select.setAttribute("data-asset-id", asset.id);
+      select.setAttribute("aria-label", "Select asset " + asset.name);
+      select.addEventListener("click", function (event) {
+        var target = event.currentTarget as HTMLButtonElement;
+        var assetId = target.getAttribute("data-asset-id");
+        if (assetId) {
+          selectAsset(assetId);
+        }
+      });
+      rows.push([
+        asset.name,
+        asset.category,
+        asset.condition_grade ? asset.condition_grade : "\u2014",
+        formatInteger(asset.quantity),
+        asset.status ? asset.status : "\u2014",
+        formatUsd(asset.fair_market_value_usd_cents),
+        asset.custodian ? asset.custodian : "\u2014",
+        select,
+      ]);
+    }
+    inventoryBody.appendChild(
+      wrapTable(
+        tableEl(
+          [
+            "Name",
+            "Category",
+            "Condition",
+            "Quantity",
+            "Status",
+            "Fair value",
+            "Custodian",
+            "Action",
+          ],
+          rows,
+        ),
+      ),
+    );
+  }
+
+  function loadAssets(): void {
+    showLoading(inventoryBody, "Loading assets...");
+    get<AssetList>(withQuery("/assets", [["limit", 200]]), function (error, data) {
+      if (error) {
+        setNotice(sectionError, error.message, "error");
+        showEmpty(inventoryBody, "Could not load assets.");
+        if (canCreateAuctions) {
+          showEmpty(auctionCreateHost, "Could not load assets for auction creation.");
+        }
+        return;
+      }
+      var items = data && data.items ? data.items : [];
+      assets = items;
+      renderInventory(items);
+      if (canCreateAuctions) {
+        renderAuctionCreateForm(items);
+      }
+      if (items.length === 0) {
+        return;
+      }
+      var selected = selectedAssetId ? findAsset(selectedAssetId) : null;
+      if (!selected) {
+        var first = items[0];
+        if (first) {
+          selectedAssetId = first.id;
+          selected = first;
+        }
+      }
+      if (selected) {
+        renderAssetDetail(selected);
+      }
+    });
+  }
+
+  function buildAddAssetForm(): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Add an asset", 2));
+    var feedback = alertBox();
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var name = inputEl("name", "text");
+    var description = textAreaEl("description", 3);
+    var category = inputEl("category", "text");
+    var condition = selectEl("condition_grade", conditionOptions);
+    var quantity = inputEl("quantity", "text");
+    quantity.setAttribute("inputmode", "numeric");
+    var custodian = inputEl("custodian", "text");
+    var location = inputEl("location", "text");
+    var fairValue = inputEl("fair_market_value_usd_cents", "text");
+    fairValue.setAttribute("inputmode", "decimal");
+    var submit = buttonEl("Add asset", "submit", "button-primary");
+
+    form.appendChild(formField("Name", name));
+    form.appendChild(formField("Description", description));
+    form.appendChild(formField("Category", category));
+    form.appendChild(formField("Condition grade", condition));
+    form.appendChild(formField("Quantity", quantity, "Whole number."));
+    form.appendChild(formField("Custodian", custodian));
+    form.appendChild(formField("Location", location));
+    form.appendChild(formField("Fair market value", fairValue, "USD amount."));
+    form.appendChild(submit);
+    panel.appendChild(feedback);
+    panel.appendChild(form);
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      setNotice(feedback, "", "error");
+      var nameText = readField(form, "name");
+      var nameError = requireText(nameText, "an asset name", 200);
+      if (nameError) {
+        setNotice(feedback, nameError, "error");
+        name.focus();
+        return;
+      }
+      var categoryText = readField(form, "category");
+      var categoryError = requireText(categoryText, "a category", 100);
+      if (categoryError) {
+        setNotice(feedback, categoryError, "error");
+        category.focus();
+        return;
+      }
+      var parsedQuantity = parsePositiveInteger(readField(form, "quantity"));
+      if (!parsedQuantity.ok) {
+        setNotice(feedback, parsedQuantity.message, "error");
+        quantity.focus();
+        return;
+      }
+      var parsedValue = parseUsd(readField(form, "fair_market_value_usd_cents"), true);
+      if (!parsedValue.ok) {
+        setNotice(feedback, parsedValue.message, "error");
+        fairValue.focus();
+        return;
+      }
+      var originalLabel = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = "Adding...";
+      post<unknown>(
+        "/assets",
+        {
+          name: nameText,
+          description: readField(form, "description"),
+          category: categoryText,
+          condition_grade: readField(form, "condition_grade"),
+          quantity: parsedQuantity.value,
+          custodian: readField(form, "custodian"),
+          location: readField(form, "location"),
+          fair_market_value_usd_cents: parsedValue.value,
+        },
+        function (error) {
+          submit.disabled = false;
+          submit.textContent = originalLabel;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          setNotice(feedback, "Asset added.", "success");
+          form.reset();
+          loadAssets();
+        },
+      );
+    });
+
+    return panel;
+  }
+
+  function buildAcquisitionForm(): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Acquire an asset", 2));
+    panel.appendChild(
+      paragraph(
+        "Council members can buy member-owned assets into club inventory using DC.",
+        "muted small",
+      ),
+    );
+    var feedback = alertBox();
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var seller = inputEl("seller_username", "text");
+    var name = inputEl("asset_name", "text");
+    var category = inputEl("asset_category", "text");
+    var condition = selectEl("condition_grade", conditionOptions);
+    var quantity = inputEl("quantity", "text");
+    quantity.setAttribute("inputmode", "numeric");
+    var custodian = inputEl("custodian", "text");
+    var location = inputEl("location", "text");
+    var value = inputEl("usd_value_cents", "text");
+    value.setAttribute("inputmode", "decimal");
+    var haircut = inputEl("haircut_bps", "text");
+    haircut.setAttribute("inputmode", "numeric");
+    var procurement = checkboxField(
+      "Procurement purchase (draws on the procurement budget)",
+      "procurement",
+      false,
+    );
+    var evidence = textAreaEl("evidence", 3);
+    var submit = buttonEl("Acquire asset", "submit", "button-primary");
+
+    form.appendChild(formField("Seller username", seller));
+    form.appendChild(formField("Asset name", name));
+    form.appendChild(formField("Category", category));
+    form.appendChild(formField("Condition grade", condition));
+    form.appendChild(formField("Quantity", quantity, "Whole number."));
+    form.appendChild(formField("Custodian", custodian));
+    form.appendChild(formField("Location", location));
+    form.appendChild(formField("USD value", value, "USD amount before haircut."));
+    form.appendChild(formField("Haircut", haircut, "Basis points, 0 to 10000. Defaults to 1000."));
+    form.appendChild(procurement);
+    form.appendChild(formField("Evidence", evidence));
+    form.appendChild(submit);
+    panel.appendChild(feedback);
+    panel.appendChild(form);
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      setNotice(feedback, "", "error");
+      var sellerText = readField(form, "seller_username").trim();
+      var sellerError = requireText(sellerText, "a seller username", 100);
+      if (sellerError) {
+        setNotice(feedback, sellerError, "error");
+        seller.focus();
+        return;
+      }
+      var nameText = readField(form, "asset_name");
+      var nameError = requireText(nameText, "an asset name", 200);
+      if (nameError) {
+        setNotice(feedback, nameError, "error");
+        name.focus();
+        return;
+      }
+      var categoryText = readField(form, "asset_category");
+      var categoryError = requireText(categoryText, "a category", 100);
+      if (categoryError) {
+        setNotice(feedback, categoryError, "error");
+        category.focus();
+        return;
+      }
+      var parsedQuantity = parsePositiveInteger(readField(form, "quantity"));
+      if (!parsedQuantity.ok) {
+        setNotice(feedback, parsedQuantity.message, "error");
+        quantity.focus();
+        return;
+      }
+      var parsedValue = parseUsd(readField(form, "usd_value_cents"), false);
+      if (!parsedValue.ok) {
+        setNotice(feedback, parsedValue.message, "error");
+        value.focus();
+        return;
+      }
+      var parsedHaircut = parseNonNegativeInteger(
+        readField(form, "haircut_bps").trim() ? readField(form, "haircut_bps") : "1000",
+      );
+      if (!parsedHaircut.ok || parsedHaircut.value > 10000) {
+        setNotice(
+          feedback,
+          parsedHaircut.ok
+            ? "Haircut must be between 0 and 10000 basis points."
+            : parsedHaircut.message,
+          "error",
+        );
+        haircut.focus();
+        return;
+      }
+
+      var originalLabel = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = "Acquiring...";
+      post<unknown>(
+        "/assets/acquisitions",
+        {
+          seller_username: sellerText,
+          asset: {
+            name: nameText,
+            category: categoryText,
+            condition_grade: readField(form, "condition_grade"),
+            quantity: parsedQuantity.value,
+            custodian: readField(form, "custodian"),
+            location: readField(form, "location"),
+          },
+          usd_value_cents: parsedValue.value,
+          haircut_bps: parsedHaircut.value,
+          procurement: readChecked(form, "procurement"),
+          evidence: readField(form, "evidence"),
+        },
+        function (error) {
+          submit.disabled = false;
+          submit.textContent = originalLabel;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          setNotice(feedback, "Asset acquired.", "success");
+          form.reset();
+          loadAssets();
+        },
+      );
+    });
+
+    return panel;
+  }
+
+  if (canManageAssets) {
+    container.appendChild(buildAddAssetForm());
+  }
+  if (canAcquire) {
+    container.appendChild(buildAcquisitionForm());
+  }
+
+  container.appendChild(heading("Auctions", 2));
+  var auctionCreateNotice = alertBox();
+  var auctionCreateHost = el("div");
+  if (canCreateAuctions) {
+    container.appendChild(auctionCreateNotice);
+    container.appendChild(auctionCreateHost);
+  }
+  var auctionPanel = el("div", "panel");
+  var auctionBody = el("div");
+  auctionPanel.appendChild(auctionBody);
+  container.appendChild(auctionPanel);
+
+  var auctionNotice = alertBox();
+  container.appendChild(auctionNotice);
+  var auctionDetail = el("div");
+  container.appendChild(auctionDetail);
+
+  var selectedAuctionId = "";
+
+  function renderAuctionCreateForm(items: Asset[]): void {
+    clearChildren(auctionCreateHost);
+    var eligible: Asset[] = [];
+    var index: number;
+    for (index = 0; index < items.length; index += 1) {
+      var asset = items[index];
+      if (
+        asset &&
+        asset.ownership_status === "CLUB" &&
+        asset.status === "IN_INVENTORY" &&
+        toNumber(asset.quantity) === 1
+      ) {
+        eligible.push(asset);
+      }
+    }
+    if (eligible.length === 0) {
+      auctionCreateHost.appendChild(
+        paragraph("No single-quantity club-owned inventory is available to auction.", "muted"),
+      );
+      return;
+    }
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Create an auction", 2));
+    panel.appendChild(
+      paragraph(
+        "Only single-quantity club-owned inventory can be auctioned. The end time must be at least five minutes in the future.",
+        "muted small",
+      ),
+    );
+    var feedback = alertBox();
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var options: Array<{ value: string; label: string }> = [];
+    for (index = 0; index < eligible.length; index += 1) {
+      var eligibleAsset = eligible[index];
+      if (!eligibleAsset) {
+        continue;
+      }
+      options.push({
+        value: eligibleAsset.id,
+        label:
+          eligibleAsset.name +
+          " (" +
+          eligibleAsset.category +
+          ", " +
+          (eligibleAsset.condition_grade ? eligibleAsset.condition_grade : "unknown condition") +
+          ")",
+      });
+    }
+    var assetSelect = selectEl("asset_id", options);
+    var reserve = inputEl("reserve_price", "text");
+    reserve.setAttribute("inputmode", "decimal");
+    var increment = inputEl("min_increment", "text", "1.00");
+    increment.setAttribute("inputmode", "decimal");
+    var endsAt = inputEl("ends_at", "datetime-local");
+    var submit = buttonEl("Create auction", "submit", "button-primary");
+
+    form.appendChild(formField("Asset", assetSelect));
+    form.appendChild(formField("Reserve price", reserve, "DC amount."));
+    form.appendChild(formField("Minimum increment", increment, "DC amount."));
+    form.appendChild(formField("Ends at", endsAt, "Local date and time."));
+    form.appendChild(submit);
+    panel.appendChild(feedback);
+    panel.appendChild(form);
+    auctionCreateHost.appendChild(panel);
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      setNotice(feedback, "", "error");
+      var assetId = readField(form, "asset_id");
+      if (!assetId) {
+        setNotice(feedback, "Select an asset.", "error");
+        assetSelect.focus();
+        return;
+      }
+      var parsedReserve = parseDc(readField(form, "reserve_price"), false);
+      if (!parsedReserve.ok) {
+        setNotice(feedback, parsedReserve.message, "error");
+        reserve.focus();
+        return;
+      }
+      var parsedIncrement = parseDc(readField(form, "min_increment"), false);
+      if (!parsedIncrement.ok) {
+        setNotice(feedback, parsedIncrement.message, "error");
+        increment.focus();
+        return;
+      }
+      var parsedEndsAt = parseDateTimeLocal(readField(form, "ends_at"), true);
+      if (!parsedEndsAt.ok || !parsedEndsAt.value) {
+        setNotice(
+          feedback,
+          parsedEndsAt.ok ? "Enter an auction end time." : parsedEndsAt.message,
+          "error",
+        );
+        endsAt.focus();
+        return;
+      }
+      if (new Date(parsedEndsAt.value).getTime() < Date.now() + 5 * 60 * 1000) {
+        setNotice(feedback, "End time must be at least five minutes from now.", "error");
+        endsAt.focus();
+        return;
+      }
+
+      var originalLabel = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = "Creating...";
+      post<unknown>(
+        "/auctions",
+        {
+          asset_id: assetId,
+          reserve_price: parsedReserve.value,
+          min_increment: parsedIncrement.value,
+          ends_at: parsedEndsAt.value,
+        },
+        function (error) {
+          submit.disabled = false;
+          submit.textContent = originalLabel;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          setNotice(auctionCreateNotice, "Auction created.", "success");
+          form.reset();
+          loadAuctions();
+          loadAssets();
+        },
+      );
+    });
+  }
+
+  function buildBidForm(auctionId: string): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Place a bid", 3));
+    var feedback = alertBox();
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var amount = inputEl("amount", "text");
+    amount.setAttribute("inputmode", "decimal");
+    var submit = buttonEl("Place bid", "submit", "button-primary");
+    form.appendChild(formField("Bid amount", amount, "DC amount."));
+    form.appendChild(submit);
+    panel.appendChild(feedback);
+    panel.appendChild(form);
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      setNotice(feedback, "", "error");
+      var parsed = parseDc(readField(form, "amount"), false);
+      if (!parsed.ok) {
+        setNotice(feedback, parsed.message, "error");
+        amount.focus();
+        return;
+      }
+      var originalLabel = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = "Bidding...";
+      post<unknown>(
+        "/auctions/" + encodeURIComponent(auctionId) + "/bids",
+        { amount: parsed.value },
+        function (error) {
+          submit.disabled = false;
+          submit.textContent = originalLabel;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          setNotice(auctionNotice, "Bid placed.", "success");
+          form.reset();
+          refreshAuctions();
+        },
+        { idempotencyKey: generateIdempotencyKey() },
+      );
+    });
+    return panel;
+  }
+
+  function buildAuctionActions(auction: Auction): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Auction administration", 3));
+    var toolbar = el("div", "toolbar");
+
+    if (auction.status === "OPEN") {
+      var close = buttonEl("Close auction", "button", "button-danger");
+      close.addEventListener("click", function () {
+        if (!window.confirm("Close this auction now?")) {
+          return;
+        }
+        close.disabled = true;
+        post<unknown>(
+          "/auctions/" + encodeURIComponent(auction.id) + "/close",
+          null,
+          function (error) {
+            close.disabled = false;
+            if (error) {
+              setNotice(auctionNotice, error.message, "error");
+              return;
+            }
+            setNotice(auctionNotice, "Auction closed.", "success");
+            refreshAuctions();
+          },
+        );
+      });
+      toolbar.appendChild(close);
+    }
+
+    if (auction.status === "PENDING_RECEIPT") {
+      var confirm = buttonEl("Confirm receipt", "button", "button-primary");
+      confirm.addEventListener("click", function () {
+        if (!window.confirm("Confirm receipt and settle this auction?")) {
+          return;
+        }
+        confirm.disabled = true;
+        post<unknown>(
+          "/auctions/" + encodeURIComponent(auction.id) + "/confirm",
+          null,
+          function (error) {
+            confirm.disabled = false;
+            if (error) {
+              setNotice(auctionNotice, error.message, "error");
+              return;
+            }
+            setNotice(auctionNotice, "Auction settled.", "success");
+            refreshAuctions();
+          },
+        );
+      });
+      toolbar.appendChild(confirm);
+    }
+
+    panel.appendChild(toolbar);
+
+    if (
+      auction.status === "OPEN" ||
+      auction.status === "CLOSED" ||
+      auction.status === "PENDING_RECEIPT"
+    ) {
+      var feedback = alertBox();
+      var form = document.createElement("form");
+      form.setAttribute("novalidate", "novalidate");
+      var reason = textAreaEl("reason", 3);
+      var submit = buttonEl("Open dispute", "submit", "button-danger");
+      form.appendChild(formField("Dispute reason", reason));
+      form.appendChild(submit);
+      panel.appendChild(feedback);
+      panel.appendChild(form);
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        setNotice(feedback, "", "error");
+        var reasonText = readField(form, "reason");
+        var reasonError = requireText(reasonText, "a dispute reason", 2000);
+        if (reasonError) {
+          setNotice(feedback, reasonError, "error");
+          reason.focus();
+          return;
+        }
+        submit.disabled = true;
+        post<unknown>(
+          "/auctions/" + encodeURIComponent(auction.id) + "/dispute",
+          { reason: reasonText },
+          function (error) {
+            submit.disabled = false;
+            if (error) {
+              setNotice(feedback, error.message, "error");
+              return;
+            }
+            setNotice(auctionNotice, "Dispute opened.", "success");
+            form.reset();
+            refreshAuctions();
+          },
+        );
+      });
+    }
+
+    return panel;
+  }
+
+  function renderAuctionDetail(data: AuctionDetail): void {
+    clearChildren(auctionDetail);
+    var auction = data.auction;
+    if (!auction) {
+      showEmpty(auctionDetail, "Auction not found.");
+      return;
+    }
+    var title = data.asset && data.asset.name ? data.asset.name : "Auction";
+    auctionDetail.appendChild(heading(title, 3));
+    var meta: string[] = [];
+    meta.push("Status: " + auction.status);
+    meta.push("Reserve: " + formatDc(auction.reserve_price));
+    meta.push("Minimum increment: " + formatDc(auction.min_increment));
+    meta.push("Ends: " + formatUtc(auction.ends_at));
+    if (typeof auction.winning_bid !== "undefined" && auction.winning_bid !== null) {
+      meta.push("Winning bid: " + formatDc(auction.winning_bid));
+    }
+    if (auction.winner_username) {
+      meta.push("Winner: " + auction.winner_username);
+    }
+    auctionDetail.appendChild(paragraph(meta.join(" | "), "muted"));
+
+    if (data.asset) {
+      var assetPanel = el("div", "panel");
+      assetPanel.appendChild(paragraph(assetMeta(data.asset), "muted"));
+      if (data.asset.description) {
+        assetPanel.appendChild(paragraph(data.asset.description, "pre-wrap"));
+      }
+      assetPanel.appendChild(
+        paragraph("Fair market value: " + formatUsd(data.asset.fair_market_value_usd_cents)),
+      );
+      auctionDetail.appendChild(assetPanel);
+    }
+
+    var bidsPanel = el("div", "panel");
+    bidsPanel.appendChild(heading("Bids", 4));
+    var bidsBody = el("div");
+    bidsPanel.appendChild(bidsBody);
+    renderRecords(bidsBody, data.bids ? data.bids : []);
+    auctionDetail.appendChild(bidsPanel);
+
+    if (auction.status === "OPEN") {
+      auctionDetail.appendChild(buildBidForm(auction.id));
+    }
+    if (canManageAuctions) {
+      auctionDetail.appendChild(buildAuctionActions(auction));
+    }
+  }
+
+  function loadAuctionDetail(id: string): void {
+    showLoading(auctionDetail, "Loading auction...");
+    get<AuctionDetail>("/auctions/" + encodeURIComponent(id), function (error, data) {
+      if (selectedAuctionId !== id) {
+        return;
+      }
+      if (error) {
+        setNotice(sectionError, error.message, "error");
+        showEmpty(auctionDetail, "Could not load this auction.");
+        return;
+      }
+      if (!data) {
+        showEmpty(auctionDetail, "Auction not found.");
+        return;
+      }
+      renderAuctionDetail(data);
+    });
+  }
+
+  function renderAuctionList(items: unknown[]): void {
+    clearChildren(auctionBody);
+    if (items.length === 0) {
+      auctionBody.appendChild(paragraph("No auctions are available.", "muted"));
+      clearChildren(auctionDetail);
+      selectedAuctionId = "";
+      return;
+    }
+    var rows: Array<Array<string | HTMLElement>> = [];
+    var index: number;
+    for (index = 0; index < items.length; index += 1) {
+      var auction = items[index];
+      var id = readString(auction, "id");
+      if (!id) {
+        continue;
+      }
+      var select = buttonEl("Select", "button");
+      select.setAttribute("data-auction-id", id);
+      select.setAttribute("aria-label", "Select auction " + auctionLabel(auction));
+      select.addEventListener("click", function (event) {
+        var target = event.currentTarget as HTMLButtonElement;
+        var auctionId = target.getAttribute("data-auction-id");
+        if (!auctionId) {
+          return;
+        }
+        selectedAuctionId = auctionId;
+        setNotice(auctionNotice, "", "error");
+        loadAuctionDetail(auctionId);
+      });
+      rows.push([
+        auctionLabel(auction),
+        formatDc(readString(auction, "reserve_price")),
+        formatDc(readString(auction, "min_increment")),
+        formatUtc(readString(auction, "ends_at")),
+        readString(auction, "status"),
+        formatDc(readString(auction, "winning_bid")),
+        select,
+      ]);
+    }
+    auctionBody.appendChild(
+      wrapTable(
+        tableEl(
+          ["Asset", "Reserve", "Minimum increment", "Ends", "Status", "Winning bid", "Action"],
+          rows,
+        ),
+      ),
+    );
+  }
+
+  function loadAuctions(): void {
+    showLoading(auctionBody, "Loading auctions...");
+    get<unknown>("/auctions", function (error, data) {
+      if (error) {
+        setNotice(sectionError, error.message, "error");
+        showEmpty(auctionBody, "Could not load auctions.");
+        return;
+      }
+      var items = readItems(data);
+      renderAuctionList(items);
+      if (items.length === 0) {
+        return;
+      }
+      var stillSelected = false;
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var id = readString(items[index], "id");
+        if (id && id === selectedAuctionId) {
+          stillSelected = true;
+          break;
+        }
+      }
+      var first = items[0];
+      var firstId = readString(first, "id");
+      if (!stillSelected && firstId) {
+        selectedAuctionId = firstId;
+        setNotice(auctionNotice, "", "error");
+      }
+      if (selectedAuctionId) {
+        loadAuctionDetail(selectedAuctionId);
+      }
+    });
+  }
+
+  function refreshAuctions(): void {
+    loadAuctions();
+  }
+
+  loadAssets();
+  loadAuctions();
+}

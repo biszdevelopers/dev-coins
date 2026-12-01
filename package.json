@@ -1,0 +1,22 @@
+{
+  "name": "dcms-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:ts": "tsc -p tsconfig.json",
+    "bundle": "rollup -c",
+    "check:es5": "node scripts/check-es5.mjs",
+    "build": "pnpm typecheck && pnpm build:ts && pnpm bundle && pnpm check:es5",
+    "lint": "oxlint frontend/src scripts/check-es5.mjs",
+    "format": "oxfmt frontend/src frontend/css frontend/public/index.html frontend/public/login.html scripts/check-es5.mjs package.json tsconfig.json rollup.config.mjs"
+  },
+  "devDependencies": {
+    "acorn": "8.19.0",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "rollup": "4.69.0",
+    "typescript": "5.9.3"
+  },
+  "packageManager": "pnpm@12.14.0"
+}

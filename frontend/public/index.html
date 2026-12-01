@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"
+    />
+    <title>Dashboard - DCMS</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#app-view">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="header-inner">
+          <span class="brand">DCMS</span>
+          <div class="session-info">
+            <span id="org-name">Loading organization...</span>
+            <span id="member-name"></span>
+            <button id="logout-button" type="button">Log out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <nav class="main-nav" aria-label="Main navigation">
+      <div class="wrap nav-links" id="nav-links"></div>
+    </nav>
+
+    <div id="app-banner" class="banner" role="status" hidden></div>
+
+    <main class="wrap" id="app-main">
+      <noscript>
+        <div class="alert alert-error" role="alert">
+          This application requires JavaScript to be enabled.
+        </div>
+      </noscript>
+      <div id="app-error" class="alert alert-error" role="alert" hidden></div>
+      <div id="app-view"></div>
+    </main>
+
+    <footer class="wrap app-footer">DevCoin Member System</footer>
+
+    <script src="/assets/app.js"></script>
+  </body>
+</html>
