@@ -1,5 +1,6 @@
 #include "application/treasury/AuctionService.h"
 
+#include <drogon/drogon.h>
 #include <drogon/orm/DbClient.h>
 #include <drogon/orm/Exception.h>
 #include <drogon/orm/Row.h>
@@ -855,8 +856,7 @@ Json::Value placeBid(const AuthContext& context,
 
 Json::Value closeAuction(const AuthContext& context,
                          const std::string& auctionId)
-{
-    const std::string organizationId = context.member.organizationId;
+{    const std::string organizationId = context.member.organizationId;
 
     return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
         const AuctionState auction =
@@ -940,6 +940,29 @@ Json::Value closeAuction(const AuthContext& context,
         response["winning_bid"] = number(winner->amount);
         return response;
     });
+}
+
+void closeExpiredAuctions()
+{
+    auto rows = infrastructure::Database::client()->execSqlSync(
+        "SELECT id::text AS id, organization_id::text AS organization_id, "
+        "created_by::text AS created_by "
+        "FROM auctions WHERE status = 'OPEN' AND ends_at <= now() "
+        "ORDER BY ends_at ASC LIMIT 50");
+    for (const auto& row : rows)
+    {
+        AuthContext context;
+        context.member.organizationId = row["organization_id"].as<std::string>();
+        context.member.id = row["created_by"].as<std::string>();
+        try
+        {
+            closeAuction(context, row["id"].as<std::string>());
+        }
+        catch (const std::exception& error)
+        {
+            LOG_WARN << "automatic auction close failed: " << error.what();
+        }
+    }
 }
 
 Json::Value confirmReceipt(const AuthContext& context,

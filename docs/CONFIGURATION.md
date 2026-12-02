@@ -62,6 +62,104 @@ Use absolute paths for services and containers.
 |---|---|---|
 | `DCMS_PUBLIC_ORG_SLUG` | first organisation | Organisation used by unauthenticated stats, index, and disclosure routes. Set it when more than one organisation exists. |
 
+## Local PostgreSQL with no Docker
+
+`make db-init` creates a project-local PostgreSQL cluster in `.local/pgdata`,
+starts it on `DCMS_DB_HOST:DCMS_DB_PORT` (default `127.0.0.1:55433`), creates
+the role and database from `.env`, and prints the connection URI. It needs the
+PostgreSQL server binaries, not only the client.
+
+```bash
+make db-init      # create, start, and create the database
+make db-status    # check the port
+make db-stop      # stop the cluster
+make db-start     # start it again
+make db-reset FORCE=1   # drop and recreate the database (destructive)
+```
+
+The cluster uses SCRAM authentication and the password from
+`DCMS_DB_PASSWORD`. The data directory and log are gitignored. To use an
+existing PostgreSQL server instead, skip `make db-init`, set
+`DCMS_DATABASE_URL`, and run `make migrate`.
+
+`DCMS_PG_BIN` can point at the PostgreSQL `bin` directory when `initdb` is not
+on `PATH`:
+
+```dotenv
+DCMS_PG_BIN=C:/Program Files/PostgreSQL/18/bin
+```
+
+### Install PostgreSQL by platform
+
+**Windows.** Install PostgreSQL 18 with the EDB installer or:
+
+```powershell
+winget install PostgreSQL.PostgreSQL.18
+```
+
+Add `C:\Program Files\PostgreSQL\18\bin` to `PATH`, or set `DCMS_PG_BIN` in
+`.env`. Run `make` from the MSYS2 UCRT64 shell. `make db-init` creates its own
+cluster; the Windows service is not required.
+
+**macOS.** With Homebrew:
+
+```bash
+brew install postgresql@18
+brew services start postgresql@18
+```
+
+Either use the service and point `DCMS_DATABASE_URL` at it, or run
+`make db-init` for an isolated cluster. If `pg_config` points at a different
+PostgreSQL, set `DCMS_PG_BIN="$(brew --prefix postgresql@18)/bin"`.
+
+**Ubuntu / Debian.**
+
+```bash
+sudo apt update
+sudo apt install -y postgresql postgresql-client libpq-dev
+sudo systemctl enable --now postgresql
+```
+
+Create the role and database with `sudo -u postgres psql`, or run
+`make db-init` to create an isolated cluster on port 55433. The `libpq-dev`
+package is required to build the server.
+
+**Fedora / RHEL.**
+
+```bash
+sudo dnf install -y postgresql-server postgresql-devel
+sudo postgresql-setup --initdb
+sudo systemctl enable --now postgresql
+```
+
+**Arch Linux.**
+
+```bash
+sudo pacman -S postgresql
+sudo -u postgres initdb -D /var/lib/postgres/data
+sudo systemctl enable --now postgresql
+```
+
+### Create the role and database manually
+
+When using a system PostgreSQL service:
+
+```bash
+sudo -u postgres psql <<'SQL'
+CREATE ROLE dcms LOGIN PASSWORD 'choose-a-password';
+CREATE DATABASE dcms OWNER dcms;
+SQL
+```
+
+Then set:
+
+```dotenv
+DCMS_DATABASE_URL=postgresql://dcms:choose-a-password@127.0.0.1:5432/dcms
+```
+
+Port 5432 is the usual service port; `make db-init` uses 55433 to avoid
+conflicts with an installed service.
+
 ## Docker Compose
 
 These variables are consumed by `docker-compose.yml`, not by the server process
@@ -72,6 +170,8 @@ inside the container. Compose builds `DCMS_DATABASE_URL` for the app service.
 | `DCMS_DB_USER` | `dcms` | PostgreSQL role created on first start. |
 | `DCMS_DB_PASSWORD` | required | PostgreSQL password. `make setup` generates it. |
 | `DCMS_DB_NAME` | `dcms` | Database created on first start. |
+| `DCMS_DB_HOST` | `127.0.0.1` | Local cluster and direct client host. |
+| `DCMS_DB_PORT` | `55433` | Local cluster port; must match `DCMS_DATABASE_URL`. |
 | `DCMS_DB_HOST_PORT` | `55433` | Host port mapped to container port 5432. |
 | `DCMS_HOST_PORT` | `8080` | Host port mapped to the container listener. |
 | `DCMS_DB_BIND_ADDRESS` | `127.0.0.1` | Host bind address for PostgreSQL. |

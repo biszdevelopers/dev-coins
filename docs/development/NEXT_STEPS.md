@@ -31,7 +31,7 @@ Completed on 2026-12-01 against `v0.1.0-alpha.1`:
 - [x] Ran 130 GoogleTest unit and security cases, plus the 125-case domain
       harness.
 - [x] Ran `scripts/smoke-test.py`: 23/23 passed.
-- [x] Ran `scripts/extended-test.py`: 10/10 passed.
+- [x] Ran `scripts/extended-test.py`: 11/11 passed.
 - [x] Ran Playwright in headless Chromium at desktop and 375px: 4/4 passed.
 - [x] Ran the ES5 parse and forbidden-runtime scan.
 - [x] Ran `dcms-sim --self-test`: 10/10 scenarios, deterministic same-seed
@@ -129,7 +129,7 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Unit tests | `ctest --preset dev` | 130 unique cases passed | 2026-12-01 | Automated |
 | Domain harness | `dcms-domain-tests.exe` | 125 cases passed | 2026-12-01 | Automated |
 | API smoke | `python scripts/smoke-test.py` | 23/23 passed | 2026-12-01 | Automated |
-| Extended integration | `python scripts/extended-test.py` | 10/10 passed | 2026-12-01 | Automated |
+| Extended integration | `python scripts/extended-test.py` | 11/11 passed | 2026-12-01 | Automated |
 | Browser tests | `pnpm test:browser` | 4/4 passed | 2026-12-01 | Automated |
 | ES5 guard | `pnpm check:es5` | Passed | 2026-12-01 | Automated |
 | Simulator | `dcms-sim --self-test` | 10/10 passed | 2026-12-01 | Automated |

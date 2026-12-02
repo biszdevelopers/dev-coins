@@ -19,6 +19,7 @@
 #include "infrastructure/database/DevelopmentSeed.h"
 #include "infrastructure/database/Migrations.h"
 #include "infrastructure/security/Security.h"
+#include "application/treasury/AuctionService.h"
 #include "web/HttpSupport.h"
 
 namespace {
@@ -118,6 +119,21 @@ int runServer()
     auto config = dcms::infrastructure::Config::loadFromEnvironment();
     dcms::infrastructure::setRuntimeConfig(config);
     dcms::infrastructure::Database::initialize(config);
+
+    std::thread([] {
+        while (true)
+        {
+            std::this_thread::sleep_for(std::chrono::seconds(15));
+            try
+            {
+                dcms::application::closeExpiredAuctions();
+            }
+            catch (const std::exception& error)
+            {
+                LOG_WARN << "auction scheduler: " << error.what();
+            }
+        }
+    }).detach();
 
     const auto webRoot =
         std::filesystem::absolute(envOr("DCMS_STATIC_DIR", "frontend/public"));

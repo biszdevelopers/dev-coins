@@ -146,7 +146,7 @@ The 2026-12-01 record covers:
 - 130 GoogleTest unit and security cases in `dcms-tests`, plus a 125-case
   domain harness.
 - 23 of 23 API smoke and security checks.
-- 10 of 10 extended integration checks.
+- 10 of 11 extended integration checks.
 - 4 of 4 Playwright browser checks at desktop and 375px.
 - ES5 parse and forbidden-API scan.
 - 10 of 10 simulator scenarios with deterministic same-seed reports.

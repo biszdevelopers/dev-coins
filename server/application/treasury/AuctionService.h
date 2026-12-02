@@ -32,6 +32,9 @@ Json::Value placeBid(const AuthContext& context,
                      const std::string& idempotencyKey);
 Json::Value closeAuction(const AuthContext& context,
                          const std::string& auctionId);
+// Close every OPEN auction whose ends_at has passed. Safe to call from a
+// background thread and from multiple server instances.
+void closeExpiredAuctions();
 Json::Value confirmReceipt(const AuthContext& context,
                            const std::string& auctionId);
 Json::Value openDispute(const AuthContext& context,

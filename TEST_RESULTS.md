@@ -37,7 +37,7 @@ the API suites.
 | GoogleTest, `dcms-tests` | 130 cases passed | `.build\dev\dcms-tests.exe` |
 | GoogleTest, `dcms-domain-tests` | 125 cases passed | `.build\dev\dcms-domain-tests.exe` |
 | API smoke and security | 23 of 23 passed | `python scripts/smoke-test.py` |
-| Extended integration | 10 of 10 passed | `python scripts/extended-test.py` |
+| Extended integration | 11 of 11 passed | `python scripts/extended-test.py` |
 | Browser | 4 of 4 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -153,7 +153,7 @@ helpers and uses a fresh seeded database.
 python scripts/extended-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 10 of 10 checks passed on 2026-12-01.
+Result: 11 of 11 checks passed on 2026-12-01.
 
 Covered checks:
 
@@ -165,6 +165,7 @@ Covered checks:
 - Treasury sell-order price floor, idempotency, and holdings allocation controls.
 - Concurrent double-spend race.
 - Auction settlement.
+- Automatic auction close by the scheduler.
 - Auction dispute and refund.
 - Asset valuation.
 - Verified index path with sufficient observations.

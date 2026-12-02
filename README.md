@@ -156,7 +156,7 @@ environment details.
 |---|---|
 | Domain/security unit tests (GoogleTest) | **130 passed** |
 | Black-box API and security smoke suite | **23 passed** |
-| Extended integration suite (MFA, revisions, retirement, rejection, races, auction settlement/dispute, verified index) | **10 passed** |
+| Extended integration suite (MFA, revisions, retirement, rejection, races, auction settlement/dispute, automatic auction close, verified index) | **11 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **4 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -174,8 +174,9 @@ limitations, not footnotes.
 
 - Windows 11, Linux, or macOS.
 - GCC/Clang with C++17, CMake 3.24+, Ninja.
-- PostgreSQL 18 client/server binaries, or Docker for the bundled Compose
-  database.
+- PostgreSQL 18 client and server binaries. `initdb`, `pg_ctl`, and `psql`
+  must be available; `make db-init` creates a project-local cluster with no
+  Docker required.
 - Node.js 20+ and pnpm 10+ for the ES5 frontend and documentation.
 - GNU Make 4+ for the short commands (optional; every step has a CMake
   equivalent).
@@ -186,11 +187,25 @@ limitations, not footnotes.
 
 ```bash
 make setup      # create .env, generate the database password and MFA key
-make db-up      # start PostgreSQL 18 with Docker Compose (optional)
+make db-init    # create and start a local PostgreSQL cluster
 make migrate    # apply database/migrations
 make seed       # development data only; refuses production
 make run        # http://127.0.0.1:8080/
 ```
+
+Or, if you prefer Docker instead of a local cluster:
+
+```bash
+make setup
+make db-up
+make migrate
+make seed
+make run
+```
+
+`make bootstrap` runs setup, `db-init`, migrate, and seed in one command. See
+[Configuration](docs/CONFIGURATION.md) for per-platform PostgreSQL installation
+and every `.env` value.
 
 `make` on its own builds the server, tests, and frontend assets. The equivalent
 CMake flow is:

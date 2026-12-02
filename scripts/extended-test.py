@@ -584,6 +584,26 @@ def main():
 
     suite.check("auction settlement", auction_lifecycle)
 
+    def automatic_auction_close():
+        _, auction_id = create_asset_and_auction("Auto-close auction asset")
+        psql(
+            "UPDATE auctions SET ends_at = now() + interval '2 seconds' "
+            f"WHERE id = '{auction_id}'"
+        )
+        status = "OPEN"
+        deadline = time.time() + 45
+        while time.time() < deadline:
+            _, detail = admin.call("GET", f"/auctions/{auction_id}",
+                                   expected=200)
+            status = detail["auction"]["status"]
+            if status != "OPEN":
+                break
+            time.sleep(2)
+        require(status == "FAILED",
+                f"auction was not auto-closed (status={status})")
+
+    suite.check("automatic auction close", automatic_auction_close)
+
     def auction_dispute():
         asset_id, auction_id = create_asset_and_auction("Dispute auction asset")
         alice.call(

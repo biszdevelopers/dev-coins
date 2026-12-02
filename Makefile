@@ -7,6 +7,11 @@ SHELL := /bin/sh
 PRESET ?= dev
 BUILD_DIR := build/$(PRESET)
 PREFIX ?= dist
+DB_DIR ?= .local/pgdata
+DB_LOG ?= .local/postgres.log
+# Resolve PostgreSQL server binaries: DCMS_PG_BIN, pg_config, PATH, then common
+# Windows install locations. Kept on one line so recipes can embed it.
+PG_BIN_SH = pgbin="$${DCMS_PG_BIN:-}"; if [ -z "$$pgbin" ] || { [ ! -x "$$pgbin/initdb" ] && [ ! -x "$$pgbin/initdb.exe" ]; }; then candidate=$$(pg_config --bindir 2>/dev/null || true); if [ -n "$$candidate" ] && { [ -x "$$candidate/initdb" ] || [ -x "$$candidate/initdb.exe" ]; }; then pgbin="$$candidate"; fi; fi; if [ -z "$$pgbin" ] || { [ ! -x "$$pgbin/initdb" ] && [ ! -x "$$pgbin/initdb.exe" ]; }; then candidate=$$(command -v initdb 2>/dev/null || true); if [ -n "$$candidate" ]; then pgbin=$$(dirname "$$candidate"); fi; fi; if [ -z "$$pgbin" ] || { [ ! -x "$$pgbin/initdb" ] && [ ! -x "$$pgbin/initdb.exe" ]; }; then for candidate in "/c/Program Files/PostgreSQL"/*/bin; do if [ -x "$$candidate/initdb.exe" ]; then pgbin="$$candidate"; break; fi; done; fi; suffix=""; if [ -n "$$pgbin" ] && [ -x "$$pgbin/initdb.exe" ]; then suffix=".exe"; fi;
 EXE := $(if $(filter Windows_NT,$(OS)),.exe,)
 SERVER := $(BUILD_DIR)/dcms-server$(EXE)
 SIM := $(BUILD_DIR)/dcms-sim$(EXE)
@@ -24,8 +29,9 @@ ifeq ($(OS),Windows_NT)
 endif
 
 .PHONY: help all build compile assets test check run dev migrate seed bootstrap \
-	db-up db-down db-logs docs docs-dev docs-preview e2e smoke extended screenshots \
-	lint format doctor install package release clean distclean security
+	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
+	docs-dev docs-preview e2e smoke extended screenshots lint format doctor \
+	install package release clean distclean security
 
 help:
 	@printf '%s\n' \
@@ -36,10 +42,15 @@ help:
 	  '  make assets       Build the TypeScript/ES5 browser assets' \
 	  '  make test         Build and run CTest' \
 	  '  make run          Build and start the server on DCMS_LISTEN_PORT' \
-	  '  make bootstrap    Setup, start Docker PostgreSQL, migrate, seed, build' \
+	  '  make bootstrap    Setup, initialize PostgreSQL, migrate, seed, build' \
 	  '  make migrate      Apply database migrations with the built server' \
 	  '  make seed         Load development seed data (refuses production)' \
-	  '  make db-up        Start the Compose PostgreSQL service' \
+	  '  make db-init      Create and start the project-local PostgreSQL cluster' \
+	  '  make db-start     Start an existing local cluster' \
+	  '  make db-stop      Stop the local cluster' \
+	  '  make db-status    Show local cluster readiness' \
+	  '  make db-reset     Drop and recreate the database (FORCE=1 required)' \
+	  '  make db-up        Start the Compose PostgreSQL service (Docker)' \
 	  '  make docs         Build the VitePress documentation site' \
 	  '  make e2e          Run the Playwright browser suite' \
 	  '  make lint         Lint frontend sources' \
@@ -77,10 +88,87 @@ seed: compile
 	$(SERVER) --seed-dev
 
 bootstrap: setup
-	$(MAKE) db-up
+	$(MAKE) db-init
 	$(MAKE) migrate
 	$(MAKE) seed
 	@printf '\nReady. Start the server with: make run\n'
+
+db-init:
+	@test -f .env || { printf 'Missing .env. Run: make setup\n' >&2; exit 1; }
+	@set -e; \
+	port_override="$${DCMS_DB_PORT:-}"; . ./.env; if [ -n "$$port_override" ]; then DCMS_DB_PORT="$$port_override"; fi; \
+	[ "$${DCMS_ENV:-development}" != "production" ] || { printf 'Refusing to create a local cluster in production.\n' >&2; exit 1; }; \
+	$(PG_BIN_SH) \
+	if [ -z "$$pgbin" ] || { [ ! -x "$$pgbin/initdb" ] && [ ! -x "$$pgbin/initdb.exe" ]; }; then \
+	  printf 'PostgreSQL initdb was not found.\n' >&2; \
+	  printf 'Install PostgreSQL, add its bin directory to PATH, or set DCMS_PG_BIN in .env.\n' >&2; \
+	  exit 1; \
+	fi; \
+	port="$${DCMS_DB_PORT:-55433}"; \
+	user="$${DCMS_DB_USER:-dcms}"; \
+	db="$${DCMS_DB_NAME:-dcms}"; \
+	mkdir -p .local; \
+	if [ ! -f "$(DB_DIR)/PG_VERSION" ]; then \
+	  printf 'Initializing PostgreSQL cluster in $(DB_DIR)...\n'; \
+	  printf '%s\n' "$$DCMS_DB_PASSWORD" > .local/.pgpass-init; \
+	  "$$pgbin/initdb$$suffix" -D "$(DB_DIR)" -U "$$user" --auth=scram-sha-256 \
+	    --pwfile=.local/.pgpass-init --encoding=UTF8 --locale=C >/dev/null; \
+	  rm -f .local/.pgpass-init; \
+	fi; \
+	if ! "$$pgbin/pg_ctl$$suffix" -D "$(DB_DIR)" status >/dev/null 2>&1; then \
+	  printf 'Starting PostgreSQL on 127.0.0.1:%s...\n' "$$port"; \
+	  "$$pgbin/pg_ctl$$suffix" -D "$(DB_DIR)" -l "$(DB_LOG)" \
+	    -o "-p $$port -h 127.0.0.1" start >/dev/null 2>&1; \
+	fi; \
+	export PGPASSWORD="$$DCMS_DB_PASSWORD"; \
+	for i in $$(seq 1 30); do \
+	  "$$pgbin/pg_isready$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" >/dev/null 2>&1 && break; \
+	  sleep 1; \
+	done; \
+	if ! "$$pgbin/psql$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" -d postgres -tAc \
+	  "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1; then \
+	  "$$pgbin/createdb$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" "$$db"; \
+	fi; \
+	printf 'PostgreSQL ready: postgresql://%s@127.0.0.1:%s/%s\n' "$$user" "$$port" "$$db"
+
+db-start: db-init
+
+db-stop:
+	@set -e; \
+	if [ -f .env ]; then . ./.env; fi; \
+	$(PG_BIN_SH) \
+	if [ -f "$(DB_DIR)/PG_VERSION" ] && [ -n "$$pgbin" ] && [ -x "$$pgbin/pg_ctl$$suffix" ]; then \
+	  "$$pgbin/pg_ctl$$suffix" -D "$(DB_DIR)" stop -m fast >/dev/null 2>&1 && printf 'PostgreSQL stopped.\n'; \
+	else \
+	  printf 'No local cluster at $(DB_DIR).\n'; \
+	fi
+
+db-status:
+	@set -e; \
+	port_override="$${DCMS_DB_PORT:-}"; if [ -f .env ]; then . ./.env; fi; if [ -n "$$port_override" ]; then DCMS_DB_PORT="$$port_override"; fi; \
+	$(PG_BIN_SH) \
+	port="$${DCMS_DB_PORT:-55433}"; \
+	if [ -n "$$pgbin" ] && [ -x "$$pgbin/pg_isready$$suffix" ] && \
+	  "$$pgbin/pg_isready$$suffix" -h 127.0.0.1 -p "$$port" >/dev/null 2>&1; then \
+	  printf 'PostgreSQL is accepting connections on 127.0.0.1:%s.\n' "$$port"; \
+	else \
+	  printf 'PostgreSQL is not accepting connections on 127.0.0.1:%s.\n' "$$port"; \
+	  exit 1; \
+	fi
+
+db-reset:
+	@test "$(FORCE)" = "1" || { printf 'db-reset deletes the database. Rerun: make db-reset FORCE=1\n' >&2; exit 1; }
+	@set -e; \
+	. ./.env; \
+	$(PG_BIN_SH) \
+	[ -n "$$pgbin" ] || { printf 'PostgreSQL client tools were not found. Set DCMS_PG_BIN.\n' >&2; exit 1; }; \
+	port="$${DCMS_DB_PORT:-55433}"; \
+	user="$${DCMS_DB_USER:-dcms}"; \
+	db="$${DCMS_DB_NAME:-dcms}"; \
+	export PGPASSWORD="$$DCMS_DB_PASSWORD"; \
+	"$$pgbin/dropdb$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" --if-exists "$$db"; \
+	"$$pgbin/createdb$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" "$$db"; \
+	printf 'Database recreated. Run: make migrate seed\n'
 
 db-up:
 	@test -f .env || { printf 'Missing .env. Run: make setup\n' >&2; exit 1; }
@@ -172,4 +260,4 @@ setup:
 	  printf 'Generated DCMS_MFA_KEY\n'; \
 	fi
 	@test -d node_modules || pnpm install --frozen-lockfile
-	@printf '\nNext: make db-up (Docker) or create the database in .env, then make migrate seed run\n'
+	@printf '\nNext: make db-init (local PostgreSQL) or make db-up (Docker), then make migrate seed run\n'

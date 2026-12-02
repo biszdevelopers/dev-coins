@@ -72,9 +72,11 @@ dependencies. It never overwrites an existing `.env`. `make doctor` reports the
 compiler, CMake, Ninja, PostgreSQL, Node, pnpm, Docker, and configuration
 status. Its output is a readiness report, not a test result.
 
-There is no project-local PostgreSQL cluster management. Use Docker
-(`make db-up`) or your own PostgreSQL and set `DCMS_DATABASE_URL`. Then run
-`make migrate` and `make seed`.
+There is no hidden database setup. `make db-init` creates an isolated
+PostgreSQL cluster under `.local/pgdata` on `DCMS_DB_PORT` (default 55433),
+creates the role and database from `.env`, and starts it. Use `make db-stop`
+and `make db-start` to manage it. To use a system PostgreSQL service instead,
+skip `db-init`, set `DCMS_DATABASE_URL`, and run `make migrate`.
 
 ## 3. Build
 
@@ -271,12 +273,12 @@ environment. The following are not covered by the recorded suites:
 Preferred path:
 
 ```bash
-make db-up      # PostgreSQL 18 on 127.0.0.1:55433
+make db-init    # create/start the local cluster and database
 make migrate
 ```
 
-`make db-up` starts the Compose database and waits for its health check. It uses
-`DCMS_DB_USER`, `DCMS_DB_PASSWORD`, and `DCMS_DB_NAME` from `.env`.
+`make db-init` creates a PostgreSQL cluster under `.local/pgdata` on
+`DCMS_DB_PORT`, starts it, and creates the role and database from `.env`.
 `make migrate` runs the server migration runner, which applies each SQL file in
 its own transaction and records it in `schema_migrations`.
 
@@ -502,8 +504,7 @@ Not tested or deferred:
 - IE11 runtime.
 - TLS and production deployment.
 - Independent security, privacy, legal, and tax review.
-- Signed audit snapshots, WebSocket push, automatic auction close, and
-  database row-level security.
+- Signed audit snapshots, WebSocket push, and database row-level security.
 
 See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md),
 [NEXT_STEPS.md](NEXT_STEPS.md), and

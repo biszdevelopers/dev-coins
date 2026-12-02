@@ -270,7 +270,7 @@ Performed on 2026-12-01 (see [TEST_RESULTS.md](../../TEST_RESULTS.md)):
    wallet IDOR, CSRF, privilege escalation, stored XSS rendered as plain text,
    oversized request, login throttling, audit verification, privacy export and
    pseudonymization, disclosures, and organization-scoped access.
-3. **Extended integration suite**: 10 of 10 passed, including MFA lifecycle,
+3. **Extended integration suite**: 11 of 11 passed, including MFA lifecycle,
    suspension and pseudonymization, retirement with unanimous rejection,
    exchange cancel and self-trade prevention, concurrent double-spend, auction
    settlement and dispute, asset valuation, and the verified index path.
