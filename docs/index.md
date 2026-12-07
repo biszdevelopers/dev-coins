@@ -181,7 +181,8 @@ make run
 ```
 
 The same commands work on Linux and macOS. See
-[Configuration](/CONFIGURATION) for `.env`, ports, and production values, and
+[Configuration](/CONFIGURATION) for `.env`, ports, and production values,
+[First Run](/FIRST_RUN) for administrator and member bootstrap, and
 [Development](/development/DEVELOPMENT) for prerequisites, CMake details, and
 [Known Limitations](/development/KNOWN_LIMITATIONS) before treating the baseline
 as release approval.

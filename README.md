@@ -220,6 +220,17 @@ Open <http://127.0.0.1:8080/>. Development seed accounts are printed by
 `make seed`; change their passwords before any shared deployment. The seed data
 is for development only.
 
+For a real deployment, do not seed. Create the first administrator and council
+seats with the bootstrap commands or the interactive member TUI:
+
+```bash
+make compile
+pnpm run db:tui
+```
+
+See [First Run](docs/FIRST_RUN.md) for the complete bootstrap, first login,
+MFA, member creation, role management, and verification runbook.
+
 ### Configure
 
 All runtime settings are environment variables. `.env.example` documents every

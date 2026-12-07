@@ -31,7 +31,7 @@ endif
 .PHONY: help all build compile assets test check run dev migrate seed bootstrap \
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
 	docs-dev docs-preview e2e smoke extended screenshots lint format doctor \
-	install package release clean distclean security
+	install package release clean distclean security db-tui
 
 help:
 	@printf '%s\n' \
@@ -45,6 +45,7 @@ help:
 	  '  make bootstrap    Setup, initialize PostgreSQL, migrate, seed, build' \
 	  '  make migrate      Apply database migrations with the built server' \
 	  '  make seed         Load development seed data (refuses production)' \
+	  '  make db-tui       Interactive member, admin and role database TUI' \
 	  '  make db-init      Create and start the project-local PostgreSQL cluster' \
 	  '  make db-start     Start an existing local cluster' \
 	  '  make db-stop      Stop the local cluster' \
@@ -86,6 +87,9 @@ migrate: compile
 
 seed: compile
 	$(SERVER) --seed-dev
+
+db-tui: compile
+	pnpm db:tui
 
 bootstrap: setup
 	$(MAKE) db-init

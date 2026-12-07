@@ -158,7 +158,7 @@ def authenticate(base_url, username, secrets, secret_path, enroll_mfa=False):
     payload, error = client.login(username, PASSWORDS[username],
                                   totp(stored, time.time() + 30) if stored else None)
     if payload is not None:
-        if enroll_mfa and not stored:
+        if enroll_mfa and not client.member.get("mfa_enabled"):
             status, enrollment = client.call(
                 "POST", "/auth/mfa/enroll",
                 {"current_password": PASSWORDS[username]},

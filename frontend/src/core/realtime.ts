@@ -27,7 +27,7 @@ function connect(): void {
       if (parsed && parsed["type"] === "event") {
         dispatch(parsed);
       }
-    } catch (error) {
+    } catch {
       // Ignore malformed frames; the server remains authoritative.
     }
   };

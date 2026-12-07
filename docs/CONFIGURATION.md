@@ -60,7 +60,8 @@ Use absolute paths for services and containers.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DCMS_PUBLIC_ORG_SLUG` | first organisation | Organisation used by unauthenticated stats, index, and disclosure routes. Set it when more than one organisation exists. |
+| `DCMS_PUBLIC_ORG_SLUG` | first organisation | Organisation used by unauthenticated stats, index, and disclosure routes. Set it when more than one organisation exists. It also selects the organisation for the CLI and TUI when several exist. |
+| `DCMS_ORGANIZATION_NAME` | the slug | Optional human-readable name used only when the first administrator bootstrap creates the organisation. For a name with spaces, export it in the shell; `make db-init` sources `.env`, so `.env` values must stay free of spaces. |
 
 ## Local PostgreSQL with no Docker
 
@@ -234,6 +235,7 @@ DCMS_MFA_KEY=<64 hex characters>
 DCMS_STATIC_DIR=/usr/local/share/dcms/frontend
 DCMS_MIGRATIONS_DIR=/usr/local/share/dcms/migrations
 DCMS_PUBLIC_ORG_SLUG=developers-club
+DCMS_ORGANIZATION_NAME=Developers-Club
 ```
 
 `/etc/systemd/system/dcms.service`:

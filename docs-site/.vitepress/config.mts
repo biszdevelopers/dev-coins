@@ -105,6 +105,7 @@ export default defineConfig({
     siteTitle: 'DCMS',
     nav: [
       { text: 'Overview', link: '/' },
+      { text: 'First Run', link: '/FIRST_RUN' },
       { text: 'Architecture', link: '/architecture/ARCHITECTURE' },
       {
         text: 'Economics',
@@ -136,6 +137,7 @@ export default defineConfig({
     ],
     sidebar: [
       { text: 'Overview', link: '/' },
+      { text: 'First Run', link: '/FIRST_RUN' },
       { text: 'Architecture', link: '/architecture/ARCHITECTURE' },
       {
         text: 'Economics',

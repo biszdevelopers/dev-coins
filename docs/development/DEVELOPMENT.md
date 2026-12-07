@@ -129,8 +129,15 @@ Other server commands:
 ```bash
 ./build/dev/dcms-server --migrate
 ./build/dev/dcms-server --seed-dev
+./build/dev/dcms-server --list-members
+./build/dev/dcms-server --add-admin admin "Club Administrator"
 ./build/dev/dcms-server --create-classroom classroom-one "Classroom One"
 ```
+
+Member and role commands read `DCMS_ADMIN_PASSWORD`. The interactive alternative
+is `pnpm run db:tui` (or `make db-tui`). See
+[First Run](../FIRST_RUN.md) for the production bootstrap and the full command
+set.
 
 The classroom command creates a `GAME_SIMULATION` organization, a teacher
 account with administrative and DMC roles, a demo student, simulated genesis
@@ -149,7 +156,8 @@ passwords are printed once. See [CLASSROOM_MODE.md](../classroom/CLASSROOM_MODE.
 | `make test` | Run CTest |
 | `make release` | Build the optimized release preset |
 | `make run` | Build and start the server |
-| `make bootstrap` | Setup, start Compose PostgreSQL, migrate, seed, build |
+| `make bootstrap` | Setup, create the local PostgreSQL cluster, migrate, seed, build |
+| `make db-tui` | Interactive member, administrator, role and password TUI |
 | `make db-up` / `db-down` / `db-logs` | Manage the Compose PostgreSQL service |
 | `make migrate` | Apply `database/migrations` with the built server |
 | `make seed` | Load development seed data |

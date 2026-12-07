@@ -17,6 +17,7 @@
 #include "infrastructure/database/ClassroomSeed.h"
 #include "infrastructure/database/Database.h"
 #include "infrastructure/database/DevelopmentSeed.h"
+#include "infrastructure/database/MemberAdmin.h"
 #include "infrastructure/database/Migrations.h"
 #include "infrastructure/outbox/Outbox.h"
 #include "infrastructure/security/Security.h"
@@ -30,6 +31,44 @@ std::string envOr(const char* name, const std::string& fallback)
 {
     const char* value = std::getenv(name);
     return value != nullptr && *value != '\0' ? std::string(value) : fallback;
+}
+
+std::vector<std::string> splitList(const std::string& text)
+{
+    std::vector<std::string> items;
+    std::size_t start = 0;
+    while (start <= text.size())
+    {
+        const std::size_t separator = text.find(',', start);
+        std::string item = text.substr(
+            start,
+            separator == std::string::npos ? std::string::npos
+                                           : separator - start);
+        const std::size_t begin = item.find_first_not_of(" \t");
+        const std::size_t end = item.find_last_not_of(" \t");
+        if (begin != std::string::npos)
+            items.push_back(item.substr(begin, end - begin + 1));
+        if (separator == std::string::npos)
+            break;
+        start = separator + 1;
+    }
+    return items;
+}
+
+std::string adminPassword()
+{
+    const std::string password = envOr("DCMS_ADMIN_PASSWORD", "");
+    if (password.empty())
+        throw std::runtime_error(
+            "DCMS_ADMIN_PASSWORD is not set (minimum 12 characters)");
+    return password;
+}
+
+void printJson(const Json::Value& value)
+{
+    Json::StreamWriterBuilder builder;
+    builder["indentation"] = "  ";
+    std::cout << Json::writeString(builder, value) << '\n';
 }
 
 void setEnvironmentVariable(const std::string& name, const std::string& value)
@@ -94,9 +133,21 @@ void printHelp()
         << "  dcms-server                 start the HTTP server\n"
         << "  dcms-server --migrate       apply database migrations\n"
         << "  dcms-server --seed-dev      create the development demo data\n"
+        << "  dcms-server --bootstrap-member <username> <display-name> [roles]\n"
+        << "                              create an administrator or council seat\n"
+        << "  dcms-server --add-admin <username> <display-name>\n"
+        << "                              create another administrator\n"
+        << "  dcms-server --create-member <username> <display-name> [roles]\n"
+        << "                              create a member (default role: MEMBER)\n"
+        << "  dcms-server --list-members  print members and roles as JSON\n"
+        << "  dcms-server --set-member-status <username> <ACTIVE|SUSPENDED>\n"
+        << "  dcms-server --set-member-roles <username> <role,...>\n"
+        << "  dcms-server --reset-member-password <username>\n"
         << "  dcms-server --create-classroom <slug> <name>\n"
         << "                              create an isolated simulation classroom\n"
-        << "  dcms-server --help          show this help\n";
+        << "  dcms-server --help          show this help\n\n"
+        << "Member commands read the password from DCMS_ADMIN_PASSWORD.\n"
+        << "Interactive alternative: pnpm run db:tui\n";
 }
 
 drogon::HttpResponsePtr healthHandler(const drogon::HttpRequestPtr&)
@@ -267,6 +318,22 @@ int main(int argc, char* argv[])
     bool classroom = false;
     std::string classroomSlug;
     std::string classroomName;
+
+    enum class MemberCommand
+    {
+        None,
+        Create,
+        List,
+        Status,
+        Roles,
+        ResetPassword
+    };
+    MemberCommand memberCommand = MemberCommand::None;
+    std::string memberUsername;
+    std::string memberDisplayName;
+    std::string memberRoles;
+    std::string memberStatus;
+
     for (int i = 1; i < argc; ++i)
     {
         const std::string argument = argv[i];
@@ -274,6 +341,83 @@ int main(int argc, char* argv[])
             migrate = true;
         else if (argument == "--seed-dev")
             seed = true;
+        else if (argument == "--bootstrap-member")
+        {
+            if (i + 2 >= argc)
+            {
+                std::cerr << "--bootstrap-member requires <username> "
+                             "<display-name> [roles]\n";
+                return 2;
+            }
+            memberCommand = MemberCommand::Create;
+            memberUsername = argv[++i];
+            memberDisplayName = argv[++i];
+            memberRoles = "ADMIN,DMC_MEMBER,MARKET_ADMIN,BOUNTY_REVIEWER";
+            if (i + 1 < argc && argv[i + 1][0] != '-')
+                memberRoles = argv[++i];
+        }
+        else if (argument == "--add-admin")
+        {
+            if (i + 2 >= argc)
+            {
+                std::cerr << "--add-admin requires <username> <display-name>\n";
+                return 2;
+            }
+            memberCommand = MemberCommand::Create;
+            memberUsername = argv[++i];
+            memberDisplayName = argv[++i];
+            memberRoles = "ADMIN,DMC_MEMBER,MARKET_ADMIN,BOUNTY_REVIEWER";
+        }
+        else if (argument == "--create-member")
+        {
+            if (i + 2 >= argc)
+            {
+                std::cerr << "--create-member requires <username> "
+                             "<display-name> [roles]\n";
+                return 2;
+            }
+            memberCommand = MemberCommand::Create;
+            memberUsername = argv[++i];
+            memberDisplayName = argv[++i];
+            memberRoles = "MEMBER";
+            if (i + 1 < argc && argv[i + 1][0] != '-')
+                memberRoles = argv[++i];
+        }
+        else if (argument == "--list-members")
+            memberCommand = MemberCommand::List;
+        else if (argument == "--set-member-status")
+        {
+            if (i + 2 >= argc)
+            {
+                std::cerr << "--set-member-status requires <username> "
+                             "<ACTIVE|SUSPENDED>\n";
+                return 2;
+            }
+            memberCommand = MemberCommand::Status;
+            memberUsername = argv[++i];
+            memberStatus = argv[++i];
+        }
+        else if (argument == "--set-member-roles")
+        {
+            if (i + 2 >= argc)
+            {
+                std::cerr << "--set-member-roles requires <username> <role,...>\n";
+                return 2;
+            }
+            memberCommand = MemberCommand::Roles;
+            memberUsername = argv[++i];
+            memberRoles = argv[++i];
+        }
+        else if (argument == "--reset-member-password")
+        {
+            if (i + 1 >= argc)
+            {
+                std::cerr << "--reset-member-password requires <username>\n";
+                return 2;
+            }
+            memberCommand = MemberCommand::ResetPassword;
+            memberUsername = argv[++i];
+        }
         else if (argument == "--create-classroom")
         {
             if (i + 2 >= argc)
@@ -317,20 +461,49 @@ int main(int argc, char* argv[])
                 return 1;
             }
             const auto config = databaseOnlyConfig();
-            const auto summary = dcms::infrastructure::seedDevelopment(config);
-            Json::StreamWriterBuilder builder;
-            builder["indentation"] = "  ";
-            std::cout << Json::writeString(builder, summary) << '\n';
+            printJson(dcms::infrastructure::seedDevelopment(config));
+            return 0;
+        }
+        if (memberCommand != MemberCommand::None)
+        {
+            const auto config = databaseOnlyConfig();
+            Json::Value summary;
+            switch (memberCommand)
+            {
+                case MemberCommand::Create:
+                    summary = dcms::infrastructure::createMember(
+                        config,
+                        memberUsername,
+                        memberDisplayName,
+                        splitList(memberRoles),
+                        adminPassword());
+                    break;
+                case MemberCommand::List:
+                    summary = dcms::infrastructure::listMembers(config);
+                    break;
+                case MemberCommand::Status:
+                    summary = dcms::infrastructure::setMemberStatus(
+                        config, memberUsername, memberStatus);
+                    break;
+                case MemberCommand::Roles:
+                    summary = dcms::infrastructure::setMemberRoles(
+                        config, memberUsername, splitList(memberRoles));
+                    break;
+                case MemberCommand::ResetPassword:
+                    summary = dcms::infrastructure::resetMemberPassword(
+                        config, memberUsername, adminPassword());
+                    break;
+                case MemberCommand::None:
+                    break;
+            }
+            printJson(summary);
             return 0;
         }
         if (classroom)
         {
             const auto config = databaseOnlyConfig();
-            const auto summary = dcms::infrastructure::createClassroomOrganization(
-                config, classroomSlug, classroomName);
-            Json::StreamWriterBuilder builder;
-            builder["indentation"] = "  ";
-            std::cout << Json::writeString(builder, summary) << '\n';
+            printJson(dcms::infrastructure::createClassroomOrganization(
+                config, classroomSlug, classroomName));
             return 0;
         }
         return runServer();

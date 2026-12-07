@@ -180,13 +180,20 @@ recorded in [TEST_RESULTS.md](../TEST_RESULTS.md).
 
 1. Set production environment variables and a real MFA key.
 2. Run migrations as the migration role.
-3. Create the initial organisation and DMC seats with a controlled bootstrap
-   (seed data is development-only and refuses production).
-4. Create the treasury/control wallets and record a genesis decision.
-5. Configure `DCMS_PUBLIC_ORG_SLUG` if more than one organisation exists.
-6. Put TLS in front of the app and verify Secure cookies/HSTS.
-7. Run `make doctor`, the API smoke suite, the browser suite, and a backup
+3. Create the first administrator and at least two
+   `DMC_MEMBER,EVALUATOR` council seats. Do not seed production. Use
+   `pnpm run db:tui` or:
+   `dcms-server --add-admin admin "Club Administrator"` and
+   `dcms-server --bootstrap-member evaluator1 "Evaluator One" DMC_MEMBER,EVALUATOR`.
+   The password comes from `DCMS_ADMIN_PASSWORD`; see
+   [First Run](FIRST_RUN.md).
+4. Sign in, change every bootstrap password, and enrol MFA.
+5. Record a genesis decision through governance. Treasury and control wallets
+   are created by the bootstrap; supply starts at zero.
+6. Configure `DCMS_PUBLIC_ORG_SLUG` if more than one organisation exists.
+7. Put TLS in front of the app and verify Secure cookies/HSTS.
+8. Run `make doctor`, the API smoke suite, the browser suite, and a backup
    restore.
-8. Obtain independent security, privacy, legal, and tax review before real
+9. Obtain independent security, privacy, legal, and tax review before real
    participants or assets.
 
