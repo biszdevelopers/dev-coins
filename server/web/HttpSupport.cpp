@@ -13,7 +13,6 @@ namespace dcms::web {
 namespace {
 
 constexpr std::size_t kMaximumBodyBytes = 1024 * 1024;
-constexpr const char* kSessionCookie = "dcms_session";
 
 Json::Value errorBody(const std::string& code,
                       const std::string& message,
@@ -80,6 +79,11 @@ void applySecurityHeaders(drogon::HttpResponsePtr& response)
     response->addHeader("X-Content-Type-Options", "nosniff");
     response->addHeader("X-Frame-Options", "DENY");
     response->addHeader("Referrer-Policy", "same-origin");
+    response->addHeader("Cross-Origin-Opener-Policy", "same-origin");
+    response->addHeader("Cross-Origin-Resource-Policy", "same-origin");
+    response->addHeader(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
     response->addHeader("Cache-Control", "no-store");
     response->addHeader("Pragma", "no-cache");
     if (infrastructure::runtimeConfig().cookieSecure)
@@ -348,14 +352,18 @@ std::string clientIp(const drogon::HttpRequestPtr& request)
 {
     if (infrastructure::runtimeConfig().trustProxy)
     {
+        // The trusted proxy appends the peer it saw, so the right-most entry
+        // is the one value a client cannot forge. Taking the left-most would
+        // let the caller rotate the header and bypass the auth rate limit.
         const std::string forwarded = request->getHeader("x-forwarded-for");
-        if (!forwarded.empty())
-        {
-            const auto comma = forwarded.find(',');
-            const std::string first = forwarded.substr(0, comma);
-            if (!first.empty() && first.size() <= 64)
-                return first;
-        }
+        const auto comma = forwarded.rfind(',');
+        std::string last = comma == std::string::npos
+            ? forwarded
+            : forwarded.substr(comma + 1);
+        const auto begin = last.find_first_not_of(" \t");
+        const auto end = last.find_last_not_of(" \t");
+        if (begin != std::string::npos && end - begin + 1 <= 64)
+            return last.substr(begin, end - begin + 1);
     }
     return request->peerAddr().toIp();
 }
@@ -370,7 +378,8 @@ void setSessionCookie(drogon::HttpResponsePtr& response,
                       const std::string& token,
                       int ttlHours)
 {
-    std::string cookie = std::string(kSessionCookie) + "=" + token +
+    std::string cookie = infrastructure::runtimeConfig().sessionCookieName() +
+                         "=" + token +
                          "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
                          std::to_string(ttlHours * 3600);
     if (infrastructure::runtimeConfig().cookieSecure)
@@ -381,8 +390,8 @@ void setSessionCookie(drogon::HttpResponsePtr& response,
 void clearSessionCookie(drogon::HttpResponsePtr& response)
 {
     std::string cookie =
-        std::string(kSessionCookie) + "=deleted; Path=/; HttpOnly; "
-        "SameSite=Strict; Max-Age=0";
+        infrastructure::runtimeConfig().sessionCookieName() +
+        "=deleted; Path=/; HttpOnly; SameSite=Strict; Max-Age=0";
     if (infrastructure::runtimeConfig().cookieSecure)
         cookie += "; Secure";
     response->addHeader("Set-Cookie", cookie);

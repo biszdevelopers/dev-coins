@@ -60,7 +60,8 @@ missing TOTP code return `401` (the missing-code case is `MFA_REQUIRED` with
 and username return `429`. A TOTP time step can be used only once; a successful
 TOTP login marks only that session as MFA-verified.
 
-A successful login sets an `HttpOnly`, `SameSite=Strict` `dcms_session` cookie
+A successful login sets an `HttpOnly`, `SameSite=Strict` session cookie
+(`dcms_session`, or `__Host-dcms_session` when `DCMS_COOKIE_SECURE=true`)
 and returns the member, roles, organisation, and a CSRF token. Send the CSRF
 token in `X-CSRF-Token` on every state-changing request. Login is the only
 unauthenticated state-changing endpoint. `GET /auth/me` returns the same payload

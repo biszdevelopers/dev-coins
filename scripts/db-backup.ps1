@@ -71,6 +71,15 @@ if ([string]::IsNullOrEmpty($url)) {
     $url = "postgresql://$user`:$escaped@$hostValue`:$port/$name"
 }
 
+# Never pass the password as an argv entry; it is visible in the process list.
+$dbUri = [Uri]$url
+$userInfo = @($dbUri.UserInfo -split ':', 2)
+$safeUrl = $url
+if ($userInfo.Count -eq 2 -and -not [string]::IsNullOrEmpty($userInfo[1])) {
+    $env:PGPASSWORD = [Uri]::UnescapeDataString($userInfo[1])
+    $safeUrl = $url -replace [Regex]::Escape(':' + $userInfo[1] + '@'), '@'
+}
+
 if ([string]::IsNullOrEmpty($OutputDir)) {
     $OutputDir = Get-Setting 'DCMS_BACKUP_DIR' (Join-Path $root 'backups')
 }
@@ -78,11 +87,15 @@ if (-not [System.IO.Path]::IsPathRooted($OutputDir)) {
     $OutputDir = Join-Path $root $OutputDir
 }
 [void][System.IO.Directory]::CreateDirectory($OutputDir)
+if ($env:OS -eq 'Windows_NT') {
+    # Dumps contain password hashes and MFA ciphertext; drop inherited access.
+    & icacls $OutputDir '/inheritance:r' '/grant:r' "$($env:USERNAME):(OI)(CI)F" | Out-Null
+}
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfffZ')
 $outFile = Join-Path $OutputDir ("dcms-$stamp-" + $PID + '.dump')
 
 Write-Host "db-backup: writing $outFile"
-& $pgDump '--format=custom' '--no-owner' '--no-privileges' '--no-password' '--file' $outFile '--dbname' $url
+& $pgDump '--format=custom' '--no-owner' '--no-privileges' '--no-password' '--file' $outFile '--dbname' $safeUrl
 if ($LASTEXITCODE -ne 0) {
     if (Test-Path -LiteralPath $outFile) { Remove-Item -LiteralPath $outFile -Force }
     throw "pg_dump failed with exit code $LASTEXITCODE; no backup was kept."

@@ -8,9 +8,6 @@
 #include "infrastructure/security/Security.h"
 
 namespace dcms::application {
-namespace {
-constexpr const char* kSessionCookie = "dcms_session";
-}
 
 bool MemberIdentity::hasRole(const std::string& code) const
 {
@@ -20,7 +17,8 @@ bool MemberIdentity::hasRole(const std::string& code) const
 std::optional<AuthContext> findAuthContext(
     const drogon::HttpRequestPtr& request)
 {
-    const std::string token = request->getCookie(kSessionCookie);
+    const std::string token = request->getCookie(
+        infrastructure::runtimeConfig().sessionCookieName());
     if (token.empty() || token.size() < 32 || token.size() > 128)
         return std::nullopt;
 

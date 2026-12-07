@@ -38,6 +38,7 @@ void AssetController::create(
 {
     callback(guarded(request, true, [&](const application::AuthContext& context) {
         requireAnyRole(context, {"ADMIN", "DMC_MEMBER"});
+        requireVerifiedMfa(context);
         requireJsonContentType(request);
         const Json::Value body = jsonBody(request);
 
@@ -67,6 +68,7 @@ void AssetController::valuations(
 {
     callback(guarded(request, true, [&](const application::AuthContext& context) {
         requireAnyRole(context, {"DMC_MEMBER", "EVALUATOR"});
+        requireVerifiedMfa(context);
         requireJsonContentType(request);
         const Json::Value body = jsonBody(request);
 

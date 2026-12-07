@@ -10,6 +10,7 @@ struct Config
     std::string listenAddress{"127.0.0.1"};
     int listenPort{8080};
     std::string mfaKeyHex;
+    std::string auditSigningKeyHex;
     int sessionTtlHours{12};
     std::string environment{"development"};
     bool cookieSecure{false};
@@ -19,6 +20,12 @@ struct Config
 
     static Config loadFromEnvironment();
     bool isProduction() const;
+    // The __Host- prefix pins the cookie to this exact origin and requires
+    // Secure, so a sibling subdomain cannot overwrite the session cookie.
+    std::string sessionCookieName() const
+    {
+        return cookieSecure ? "__Host-dcms_session" : "dcms_session";
+    }
 };
 
 // Set once during startup, then read-only for the process lifetime.

@@ -35,7 +35,8 @@ class AuthService
     static void logout(const AuthContext& context);
     static void changePassword(const AuthContext& context,
                                const std::string& currentPassword,
-                               const std::string& newPassword);
+                               const std::string& newPassword,
+                               const std::string& code);
 
     static MfaEnrollment beginMfaEnrollment(const AuthContext& context,
                                              const std::string& currentPassword);

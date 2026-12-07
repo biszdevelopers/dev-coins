@@ -74,12 +74,6 @@ LoginSession AuthService::login(const std::string& username,
     if (rows.empty())
         throw web::ApiError(401, "INVALID_CREDENTIALS",
                             "Invalid username or password");
-    if (rows.size() > 1)
-        throw web::ApiError(
-            409,
-            "ORGANIZATION_REQUIRED",
-            "This username exists in more than one organisation; supply "
-            "organization_slug when signing in");
 
     bool passwordMatches = false;
     for (const auto& candidate : rows)
@@ -100,6 +94,8 @@ LoginSession AuthService::login(const std::string& username,
         throw web::ApiError(401, "INVALID_CREDENTIALS",
                             "Invalid username or password");
     }
+    // Only reveal the ambiguity after a correct password, otherwise this
+    // branch is an unauthenticated username oracle.
     if (rows.size() > 1)
     {
         int matchingRows = 0;
@@ -254,34 +250,72 @@ void AuthService::logout(const AuthContext& context)
 
 void AuthService::changePassword(const AuthContext& context,
                                  const std::string& currentPassword,
-                                 const std::string& newPassword)
+                                 const std::string& newPassword,
+                                 const std::string& code)
 {
     if (newPassword.size() < 12 || newPassword.size() > 200)
         throw web::ApiError(422, "WEAK_PASSWORD",
                             "The new password must be 12-200 characters");
 
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT password_hash FROM members "
-        "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE'",
-        context.member.id,
-        context.member.organizationId);
-    if (rows.empty())
-        throw web::ApiError(401, "UNAUTHENTICATED",
-                            "A valid session is required");
-    if (!infrastructure::verifyPassword(
-            rows[0]["password_hash"].as<std::string>(), currentPassword))
-        throw web::ApiError(401, "INVALID_CREDENTIALS",
-                            "The current password is incorrect");
-
     const std::string newHash = infrastructure::hashPassword(newPassword);
 
     infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+        auto rows = transaction.execSqlSync(
+            "SELECT password_hash, mfa_enabled, mfa_secret, last_totp_step "
+            "FROM members "
+            "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' "
+            "FOR UPDATE",
+            context.member.id,
+            context.member.organizationId);
+        if (rows.empty())
+            throw web::ApiError(401, "UNAUTHENTICATED",
+                                "A valid session is required");
+        if (!infrastructure::verifyPassword(
+                rows[0]["password_hash"].as<std::string>(), currentPassword))
+            throw web::ApiError(401, "INVALID_CREDENTIALS",
+                                "The current password is incorrect");
+
+        long long matchedStep =
+            rows[0]["last_totp_step"].as<long long>();
+        if (rows[0]["mfa_enabled"].as<bool>())
+        {
+            // A stolen session cookie must not be enough to take over the
+            // account, so a fresh authenticator code is required here.
+            if (code.empty())
+                throw web::ApiError(403, "MFA_CODE_REQUIRED",
+                                    "An authenticator code is required to "
+                                    "change the password");
+            if (rows[0]["mfa_secret"].isNull())
+                throw web::ApiError(409, "MFA_NOT_ENROLLED",
+                                    "MFA enrollment is incomplete");
+            std::string secret;
+            try
+            {
+                secret = infrastructure::decryptMfaSecret(
+                    rows[0]["mfa_secret"].as<std::string>(),
+                    infrastructure::runtimeConfig().mfaKeyHex);
+            }
+            catch (const std::exception&)
+            {
+                throw web::ApiError(409, "MFA_NOT_ENROLLED",
+                                    "MFA enrollment is incomplete");
+            }
+            if (!infrastructure::verifyTotp(
+                    secret, code, currentUnixSeconds(), &matchedStep))
+                throw web::ApiError(401, "INVALID_CODE",
+                                    "The verification code is invalid");
+            if (matchedStep <= rows[0]["last_totp_step"].as<long long>())
+                throw web::ApiError(401, "INVALID_CODE",
+                                    "The verification code has already been used");
+        }
+
         transaction.execSqlSync(
-            "UPDATE members SET password_hash = $3 "
+            "UPDATE members SET password_hash = $3, last_totp_step = $4 "
             "WHERE id = $1 AND organization_id = $2",
             context.member.id,
             context.member.organizationId,
-            newHash);
+            newHash,
+            matchedStep);
         transaction.execSqlSync(
             "DELETE FROM sessions WHERE member_id = $1 AND id <> $2",
             context.member.id,

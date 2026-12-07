@@ -22,6 +22,25 @@ void AdminController::listMembers(
     callback(response);
 }
 
+namespace {
+
+bool requestsPrivilegedRole(const Json::Value& body)
+{
+    if (!body.isMember("roles"))
+        return false;
+    const Json::Value& roles = body["roles"];
+    if (!roles.isArray())
+        return true;
+    for (const auto& role : roles)
+    {
+        if (!role.isString() || role.asString() != "MEMBER")
+            return true;
+    }
+    return false;
+}
+
+}  // namespace
+
 void AdminController::createMember(
     const drogon::HttpRequestPtr& request,
     std::function<void(const drogon::HttpResponsePtr&)>&& callback)
@@ -30,6 +49,8 @@ void AdminController::createMember(
         request, true, [&](const application::AuthContext& context) {
             requireJsonContentType(request);
             const Json::Value body = jsonBody(request);
+            if (requestsPrivilegedRole(body))
+                requireVerifiedMfa(context);
             return jsonResponse(
                 application::AdminService::createMember(context, body), 201);
         });
@@ -52,6 +73,7 @@ void AdminController::publishDisclosure(
 {
     auto response = guarded(
         request, true, [&](const application::AuthContext& context) {
+            requireVerifiedMfa(context);
             requireJsonContentType(request);
             const Json::Value body = jsonBody(request);
             return jsonResponse(
@@ -93,6 +115,7 @@ void AdminController::resolveComplaint(
 {
     auto response = guarded(
         request, true, [&](const application::AuthContext& context) {
+            requireVerifiedMfa(context);
             requireJsonContentType(request);
             const Json::Value body = jsonBody(request);
             const std::string complaintId = pathParameter(request, "id");
@@ -134,6 +157,7 @@ void AdminController::revokeSessions(
 {
     auto response = guarded(
         request, true, [&](const application::AuthContext& context) {
+            requireVerifiedMfa(context);
             return jsonResponse(application::AdminService::updateMemberState(
                 context, pathParameter(request, "id"), "REVOKE_SESSIONS",
                 Json::Value{}));
@@ -147,6 +171,7 @@ void AdminController::anonymizeMember(
 {
     auto response = guarded(
         request, true, [&](const application::AuthContext& context) {
+            requireVerifiedMfa(context);
             requireJsonContentType(request);
             const Json::Value body = jsonBody(request);
             return jsonResponse(application::AdminService::updateMemberState(

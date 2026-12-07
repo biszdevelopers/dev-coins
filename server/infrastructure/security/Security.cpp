@@ -86,10 +86,8 @@ std::string sha256Hex(const std::string& input)
 
 bool constantTimeEquals(const std::string& left, const std::string& right)
 {
-    if (left.size() != right.size())
+    if (left.empty() || right.empty() || left.size() != right.size())
         return false;
-    if (left.empty())
-        return true;
     return sodium_memcmp(left.data(), right.data(), left.size()) == 0;
 }
 

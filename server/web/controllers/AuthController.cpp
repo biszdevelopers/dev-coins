@@ -11,6 +11,7 @@
 
 #include "application/auth/AuthService.h"
 #include "infrastructure/configuration/Config.h"
+#include "infrastructure/realtime/RealtimeHub.h"
 #include "web/HttpSupport.h"
 #include "web/RateLimiter.h"
 
@@ -113,6 +114,8 @@ void AuthController::logout(
     auto response = guarded(
         request, true, [&](const application::AuthContext& context) {
             application::AuthService::logout(context);
+            infrastructure::RealtimeHub::disconnectSession(
+                context.sessionId);
             auto result = jsonResponse(statusBody("ok"));
             clearSessionCookie(result);
             return result;
@@ -150,9 +153,28 @@ void AuthController::changePassword(
                 requireString(body, "current_password", 200);
             const std::string newPassword =
                 requireString(body, "new_password", 200);
-            application::AuthService::changePassword(context,
-                                                     currentPassword,
-                                                     newPassword);
+            const std::string code = optionalString(body, "code");
+            RateLimiter& limiter = mfaLimiter();
+            const std::string key =
+                "password-change|" + clientIp(request) + "|" +
+                context.member.username;
+            if (limiter.blocked(key))
+                throw ApiError(429,
+                               "TOO_MANY_ATTEMPTS",
+                               "Too many password change attempts; try again later");
+            try
+            {
+                application::AuthService::changePassword(
+                    context, currentPassword, newPassword, code);
+                limiter.clear(key);
+            }
+            catch (const ApiError& error)
+            {
+                if (error.code() == "INVALID_CREDENTIALS" ||
+                    error.code() == "INVALID_CODE")
+                    limiter.recordFailure(key);
+                throw;
+            }
             return jsonResponse(statusBody("ok"));
         });
     callback(response);

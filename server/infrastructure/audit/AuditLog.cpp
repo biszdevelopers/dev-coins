@@ -2,7 +2,11 @@
 
 #include <drogon/orm/DbClient.h>
 
+#include <algorithm>
+#include <map>
+#include <mutex>
 #include <stdexcept>
+#include <string>
 
 #include "domain/common/Serialization.h"
 #include "infrastructure/database/Database.h"
@@ -13,6 +17,12 @@ namespace {
 
 const char* kGenesisHash =
     "0000000000000000000000000000000000000000000000000000000000000000";
+
+struct ChainCursor
+{
+    long long checkedThrough{0};
+    std::string hash{kGenesisHash};
+};
 
 std::string computeHash(const std::string& prevHash,
                         const std::string& organizationId,
@@ -114,16 +124,18 @@ void appendAuditEvent(drogon::orm::Transaction& transaction,
 
 Json::Value verifyAuditChain(const std::string& organizationId, int limit)
 {
-    (void)limit;
-    // Verify the full chain, not just the requested page. A partially checked
-    // chain must never be reported as valid.
-    auto result = Database::client()->execSqlSync(
-        "SELECT seq, actor_member_id::text AS actor_id, event_type, "
-        "reference_type, reference_id::text AS reference_id, payload_text, "
-        "occurred_at_text, prev_hash, hash "
-        "FROM audit_events WHERE organization_id = $1 "
-        "ORDER BY seq ASC",
-        organizationId);
+    if (limit <= 0)
+        limit = 1000;
+    if (limit > 10000)
+        limit = 10000;
+
+    // Verification advances a per-process cursor instead of loading the whole
+    // history. A large chain is therefore checked in bounded slices and can
+    // never be reported valid before the cursor reaches the recorded head.
+    static std::mutex cursorMutex;
+    static std::map<std::string, ChainCursor> cursors;
+    std::lock_guard<std::mutex> lock(cursorMutex);
+    ChainCursor& cursor = cursors[organizationId];
 
     auto headRows = Database::client()->execSqlSync(
         "SELECT last_seq, last_hash FROM audit_heads WHERE organization_id = $1",
@@ -138,14 +150,30 @@ Json::Value verifyAuditChain(const std::string& organizationId, int limit)
 
     Json::Value report;
     report["organization_id"] = organizationId;
-    report["checked"] = static_cast<Json::Int64>(result.size());
-    report["valid"] = true;
-    report["first_invalid_seq"] = Json::Value::null;
     report["head_seq"] = static_cast<Json::Int64>(headSeq);
 
-    std::string expectedPrev = kGenesisHash;
-    long long expectedSeq = 1;
-    long long checkedThrough = 0;
+    if (cursor.checkedThrough > headSeq)
+    {
+        // The head went backwards: re-verify from the start rather than trust
+        // a cursor that no longer describes this chain.
+        cursor = ChainCursor{};
+    }
+
+    auto result = Database::client()->execSqlSync(
+        "SELECT seq, actor_member_id::text AS actor_id, event_type, "
+        "reference_type, reference_id::text AS reference_id, payload_text, "
+        "occurred_at_text, prev_hash, hash "
+        "FROM audit_events WHERE organization_id = $1 AND seq >= $2::bigint "
+        "ORDER BY seq ASC LIMIT $3::int",
+        organizationId,
+        cursor.checkedThrough + 1,
+        limit);
+
+    std::string expectedPrev = cursor.hash;
+    long long expectedSeq = cursor.checkedThrough + 1;
+    bool broken = false;
+    long long firstInvalid = 0;
+    std::size_t checked = 0;
     for (const auto& row : result)
     {
         const auto seq = row["seq"].as<long long>();
@@ -169,32 +197,44 @@ Json::Value verifyAuditChain(const std::string& organizationId, int limit)
                                                  refId,
                                                  createdAt,
                                                  payloadText);
+        ++checked;
         if (seq != expectedSeq || prev != expectedPrev ||
             computed != storedHash)
         {
-            report["valid"] = false;
-            report["first_invalid_seq"] = static_cast<Json::Int64>(seq);
+            broken = true;
+            firstInvalid = seq;
             break;
         }
         expectedPrev = storedHash;
-        ++expectedSeq;
-        checkedThrough = seq;
+        expectedSeq = seq + 1;
+        cursor.checkedThrough = seq;
+        cursor.hash = storedHash;
     }
 
-    report["checked_through_seq"] = static_cast<Json::Int64>(checkedThrough);
-    report["chain_complete"] = checkedThrough == headSeq;
-    if (checkedThrough != headSeq)
+    const bool chainComplete = cursor.checkedThrough == headSeq;
+    bool valid = chainComplete && !broken && cursor.hash == headHash;
+    if (chainComplete && !broken && cursor.hash != headHash)
     {
-        report["valid"] = false;
+        valid = false;
+        firstInvalid = headSeq;
+    }
+
+    report["checked"] = static_cast<Json::Int64>(checked);
+    report["valid"] = valid;
+    report["first_invalid_seq"] = broken || (chainComplete && !valid)
+        ? Json::Value(static_cast<Json::Int64>(firstInvalid))
+        : Json::Value::null;
+    report["checked_through_seq"] =
+        static_cast<Json::Int64>(cursor.checkedThrough);
+    report["chain_complete"] = chainComplete;
+    report["remaining"] =
+        static_cast<Json::Int64>(std::max(0LL, headSeq - cursor.checkedThrough));
+    if (broken)
+        report["verification_note"] = "The audit chain is not intact";
+    else if (!chainComplete)
         report["verification_note"] =
-            "Chain verification did not reach the recorded audit head";
-    }
-    else if (expectedPrev != headHash)
-    {
-        report["valid"] = false;
-        report["first_invalid_seq"] =
-            static_cast<Json::Int64>(headSeq);
-    }
+            "Chain verification is partial; request the endpoint again to "
+            "continue from checked_through_seq";
     return report;
 }
 

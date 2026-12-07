@@ -152,18 +152,36 @@ void printHelp()
 
 drogon::HttpResponsePtr healthHandler(const drogon::HttpRequestPtr&)
 {
-    Json::Value body;
-    try
+    static std::mutex mutex;
+    static std::chrono::steady_clock::time_point checkedAt;
+    static bool checked = false;
+    static bool healthy = false;
+
+    const auto now = std::chrono::steady_clock::now();
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!checked || now - checkedAt >= std::chrono::seconds(2))
     {
-        dcms::infrastructure::Database::client()->execSqlSync("SELECT 1");
-        body["status"] = "ok";
+        checkedAt = now;
+        checked = true;
+        try
+        {
+            dcms::infrastructure::Database::client()->execSqlSync("SELECT 1");
+            healthy = true;
+        }
+        catch (const std::exception& error)
+        {
+            LOG_ERROR << "health check failed: " << error.what();
+            healthy = false;
+        }
     }
-    catch (const std::exception& error)
+
+    Json::Value body;
+    if (!healthy)
     {
-        LOG_ERROR << "health check failed: " << error.what();
         body["status"] = "degraded";
         return dcms::web::jsonResponse(body, 503);
     }
+    body["status"] = "ok";
     return dcms::web::jsonResponse(body);
 }
 
@@ -197,6 +215,19 @@ int runServer()
                 {
                     LOG_WARN << "audit snapshot worker: " << error.what();
                 }
+                try
+                {
+                    auto client = dcms::infrastructure::Database::client();
+                    client->execSqlSync(
+                        "DELETE FROM sessions WHERE expires_at < now()");
+                    client->execSqlSync(
+                        "DELETE FROM idempotency_keys "
+                        "WHERE created_at < now() - interval '30 days'");
+                }
+                catch (const std::exception& error)
+                {
+                    LOG_WARN << "retention worker: " << error.what();
+                }
             }
             if (ticks % 15 != 0)
                 continue;
@@ -224,8 +255,10 @@ int runServer()
         {"X-Content-Type-Options", "nosniff"},
         {"X-Frame-Options", "DENY"},
         {"Referrer-Policy", "same-origin"},
+        {"Cross-Origin-Opener-Policy", "same-origin"},
+        {"Cross-Origin-Resource-Policy", "same-origin"},
         {"Permissions-Policy",
-         "camera=(), microphone=(), geolocation=(), payment=()"},
+         "camera=(), microphone=(), geolocation=(), payment=(), usb=()"},
         {"Content-Security-Policy",
          "default-src 'self'; script-src 'self'; style-src 'self'; "
          "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
@@ -234,6 +267,11 @@ int runServer()
         staticHeaders.emplace_back("Strict-Transport-Security",
                                    "max-age=31536000; includeSubDomains");
     drogon::app().setStaticFileHeaders(staticHeaders);
+    // Only serve real frontend assets. Without this allow-list a misplaced
+    // document root would hand out .env, backups, or source files.
+    drogon::app().setFileTypes({"html", "css", "js", "json", "txt", "svg",
+                                "png", "jpg", "jpeg", "gif", "ico", "webp",
+                                "woff", "woff2", "ttf", "map"});
     const unsigned int threads =
         config.httpThreads > 0
             ? static_cast<unsigned int>(config.httpThreads)
@@ -263,7 +301,8 @@ int runServer()
                 return nullptr;
             const auto now = std::chrono::steady_clock::now();
             std::lock_guard<std::mutex> lock(*requestMutex);
-            auto& window = (*requestWindows)[request->peerAddr().toIp()];
+            const std::string key = dcms::web::clientIp(request);
+            auto& window = (*requestWindows)[key];
             if (window.requests == 0 ||
                 now - window.start >= std::chrono::minutes(1))
             {
@@ -272,7 +311,23 @@ int runServer()
             }
             ++window.requests;
             if (requestWindows->size() > 10000)
-                requestWindows->clear();
+            {
+                // Evict only idle windows. Clearing the map would reset every
+                // other client's budget and let a unique-IP flood lift limits.
+                for (auto iterator = requestWindows->begin();
+                     iterator != requestWindows->end();)
+                {
+                    if (now - iterator->second.start >= std::chrono::minutes(1))
+                        iterator = requestWindows->erase(iterator);
+                    else
+                        ++iterator;
+                }
+                if (requestWindows->size() > 20000)
+                    return dcms::web::errorResponse(
+                        429,
+                        "TOO_MANY_REQUESTS",
+                        "Too many requests; retry later");
+            }
             if (window.requests > 600)
                 return dcms::web::errorResponse(
                     429,

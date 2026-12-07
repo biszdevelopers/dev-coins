@@ -17,6 +17,7 @@ void RealtimeController::handleNewConnection(
         return;
     }
     infrastructure::RealtimeHub::add(context->member.organizationId,
+                                     context->sessionId,
                                      connection);
     Json::Value hello;
     hello["type"] = "ready";

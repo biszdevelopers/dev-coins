@@ -14,8 +14,12 @@ const forbidden = [
   ["URLSearchParams", /\bURLSearchParams\b/],
   ["dynamic import", /\bimport\s*\(/],
   ["innerHTML", /\.innerHTML\b/],
+  ["outerHTML", /\.outerHTML\b/],
+  ["insertAdjacentHTML", /\.insertAdjacentHTML\s*\(/],
   ["eval", /\beval\s*\(/],
+  ["Function constructor", /\bnew\s+Function\s*\(/],
   ["document.write", /document\.write\s*\(/],
+  ["srcdoc", /\.srcdoc\b/],
   ["localStorage", /\blocalStorage\b/],
 ];
 

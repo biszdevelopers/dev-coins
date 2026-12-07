@@ -7,6 +7,7 @@ This avoids running a full build while other work is in progress.
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -49,7 +50,9 @@ def main() -> int:
             command = entry["command"]
         command = re.sub(r"\s-o\s+\S+\s+-c\s+", " -fsyntax-only ", command)
         command = re.sub(r"\s-c\s+(\S+)\s*$", r" -fsyntax-only \1", command)
-        result = subprocess.run(command, shell=True, cwd=root)
+        # shell=False: a hostile compile_commands.json must not run shell code.
+        argv = shlex.split(command, posix=(os.name != "nt"))
+        result = subprocess.run(argv, shell=False, cwd=root)
         if result.returncode != 0:
             failed = True
         else:

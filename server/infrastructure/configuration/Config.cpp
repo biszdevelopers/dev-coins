@@ -44,6 +44,7 @@ Config Config::loadFromEnvironment()
     config.listenAddress = envOr("DCMS_LISTEN_ADDRESS", "127.0.0.1");
     config.listenPort = envInt("DCMS_LISTEN_PORT", 8080);
     config.mfaKeyHex = envOr("DCMS_MFA_KEY", "");
+    config.auditSigningKeyHex = envOr("DCMS_AUDIT_SIGNING_KEY", "");
     config.sessionTtlHours = envInt("DCMS_SESSION_TTL_HOURS", 12);
     config.environment = envOr("DCMS_ENV", "development");
     config.cookieSecure = envBool("DCMS_COOKIE_SECURE", false);
@@ -58,8 +59,17 @@ Config Config::loadFromEnvironment()
     if (config.mfaKeyHex.size() != 64)
         throw std::runtime_error(
             "DCMS_MFA_KEY must be 64 hexadecimal characters (32 bytes)");
+    if (!config.auditSigningKeyHex.empty() &&
+        config.auditSigningKeyHex.size() != 64)
+        throw std::runtime_error(
+            "DCMS_AUDIT_SIGNING_KEY must be 64 hexadecimal characters "
+            "(32 bytes) when set");
     if (config.sessionTtlHours <= 0 || config.sessionTtlHours > 24 * 30)
         throw std::runtime_error("DCMS_SESSION_TTL_HOURS must be between 1 and 720");
+    if (config.environment != "development" && config.environment != "test" &&
+        config.environment != "production")
+        throw std::runtime_error(
+            "DCMS_ENV must be development, test, or production");
     if (config.isProduction() && !config.cookieSecure)
         throw std::runtime_error(
             "DCMS_COOKIE_SECURE must be true in production; terminate TLS in "

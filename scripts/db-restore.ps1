@@ -88,8 +88,17 @@ if ([string]::IsNullOrEmpty($url)) {
     $url = "postgresql://$user`:$escaped@$hostValue`:$port/$name"
 }
 
+# Never pass the password as an argv entry; it is visible in the process list.
+$dbUri = [Uri]$url
+$userInfo = @($dbUri.UserInfo -split ':', 2)
+$safeUrl = $url
+if ($userInfo.Count -eq 2 -and -not [string]::IsNullOrEmpty($userInfo[1])) {
+    $env:PGPASSWORD = [Uri]::UnescapeDataString($userInfo[1])
+    $safeUrl = $url -replace [Regex]::Escape(':' + $userInfo[1] + '@'), '@'
+}
+
 Write-Host "db-restore: dropping and restoring objects from $Backup"
-& $pgRestore '--clean' '--if-exists' '--no-owner' '--no-privileges' '--no-password' '--dbname' $url $Backup
+& $pgRestore '--clean' '--if-exists' '--no-owner' '--no-privileges' '--no-password' '--dbname' $safeUrl $Backup
 if ($LASTEXITCODE -ne 0) {
     throw "pg_restore failed with exit code $LASTEXITCODE. The database may be partially restored."
 }

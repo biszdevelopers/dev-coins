@@ -30,6 +30,7 @@ and MFA key. It never overwrites an existing `.env`.
 |---|---|
 | `DCMS_DATABASE_URL` | PostgreSQL URI, for example `postgresql://dcms:secret@127.0.0.1:55433/dcms`. Percent-encode reserved characters in the password. |
 | `DCMS_MFA_KEY` | Exactly 64 hexadecimal characters (32 bytes). Encrypts TOTP secrets. Rotating it invalidates existing enrolments. |
+| `DCMS_AUDIT_SIGNING_KEY` | Optional, exactly 64 hexadecimal characters (32 bytes). Ed25519 seed for audit snapshot signatures. Defaults to a key derived from `DCMS_MFA_KEY`. |
 
 Generate the key with `openssl rand -hex 32`, `python -c "import secrets; print(secrets.token_hex(32))"`, or `make setup`.
 
@@ -183,6 +184,12 @@ inside the container. Compose builds `DCMS_DATABASE_URL` for the app service.
 Changing `DCMS_DB_PASSWORD` after the volume exists does not change the password
 inside PostgreSQL. Recreate the development volume deliberately with
 `docker compose down -v` (this deletes its data), or run `ALTER ROLE`.
+
+`docker compose` defaults to `DCMS_ENV=production` and
+`DCMS_COOKIE_SECURE=true`. Browsers treat `http://localhost` as a secure
+context, so a local compose stack still works. A host on a LAN address over
+plain HTTP must opt out explicitly (`DCMS_ENV=development`,
+`DCMS_COOKIE_SECURE=false`) or, preferably, terminate TLS in front of it.
 
 ## Examples
 

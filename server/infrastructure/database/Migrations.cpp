@@ -11,6 +11,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "infrastructure/security/Security.h"
+
 namespace dcms::infrastructure {
 namespace {
 
@@ -74,6 +76,14 @@ void runMigrations(const std::string& databaseUrl,
                "CREATE TABLE IF NOT EXISTS schema_migrations ("
                "version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
                "create schema_migrations");
+    executeRaw(connection.get(),
+               "ALTER TABLE schema_migrations "
+               "ADD COLUMN IF NOT EXISTS checksum text",
+               "add schema_migrations checksum");
+    // Two replicas starting at once must not apply the same migration twice.
+    executeRaw(connection.get(),
+               "SELECT pg_advisory_lock(hashtext('dcms_migrations'))",
+               "lock migrations");
 
     std::vector<std::filesystem::path> files;
     for (const auto& entry :
@@ -91,9 +101,11 @@ void runMigrations(const std::string& databaseUrl,
     for (const auto& file : files)
     {
         const std::string version = file.filename().string();
+        const std::string contents = readFile(file);
+        const std::string checksum = sha256Hex(contents);
         const char* params[1] = {version.c_str()};
         PGresult* check = PQexecParams(connection.get(),
-                                       "SELECT 1 FROM schema_migrations WHERE version = $1",
+                                       "SELECT checksum FROM schema_migrations WHERE version = $1",
                                        1,
                                        nullptr,
                                        params,
@@ -105,9 +117,43 @@ void runMigrations(const std::string& databaseUrl,
                                      std::string(PQerrorMessage(connection.get())));
         const bool applied =
             PQresultStatus(check) == PGRES_TUPLES_OK && PQntuples(check) > 0;
+        const bool hasChecksum =
+            applied && !PQgetisnull(check, 0, 0);
+        const std::string storedChecksum =
+            hasChecksum ? PQgetvalue(check, 0, 0) : "";
         PQclear(check);
         if (applied)
         {
+            if (hasChecksum && storedChecksum != checksum)
+                throw std::runtime_error(
+                    "migration " + version +
+                    " changed after it was applied; add a new migration "
+                    "instead of editing history");
+            if (!hasChecksum)
+            {
+                const char* values[2] = {checksum.c_str(), version.c_str()};
+                PGresult* backfill = PQexecParams(
+                    connection.get(),
+                    "UPDATE schema_migrations SET checksum = $1 WHERE version = $2",
+                    2,
+                    nullptr,
+                    values,
+                    nullptr,
+                    nullptr,
+                    0);
+                if (backfill == nullptr ||
+                    PQresultStatus(backfill) != PGRES_COMMAND_OK)
+                {
+                    const std::string error =
+                        backfill ? PQresultErrorMessage(backfill)
+                                 : PQerrorMessage(connection.get());
+                    if (backfill)
+                        PQclear(backfill);
+                    throw std::runtime_error("record checksum " + version +
+                                             ": " + error);
+                }
+                PQclear(backfill);
+            }
             std::cout << "skip     " << version << '\n';
             continue;
         }
@@ -116,13 +162,14 @@ void runMigrations(const std::string& databaseUrl,
         executeRaw(connection.get(), "BEGIN", "begin " + version);
         try
         {
-            executeRaw(connection.get(), readFile(file), "apply " + version);
+            executeRaw(connection.get(), contents, "apply " + version);
+            const char* values[2] = {version.c_str(), checksum.c_str()};
             PGresult* record = PQexecParams(
                 connection.get(),
-                "INSERT INTO schema_migrations(version) VALUES ($1)",
-                1,
+                "INSERT INTO schema_migrations(version, checksum) VALUES ($1, $2)",
+                2,
                 nullptr,
-                params,
+                values,
                 nullptr,
                 nullptr,
                 0);
@@ -152,6 +199,9 @@ void runMigrations(const std::string& databaseUrl,
             throw;
         }
     }
+    executeRaw(connection.get(),
+               "SELECT pg_advisory_unlock(hashtext('dcms_migrations'))",
+               "unlock migrations");
 }
 
 }  // namespace dcms::infrastructure

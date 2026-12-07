@@ -326,7 +326,7 @@ void settleEscrow(drogon::orm::Transaction& transaction,
          {{escrowWallet, -escrow.amount}, {treasuryWallet, escrow.amount}}});
     transaction.execSqlSync(
         "UPDATE escrows SET status = 'RELEASED', settled_at = now() "
-        "WHERE id = $1 AND organization_id = $2",
+        "WHERE id = $1 AND organization_id = $2 AND status = 'HELD'",
         escrowId,
         organizationId);
 }
@@ -352,7 +352,7 @@ void refundEscrow(drogon::orm::Transaction& transaction,
          {{escrowWallet, -escrow.amount}, {recipientWallet, escrow.amount}}});
     transaction.execSqlSync(
         "UPDATE escrows SET status = 'REFUNDED', settled_at = now() "
-        "WHERE id = $1 AND organization_id = $2",
+        "WHERE id = $1 AND organization_id = $2 AND status = 'HELD'",
         escrow.id,
         organizationId);
 }

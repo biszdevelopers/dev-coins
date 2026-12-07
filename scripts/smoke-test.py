@@ -122,6 +122,10 @@ def save_secrets(path, secrets):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(secrets, handle, indent=2, sort_keys=True)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
 
 
 def base32_decode(text):

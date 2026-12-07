@@ -19,7 +19,8 @@ info:
     valuations are integer cents. Timestamps are UTC ISO-8601 strings unless a
     field description says otherwise.
 
-    Authentication uses the HttpOnly `dcms_session` cookie. The CSRF token
+    Authentication uses the HttpOnly session cookie (`dcms_session`, or
+    `__Host-dcms_session` when cookies are Secure). The CSRF token
     returned by login and `GET /auth/me` must be sent in `X-CSRF-Token` on
     state-changing requests. Transfers, order placement, and auction bids also
     require an `Idempotency-Key` header. Organisation scoping is enforced from
@@ -88,7 +89,7 @@ paths:
           description: Signed in. The session cookie is set.
           headers:
             Set-Cookie:
-              description: HttpOnly, SameSite=Strict session cookie named `dcms_session`.
+              description: HttpOnly, SameSite=Strict session cookie named `dcms_session`, or `__Host-dcms_session` when `DCMS_COOKIE_SECURE=true`.
               schema:
                 type: string
           content:
@@ -167,7 +168,7 @@ paths:
     post:
       tags: [Auth]
       summary: Change own password
-      description: Requires the current password and a new password of 12-200 characters. Other sessions for the member are deleted; the current session remains valid.
+      description: Requires the current password and a new password of 12-200 characters. When MFA is enabled, a fresh `code` is also required. Other sessions for the member are deleted; the current session remains valid.
       operationId: changePassword
       security:
         - sessionCookie: []
@@ -201,6 +202,12 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           description: The new password is weak.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many password change attempts.
           content:
             application/json:
               schema:
@@ -2594,7 +2601,7 @@ paths:
     get:
       tags: [Reports]
       summary: Verify the audit hash chain
-      description: Requires `AUDITOR`, `EVALUATOR`, `DMC_MEMBER`, or `ADMIN`. Verifies the organisation's audit hash chain. The default limit is 1000; when supplied, the shared limit parser caps values at 200.
+      description: Requires `AUDITOR`, `EVALUATOR`, `DMC_MEMBER`, or `ADMIN`. Verifies the organisation's audit hash chain in bounded slices. Each call checks up to the limit from `checked_through_seq` and returns `valid`, `chain_complete`, `checked_through_seq`, and `remaining`. A chain is only reported valid once `chain_complete` is true and the recorded head matches; call again to continue. The default limit is 1000; when supplied, the shared limit parser caps values at 200.
       operationId: verifyAuditChain
       security:
         - sessionCookie: []
@@ -2870,7 +2877,7 @@ components:
       type: apiKey
       in: cookie
       name: dcms_session
-      description: HttpOnly, SameSite=Strict session cookie set by `POST /auth/login`.
+      description: HttpOnly, SameSite=Strict session cookie set by `POST /auth/login`. Renamed to `__Host-dcms_session` when `DCMS_COOKIE_SECURE=true`.
     csrfToken:
       type: apiKey
       in: header
@@ -3052,6 +3059,9 @@ components:
           type: string
           minLength: 12
           maxLength: 200
+        code:
+          type: string
+          description: Required when MFA is enabled. A fresh authenticator code that has not been used before.
     MfaEnrollRequest:
       type: object
       required: [current_password]

@@ -104,15 +104,15 @@ acceptable for club scale and not for a high-frequency exchange.
 ### 3.5 Hash chain is tamper-evident only
 
 A database operator with sufficient access can rewrite audit events and
-recompute the chain. The verifier now anchors at genesis, checks sequence
-continuity, and compares the head hash, but it cannot prove that the head
-itself is trusted. Signed periodic snapshots, a separate append-only log, and
-notarization are not implemented.
+recompute the chain. The verifier walks from genesis, checks sequence
+continuity, and compares the head hash, but it cannot prove that the head is
+trusted. Signed periodic snapshots (section 3.24) reduce the window, but there
+is no independent notarization.
 
-The verifier scans a bounded number of events per call: 1000 by default, 10000
-maximum. When the head lies beyond the scanned prefix it reports
-`chain_complete = false`; a caller must not treat that as a full verification.
-Chains larger than the bound require a paginated or offline run.
+Verification advances an in-process cursor in bounded slices: `/audit/verify`
+checks at most 200 events per call. `valid` is only true when `chain_complete`
+is true and the head hash matches; larger chains need repeated calls using
+`checked_through_seq`. A process restart restarts verification from genesis.
 
 ### 3.6 No DC/USD market or conversion
 
@@ -171,11 +171,12 @@ review.
 ### 3.14 Migration runner limitations
 
 A migration runner exists in `dcms-server --migrate`, exposed as `make migrate`. It
-applies each file once in lexical order, each inside its own transaction, and
-records the filename in `schema_migrations`. It does not support down
-migrations, checksums, or a dry run. If a migration does not record itself, it
-may run again. A failed migration leaves the transaction rolled back, but
-manual recovery may still be needed.
+takes an advisory lock, applies each file once in lexical order, each inside its
+own transaction, and records the filename plus a SHA-256 checksum in
+`schema_migrations`. A changed checksum for an applied migration is refused, so
+editing history requires a new migration. It does not support down migrations or
+a dry run. A failed migration leaves the transaction rolled back, but manual
+recovery may still be needed.
 
 ### 3.15 Platform coverage
 
@@ -248,11 +249,16 @@ that two evaluator seats exist and approve. A constitutional proposal could
 pass with vacant evaluator seats if the quorum configuration permits it. Policy
 requires both seats to be filled and approve. This remains a gap.
 
-### 3.24 No signed audit snapshots
+### 3.24 Signed audit snapshots are not notarised
 
-The audit chain is not periodically signed or exported to an independent sink.
-A database operator who can rewrite events and the head can still produce a
-self-consistent chain. Signed snapshots and external anchoring are deferred.
+`/audit/snapshots` signs the organisation, sequence, head hash, and timestamp
+with Ed25519. The signing key is `DCMS_AUDIT_SIGNING_KEY` when set, otherwise a
+key derived from `DCMS_MFA_KEY`. Verification checks the signature, that the
+message matches the stored columns, and that the public key matches this
+deployment. An optional `DCMS_AUDIT_ANCHOR_FILE` records each snapshot to an
+append-only file. Snapshots are not sent to an independent notary or transparency
+log, so a host operator who controls both the database and the anchor file can
+still hide a rewrite. Export anchors off-host for stronger evidence.
 
 ### 3.25 No database row-level security
 

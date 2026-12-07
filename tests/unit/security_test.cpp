@@ -64,3 +64,13 @@ TEST(SecurityEncodingTest, Base32RoundTripsAndHashesAreStable)
     EXPECT_EQ(dcms::infrastructure::sha256Hex("abc"),
               "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 }
+
+TEST(SecurityComparisonTest, EmptyValuesNeverMatch)
+{
+    // An empty supplied secret must never compare equal to an empty stored one.
+    EXPECT_FALSE(dcms::infrastructure::constantTimeEquals("", ""));
+    EXPECT_FALSE(dcms::infrastructure::constantTimeEquals("abc", ""));
+    EXPECT_FALSE(dcms::infrastructure::constantTimeEquals("", "abc"));
+    EXPECT_TRUE(dcms::infrastructure::constantTimeEquals("abc", "abc"));
+    EXPECT_FALSE(dcms::infrastructure::constantTimeEquals("abc", "abd"));
+}

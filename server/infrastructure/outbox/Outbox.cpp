@@ -26,25 +26,17 @@ void processOutboxOnce()
     std::vector<Delivery> deliveries;
     inTransaction([&](drogon::orm::Transaction& transaction) {
         auto rows = transaction.execSqlSync(
-            "SELECT id, organization_id::text AS organization_id, topic, "
-            "       payload::text AS payload "
+            "SELECT id, organization_id::text AS organization_id, topic "
             "FROM outbox_events WHERE processed_at IS NULL "
             "ORDER BY id ASC LIMIT 100 FOR UPDATE SKIP LOCKED");
         for (const auto& row : rows)
         {
-            Json::Value payload;
-            Json::CharReaderBuilder builder;
-            std::unique_ptr<Json::CharReader> reader(builder.newCharReader());
-            std::string errors;
-            const std::string text = row["payload"].as<std::string>();
-            if (!reader->parse(
-                    text.data(), text.data() + text.size(), &payload, &errors))
-                payload = Json::Value(Json::objectValue);
-
+            // Clients only need a hint to refresh their own authorisation-
+            // scoped data. Forwarding the payload here would leak audit
+            // details (amounts, reasons, counterparties) to every member.
             Json::Value message;
             message["type"] = "event";
             message["topic"] = row["topic"].as<std::string>();
-            message["payload"] = payload;
             deliveries.push_back(Delivery{
                 row["organization_id"].as<std::string>(), message});
 

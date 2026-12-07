@@ -80,6 +80,15 @@ if [ -z "$DB_URL" ]; then
     DB_URL="postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
 fi
 
+# Never pass the password as an argv entry; it is visible in the process list.
+case "$DB_URL" in
+    *://*:*@*)
+        PGPASSWORD="$(printf '%s' "$DB_URL" | sed -E 's#^[a-z]+://[^/@:]+:([^/@]*)@.*#\1#')"
+        export PGPASSWORD
+        DB_URL="$(printf '%s' "$DB_URL" | sed -E 's#^([a-z]+://[^/@:]+):[^/@]*@#\1@#')"
+        ;;
+esac
+
 echo "db-restore: dropping and restoring objects from $BACKUP"
 if ! "$PG_RESTORE" --clean --if-exists --no-owner --no-privileges --no-password \
     --dbname "$DB_URL" "$BACKUP"; then

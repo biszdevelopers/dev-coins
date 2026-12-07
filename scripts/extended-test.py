@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -78,11 +79,31 @@ def psql(sql):
             binary = candidate
     if not binary:
         raise CheckFailure("psql is required for auction/index fixtures")
+    parsed = urllib.parse.urlsplit(database_url)
+    environment = dict(os.environ)
+    if parsed.password:
+        environment["PGPASSWORD"] = urllib.parse.unquote(parsed.password)
     result = subprocess.run(
-        [binary, database_url, "-w", "-v", "ON_ERROR_STOP=1", "-tAc", sql],
+        [
+            binary,
+            "-w",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-tAc",
+            sql,
+            "-h",
+            parsed.hostname or "127.0.0.1",
+            "-p",
+            str(parsed.port or 5432),
+            "-U",
+            urllib.parse.unquote(parsed.username or ""),
+            "-d",
+            parsed.path.lstrip("/"),
+        ],
         capture_output=True,
         text=True,
         timeout=30,
+        env=environment,
     )
     if result.returncode != 0:
         raise CheckFailure("psql failed: " + result.stderr.strip())
@@ -168,6 +189,28 @@ def main():
         wait_next_step()
         login, error = user.login(username, changed, totp(secret))
         require(login is not None, f"MFA login failed: {error}")
+
+        # A stolen session must not be enough to take over the account.
+        wait_next_step()
+        changed_password = "AnotherPass!9999"
+        user.call(
+            "POST",
+            "/auth/password",
+            {"current_password": changed, "new_password": changed_password},
+            expected=[403],
+        )
+        user.call(
+            "POST",
+            "/auth/password",
+            {
+                "current_password": changed,
+                "new_password": changed_password,
+                "code": totp(secret),
+            },
+            expected=200,
+        )
+        changed = changed_password
+
         wait_next_step()
         user.call(
             "POST",

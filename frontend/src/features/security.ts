@@ -95,7 +95,9 @@ export function renderSecurity(container: HTMLElement): void {
     if (uri) {
       panel.appendChild(paragraph("Authenticator URI:", "field-label"));
       panel.appendChild(paragraph(uri, "pre-wrap"));
-      panel.appendChild(linkEl(uri, "Open authenticator link"));
+      if (uri.indexOf("otpauth://totp/") === 0) {
+        panel.appendChild(linkEl(uri, "Open authenticator link"));
+      }
     }
 
     var confirmFeedback = alertBox();
@@ -239,6 +241,7 @@ export function renderSecurity(container: HTMLElement): void {
             setNotice(feedback, error.message, "error");
             return;
           }
+          enrollPassword.value = "";
           showEnrollment(data);
         },
       );
@@ -258,10 +261,25 @@ export function renderSecurity(container: HTMLElement): void {
   newPassword.setAttribute("autocomplete", "new-password");
   var confirmPassword = inputEl("confirm_password", "password");
   confirmPassword.setAttribute("autocomplete", "new-password");
+  var passwordCode: HTMLInputElement | null = null;
+  if (session.member.mfa_enabled) {
+    passwordCode = inputEl("code", "text");
+    passwordCode.setAttribute("inputmode", "numeric");
+    passwordCode.setAttribute("autocomplete", "one-time-code");
+  }
   var passwordSubmit = buttonEl("Change password", "submit", "button-primary");
   passwordForm.appendChild(formField("Current password", currentPassword));
   passwordForm.appendChild(formField("New password", newPassword, "At least 12 characters."));
   passwordForm.appendChild(formField("Confirm new password", confirmPassword));
+  if (passwordCode) {
+    passwordForm.appendChild(
+      formField(
+        "Authenticator code",
+        passwordCode,
+        "Required because MFA is enabled on this account.",
+      ),
+    );
+  }
   passwordForm.appendChild(passwordSubmit);
   passwordPanel.appendChild(passwordFeedback);
   passwordPanel.appendChild(passwordForm);
@@ -288,13 +306,22 @@ export function renderSecurity(container: HTMLElement): void {
       confirmPassword.focus();
       return;
     }
+    var codeText = "";
+    if (passwordCode) {
+      codeText = readField(passwordForm, "code").trim();
+      if (!codeText) {
+        setNotice(passwordFeedback, "Enter your authenticator code.", "error");
+        passwordCode.focus();
+        return;
+      }
+    }
 
     var originalLabel = passwordSubmit.textContent;
     passwordSubmit.disabled = true;
     passwordSubmit.textContent = "Changing...";
     post<unknown>(
       "/auth/password",
-      { current_password: currentText, new_password: newText },
+      { current_password: currentText, new_password: newText, code: codeText },
       function (error: ApiError | null) {
         passwordSubmit.disabled = false;
         passwordSubmit.textContent = originalLabel;

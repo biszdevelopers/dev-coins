@@ -154,7 +154,11 @@ these steps immediately:
 
 Monetary and treasury actions require a verified MFA session. An administrator
 without MFA can sign in and manage members, but cannot create or execute
-monetary proposals, place treasury orders, or record asset movements.
+monetary proposals, place treasury orders, or record asset movements. Once MFA
+is enabled, changing the password also requires a fresh authenticator code, and
+privileged member changes (role-granting creates, session revocation,
+anonymisation, disclosures, and complaint resolution) require a verified MFA
+session.
 
 ### 5. Create normal members
 

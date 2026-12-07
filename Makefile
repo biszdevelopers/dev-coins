@@ -100,6 +100,7 @@ bootstrap: setup
 db-init:
 	@test -f .env || { printf 'Missing .env. Run: make setup\n' >&2; exit 1; }
 	@set -e; \
+	umask 077; \
 	port_override="$${DCMS_DB_PORT:-}"; . ./.env; if [ -n "$$port_override" ]; then DCMS_DB_PORT="$$port_override"; fi; \
 	[ "$${DCMS_ENV:-development}" != "production" ] || { printf 'Refusing to create a local cluster in production.\n' >&2; exit 1; }; \
 	$(PG_BIN_SH) \
@@ -114,6 +115,7 @@ db-init:
 	mkdir -p .local; \
 	if [ ! -f "$(DB_DIR)/PG_VERSION" ]; then \
 	  printf 'Initializing PostgreSQL cluster in $(DB_DIR)...\n'; \
+	  trap 'rm -f .local/.pgpass-init' EXIT; \
 	  printf '%s\n' "$$DCMS_DB_PASSWORD" > .local/.pgpass-init; \
 	  "$$pgbin/initdb$$suffix" -D "$(DB_DIR)" -U "$$user" --auth=scram-sha-256 \
 	    --pwfile=.local/.pgpass-init --encoding=UTF8 --locale=C >/dev/null; \
@@ -250,7 +252,7 @@ distclean: clean
 	rm -rf frontend/public/css/app.css node_modules docs-site/node_modules
 
 setup:
-	@if [ ! -f .env ]; then cp .env.example .env; printf 'Created .env from .env.example\n'; fi
+	@umask 077; if [ ! -f .env ]; then cp .env.example .env; printf 'Created .env from .env.example\n'; fi; chmod 600 .env 2>/dev/null || true
 	@if grep -q '^DCMS_DB_PASSWORD=replace-' .env; then \
 	  pw=$$(openssl rand -hex 16 2>/dev/null || python3 -c 'import secrets;print(secrets.token_hex(16))' 2>/dev/null || python -c 'import secrets;print(secrets.token_hex(16))'); \
 	  [ -n "$$pw" ] || { printf 'Install openssl or python to generate a database password\n' >&2; exit 1; }; \

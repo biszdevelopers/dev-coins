@@ -14,10 +14,14 @@ class RealtimeHub
 {
   public:
     static void add(const std::string& organizationId,
+                    const std::string& sessionId,
                     const drogon::WebSocketConnectionPtr& connection);
     static void remove(const drogon::WebSocketConnectionPtr& connection);
     static void publish(const std::string& organizationId,
                         const Json::Value& message);
+    // Closes every socket authenticated with the given session. Call this
+    // after logout, password changes, and administrative revocation.
+    static void disconnectSession(const std::string& sessionId);
     static std::size_t connectionCount();
 };
 

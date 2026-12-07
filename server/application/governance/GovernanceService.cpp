@@ -639,6 +639,10 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
     if (kProposalCategories.find(category) == kProposalCategories.end())
         throw web::ApiError(400, "INVALID_FIELD", "category is not allowed");
     const std::int64_t amount = web::requireInt64(body, "amount", 1);
+    if (amount > 1000000000000000LL)
+        throw web::ApiError(400,
+                            "INVALID_FIELD",
+                            "amount exceeds the maximum supported value");
     const std::string title = web::requireString(body, "title", 200);
     const std::string rationale =
         web::requireString(body, "rationale", 20000);

@@ -181,7 +181,30 @@ Json::Value validateScores(const Json::Value& body)
         throw web::ApiError(400,
                             "INVALID_FIELD",
                             "scores must be a JSON object");
-    return body["scores"];
+    const Json::Value& scores = body["scores"];
+    if (scores.size() > 25)
+        throw web::ApiError(400,
+                            "INVALID_FIELD",
+                            "scores may contain at most 25 criteria");
+    Json::StreamWriterBuilder builder;
+    builder["indentation"] = "";
+    if (Json::writeString(builder, scores).size() > 8192)
+        throw web::ApiError(400,
+                            "INVALID_FIELD",
+                            "scores must serialise to at most 8 KB");
+    for (const auto& name : scores.getMemberNames())
+    {
+        if (name.size() > 100)
+            throw web::ApiError(400,
+                                "INVALID_FIELD",
+                                "score criteria names must be at most 100 characters");
+        const Json::Value& value = scores[name];
+        if (!value.isInt64() && !value.isDouble())
+            throw web::ApiError(400,
+                                "INVALID_FIELD",
+                                "score values must be numbers");
+    }
+    return scores;
 }
 
 void validateDeadlineFormat(const std::string& deadline)
@@ -480,6 +503,10 @@ Json::Value BountyService::createBounty(const AuthContext& context,
     const std::int64_t rewardMin = web::requireInt64(body, "reward_min", 1);
     const std::int64_t rewardMax =
         web::requireInt64(body, "reward_max", rewardMin);
+    if (rewardMax > 1000000000000000LL)
+        throw web::ApiError(400,
+                            "INVALID_FIELD",
+                            "reward_max exceeds the maximum supported value");
     const std::string deadline = web::optionalString(body, "deadline");
     validateDeadlineFormat(deadline);
     const std::string envelopeId =
@@ -711,6 +738,8 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
     const Json::Value scores = validateScores(body);
     const std::string comments =
         web::optionalString(body, "comments");
+    if (decision == "ACCEPTED")
+        web::requireVerifiedMfa(context);
 
     return infrastructure::inTransaction([&](Transaction& transaction) {
         auto rows = transaction.execSqlSync(

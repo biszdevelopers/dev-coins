@@ -37,12 +37,35 @@ std::vector<unsigned char> hexBytes(const std::string& hex)
     return bytes;
 }
 
-std::string signMessage(const std::string& message, std::string& publicKey)
+std::string signingSeedHex()
 {
-    const std::string seedHex = infrastructure::sha256Hex(
+    // A dedicated key can be supplied so signing is not tied to MFA
+    // encryption. The derived default keeps existing deployments working.
+    const std::string& configured =
+        infrastructure::runtimeConfig().auditSigningKeyHex;
+    if (configured.size() == 64)
+        return configured;
+    return infrastructure::sha256Hex(
         "dcms-audit-snapshot:" +
         infrastructure::runtimeConfig().mfaKeyHex);
-    const auto seed = hexBytes(seedHex);
+}
+
+void deriveKeypair(std::string& publicKeyHex)
+{
+    const auto seed = hexBytes(signingSeedHex());
+    if (seed.size() != crypto_sign_SEEDBYTES)
+        throw std::runtime_error("audit snapshot seed length is invalid");
+    unsigned char publicBytes[crypto_sign_PUBLICKEYBYTES];
+    unsigned char secretBytes[crypto_sign_SECRETKEYBYTES];
+    crypto_sign_seed_keypair(publicBytes, secretBytes, seed.data());
+    char publicHex[crypto_sign_PUBLICKEYBYTES * 2 + 1];
+    sodium_bin2hex(publicHex, sizeof(publicHex), publicBytes, sizeof(publicBytes));
+    publicKeyHex = publicHex;
+}
+
+std::string signMessage(const std::string& message, std::string& publicKey)
+{
+    const auto seed = hexBytes(signingSeedHex());
     if (seed.size() != crypto_sign_SEEDBYTES)
         throw std::runtime_error("audit snapshot seed length is invalid");
 
@@ -106,11 +129,24 @@ Json::Value createForOrganization(const std::string& organizationId,
             std::string publicKey;
             const std::string signature = signMessage(message, publicKey);
 
+            Json::Value anchorRecordValue;
+            anchorRecordValue["organization_id"] = organizationId;
+            anchorRecordValue["through_seq"] = static_cast<Json::Int64>(seq);
+            anchorRecordValue["head_hash"] = headHash;
+            anchorRecordValue["message"] = message;
+            anchorRecordValue["signature"] = signature;
+            anchorRecordValue["public_key"] = publicKey;
+            anchorRecordValue["created_at"] = createdAt;
+            // The anchor is written before the insert because the row is
+            // append-only and can never be updated afterwards.
+            const std::string anchor = anchorRecord(anchorRecordValue);
+
             auto inserted = transaction.execSqlSync(
                 "INSERT INTO audit_snapshots "
                 "(organization_id, through_seq, head_hash, message, signature, "
-                " public_key, created_by) "
-                "VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, '')::uuid) "
+                " public_key, created_by, anchor, created_at) "
+                "VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, '')::uuid, "
+                "        NULLIF($8, ''), $9::timestamptz) "
                 "ON CONFLICT (organization_id, through_seq) DO NOTHING "
                 "RETURNING id::text",
                 organizationId,
@@ -119,7 +155,9 @@ Json::Value createForOrganization(const std::string& organizationId,
                 message,
                 signature,
                 publicKey,
-                actorId.value_or(""));
+                actorId.value_or(""),
+                anchor,
+                createdAt);
             if (inserted.empty())
                 throw web::ApiError(
                     409,
@@ -135,12 +173,6 @@ Json::Value createForOrganization(const std::string& organizationId,
             record["signature"] = signature;
             record["public_key"] = publicKey;
             record["created_at"] = createdAt;
-            const std::string anchor = anchorRecord(record);
-            if (!anchor.empty())
-                transaction.execSqlSync(
-                    "UPDATE audit_snapshots SET anchor = $2 WHERE id = $1",
-                    record["id"].as<std::string>(),
-                    anchor);
             record["anchor"] = anchor;
             return record;
         });
@@ -202,7 +234,8 @@ Json::Value verifyAuditSnapshot(const AuthContext& context,
 {
     requireSnapshotRole(context);
     auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT id::text AS id, through_seq, head_hash, message, signature, "
+        "SELECT id::text AS id, organization_id::text AS organization_id, "
+        "       through_seq, head_hash, message, signature, "
         "       public_key, anchor, " +
             web::sqlUtc("created_at") +
             " AS created_at FROM audit_snapshots "
@@ -215,6 +248,18 @@ Json::Value verifyAuditSnapshot(const AuthContext& context,
     const auto publicKey = hexBytes(rows[0]["public_key"].as<std::string>());
     const auto signature = hexBytes(rows[0]["signature"].as<std::string>());
     const std::string message = rows[0]["message"].as<std::string>();
+
+    std::string expectedPublicKey;
+    deriveKeypair(expectedPublicKey);
+    const std::string expectedMessage =
+        rows[0]["organization_id"].as<std::string>() + "|" +
+        std::to_string(rows[0]["through_seq"].as<long long>()) + "|" +
+        rows[0]["head_hash"].as<std::string>() + "|" +
+        rows[0]["created_at"].as<std::string>();
+
+    const bool signedByThisDeployment =
+        expectedPublicKey == rows[0]["public_key"].as<std::string>();
+    const bool messageIntact = expectedMessage == message;
     const bool valid =
         publicKey.size() == crypto_sign_PUBLICKEYBYTES &&
         signature.size() == crypto_sign_BYTES &&
@@ -226,6 +271,9 @@ Json::Value verifyAuditSnapshot(const AuthContext& context,
 
     Json::Value report = snapshotJson(rows[0]);
     report["signature_valid"] = valid;
+    report["signed_by_this_deployment"] = signedByThisDeployment;
+    report["message_intact"] = messageIntact;
+    report["valid"] = valid && signedByThisDeployment && messageIntact;
     return report;
 }
 
