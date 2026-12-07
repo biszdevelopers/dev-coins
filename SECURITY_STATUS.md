@@ -31,17 +31,17 @@ proven for every path, role, or deployment.
 | Proposal-backed asset acquisition with exact approved amount | Smoke suite | Tested |
 | Admin cannot grant DMC, evaluator, or admin roles | Smoke suite | Tested |
 | Admin suspension, session revocation, and pseudonymization | Extended suite | Tested |
-| Full audit-chain verification (genesis to head) | Smoke and extended suites | Tested |
-| API and static security headers; production Secure-cookie guard | Live HTTP assertion; configuration test | Tested |
-| Password change and session behavior | Extended suite | Tested |
-| Stored XSS rendered as plain text; no untrusted HTML | Smoke suite; frontend uses `textContent` | Tested |
-| Content Security Policy and security headers | Server post-handling advice | Implemented; not directly asserted by the recorded suites |
+| Audit-chain verification in bounded slices (genesis to head) | Smoke and extended suites | Tested |
+| API and static security headers; production Secure-cookie guard; `__Host-` cookie prefix | Live HTTP assertion; configuration test | Tested |
+| Password change and session behavior | Extended suite; fresh TOTP required when MFA is enabled | Tested |
+| Stored XSS rendered as plain text; no untrusted HTML | Smoke suite; frontend uses `textContent`; bundle gate bans HTML sinks | Tested |
+| Content Security Policy and security headers | Server post-handling advice and static headers | Implemented; not directly asserted by the recorded suites |
 | 1 MiB request body limit | Oversized request smoke check | Tested |
 | Balanced double-entry ledger; non-negative member wallets | Database triggers, domain tests, live flows | Tested |
 | Idempotent transfers and order commands | Smoke and extended suites | Tested |
 | Concurrent double-spend prevention | Extended suite race | Tested |
 | Self-trade prevention and order escrow | Smoke and extended suites | Tested |
-| Audit chain genesis anchor, sequence continuity, head hash | GoogleTest and smoke audit verification; full chain scan | Tested |
+| Audit chain genesis anchor, sequence continuity, head hash | GoogleTest and smoke audit verification; incremental cursor | Tested |
 | Governance DMC authorization and MFA gate | Smoke and extended suites | Tested |
 | Exact 2-of-3 threshold at 6666 bps; recusal-aware quorum | GoogleTest and smoke issuance | Tested |
 | Envelope consumption and retirement | Smoke and extended suites | Tested |
@@ -59,13 +59,13 @@ proven for every path, role, or deployment.
 | In-process rate limiting only | 600 API requests/minute/IP plus 5 login/MFA failures per 5 minutes per IP+username | Restart clears limits; not shared across processes; proxy IP aggregation | Add a shared limiter at the proxy or in PostgreSQL/Redis for multi-instance deployments |
 | Synchronous Drogon ORM calls | Each request holds a thread while waiting on PostgreSQL | Throughput and DoS resilience are limited | Add a load test; keep transactions short; scale vertically |
 | No database row-level security | Organization scope is application-enforced | A missing filter would not be blocked by the database | Add RLS as defense in depth or record the accepted residual |
-| No signed audit snapshots | Chain head is not externally anchored | A database operator could rewrite the chain consistently | Add signed periodic snapshots or an external sink |
-| Backup and restore drill | Passed against a scratch database | `pg_dump` + `pg_restore`; counts matched |
+| Signed snapshots are not notarised | Ed25519-signed snapshots with an optional append-only anchor file | A host operator controlling DB and anchor can still hide a rewrite | Export anchors to an independent sink or notary |
+| Backup and restore drill | Passed against a scratch database | `pg_dump` + `pg_restore`; counts matched | Encrypt dumps and re-verify the audit head after a restore |
 | No high availability | Single PostgreSQL primary | Outage stops the service | Decide and document; use backups and maintenance windows |
 | Evaluator seat enforcement gap | Service disables the all-evaluators rule and does not require two filled seats | A constitutional proposal could pass with vacant seats | Enable the rule and enforce seats with tests |
 | Governance deadline gap | No wall-clock deadline, draft, notice period, or future effective date | A proposal can close earlier than policy expects | Add scheduling and deadline handling |
 | Manual auction close | No scheduler | Auctions can remain open indefinitely | Add a scheduled close or an operator runbook |
-| 10-second polling | No WebSocket or server-sent events | Data can lag; extra requests | Add a push channel if required |
+| WebSocket push | Session-checked org-wide events with redacted payloads; clients refetch scoped data | Event metadata is still visible to connected members | Keep payloads redacted and revalidate sessions |
 | No file uploads | Do not add without review | Evidence handling is out of band | Keep the surface closed or design a reviewed upload path |
 | IE11 is retired | ES5 bundle parse verified; runtime not tested | Old browser has no security updates | Isolate old machines; plan a modern baseline |
 | Sanitizers only in CI | ASan/UBSan (GCC and Clang) and clang-tidy pass on Linux in CI; TSan is not run | Windows-local builds and concurrent paths remain unmeasured | Add a TSan job; keep the sanitizer matrix green |
