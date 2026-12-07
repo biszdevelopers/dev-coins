@@ -25,6 +25,15 @@ class ReportController : public drogon::HttpController<ReportController>
     ADD_METHOD_TO(ReportController::getAuditVerification,
                   "/api/v1/audit/verify",
                   drogon::Get);
+    ADD_METHOD_TO(ReportController::createSnapshot,
+                  "/api/v1/audit/snapshots",
+                  drogon::Post);
+    ADD_METHOD_TO(ReportController::listSnapshots,
+                  "/api/v1/audit/snapshots",
+                  drogon::Get);
+    ADD_METHOD_TO(ReportController::verifySnapshot,
+                  "/api/v1/audit/snapshots/{id}/verify",
+                  drogon::Get);
     METHOD_LIST_END
 
     void getSupply(
@@ -40,6 +49,15 @@ class ReportController : public drogon::HttpController<ReportController>
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
     void getAuditVerification(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void createSnapshot(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void listSnapshots(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void verifySnapshot(
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
 };

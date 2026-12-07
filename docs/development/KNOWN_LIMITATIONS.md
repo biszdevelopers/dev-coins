@@ -47,7 +47,6 @@ reviewer.
 
 The recorded suites do not cover:
 
-- signed periodic audit snapshots or external anchoring;
 - database row-level security;
 - file uploads;
 - backup restore against a live restored instance;

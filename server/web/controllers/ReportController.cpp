@@ -1,6 +1,7 @@
 #include "web/controllers/ReportController.h"
 
 #include "application/index/IndexService.h"
+#include "application/report/AuditSnapshotService.h"
 #include "application/report/ReportService.h"
 #include "web/HttpSupport.h"
 
@@ -72,6 +73,43 @@ void ReportController::getAuditVerification(
                        {"AUDITOR", "EVALUATOR", "DMC_MEMBER", "ADMIN"});
         return jsonResponse(application::auditVerification(
             context.member.organizationId, limit));
+    }));
+}
+
+void ReportController::createSnapshot(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [](const application::AuthContext& context) {
+        return jsonResponse(
+            application::createAuditSnapshot(context), 201);
+    }));
+}
+
+void ReportController::listSnapshots(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    const int limit = limitParameter(request, 50);
+    callback(guarded(request,
+                     false,
+                     [limit](const application::AuthContext& context) {
+        return jsonResponse(
+            application::listAuditSnapshots(context, limit));
+    }));
+}
+
+void ReportController::verifySnapshot(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     false,
+                     [request](const application::AuthContext& context) {
+        return jsonResponse(application::verifyAuditSnapshot(
+            context, pathParameter(request, "id")));
     }));
 }
 

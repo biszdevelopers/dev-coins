@@ -21,6 +21,7 @@
 #include "infrastructure/outbox/Outbox.h"
 #include "infrastructure/security/Security.h"
 #include "application/treasury/AuctionService.h"
+#include "application/report/AuditSnapshotService.h"
 #include "web/HttpSupport.h"
 
 namespace {
@@ -135,6 +136,17 @@ int runServer()
                 LOG_WARN << "outbox worker: " << error.what();
             }
             ++ticks;
+            if (ticks % 3600 == 0)
+            {
+                try
+                {
+                    dcms::application::createDueAuditSnapshots();
+                }
+                catch (const std::exception& error)
+                {
+                    LOG_WARN << "audit snapshot worker: " << error.what();
+                }
+            }
             if (ticks % 15 != 0)
                 continue;
             try
