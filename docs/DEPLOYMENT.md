@@ -122,17 +122,36 @@ or, with the local `.env`:
 make migrate
 ```
 
-Then start the server with a runtime role that has only `SELECT`, `INSERT`,
-`UPDATE`, `DELETE` on application tables and sequence usage. Do not run the
-application as a PostgreSQL superuser in production. Migration 007 enables
-append-only triggers in `ALWAYS` mode and blocks `TRUNCATE` for the main
-financial/audit tables, but database-owner privileges remain outside the
-application threat model.
+Then start the server with a runtime role that does not own the tables and has
+only `SELECT`, `INSERT`, `UPDATE`, `DELETE` on application tables plus sequence
+usage. Do not run the application as a PostgreSQL superuser or as the table
+owner in production. Migration 007 enables append-only triggers in `ALWAYS`
+mode and migration 009 blocks `TRUNCATE` and direct balance writes, but
+ownership privileges remain outside the application threat model.
 
-The Docker Compose file is a convenience development topology. It maps
-`DCMS_HOST_PORT` and `DCMS_DB_HOST_PORT`, and defaults to development cookies.
-For production, set `DCMS_ENV=production`, `DCMS_COOKIE_SECURE=true`, and expose
-the app only through the TLS proxy. The Docker image and Compose networking are
+A minimal separation, run as the migration/owner role:
+
+```sql
+CREATE ROLE dcms_runtime LOGIN PASSWORD '...';
+GRANT CONNECT ON DATABASE dcms TO dcms_runtime;
+GRANT USAGE ON SCHEMA public TO dcms_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dcms_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dcms_runtime;
+
+-- History must be append-only for the runtime role as well.
+REVOKE UPDATE, DELETE ON audit_events, audit_snapshots, ledger_entries,
+  ledger_transactions, trades, governance_votes, reward_grants,
+  asset_valuations, index_snapshots, disclosures FROM dcms_runtime;
+```
+
+Use this role for `DCMS_DATABASE_URL` when running the server, and the owner
+role only for `--migrate`. With the runtime role unable to `UPDATE` or `DELETE`
+history, the triggers and the grants defend the same invariant independently.
+
+The Docker Compose file is a convenience topology. Its app service defaults to
+`DCMS_ENV=production` and `DCMS_COOKIE_SECURE=true`; values in `.env` still win.
+It maps `DCMS_HOST_PORT` and `DCMS_DB_HOST_PORT`. For production, expose the app
+only through the TLS proxy. The Docker image and Compose networking are
 reviewed configuration, not a tested production release in this tree.
 
 ## Frontend
