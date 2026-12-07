@@ -1,5 +1,6 @@
 import { initApplication } from "./core/application";
-import { registerSection, startNavigation } from "./core/navigation";
+import { refreshActiveSection, registerSection, startNavigation } from "./core/navigation";
+import { onRealtime, startRealtime } from "./core/realtime";
 import { renderDashboard } from "./features/account";
 import { leaveMarkets, renderMarkets } from "./features/exchange";
 import { renderBounties } from "./features/bounty";
@@ -54,4 +55,8 @@ initApplication(function () {
   });
 
   startNavigation();
+  onRealtime(function () {
+    refreshActiveSection();
+  });
+  startRealtime();
 });

@@ -609,13 +609,14 @@ export function renderMarkets(container: HTMLElement): void {
     });
   }
 
+  // WebSocket events refresh this view immediately; this is a slow fallback.
   pollTimer = window.setInterval(function () {
     if (!selected) {
       return;
     }
     loadBook(true);
     loadTrades(true);
-  }, 10000);
+  }, 60000);
 
   loadMarkets();
   renderDetail();

@@ -118,6 +118,25 @@ function route(): void {
   loadSection(section);
 }
 
+export function refreshActiveSection(): void {
+  var view = document.getElementById("app-view");
+  if (!view || !activeSection) {
+    return;
+  }
+  var focused = document.activeElement;
+  if (focused && focused.tagName) {
+    var tag = focused.tagName.toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+      return;
+    }
+  }
+  if (activeSection.leave) {
+    activeSection.leave();
+  }
+  clearChildren(view);
+  activeSection.load(view);
+}
+
 export function startNavigation(): void {
   renderNavigation();
   window.addEventListener("hashchange", route);

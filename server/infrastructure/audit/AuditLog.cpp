@@ -103,6 +103,13 @@ void appendAuditEvent(drogon::orm::Transaction& transaction,
         organizationId,
         seq,
         hash);
+
+    transaction.execSqlSync(
+        "INSERT INTO outbox_events (organization_id, topic, payload) "
+        "VALUES ($1, $2, $3::jsonb)",
+        organizationId,
+        "audit." + eventType,
+        payloadText);
 }
 
 Json::Value verifyAuditChain(const std::string& organizationId, int limit)

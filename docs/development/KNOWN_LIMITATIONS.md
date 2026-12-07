@@ -47,10 +47,8 @@ reviewer.
 
 The recorded suites do not cover:
 
-- WebSocket live updates; the exchange polls every 10 seconds;
 - signed periodic audit snapshots or external anchoring;
 - database row-level security;
-- outbox production or consumption;
 - file uploads;
 - backup restore against a live restored instance;
 - high availability or multi-region deployment;
@@ -251,33 +249,27 @@ that two evaluator seats exist and approve. A constitutional proposal could
 pass with vacant evaluator seats if the quorum configuration permits it. Policy
 requires both seats to be filled and approve. This remains a gap.
 
-### 3.24 No live push
-
-The exchange and member views refresh by polling every 10 seconds. There is no
-WebSocket or server-sent event channel. Data can be up to 10 seconds stale, and
-polling adds request load. Live push is deferred.
-
-### 3.25 No signed audit snapshots
+### 3.24 No signed audit snapshots
 
 The audit chain is not periodically signed or exported to an independent sink.
 A database operator who can rewrite events and the head can still produce a
 self-consistent chain. Signed snapshots and external anchoring are deferred.
 
-### 3.26 No database row-level security
+### 3.25 No database row-level security
 
 Organization isolation is enforced in application queries and reinforced by
 constraints. Row-level security is not enabled. A defect that omits an
 organization filter would not be blocked by the database. The smoke suite
 covers representative cross-organization and IDOR paths, not every query.
 
-### 3.27 Test coverage gaps
+### 3.26 Test coverage gaps
 
 There is no `tests/integration` directory with database-level tests. The
 recorded integration evidence is the black-box smoke and extended suites. There
 are no recorded ThreadSanitizer, coverage-guided fuzz, or load results. The
 authorization matrix is not exhaustive.
 
-### 3.28 Documentation site is separate
+### 3.27 Documentation site is separate
 
 The VitePress documentation site under `docs-site` is deployed to GitHub Pages
 at <https://biszdevelopers.github.io/dev-coins/> by the Documentation workflow.

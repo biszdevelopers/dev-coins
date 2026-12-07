@@ -18,6 +18,7 @@
 #include "infrastructure/database/Database.h"
 #include "infrastructure/database/DevelopmentSeed.h"
 #include "infrastructure/database/Migrations.h"
+#include "infrastructure/outbox/Outbox.h"
 #include "infrastructure/security/Security.h"
 #include "application/treasury/AuctionService.h"
 #include "web/HttpSupport.h"
@@ -121,9 +122,21 @@ int runServer()
     dcms::infrastructure::Database::initialize(config);
 
     std::thread([] {
+        int ticks = 0;
         while (true)
         {
-            std::this_thread::sleep_for(std::chrono::seconds(15));
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+            try
+            {
+                dcms::infrastructure::processOutboxOnce();
+            }
+            catch (const std::exception& error)
+            {
+                LOG_WARN << "outbox worker: " << error.what();
+            }
+            ++ticks;
+            if (ticks % 15 != 0)
+                continue;
             try
             {
                 dcms::application::closeExpiredAuctions();

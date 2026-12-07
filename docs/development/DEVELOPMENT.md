@@ -504,7 +504,7 @@ Not tested or deferred:
 - IE11 runtime.
 - TLS and production deployment.
 - Independent security, privacy, legal, and tax review.
-- Signed audit snapshots, WebSocket push, and database row-level security.
+- Signed audit snapshots and database row-level security.
 
 See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md),
 [NEXT_STEPS.md](NEXT_STEPS.md), and
