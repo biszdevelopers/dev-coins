@@ -1,6 +1,6 @@
 # Implementation Status
 
-As of 2026-12-01. This file maps the implemented phases to evidence and to the
+As of 2026-12-08. This file maps the implemented phases to evidence and to the
 work that remains. It is not a certification or a release approval. Exact test
 commands and environment details are in [TEST_RESULTS.md](TEST_RESULTS.md);
 security posture is in [SECURITY_STATUS.md](SECURITY_STATUS.md); remaining
@@ -34,6 +34,7 @@ Status labels:
 | 12 | Classroom mode and simulation isolation | Implemented; partially tested | CLI and seeded workflow; API organization scoping tested |
 | 13 | Operations, backup, restore, deployment | Partially tested | Local database and scripts; no restore drill or TLS |
 | 14 | Security assurance | Partially tested | Functional security tests; no independent review |
+| 15 | XP provenance, Archive, card market, achievements, notifications | Tested for core flows | 319 CTest registrations; archive suite 8/8; browser 4/4 |
 
 ## 2. Implemented
 
@@ -58,7 +59,14 @@ itself mean every endpoint, role, or failure mode was exercised.
   - index: current, history, baskets, snapshots;
   - reports: supply, analytics, audit verification, public stats;
   - privacy: export, deletion request;
-  - admin: members, disclosures, complaints, complaint resolution.
+  - admin: members, disclosures, complaints, complaint resolution;
+  - XP: balances, provenance history, conversion quote and execution, rate
+    adjustment;
+  - Archive: overview, collections, catalog, binder, pulls, direct purchase,
+    dismantling, crafting, customization, vouchers, wishlists, scratch cards,
+    achievements, collection milestones;
+  - card market: listings, offers, counteroffers, direct swaps, sales;
+  - notifications: list, mark read, mark all read.
 - Auth and sessions: Argon2id password hashing, hashed session tokens,
   `HttpOnly` and `SameSite=Strict` cookies, CSRF tokens, session expiry,
   TOTP MFA using HMAC-SHA256, login throttling at 5 failures per 5 minutes per
@@ -85,6 +93,14 @@ itself mean every endpoint, role, or failure mode was exercised.
   `GAME_SIMULATION` organization, teacher and student accounts, simulated
   genesis balances, a fictional market, a simulation disclosure, and an audit
   event.
+- XP and Archive: append-only XP events with earned/deterministic projections,
+  verified experience, managed conversion with recorded rate history, 63
+  ordinary cards and 7 collections, cryptographic pulls with pity and featured
+  guarantees, vouchers, fragments, crafting, customization, collection
+  milestones, 25 achievements, weekly scratch cards, and an XP card market with
+  offers, counteroffers, swaps, and a rounded-up fee.
+- Notifications for accepted contributions, pulls, sales, achievements,
+  conversions, and genesis activation.
 
 ### 2.2 Frontend
 
@@ -94,6 +110,14 @@ itself mean every endpoint, role, or failure mode was exercised.
 - Login with optional multi-organization slug, MFA, password change, privacy
   export, deletion request, disclosures, complaints, auctions, and
   allocations.
+- Wallet page with XP provenance, verified level, conversion quote and
+  confirmation, and XP history.
+- Archive page with pulls, pity progress, binder, catalog filters, direct
+  purchases, dismantling, crafting, customization, vouchers, wishlists, card
+  market, scratch cards, and achievements.
+- Notifications page with unread filtering and mark-read actions.
+- Plain 2000s-style light interface with square corners, bevel buttons,
+  compact Arial text, square rarity tags, and reduced-motion behavior.
 - Simulation banner for `GAME_SIMULATION` organizations.
 - Exchange and member views poll every 10 seconds.
 - Playwright covers desktop and 375px layouts, logout, and the evaluator
@@ -121,9 +145,14 @@ itself mean every endpoint, role, or failure mode was exercised.
 | Full-chain audit verification | Partially tested | The verifier scans at most 10000 events per call | Add pagination or an offline full-chain run |
 | Global request rate limiting | Not implemented | Only login is throttled; other endpoints have no quota | Add a global limiter and per-endpoint limits |
 | Durable or shared login throttle | Not implemented | The in-process limiter resets on restart and is not shared | Move to a shared store if required |
-| WebSocket live updates | Deferred | Views can be 10 seconds stale | Add a push channel if required |
-| Automatic auction close | Deferred | Auctions stay open until an operator closes them | Add a scheduler or explicit expiry |
-| File uploads | Deferred | Evidence must be handled out of band | Design a reviewed upload path |
+| WebSocket live updates | Implemented | The outbox worker pushes audited events; polling remains the fallback | Keep authorization-scoped events covered as new domains are added |
+| Automatic auction close | Implemented | The scheduler closes expired auctions; the extended suite checks it | Monitor scheduler lag |
+| File uploads | Deferred | Evidence must be handled out of band | Design a reviewed, content-addressed upload path |
+| Build Lab gameplay | Deferred | The plan requires a server-authoritative simulation game | Build the scenario engine, functional cards, and multiplayer |
+| Atlas campaigns and educational challenges | Deferred | Campaign progression, community objectives, and challenge verification are absent | Build on the Archive and XP foundations |
+| AI model-cost registry and subsidies | Deferred | Model pricing, usage claims, and quality-dependent subsidies are absent | Implement the registry, evidence review, and settlement |
+| Physical card printing and fulfillment | Deferred | Print definitions and production workflows are absent | Implement with production disabled until authorized |
+| Evidence retention and garbage collection | Deferred | Depends on file uploads | Add reference counting and retention holds |
 | Database row-level security | Deferred | Organization scope is application-enforced | Add RLS as defense in depth or record the residual |
 | Outbox producer and consumer | Deferred | The table exists but no asynchronous work runs | Add only when external effects are needed |
 | Integration test directory | Deferred | Integration evidence is black-box HTTP, not database-level tests | Add `tests/integration` |
@@ -141,21 +170,22 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 ## 4. Verification summary
 
-The 2026-12-01 record covers:
+The 2026-12-08 record covers:
 
-- 130 GoogleTest unit and security cases in `dcms-tests`, plus a 125-case
-  domain harness.
+- 319 CTest registrations, including money, ledger, market, index, governance,
+  XP policy, pull engine, Archive economy, and the security suite.
 - 23 of 23 API smoke and security checks.
-- 10 of 11 extended integration checks.
-- 4 of 4 Playwright browser checks at desktop and 375px.
+- 11 of 11 extended integration checks.
+- 8 of 8 XP, Archive, and card-market checks.
+- 4 of 4 Playwright browser checks at desktop and 375px, including the new
+  Wallet, Archive, and Notifications sections.
 - ES5 parse and forbidden-API scan.
-- 10 of 10 simulator scenarios with deterministic same-seed reports.
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.
 
-It does not cover release builds, sanitizers, static analysis, dependency
-scans, load, restore, TLS, IE11 runtime, accessibility, or independent review.
-See [TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
+It does not cover release builds on every platform, sanitizers, load, TLS,
+IE11 runtime, accessibility audit, or independent review. See
+[TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
 [docs/development/NEXT_STEPS.md](docs/development/NEXT_STEPS.md) for the
 remaining gates.
 
