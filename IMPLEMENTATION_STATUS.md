@@ -35,6 +35,7 @@ Status labels:
 | 13 | Operations, backup, restore, deployment | Partially tested | Local database and scripts; no restore drill or TLS |
 | 14 | Security assurance | Partially tested | Functional security tests; no independent review |
 | 15 | XP provenance, Archive, card market, achievements, notifications | Tested for core flows | 319 CTest registrations; archive suite 8/8; browser 4/4 |
+| 16 | Build Lab scenarios, engine, decks, sessions, replay, rewards | Partially tested | 329 CTest registrations; Build Lab suite 8/8; browser traversal |
 
 ## 2. Implemented
 
@@ -101,6 +102,10 @@ itself mean every endpoint, role, or failure mode was exercised.
   offers, counteroffers, swaps, and a rounded-up fee.
 - Notifications for accepted contributions, pulls, sales, achievements,
   conversions, and genesis activation.
+- Build Lab: twenty scenarios, a pure C++ engine with deterministic state and
+  objective evaluation, fifteen functional cards, deck validation, solo and
+  lobby-based multiplayer sessions, ordered actions, replay, hidden-defect
+  filtering, and weekly-capped rewards.
 
 ### 2.2 Frontend
 
@@ -115,6 +120,8 @@ itself mean every endpoint, role, or failure mode was exercised.
 - Archive page with pulls, pity progress, binder, catalog filters, direct
   purchases, dismantling, crafting, customization, vouchers, wishlists, card
   market, scratch cards, and achievements.
+- Build Lab page with scenario discovery, deck builder, session play, target
+  selection, resources, objectives, replay, and multiplayer lobby controls.
 - Notifications page with unread filtering and mark-read actions.
 - Plain 2000s-style light interface with square corners, bevel buttons,
   compact Arial text, square rarity tags, and reduced-motion behavior.
@@ -172,13 +179,15 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 The 2026-12-08 record covers:
 
-- 319 CTest registrations, including money, ledger, market, index, governance,
-  XP policy, pull engine, Archive economy, and the security suite.
+- 329 CTest registrations, including money, ledger, market, index, governance,
+  XP policy, pull engine, Archive economy, Build Lab rules, and the security
+  suite.
 - 23 of 23 API smoke and security checks.
 - 11 of 11 extended integration checks.
 - 8 of 8 XP, Archive, and card-market checks.
-- 4 of 4 Playwright browser checks at desktop and 375px, including the new
-  Wallet, Archive, and Notifications sections.
+- 8 of 8 Build Lab engine and API checks.
+- 4 of 4 Playwright browser checks at desktop and 375px, including Wallet,
+  Archive, Build Lab, and Notifications.
 - ES5 parse and forbidden-API scan.
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.
