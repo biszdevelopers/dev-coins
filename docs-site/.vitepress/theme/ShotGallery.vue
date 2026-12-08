@@ -6,6 +6,8 @@ const names = [
   'login',
   'wallet',
   'archive',
+  'buildlab',
+  'buildlabSession',
   'markets',
   'governance',
   'assets',
