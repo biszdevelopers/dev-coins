@@ -15,6 +15,7 @@ import {
   textAreaEl,
 } from "../core/dom";
 import { isRecord, readString } from "../core/json";
+import { humanize } from "../core/format";
 import type { PrivacyDeletionResponse } from "../core/models";
 import { readField, requireText } from "../core/validation";
 
@@ -426,7 +427,7 @@ export function renderSecurity(container: HTMLElement): void {
           notice += " Reference: " + data.complaint_id + ".";
         }
         if (data && data.status) {
-          notice += " Status: " + data.status + ".";
+          notice += " Status: " + humanize(data.status) + ".";
         }
         setNotice(deletionFeedback, notice, "success");
         deletionForm.reset();
