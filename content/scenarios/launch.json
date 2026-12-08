@@ -1,0 +1,555 @@
+[
+  {
+    "code": "first-incident",
+    "title": "The first incident",
+    "mode": "TUTORIAL",
+    "difficulty": "INTRO",
+    "description": "A small web service stops responding during a club meeting. Learn the basic loop: investigate, decide, repair, verify.",
+    "content_version": 1,
+    "reward_xp": 30,
+    "rules": { "max_turns": 6, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 55, "technical_debt": 2, "test_coverage": 15, "compute": 8, "memory": 8, "insight": 0 },
+    "components": [
+      { "id": "web", "name": "Web process", "stability": 55, "critical": true },
+      { "id": "db", "name": "Database", "stability": 85, "critical": false }
+    ],
+    "defects": [
+      { "id": "crash-loop", "component": "web", "kind": "BUG", "name": "Crash loop after a bad config change", "critical": true },
+      { "id": "missing-log", "component": "web", "kind": "PERFORMANCE", "name": "No request logging", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 85", "type": "STABILITY_AT_LEAST", "value": 85, "points": 40, "required": true },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 30, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 30, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "refactor", "backup", "pair_programming", "integration_test", "profiler", "documentation"],
+    "explanation": "A rollback buys time. A patch and a regression test are what stop the same failure from returning."
+  },
+  {
+    "code": "failing-deployment",
+    "title": "The failing deployment",
+    "mode": "INCIDENT",
+    "difficulty": "STANDARD",
+    "description": "The new release leaks database connections. The client retries, the API holds on, and the database slows down.",
+    "content_version": 1,
+    "reward_xp": 60,
+    "rules": { "max_turns": 6, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 55, "technical_debt": 2, "test_coverage": 20, "compute": 10, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "client", "name": "Client", "stability": 55, "critical": false },
+      { "id": "api", "name": "API", "stability": 65, "critical": true },
+      { "id": "db", "name": "Database", "stability": 85, "critical": false }
+    ],
+    "defects": [
+      { "id": "connection-leak", "component": "api", "kind": "BUG", "name": "Unclosed database connections", "critical": true },
+      { "id": "retry-loop", "component": "client", "kind": "BUG", "name": "Retry loop without backoff", "critical": false },
+      { "id": "slow-query", "component": "db", "kind": "PERFORMANCE", "name": "Unindexed order lookup", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true },
+      { "id": "debt", "text": "Keep technical debt at 4 or lower", "type": "DEBT_AT_MOST", "value": 4, "points": 10, "required": false },
+      { "id": "time", "text": "Finish within six turns", "type": "TURN_LIMIT", "points": 10, "required": false }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "refactor", "backup", "pair_programming", "integration_test", "profiler", "optimization"],
+    "explanation": "Rolling back restores service quickly. Finding and fixing the connection leak prevents the next outage."
+  },
+  {
+    "code": "red-build",
+    "title": "The red build",
+    "mode": "RELEASE",
+    "difficulty": "STANDARD",
+    "description": "The main branch has failed every build since lunch. The cache is stale and one test is flaky.",
+    "content_version": 1,
+    "reward_xp": 60,
+    "rules": { "max_turns": 6, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 60, "technical_debt": 3, "test_coverage": 35, "compute": 12, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "ci", "name": "Build runner", "stability": 60, "critical": true },
+      { "id": "cache", "name": "Dependency cache", "stability": 70, "critical": false },
+      { "id": "tests", "name": "Test suite", "stability": 65, "critical": false }
+    ],
+    "defects": [
+      { "id": "flake", "component": "tests", "kind": "BUG", "name": "Timing-dependent test", "critical": true },
+      { "id": "stale-cache", "component": "cache", "kind": "PERFORMANCE", "name": "Stale dependency cache", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore build stability to at least 85", "type": "STABILITY_AT_LEAST", "value": 85, "points": 30, "required": true },
+      { "id": "coverage", "text": "Raise test coverage to at least 55", "type": "COVERAGE_AT_LEAST", "value": 55, "points": 20, "required": false },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "refactor", "integration_test", "backup", "pair_programming", "profiler", "documentation", "cache"],
+    "explanation": "Clearing a cache can hide the symptom. The flaky test still needs a fix and a regression."
+  },
+  {
+    "code": "slow-checkout",
+    "title": "Slow checkout",
+    "mode": "INCIDENT",
+    "difficulty": "STANDARD",
+    "description": "Checkout takes nine seconds. The database is busy, the cache misses, and users are retrying.",
+    "content_version": 1,
+    "reward_xp": 60,
+    "rules": { "max_turns": 6, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 60, "technical_debt": 2, "test_coverage": 25, "compute": 14, "memory": 12, "insight": 0 },
+    "components": [
+      { "id": "web", "name": "Checkout service", "stability": 60, "critical": true },
+      { "id": "cache", "name": "Cache", "stability": 65, "critical": false },
+      { "id": "db", "name": "Database", "stability": 70, "critical": false }
+    ],
+    "defects": [
+      { "id": "n-plus-one", "component": "web", "kind": "PERFORMANCE", "name": "N+1 pricing lookup", "critical": true },
+      { "id": "cache-miss", "component": "cache", "kind": "PERFORMANCE", "name": "Cache keys include the request id", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 85", "type": "STABILITY_AT_LEAST", "value": 85, "points": 30, "required": true },
+      { "id": "components", "text": "Keep every component at 75 or higher", "type": "COMPONENTS_STABLE", "value": 75, "points": 20, "required": false },
+      { "id": "cause", "text": "Identify the critical bottleneck", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the optimization", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "cache", "optimization", "profiler", "refactor", "integration_test", "documentation"],
+    "explanation": "A profiler finds the bottleneck. Optimization fixes it. Caching alone would not repair the N+1 query."
+  },
+  {
+    "code": "memory-leak",
+    "title": "The memory leak",
+    "mode": "INCIDENT",
+    "difficulty": "ADVANCED",
+    "description": "The scheduler restarts every few hours. Memory climbs until the process is killed.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 7, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 50, "technical_debt": 3, "test_coverage": 20, "compute": 12, "memory": 6, "insight": 0 },
+    "components": [
+      { "id": "scheduler", "name": "Scheduler", "stability": 50, "critical": true },
+      { "id": "metrics", "name": "Metrics collector", "stability": 70, "critical": false }
+    ],
+    "defects": [
+      { "id": "leak", "component": "scheduler", "kind": "BUG", "name": "Completed jobs retain their payload", "critical": true },
+      { "id": "retention", "component": "metrics", "kind": "PERFORMANCE", "name": "Unbounded metric history", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "coverage", "text": "Raise test coverage to at least 50", "type": "COVERAGE_AT_LEAST", "value": 50, "points": 15, "required": false },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "refactor", "cache", "profiler", "optimization", "backup", "pair_programming", "documentation"],
+    "explanation": "A restart or rollback shortens the outage. The leak returns until the retained payload is released."
+  },
+  {
+    "code": "insecure-admin",
+    "title": "The open admin panel",
+    "mode": "INCIDENT",
+    "difficulty": "ADVANCED",
+    "description": "An internal admin route answers without a session. The audit trail is thin and the CORS policy is too wide.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 7, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 55, "technical_debt": 2, "test_coverage": 30, "compute": 10, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "admin", "name": "Admin service", "stability": 55, "critical": true },
+      { "id": "gateway", "name": "API gateway", "stability": 75, "critical": false }
+    ],
+    "defects": [
+      { "id": "auth-bypass", "component": "admin", "kind": "SECURITY", "name": "Route skips session validation", "critical": true },
+      { "id": "wide-cors", "component": "gateway", "kind": "SECURITY", "name": "Wildcard CORS policy", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "coverage", "text": "Raise test coverage to at least 55", "type": "COVERAGE_AT_LEAST", "value": 55, "points": 15, "required": false },
+      { "id": "cause", "text": "Identify the critical security defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "threat_model", "rollback", "load_balancer", "refactor", "integration_test", "backup", "pair_programming", "documentation"],
+    "explanation": "A threat model finds the missing check. A regression test keeps the route closed."
+  },
+  {
+    "code": "noon-migration",
+    "title": "The noon migration",
+    "mode": "RELEASE",
+    "difficulty": "ADVANCED",
+    "description": "A schema migration takes a long lock during peak hours. The replica falls behind and the last backup is older than expected.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 7, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 55, "technical_debt": 3, "test_coverage": 25, "compute": 8, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "primary", "name": "Primary database", "stability": 55, "critical": true },
+      { "id": "replica", "name": "Read replica", "stability": 60, "critical": false },
+      { "id": "backup", "name": "Backup service", "stability": 70, "critical": false }
+    ],
+    "defects": [
+      { "id": "table-lock", "component": "primary", "kind": "BUG", "name": "Migration locks the orders table", "critical": true },
+      { "id": "replica-lag", "component": "replica", "kind": "PERFORMANCE", "name": "Replica has no lag alarm", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true },
+      { "id": "debt", "text": "Keep technical debt at 5 or lower", "type": "DEBT_AT_MOST", "value": 5, "points": 10, "required": false }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "backup", "refactor", "load_balancer", "profiler", "integration_test", "pair_programming", "documentation"],
+    "explanation": "Rolling back the migration restores the old path. The lock still needs a safer migration plan."
+  },
+  {
+    "code": "cache-stampede",
+    "title": "The cache stampede",
+    "mode": "ARCHITECTURE",
+    "difficulty": "ADVANCED",
+    "description": "A popular cache key expires and every request rebuilds it at once. The dependency times out.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 7, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 45, "technical_debt": 3, "test_coverage": 25, "compute": 8, "memory": 8, "insight": 0 },
+    "components": [
+      { "id": "cache", "name": "Cache", "stability": 45, "critical": true },
+      { "id": "service", "name": "Pricing service", "stability": 60, "critical": false }
+    ],
+    "defects": [
+      { "id": "stampede", "component": "cache", "kind": "PERFORMANCE", "name": "No single-flight rebuild", "critical": true },
+      { "id": "timeout", "component": "service", "kind": "BUG", "name": "Dependency timeout is too short", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 85", "type": "STABILITY_AT_LEAST", "value": 85, "points": 30, "required": true },
+      { "id": "components", "text": "Keep every component at 70 or higher", "type": "COMPONENTS_STABLE", "value": 70, "points": 20, "required": false },
+      { "id": "cause", "text": "Identify the critical bottleneck", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "cache", "optimization", "profiler", "refactor", "backup", "documentation"],
+    "explanation": "Load balancing spreads the load. The stampede returns until only one rebuild runs per key."
+  },
+  {
+    "code": "uneven-balancer",
+    "title": "The uneven balancer",
+    "mode": "SYSTEMS",
+    "difficulty": "STANDARD",
+    "description": "Two servers take most of the traffic. Health checks report green while one node is saturated.",
+    "content_version": 1,
+    "reward_xp": 60,
+    "rules": { "max_turns": 6, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 60, "technical_debt": 2, "test_coverage": 30, "compute": 12, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "lb", "name": "Load balancer", "stability": 60, "critical": true },
+      { "id": "node-a", "name": "Node A", "stability": 75, "critical": false },
+      { "id": "node-b", "name": "Node B", "stability": 55, "critical": false }
+    ],
+    "defects": [
+      { "id": "sticky", "component": "lb", "kind": "BUG", "name": "Sticky sessions pin one node", "critical": true },
+      { "id": "health", "component": "lb", "kind": "PERFORMANCE", "name": "Health check ignores queue depth", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 85", "type": "STABILITY_AT_LEAST", "value": 85, "points": 30, "required": true },
+      { "id": "components", "text": "Keep every node at 70 or higher", "type": "COMPONENTS_STABLE", "value": 70, "points": 20, "required": true },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "refactor", "backup", "integration_test", "pair_programming", "profiler", "documentation"],
+    "explanation": "Redistribution helps immediately. The sticky-session policy still needs a fix and a test."
+  },
+  {
+    "code": "route-planner",
+    "title": "The slow route planner",
+    "mode": "ALGORITHM",
+    "difficulty": "ADVANCED",
+    "description": "The campus route planner times out on larger maps. The current implementation recomputes the same distances and overflows on one input.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 7, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 55, "technical_debt": 2, "test_coverage": 30, "compute": 6, "memory": 6, "insight": 0 },
+    "components": [
+      { "id": "planner", "name": "Route planner", "stability": 55, "critical": true },
+      { "id": "graph", "name": "Graph store", "stability": 75, "critical": false }
+    ],
+    "defects": [
+      { "id": "quadratic", "component": "planner", "kind": "PERFORMANCE", "name": "Repeated all-pairs distance scan", "critical": true },
+      { "id": "overflow", "component": "planner", "kind": "BUG", "name": "Distance accumulator overflows", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "coverage", "text": "Raise test coverage to at least 50", "type": "COVERAGE_AT_LEAST", "value": 50, "points": 15, "required": false },
+      { "id": "cause", "text": "Identify the critical bottleneck", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "optimization", "profiler", "refactor", "cache", "integration_test", "pair_programming", "documentation"],
+    "explanation": "Profiling shows the repeated scan. Memoization or a better shortest-path algorithm fixes the asymptotic cost."
+  },
+  {
+    "code": "duplicate-detection",
+    "title": "Duplicate detection at scale",
+    "mode": "ALGORITHM",
+    "difficulty": "ADVANCED",
+    "description": "A hash-based duplicate finder is fast but reports false matches and uses too much memory.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 7, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 60, "technical_debt": 2, "test_coverage": 35, "compute": 8, "memory": 5, "insight": 0 },
+    "components": [
+      { "id": "indexer", "name": "Indexer", "stability": 60, "critical": true },
+      { "id": "store", "name": "Hash store", "stability": 70, "critical": false }
+    ],
+    "defects": [
+      { "id": "collision", "component": "indexer", "kind": "BUG", "name": "Hash collisions are treated as equality", "critical": true },
+      { "id": "memory", "component": "store", "kind": "PERFORMANCE", "name": "Every hash keeps a full copy", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 85", "type": "STABILITY_AT_LEAST", "value": 85, "points": 30, "required": true },
+      { "id": "coverage", "text": "Raise test coverage to at least 60", "type": "COVERAGE_AT_LEAST", "value": 60, "points": 20, "required": true },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "optimization", "refactor", "cache", "integration_test", "pair_programming", "profiler", "documentation"],
+    "explanation": "A second equality check removes false matches. Coverage makes the collision case permanent."
+  },
+  {
+    "code": "noisy-benchmark",
+    "title": "The noisy benchmark",
+    "mode": "RESEARCH",
+    "difficulty": "ADVANCED",
+    "description": "A new cache shows a large speedup in one benchmark run. The sample is small and the machine is not idle.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 7, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 65, "technical_debt": 1, "test_coverage": 30, "compute": 10, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "harness", "name": "Benchmark harness", "stability": 65, "critical": true },
+      { "id": "sample", "name": "Sample data", "stability": 70, "critical": false }
+    ],
+    "defects": [
+      { "id": "noise", "component": "harness", "kind": "PERFORMANCE", "name": "No repeated warm-up runs", "critical": true },
+      { "id": "small-sample", "component": "sample", "kind": "BUG", "name": "Five requests are treated as representative", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore confidence to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "coverage", "text": "Reach 55 test coverage", "type": "COVERAGE_AT_LEAST", "value": 55, "points": 20, "required": true },
+      { "id": "cause", "text": "Identify the critical measurement defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the corrected method", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "profiler", "refactor", "documentation", "pair_programming", "integration_test", "backup", "optimization", "cache"],
+    "explanation": "A warm-up and a larger sample make the result reproducible. The point is the method, not the first chart."
+  },
+  {
+    "code": "conflicting-survey",
+    "title": "The conflicting survey",
+    "mode": "RESEARCH",
+    "difficulty": "ADVANCED",
+    "description": "Two surveys disagree about which study technique works. Both have missing data and one has a leading question.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 7, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 60, "technical_debt": 1, "test_coverage": 25, "compute": 10, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "survey-a", "name": "Survey A", "stability": 60, "critical": true },
+      { "id": "survey-b", "name": "Survey B", "stability": 60, "critical": false }
+    ],
+    "defects": [
+      { "id": "leading", "component": "survey-a", "kind": "BUG", "name": "Leading question wording", "critical": true },
+      { "id": "missing", "component": "survey-b", "kind": "PERFORMANCE", "name": "Missing responses are dropped", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore confidence to at least 85", "type": "STABILITY_AT_LEAST", "value": 85, "points": 30, "required": true },
+      { "id": "cause", "text": "Identify the critical bias", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the corrected method", "type": "VERIFY_FIX", "points": 25, "required": true },
+      { "id": "debt", "text": "Keep unresolved assumptions at 3 or lower", "type": "DEBT_AT_MOST", "value": 3, "points": 10, "required": false }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "documentation", "refactor", "pair_programming", "integration_test", "backup", "profiler", "optimization", "cache"],
+    "explanation": "A neutral question and a documented missing-data rule make the two surveys comparable."
+  },
+  {
+    "code": "single-point",
+    "title": "The single point of failure",
+    "mode": "ARCHITECTURE",
+    "difficulty": "ADVANCED",
+    "description": "Every request depends on one server, one disk, and one deployment. A maintenance window takes the club offline.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 8, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 55, "technical_debt": 3, "test_coverage": 20, "compute": 10, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "server", "name": "Application server", "stability": 55, "critical": true },
+      { "id": "disk", "name": "Shared disk", "stability": 60, "critical": false },
+      { "id": "deploy", "name": "Deployment script", "stability": 55, "critical": false }
+    ],
+    "defects": [
+      { "id": "one-server", "component": "server", "kind": "PERFORMANCE", "name": "No second application instance", "critical": true },
+      { "id": "shared-disk", "component": "disk", "kind": "PERFORMANCE", "name": "Uploads use one local disk", "critical": false },
+      { "id": "manual-deploy", "component": "deploy", "kind": "BUG", "name": "Deployment has no rollback step", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Reach stability of at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "components", "text": "Keep every component at 70 or higher", "type": "COMPONENTS_STABLE", "value": 70, "points": 20, "required": true },
+      { "id": "cause", "text": "Identify the critical single point", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "refactor", "backup", "integration_test", "pair_programming", "documentation", "cache"],
+    "explanation": "Redundancy and a repeatable deploy reduce the outage window. The plan still needs a tested rollback."
+  },
+  {
+    "code": "queue-backlog",
+    "title": "The queue backlog",
+    "mode": "SYSTEMS",
+    "difficulty": "STANDARD",
+    "description": "A poison message blocks the worker pool while retries multiply the backlog.",
+    "content_version": 1,
+    "reward_xp": 60,
+    "rules": { "max_turns": 6, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 55, "technical_debt": 2, "test_coverage": 30, "compute": 8, "memory": 8, "insight": 0 },
+    "components": [
+      { "id": "worker", "name": "Worker pool", "stability": 55, "critical": true },
+      { "id": "queue", "name": "Message queue", "stability": 60, "critical": false }
+    ],
+    "defects": [
+      { "id": "poison", "component": "worker", "kind": "BUG", "name": "One message crashes every worker", "critical": true },
+      { "id": "retry", "component": "queue", "kind": "PERFORMANCE", "name": "Immediate unbounded retries", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 85", "type": "STABILITY_AT_LEAST", "value": 85, "points": 30, "required": true },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true },
+      { "id": "coverage", "text": "Raise test coverage to at least 50", "type": "COVERAGE_AT_LEAST", "value": 50, "points": 15, "required": false }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "refactor", "backup", "integration_test", "pair_programming", "profiler", "documentation"],
+    "explanation": "A dead-letter path isolates the poison message. Backoff keeps the queue from amplifying it."
+  },
+  {
+    "code": "friday-deploy",
+    "title": "The Friday deploy",
+    "mode": "RELEASE",
+    "difficulty": "STANDARD",
+    "description": "A small config change goes out before the weekend. Rollback is untested and one critical path has no coverage.",
+    "content_version": 1,
+    "reward_xp": 60,
+    "rules": { "max_turns": 6, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 60, "technical_debt": 2, "test_coverage": 20, "compute": 10, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "deploy", "name": "Deployment", "stability": 60, "critical": true },
+      { "id": "config", "name": "Configuration", "stability": 65, "critical": false }
+    ],
+    "defects": [
+      { "id": "config-drift", "component": "config", "kind": "BUG", "name": "Production config differs from staging", "critical": true },
+      { "id": "no-rollback", "component": "deploy", "kind": "PERFORMANCE", "name": "Rollback has never been rehearsed", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "coverage", "text": "Raise test coverage to at least 50", "type": "COVERAGE_AT_LEAST", "value": 50, "points": 20, "required": true },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "backup", "refactor", "integration_test", "pair_programming", "documentation", "profiler", "cache"],
+    "explanation": "A rollback buys the weekend. A config test and a rehearsed rollback make the next deploy less exciting."
+  },
+  {
+    "code": "certificate-expiry",
+    "title": "The expiring certificate",
+    "mode": "INCIDENT",
+    "difficulty": "STANDARD",
+    "description": "The club site shows a certificate warning. Renewal was manual and the clock on one node is wrong.",
+    "content_version": 1,
+    "reward_xp": 60,
+    "rules": { "max_turns": 6, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 50, "technical_debt": 2, "test_coverage": 25, "compute": 10, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "proxy", "name": "Reverse proxy", "stability": 50, "critical": true },
+      { "id": "node", "name": "Application node", "stability": 65, "critical": false }
+    ],
+    "defects": [
+      { "id": "manual-renewal", "component": "proxy", "kind": "SECURITY", "name": "Certificate renewal is manual", "critical": true },
+      { "id": "clock-drift", "component": "node", "kind": "BUG", "name": "Node clock drifts by six minutes", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true },
+      { "id": "time", "text": "Finish within six turns", "type": "TURN_LIMIT", "points": 10, "required": false }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "threat_model", "rollback", "load_balancer", "backup", "integration_test", "pair_programming", "documentation", "refactor"],
+    "explanation": "Renewing the certificate restores the site. Automating renewal and checking the clock prevent the repeat."
+  },
+  {
+    "code": "campus-outage",
+    "title": "The campus outage",
+    "mode": "COOPERATIVE",
+    "difficulty": "ADVANCED",
+    "description": "The club room loses network access during a workshop. The uplink, DNS, and proxy all look unhealthy.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 8, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 45, "technical_debt": 3, "test_coverage": 20, "compute": 10, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "uplink", "name": "Uplink", "stability": 45, "critical": true },
+      { "id": "dns", "name": "DNS", "stability": 60, "critical": false },
+      { "id": "proxy", "name": "Proxy", "stability": 60, "critical": false }
+    ],
+    "defects": [
+      { "id": "uplink-flap", "component": "uplink", "kind": "PERFORMANCE", "name": "Unstable uplink negotiation", "critical": true },
+      { "id": "dns-cache", "component": "dns", "kind": "BUG", "name": "DNS cache never expires", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "components", "text": "Keep every component at 70 or higher", "type": "COMPONENTS_STABLE", "value": 70, "points": 20, "required": true },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "refactor", "backup", "integration_test", "pair_programming", "documentation", "profiler"],
+    "explanation": "Pair programming and clear handoffs matter when several people are diagnosing the same outage."
+  },
+  {
+    "code": "debugging-duel",
+    "title": "The debugging duel",
+    "mode": "COMPETITIVE",
+    "difficulty": "ADVANCED",
+    "description": "Two engineers alternate on the same failing system. The score is shared, so the fastest correct sequence wins.",
+    "content_version": 1,
+    "reward_xp": 100,
+    "rules": { "max_turns": 8, "action_points": 3, "hand_size": 4, "draw_per_turn": 1 },
+    "initial": { "stability": 55, "technical_debt": 2, "test_coverage": 25, "compute": 10, "memory": 10, "insight": 0 },
+    "components": [
+      { "id": "api", "name": "API", "stability": 55, "critical": true },
+      { "id": "worker", "name": "Worker", "stability": 65, "critical": false }
+    ],
+    "defects": [
+      { "id": "race", "component": "api", "kind": "BUG", "name": "Shared counter race", "critical": true },
+      { "id": "ordering", "component": "worker", "kind": "PERFORMANCE", "name": "Out-of-order job completion", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Restore stability to at least 90", "type": "STABILITY_AT_LEAST", "value": 90, "points": 30, "required": true },
+      { "id": "coverage", "text": "Raise test coverage to at least 55", "type": "COVERAGE_AT_LEAST", "value": 55, "points": 20, "required": true },
+      { "id": "cause", "text": "Identify the critical race", "type": "DISCOVER_CRITICAL", "points": 25, "required": true },
+      { "id": "verify", "text": "Verify the correction", "type": "VERIFY_FIX", "points": 25, "required": true }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "refactor", "backup", "integration_test", "pair_programming", "profiler", "documentation"],
+    "explanation": "The duel rewards a correct diagnosis and a verified fix, not the number of actions taken."
+  },
+  {
+    "code": "sandbox-lab",
+    "title": "The sandbox lab",
+    "mode": "SANDBOX",
+    "difficulty": "STANDARD",
+    "description": "A safe environment with several interacting defects. Experiment without earning rewards or affecting a real system.",
+    "content_version": 1,
+    "reward_xp": 0,
+    "rules": { "max_turns": 12, "action_points": 4, "hand_size": 5, "draw_per_turn": 1 },
+    "initial": { "stability": 60, "technical_debt": 3, "test_coverage": 30, "compute": 12, "memory": 12, "insight": 0 },
+    "components": [
+      { "id": "frontend", "name": "Frontend", "stability": 60, "critical": false },
+      { "id": "api", "name": "API", "stability": 65, "critical": true },
+      { "id": "worker", "name": "Worker", "stability": 60, "critical": false },
+      { "id": "db", "name": "Database", "stability": 70, "critical": false }
+    ],
+    "defects": [
+      { "id": "s1", "component": "api", "kind": "BUG", "name": "Null session handling", "critical": true },
+      { "id": "s2", "component": "worker", "kind": "PERFORMANCE", "name": "Serial batch processing", "critical": false },
+      { "id": "s3", "component": "frontend", "kind": "PERFORMANCE", "name": "Full re-render on every keystroke", "critical": false },
+      { "id": "s4", "component": "db", "kind": "PERFORMANCE", "name": "Missing composite index", "critical": false }
+    ],
+    "objectives": [
+      { "id": "stability", "text": "Reach stability of at least 85", "type": "STABILITY_AT_LEAST", "value": 85, "points": 30, "required": false },
+      { "id": "coverage", "text": "Reach 60 test coverage", "type": "COVERAGE_AT_LEAST", "value": 60, "points": 20, "required": false },
+      { "id": "cause", "text": "Identify the critical defect", "type": "DISCOVER_CRITICAL", "points": 25, "required": false },
+      { "id": "verify", "text": "Verify a correction", "type": "VERIFY_FIX", "points": 25, "required": false }
+    ],
+    "deck": ["patch", "debugger", "regression_test", "code_review", "rollback", "load_balancer", "cache", "optimization", "profiler", "refactor", "backup", "documentation"],
+    "explanation": "Sandbox sessions are for learning. They never settle rewards and never alter live records."
+  }
+]
