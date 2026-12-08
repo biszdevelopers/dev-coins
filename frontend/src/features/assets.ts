@@ -49,7 +49,7 @@ var conditionOptions = [
 
 function assetMeta(asset: Asset): string {
   var meta: string[] = [];
-  meta.push("Category: " + asset.category);
+  meta.push("Category: " + humanize(asset.category));
   if (asset.condition_grade) {
     meta.push("Condition: " + humanize(asset.condition_grade));
   }
@@ -252,7 +252,7 @@ export function renderAssets(container: HTMLElement): void {
       });
       rows.push([
         asset.name,
-        asset.category,
+        humanize(asset.category),
         asset.condition_grade ? humanize(asset.condition_grade) : "\u2014",
         formatInteger(asset.quantity),
         asset.status ? humanize(asset.status) : "\u2014",
@@ -658,9 +658,11 @@ export function renderAssets(container: HTMLElement): void {
         label:
           eligibleAsset.name +
           " (" +
-          eligibleAsset.category +
+          humanize(eligibleAsset.category) +
           ", " +
-          (eligibleAsset.condition_grade ? eligibleAsset.condition_grade : "unknown condition") +
+          (eligibleAsset.condition_grade
+            ? humanize(eligibleAsset.condition_grade)
+            : "unknown condition") +
           ")",
       });
     }
