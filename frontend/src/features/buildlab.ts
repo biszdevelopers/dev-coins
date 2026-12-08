@@ -1,0 +1,968 @@
+import { generateIdempotencyKey, get, post } from "../core/api-client";
+import { getSession } from "../core/application";
+import {
+  alertBox,
+  buttonEl,
+  clearChildren,
+  el,
+  formField,
+  heading,
+  inputEl,
+  paragraph,
+  selectEl,
+  setNotice,
+  showEmpty,
+  showLoading,
+  tableEl,
+  wrapTable,
+} from "../core/dom";
+import { formatInteger, formatUtc, humanize, toNumber } from "../core/format";
+import { isRecord, readString } from "../core/json";
+
+interface Scenario {
+  code: string;
+  title: string;
+  mode: string;
+  difficulty: string;
+  description: string;
+  reward_xp: number;
+  content_version: number;
+}
+
+interface Card {
+  code: string;
+  name: string;
+  cost: number;
+  description: string;
+}
+
+interface SessionMeta {
+  id: string;
+  title: string;
+  status: string;
+  mode: string;
+  turn_number: number;
+  score: number;
+  host_member_id: string;
+  created_at: string;
+}
+
+interface Player {
+  member_id: string;
+  username: string;
+  seat: number;
+  status: string;
+  ready: boolean;
+}
+
+interface Defect {
+  id: string;
+  component: string;
+  kind: string;
+  name: string;
+  critical: boolean;
+  fixed: boolean;
+  verified: boolean;
+}
+
+interface Objective {
+  id: string;
+  text: string;
+  type: string;
+  points: number;
+  required: boolean;
+  met: boolean;
+}
+
+interface GameState {
+  turn: number;
+  max_turns: number;
+  action_points: number;
+  stability: number;
+  technical_debt: number;
+  test_coverage: number;
+  compute: number;
+  memory: number;
+  insight: number;
+  backups: number;
+  components: Array<{ id: string; name: string; stability: number; critical: boolean }>;
+  defects: Defect[];
+  hidden_defects: number;
+  objectives: Objective[];
+  hand: string[];
+  deck_count: number;
+  discard_count: number;
+  log: string[];
+  players: string[];
+  completed: boolean;
+  failed: boolean;
+  score: number;
+}
+
+interface SessionResponse {
+  session: SessionMeta;
+  state: GameState;
+  players: Player[];
+  turn_member_id: string;
+}
+
+interface Deck {
+  id: string;
+  name: string;
+  cards: string[];
+}
+
+function asNumber(value: unknown): number {
+  return typeof value === "number" || typeof value === "string"
+    ? toNumber(value)
+    : 0;
+}
+
+function parseScenarios(data: unknown): Scenario[] {
+  var items: Scenario[] = [];
+  if (!isRecord(data) || !Array.isArray(data["items"])) {
+    return items;
+  }
+  var source = data["items"] as unknown[];
+  var index: number;
+  for (index = 0; index < source.length; index += 1) {
+    var raw = source[index];
+    if (!isRecord(raw)) {
+      continue;
+    }
+    items.push({
+      code: readString(raw, "code"),
+      title: readString(raw, "title"),
+      mode: readString(raw, "mode"),
+      difficulty: readString(raw, "difficulty"),
+      description: readString(raw, "description"),
+      reward_xp: asNumber(raw["reward_xp"]),
+      content_version: asNumber(raw["content_version"]),
+    });
+  }
+  return items;
+}
+
+function parseCards(data: unknown): Card[] {
+  var items: Card[] = [];
+  if (!isRecord(data) || !Array.isArray(data["items"])) {
+    return items;
+  }
+  var source = data["items"] as unknown[];
+  var index: number;
+  for (index = 0; index < source.length; index += 1) {
+    var raw = source[index];
+    if (!isRecord(raw)) {
+      continue;
+    }
+    items.push({
+      code: readString(raw, "code"),
+      name: readString(raw, "name"),
+      cost: asNumber(raw["cost"]),
+      description: readString(raw, "description"),
+    });
+  }
+  return items;
+}
+
+function parseSessions(data: unknown): SessionMeta[] {
+  var items: SessionMeta[] = [];
+  if (!isRecord(data) || !Array.isArray(data["items"])) {
+    return items;
+  }
+  var source = data["items"] as unknown[];
+  var index: number;
+  for (index = 0; index < source.length; index += 1) {
+    var raw = source[index];
+    if (!isRecord(raw)) {
+      continue;
+    }
+    items.push({
+      id: readString(raw, "id"),
+      title: readString(raw, "title"),
+      status: readString(raw, "status"),
+      mode: readString(raw, "mode"),
+      turn_number: asNumber(raw["turn_number"]),
+      score: asNumber(raw["score"]),
+      host_member_id: readString(raw, "host_member_id"),
+      created_at: readString(raw, "created_at"),
+    });
+  }
+  return items;
+}
+
+function parseDecks(data: unknown): Deck[] {
+  var items: Deck[] = [];
+  if (!isRecord(data) || !Array.isArray(data["items"])) {
+    return items;
+  }
+  var source = data["items"] as unknown[];
+  var index: number;
+  for (index = 0; index < source.length; index += 1) {
+    var raw = source[index];
+    if (!isRecord(raw)) {
+      continue;
+    }
+    var cards: string[] = [];
+    try {
+      var parsed = JSON.parse(readString(raw, "cards")) as unknown;
+      if (Array.isArray(parsed)) {
+        for (var cardIndex = 0; cardIndex < parsed.length; cardIndex += 1) {
+          var card = parsed[cardIndex];
+          if (typeof card === "string") {
+            cards.push(card);
+          }
+        }
+      }
+    } catch {
+      cards = [];
+    }
+    items.push({
+      id: readString(raw, "id"),
+      name: readString(raw, "name"),
+      cards: cards,
+    });
+  }
+  return items;
+}
+
+function parseState(raw: unknown): GameState | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  var components: Array<{ id: string; name: string; stability: number; critical: boolean }> = [];
+  if (Array.isArray(raw["components"])) {
+    (raw["components"] as unknown[]).forEach(function (item) {
+      if (isRecord(item)) {
+        components.push({
+          id: readString(item, "id"),
+          name: readString(item, "name"),
+          stability: asNumber(item["stability"]),
+          critical: item["critical"] === true,
+        });
+      }
+    });
+  }
+  var defects: Defect[] = [];
+  if (Array.isArray(raw["defects"])) {
+    (raw["defects"] as unknown[]).forEach(function (item) {
+      if (isRecord(item)) {
+        defects.push({
+          id: readString(item, "id"),
+          component: readString(item, "component"),
+          kind: readString(item, "kind"),
+          name: readString(item, "name"),
+          critical: item["critical"] === true,
+          fixed: item["fixed"] === true,
+          verified: item["verified"] === true,
+        });
+      }
+    });
+  }
+  var objectives: Objective[] = [];
+  if (Array.isArray(raw["objectives"])) {
+    (raw["objectives"] as unknown[]).forEach(function (item) {
+      if (isRecord(item)) {
+        objectives.push({
+          id: readString(item, "id"),
+          text: readString(item, "text"),
+          type: readString(item, "type"),
+          points: asNumber(item["points"]),
+          required: item["required"] === true,
+          met: item["met"] === true,
+        });
+      }
+    });
+  }
+  var hand: string[] = [];
+  if (Array.isArray(raw["hand"])) {
+    (raw["hand"] as unknown[]).forEach(function (item) {
+      if (typeof item === "string") {
+        hand.push(item);
+      }
+    });
+  }
+  var log: string[] = [];
+  if (Array.isArray(raw["log"])) {
+    (raw["log"] as unknown[]).forEach(function (item) {
+      if (typeof item === "string") {
+        log.push(item);
+      }
+    });
+  }
+  return {
+    turn: asNumber(raw["turn"]),
+    max_turns: asNumber(raw["max_turns"]),
+    action_points: asNumber(raw["action_points"]),
+    stability: asNumber(raw["stability"]),
+    technical_debt: asNumber(raw["technical_debt"]),
+    test_coverage: asNumber(raw["test_coverage"]),
+    compute: asNumber(raw["compute"]),
+    memory: asNumber(raw["memory"]),
+    insight: asNumber(raw["insight"]),
+    backups: asNumber(raw["backups"]),
+    components: components,
+    defects: defects,
+    hidden_defects: asNumber(raw["hidden_defects"]),
+    objectives: objectives,
+    hand: hand,
+    deck_count: asNumber(raw["deck_count"]),
+    discard_count: asNumber(raw["discard_count"]),
+    log: log,
+    players: [],
+    completed: raw["completed"] === true,
+    failed: raw["failed"] === true,
+    score: asNumber(raw["score"]),
+  };
+}
+
+function parseSession(raw: unknown): SessionResponse | null {
+  if (!isRecord(raw) || !isRecord(raw["session"])) {
+    return null;
+  }
+  var sessionRaw = raw["session"];
+  var meta: SessionMeta = {
+    id: readString(sessionRaw, "id"),
+    title: readString(sessionRaw, "title"),
+    status: readString(sessionRaw, "status"),
+    mode: readString(sessionRaw, "mode"),
+    turn_number: asNumber(sessionRaw["turn_number"]),
+    score: asNumber(sessionRaw["score"]),
+    host_member_id: readString(sessionRaw, "host_member_id"),
+    created_at: readString(sessionRaw, "created_at"),
+  };
+  var players: Player[] = [];
+  if (Array.isArray(raw["players"])) {
+    (raw["players"] as unknown[]).forEach(function (item) {
+      if (isRecord(item)) {
+        players.push({
+          member_id: readString(item, "member_id"),
+          username: readString(item, "username"),
+          seat: asNumber(item["seat"]),
+          status: readString(item, "status"),
+          ready: item["ready"] === true,
+        });
+      }
+    });
+  }
+  var state = parseState(raw["state"]);
+  if (!state) {
+    return null;
+  }
+  state.players = players.map(function (item) {
+    return item.member_id;
+  });
+  return {
+    session: meta,
+    state: state,
+    players: players,
+    turn_member_id:
+      typeof raw["turn_member_id"] === "string"
+        ? (raw["turn_member_id"] as string)
+        : "",
+  };
+}
+
+function currentMemberId(): string {
+  var session = getSession();
+  return session && session.member.id ? session.member.id : "";
+}
+
+var activeSessionId = "";
+
+export function renderBuildLab(container: HTMLElement): void {
+  var feedback = alertBox();
+  var body = el("div");
+  var tabBar = el("div", "tab-bar");
+  var cardLibrary: Card[] = [];
+  var decks: Deck[] = [];
+
+  container.appendChild(heading("Build Lab", 1));
+  container.appendChild(
+    paragraph(
+      "Server-driven engineering scenarios. Spend action points, investigate components, repair defects, and verify the fix. Solo, cooperative, competitive, and sandbox sessions use the same deterministic engine.",
+      "muted",
+    ),
+  );
+  container.appendChild(feedback);
+  container.appendChild(tabBar);
+  container.appendChild(body);
+
+  function setTab(name: string): void {
+    activeSessionId = "";
+    clearChildren(tabBar);
+    var names: Array<[string, string]> = [
+      ["scenarios", "Scenarios"],
+      ["sessions", "My sessions"],
+      ["deck", "Deck builder"],
+    ];
+    names.forEach(function (pair) {
+      var button = buttonEl(pair[1], "button", "tab");
+      button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
+      button.addEventListener("click", function () {
+        setTab(pair[0]);
+      });
+      tabBar.appendChild(button);
+    });
+    if (name === "scenarios") {
+      loadScenarios();
+    } else if (name === "deck") {
+      renderDeckBuilder();
+    } else {
+      loadSessions();
+    }
+  }
+
+  function openSession(id: string): void {
+    activeSessionId = id;
+    clearChildren(body);
+    showLoading(body, "Loading session...");
+    get<unknown>("/build-lab/sessions/" + encodeURIComponent(id), function (error, data) {
+      if (error) {
+        setNotice(feedback, error.message, "error");
+        showEmpty(body, "Could not load the session.");
+        return;
+      }
+      var response = parseSession(data);
+      if (!response) {
+        showEmpty(body, "The session response was invalid.");
+        return;
+      }
+      renderSession(response);
+    });
+  }
+
+  function startScenario(code: string, mode: string): void {
+    var deckSelect = document.getElementById("build-lab-deck") as HTMLSelectElement | null;
+    var deckId = deckSelect && deckSelect.value ? deckSelect.value : undefined;
+    var payload: { [key: string]: unknown } = { scenario_code: code, mode: mode };
+    if (deckId) {
+      payload["deck_id"] = deckId;
+    }
+    post<unknown>(
+      "/build-lab/sessions",
+      payload,
+      function (error, data) {
+        if (error) {
+          setNotice(feedback, error.message, "error");
+          return;
+        }
+        var response = parseSession(data);
+        if (!response) {
+          setNotice(feedback, "The session response was invalid.", "error");
+          return;
+        }
+        setNotice(feedback, "", "error");
+        activeSessionId = response.session.id;
+        renderSession(response);
+      },
+      { idempotencyKey: generateIdempotencyKey() },
+    );
+  }
+
+  function renderScenarioTable(scenarios: Scenario[]): void {
+    var deckSelect = selectEl("deck_id", [{ value: "", label: "Starter deck" }]);
+    deckSelect.id = "build-lab-deck";
+    decks.forEach(function (deck) {
+      var option = document.createElement("option");
+      option.value = deck.id;
+      option.textContent = deck.name;
+      deckSelect.appendChild(option);
+    });
+    body.appendChild(formField("Deck", deckSelect));
+    var rows: Array<Array<Node | string>> = [];
+    scenarios.forEach(function (scenario) {
+      var actions = el("div", "table-actions");
+      var solo = buttonEl("Solo", "button", "button-primary");
+      solo.addEventListener("click", function () {
+        startScenario(scenario.code, "SOLO");
+      });
+      var coop = buttonEl("Co-op", "button");
+      coop.addEventListener("click", function () {
+        startScenario(scenario.code, "COOPERATIVE");
+      });
+      var competitive = buttonEl("Duel", "button");
+      competitive.addEventListener("click", function () {
+        startScenario(scenario.code, "COMPETITIVE");
+      });
+      actions.appendChild(solo);
+      actions.appendChild(coop);
+      actions.appendChild(competitive);
+      rows.push([
+        scenario.title,
+        humanize(scenario.mode),
+        humanize(scenario.difficulty),
+        formatInteger(scenario.reward_xp) + " XP",
+        actions,
+      ]);
+    });
+    body.appendChild(
+      wrapTable(
+        tableEl(
+          ["Scenario", "Mode", "Difficulty", "Reward", "Start"],
+          rows,
+        ),
+      ),
+    );
+    body.appendChild(
+      paragraph(
+        "Co-op and duel sessions open a lobby. The host starts the session after everyone joins. Sandbox sessions never award XP.",
+        "muted small",
+      ),
+    );
+  }
+
+  function loadScenarios(): void {
+    showLoading(body, "Loading scenarios...");
+    get<unknown>("/build-lab/decks", function (deckError, deckData) {
+      if (!deckError) {
+        decks = parseDecks(deckData);
+      }
+      get<unknown>("/build-lab/scenarios", function (error, data) {
+        if (error) {
+          setNotice(feedback, error.message, "error");
+          showEmpty(body, "Could not load scenarios.");
+          return;
+        }
+        var scenarios = parseScenarios(data);
+        clearChildren(body);
+        body.appendChild(
+          paragraph(
+            scenarios.length + " scenarios are published. Pick one and a mode.",
+            "muted small",
+          ),
+        );
+        renderScenarioTable(scenarios);
+      });
+    });
+  }
+
+  function loadSessions(): void {
+    clearChildren(body);
+    showLoading(body, "Loading sessions...");
+    get<unknown>("/build-lab/sessions", function (error, data) {
+      if (error) {
+        setNotice(feedback, error.message, "error");
+        showEmpty(body, "Could not load sessions.");
+        return;
+      }
+      var sessions = parseSessions(data);
+      clearChildren(body);
+      if (sessions.length === 0) {
+        body.appendChild(paragraph("No sessions yet.", "muted"));
+      } else {
+        var rows: Array<Array<Node | string>> = [];
+        sessions.forEach(function (session) {
+          var open = buttonEl("Open", "button");
+          open.addEventListener("click", function () {
+            openSession(session.id);
+          });
+          rows.push([
+            session.title,
+            humanize(session.mode),
+            humanize(session.status),
+            formatInteger(session.turn_number),
+            formatInteger(session.score),
+            formatUtc(session.created_at),
+            open,
+          ]);
+        });
+        body.appendChild(
+          wrapTable(
+            tableEl(
+              ["Scenario", "Mode", "Status", "Turn", "Score", "Created", "Open"],
+              rows,
+            ),
+          ),
+        );
+      }
+      var joinPanel = el("div", "panel");
+      joinPanel.appendChild(heading("Join a session", 2));
+      var joinInput = inputEl("session_id", "text");
+      joinPanel.appendChild(formField("Session id", joinInput));
+      var join = buttonEl("Join", "button", "button-primary");
+      joinPanel.appendChild(join);
+      join.addEventListener("click", function () {
+        var id = joinInput.value.trim();
+        if (!id) {
+          setNotice(feedback, "Enter a session id.", "error");
+          return;
+        }
+        join.disabled = true;
+        post<unknown>("/build-lab/sessions/" + encodeURIComponent(id) + "/join", {}, function (joinError) {
+          join.disabled = false;
+          if (joinError) {
+            setNotice(feedback, joinError.message, "error");
+            return;
+          }
+          setNotice(feedback, "Joined the lobby.", "success");
+          openSession(id);
+        });
+      });
+      body.appendChild(joinPanel);
+    });
+  }
+
+  function renderDeckBuilder(): void {
+    clearChildren(body);
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Deck builder", 2));
+    panel.appendChild(
+      paragraph(
+        "Choose exactly 12 functional cards. All abilities are free; decks change which tools you can draw.",
+        "muted small",
+      ),
+    );
+    var nameInput = inputEl("name", "text");
+    panel.appendChild(formField("Deck name", nameInput));
+    var list = el("div", "deck-list");
+    var selected: { [key: string]: boolean } = {};
+    cardLibrary.forEach(function (card) {
+      var row = document.createElement("label");
+      row.className = "checkbox-row";
+      var checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = card.code;
+      row.appendChild(checkbox);
+      row.appendChild(
+        document.createTextNode(
+          card.name + " (" + card.cost + " AP) - " + card.description,
+        ),
+      );
+      checkbox.addEventListener("change", function () {
+        selected[card.code] = checkbox.checked;
+        updateCount();
+      });
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+    var count = paragraph("0 of 12 cards selected.", "muted small");
+    panel.appendChild(count);
+    var save = buttonEl("Save deck", "button", "button-primary");
+    panel.appendChild(save);
+    var status = alertBox();
+    panel.appendChild(status);
+
+    function updateCount(): void {
+      var total = 0;
+      Object.keys(selected).forEach(function (key) {
+        if (selected[key]) {
+          total += 1;
+        }
+      });
+      count.textContent = total + " of 12 cards selected.";
+      save.disabled = total !== 12;
+    }
+
+    updateCount();
+    save.addEventListener("click", function () {
+      var cards = Object.keys(selected).filter(function (key) {
+        return selected[key];
+      });
+      save.disabled = true;
+      post<unknown>(
+        "/build-lab/decks",
+        { name: nameInput.value.trim() || "My deck", cards: cards },
+        function (error) {
+          save.disabled = false;
+          if (error) {
+            setNotice(status, error.message, "error");
+            return;
+          }
+          setNotice(status, "Deck saved.", "success");
+          get<unknown>("/build-lab/decks", function (deckError, deckData) {
+            if (!deckError) {
+              decks = parseDecks(deckData);
+            }
+          });
+        },
+      );
+    });
+
+    body.appendChild(panel);
+  }
+
+  function renderSession(response: SessionResponse): void {
+    var state = response.state;
+    var session = response.session;
+    clearChildren(body);
+
+    var header = el("div", "panel");
+    var titleRow = el("div", "card-detail-head");
+    titleRow.appendChild(heading(session.title, 2));
+    var back = buttonEl("Back", "button");
+    back.addEventListener("click", function () {
+      activeSessionId = "";
+      loadSessions();
+    });
+    titleRow.appendChild(back);
+    header.appendChild(titleRow);
+    header.appendChild(
+      paragraph(
+        humanize(session.mode) + " - " + humanize(session.status) +
+          " - turn " + formatInteger(state.turn) + " of " +
+          formatInteger(state.max_turns),
+        "muted small",
+      ),
+    );
+    var players = response.players.map(function (item) {
+      return item.username;
+    });
+    header.appendChild(paragraph("Players: " + (players.join(", ") || "none"), "small"));
+    body.appendChild(header);
+
+    if (session.status === "LOBBY") {
+      var lobby = el("div", "panel");
+      lobby.appendChild(heading("Lobby", 2));
+      lobby.appendChild(
+        paragraph("Share this session id. The host starts when everyone has joined: " + session.id, "small"),
+      );
+      var start = buttonEl("Start session", "button", "button-primary");
+      start.addEventListener("click", function () {
+        start.disabled = true;
+        post<unknown>("/build-lab/sessions/" + encodeURIComponent(session.id) + "/start", {}, function (error) {
+          start.disabled = false;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          openSession(session.id);
+        });
+      });
+      lobby.appendChild(start);
+      body.appendChild(lobby);
+      return;
+    }
+
+    var resources = el("div", "panel");
+    resources.appendChild(heading("Resources", 2));
+    var resourceRows: string[][] = [
+      ["Stability", formatInteger(state.stability)],
+      ["Action points", formatInteger(state.action_points)],
+      ["Technical debt", formatInteger(state.technical_debt)],
+      ["Test coverage", formatInteger(state.test_coverage)],
+      ["Compute", formatInteger(state.compute)],
+      ["Memory", formatInteger(state.memory)],
+      ["Insight", formatInteger(state.insight)],
+      ["Backups", formatInteger(state.backups)],
+      ["Score", formatInteger(state.score)],
+      ["Deck", formatInteger(state.deck_count) + " cards"],
+      ["Discard", formatInteger(state.discard_count) + " cards"],
+      ["Hidden defects", formatInteger(state.hidden_defects)],
+    ];
+    resources.appendChild(wrapTable(tableEl(["Resource", "Value"], resourceRows)));
+    body.appendChild(resources);
+
+    var components = el("div", "panel");
+    components.appendChild(heading("Components", 2));
+    var componentRows: string[][] = [];
+    state.components.forEach(function (component) {
+      componentRows.push([
+        component.name,
+        formatInteger(component.stability),
+        component.critical ? "Critical" : "Supporting",
+      ]);
+    });
+    components.appendChild(
+      wrapTable(tableEl(["Component", "Stability", "Role"], componentRows)),
+    );
+    body.appendChild(components);
+
+    var objectivePanel = el("div", "panel");
+    objectivePanel.appendChild(heading("Objectives", 2));
+    var objectiveRows: string[][] = [];
+    state.objectives.forEach(function (objective) {
+      objectiveRows.push([
+        objective.text,
+        objective.required ? "Required" : "Optional",
+        formatInteger(objective.points) + " points",
+        objective.met ? "Met" : "Not met",
+      ]);
+    });
+    objectivePanel.appendChild(
+      wrapTable(
+        tableEl(["Objective", "Importance", "Points", "Status"], objectiveRows),
+      ),
+    );
+    body.appendChild(objectivePanel);
+
+    var defectPanel = el("div", "panel");
+    defectPanel.appendChild(heading("Discovered defects", 2));
+    if (state.defects.length === 0) {
+      defectPanel.appendChild(paragraph("No defects discovered yet.", "muted"));
+    } else {
+      var defectRows: string[][] = [];
+      state.defects.forEach(function (defect) {
+        defectRows.push([
+          defect.name,
+          defect.component,
+          humanize(defect.kind),
+          defect.critical ? "Critical" : "Supporting",
+          defect.fixed ? "Fixed" : "Open",
+          defect.verified ? "Verified" : "Unverified",
+        ]);
+      });
+      defectPanel.appendChild(
+        wrapTable(
+          tableEl(
+            ["Defect", "Component", "Kind", "Role", "Fix", "Verification"],
+            defectRows,
+          ),
+        ),
+      );
+    }
+    body.appendChild(defectPanel);
+
+    if (session.status === "COMPLETED" || session.status === "FAILED") {
+      var result = el("div", "panel");
+      result.appendChild(heading("Result", 2));
+      result.appendChild(
+        paragraph(
+          session.status === "COMPLETED"
+            ? "Scenario completed with " + formatInteger(state.score) + " points."
+            : "Scenario failed on turn " + formatInteger(state.turn) + " with " + formatInteger(state.score) + " points.",
+          "balance",
+        ),
+      );
+      var replay = buttonEl("Show replay", "button");
+      result.appendChild(replay);
+      var replayBody = el("div");
+      result.appendChild(replayBody);
+      replay.addEventListener("click", function () {
+        showLoading(replayBody, "Loading replay...");
+        get<unknown>("/build-lab/sessions/" + encodeURIComponent(session.id) + "/replay", function (error, data) {
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            showEmpty(replayBody, "Could not load the replay.");
+            return;
+          }
+          var actions: string[][] = [];
+          if (isRecord(data) && Array.isArray(data["actions"])) {
+            (data["actions"] as unknown[]).forEach(function (item) {
+              if (isRecord(item)) {
+                actions.push([
+                  formatInteger(asNumber(item["turn"])),
+                  readString(item, "actor"),
+                  humanize(readString(item, "action")),
+                  readString(item, "card_code") || "\u2014",
+                  readString(item, "target_id") || "\u2014",
+                ]);
+              }
+            });
+          }
+          clearChildren(replayBody);
+          replayBody.appendChild(
+            wrapTable(
+              tableEl(["Turn", "Actor", "Action", "Card", "Target"], actions),
+            ),
+          );
+        });
+      });
+      body.appendChild(result);
+      return;
+    }
+
+    var playPanel = el("div", "panel");
+    playPanel.appendChild(heading("Your hand", 2));
+    if (response.turn_member_id !== currentMemberId()) {
+      playPanel.appendChild(
+        paragraph("It is another player's turn. Waiting for them to act.", "muted"),
+      );
+    }
+    var targetSelect = selectEl("target", [{ value: "", label: "No target" }]);
+    state.defects.forEach(function (defect) {
+      var option = document.createElement("option");
+      option.value = defect.id;
+      option.textContent = defect.name;
+      targetSelect.appendChild(option);
+    });
+    state.components.forEach(function (component) {
+      var option = document.createElement("option");
+      option.value = component.id;
+      option.textContent = "Component: " + component.name;
+      targetSelect.appendChild(option);
+    });
+    playPanel.appendChild(formField("Target", targetSelect, "Patch and regression need a defect. Investigation can target a component."));
+    var hand = el("div", "toolbar");
+    state.hand.forEach(function (code) {
+      var card: Card | null = null;
+      var cardIndex: number;
+      for (cardIndex = 0; cardIndex < cardLibrary.length; cardIndex += 1) {
+        var entry = cardLibrary[cardIndex];
+        if (entry && entry.code === code) {
+          card = entry;
+          break;
+        }
+      }
+      var button = buttonEl(
+        (card ? card.name : code) + (card ? " (" + card.cost + " AP)" : ""),
+        "button",
+        "pull-button",
+      );
+      button.title = card ? card.description : "";
+      button.disabled = response.turn_member_id !== currentMemberId();
+      button.addEventListener("click", function () {
+        button.disabled = true;
+        post<unknown>(
+          "/build-lab/sessions/" + encodeURIComponent(session.id) + "/actions",
+          { card_code: code, target_id: targetSelect.value },
+          function (error) {
+            button.disabled = false;
+            if (error) {
+              setNotice(feedback, error.message, "error");
+              return;
+            }
+            openSession(session.id);
+          },
+          { idempotencyKey: generateIdempotencyKey() },
+        );
+      });
+      hand.appendChild(button);
+    });
+    if (state.hand.length === 0) {
+      hand.appendChild(paragraph("No cards in hand.", "muted"));
+    }
+    playPanel.appendChild(hand);
+    var endTurn = buttonEl("End turn", "button", "button-primary");
+    endTurn.addEventListener("click", function () {
+      endTurn.disabled = true;
+      post<unknown>(
+        "/build-lab/sessions/" + encodeURIComponent(session.id) + "/end-turn",
+        {},
+        function (error) {
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            endTurn.disabled = false;
+            return;
+          }
+          openSession(session.id);
+        },
+        { idempotencyKey: generateIdempotencyKey() },
+      );
+    });
+    playPanel.appendChild(endTurn);
+    body.appendChild(playPanel);
+
+    var logPanel = el("div", "panel");
+    logPanel.appendChild(heading("Log", 2));
+    var list = document.createElement("ol");
+    state.log.forEach(function (line) {
+      var item = document.createElement("li");
+      item.textContent = line;
+      list.appendChild(item);
+    });
+    logPanel.appendChild(list);
+    body.appendChild(logPanel);
+  }
+
+  get<unknown>("/build-lab/cards", function (error, data) {
+    if (!error) {
+      cardLibrary = parseCards(data);
+    }
+    if (activeSessionId) {
+      openSession(activeSessionId);
+    } else {
+      setTab("scenarios");
+    }
+  });
+}
