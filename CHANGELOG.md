@@ -39,6 +39,13 @@ Versioning when it begins publishing releases.
   `make doctor` that reports database reachability and schema version.
 - Black-box `scripts/archive-test.py` covering XP, pulls, purchase,
   dismantling, market settlement, achievements, and notifications.
+- Build Lab: twenty published scenarios, a server-authoritative deterministic
+  engine, fifteen functional cards, deck builder, solo, cooperative,
+  competitive, and sandbox sessions, ordered replays, and weekly-capped XP
+  rewards.
+- `content/scenarios` loader with `--load-content` and `make content`.
+- Black-box `scripts/buildlab-test.py` covering scenario start, investigation,
+  repair, verification, idempotent replay, completion, replay, and state hiding.
 
 ### Changed
 
