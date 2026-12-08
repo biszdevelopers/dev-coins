@@ -170,6 +170,12 @@ baseline used them on Windows 11. Database commands mutate local data; reseed or
 use a disposable database when repeating the test suites.
 
 ```bash
+make dev          # setup, database, migrations, seed, build, and serve
+```
+
+The manual sequence is available when you want to run the steps yourself:
+
+```bash
 make setup
 make doctor
 make db-init
