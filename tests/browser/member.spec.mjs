@@ -106,6 +106,7 @@ test.describe("DCMS member browser flow", () => {
       ["Bounties", /bount/i],
       ["Wallet", /wallet|xp/i],
       ["Archive", /archive|pull/i],
+      ["Build Lab", /build lab|scenario|session/i],
       ["Markets", /market/i],
       ["Governance", /proposal/i],
       ["Assets", /asset|inventory/i],
