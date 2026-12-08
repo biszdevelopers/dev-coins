@@ -141,6 +141,7 @@ endif()
 install(TARGETS dcms-server dcms-sim RUNTIME DESTINATION bin COMPONENT dcms)
 install(DIRECTORY database/migrations/ DESTINATION share/dcms/migrations COMPONENT dcms)
 install(DIRECTORY frontend/public/ DESTINATION share/dcms/frontend COMPONENT dcms)
+install(DIRECTORY content/ DESTINATION share/dcms/content COMPONENT dcms)
 
 set(CPACK_PACKAGE_NAME "dcms")
 set(CPACK_PACKAGE_VENDOR "DCMS contributors")
