@@ -1,6 +1,6 @@
 {
   "name": "dcms-frontend",
-  "version": "0.1.0-alpha.1",
+  "version": "0.2.0-alpha.1",
   "private": true,
   "description": "ES5 browser client for the DCMS educational monetary system",
   "keywords": [
@@ -33,6 +33,7 @@
     "test:browser": "playwright test",
     "copy:css": "node scripts/copy-css.mjs",
     "test:api": "python scripts/smoke-test.py",
+    "test:archive": "python scripts/archive-test.py",
     "db:tui": "node scripts/db-tui.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs"
   },
