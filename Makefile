@@ -30,18 +30,19 @@ endif
 
 .PHONY: help all build compile assets test check run dev migrate seed bootstrap \
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
-	docs-dev docs-preview e2e smoke extended screenshots lint format doctor \
-	install package release clean distclean security db-tui
+	docs-dev docs-preview e2e smoke extended archive screenshots lint format \
+	doctor install package release clean distclean security db-tui
 
 help:
 	@printf '%s\n' \
 	  'DCMS tasks:' \
 	  '  make              Build the server, tests, and browser assets' \
 	  '  make build        Same as make' \
+	  '  make dev          One command: setup, database, migrate, seed, build, run' \
 	  '  make compile      Build C++ binaries only' \
 	  '  make assets       Build the TypeScript/ES5 browser assets' \
 	  '  make test         Build and run CTest' \
-	  '  make run          Build and start the server on DCMS_LISTEN_PORT' \
+	  '  make run          Start the server on DCMS_LISTEN_PORT' \
 	  '  make bootstrap    Setup, initialize PostgreSQL, migrate, seed, build' \
 	  '  make migrate      Apply database migrations with the built server' \
 	  '  make seed         Load development seed data (refuses production)' \
@@ -54,9 +55,11 @@ help:
 	  '  make db-up        Start the Compose PostgreSQL service (Docker)' \
 	  '  make docs         Build the VitePress documentation site' \
 	  '  make e2e          Run the Playwright browser suite' \
+	  '  make archive      Run XP, Archive, and card-market checks' \
+	  '  make smoke        Run the API smoke and security suite' \
 	  '  make lint         Lint frontend sources' \
 	  '  make format       Format C++ and frontend sources' \
-	  '  make doctor       Print toolchain and configuration status' \
+	  '  make doctor       Print toolchain, database, and configuration status' \
 	  '  make package      Build, install into dist/, and create a tarball' \
 	  '  make clean        Remove build output'
 
@@ -80,7 +83,13 @@ check: test
 run: build
 	$(SERVER)
 
-dev: run
+dev: setup db-init
+	$(MAKE) compile
+	$(MAKE) assets
+	$(MAKE) migrate
+	$(MAKE) seed
+	@printf '\nStarting DCMS on the configured listener...\n'
+	$(SERVER)
 
 migrate: compile
 	$(SERVER) --migrate
@@ -91,8 +100,9 @@ seed: compile
 db-tui: compile
 	pnpm db:tui
 
-bootstrap: setup
-	$(MAKE) db-init
+bootstrap: setup db-init
+	$(MAKE) compile
+	$(MAKE) assets
 	$(MAKE) migrate
 	$(MAKE) seed
 	@printf '\nReady. Start the server with: make run\n'
@@ -112,6 +122,20 @@ db-init:
 	port="$${DCMS_DB_PORT:-55433}"; \
 	user="$${DCMS_DB_USER:-dcms}"; \
 	db="$${DCMS_DB_NAME:-dcms}"; \
+	export PGPASSWORD="$$DCMS_DB_PASSWORD"; \
+	if "$$pgbin/pg_isready$$suffix" -h 127.0.0.1 -p "$$port" >/dev/null 2>&1; then \
+	  if ! "$$pgbin/psql$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" -d postgres -tAc "SELECT 1" >/dev/null 2>&1; then \
+	    printf 'PostgreSQL is already running on 127.0.0.1:%s, but role "%s" cannot sign in.\n' "$$port" "$$user" >&2; \
+	    printf 'Point DCMS_DATABASE_URL at a usable database, or create the role and database on that server.\n' >&2; \
+	    exit 1; \
+	  fi; \
+	  if ! "$$pgbin/psql$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" -d postgres -tAc \
+	    "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1; then \
+	    "$$pgbin/createdb$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" "$$db"; \
+	  fi; \
+	  printf 'PostgreSQL ready: postgresql://%s@127.0.0.1:%s/%s (existing server)\n' "$$user" "$$port" "$$db"; \
+	  exit 0; \
+	fi; \
 	mkdir -p .local; \
 	if [ ! -f "$(DB_DIR)/PG_VERSION" ]; then \
 	  printf 'Initializing PostgreSQL cluster in $(DB_DIR)...\n'; \
@@ -131,6 +155,12 @@ db-init:
 	  "$$pgbin/pg_isready$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" >/dev/null 2>&1 && break; \
 	  sleep 1; \
 	done; \
+	if ! "$$pgbin/psql$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" -d postgres -tAc "SELECT 1" >/dev/null 2>&1; then \
+	  printf 'The local cluster is running but role "%s" cannot sign in.\n' "$$user" >&2; \
+	  printf 'This usually means .local/pgdata was initialized with a different superuser.\n' >&2; \
+	  printf 'Repair it by creating the role as an existing superuser, then rerun make db-init.\n' >&2; \
+	  exit 1; \
+	fi; \
 	if ! "$$pgbin/psql$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" -d postgres -tAc \
 	  "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1; then \
 	  "$$pgbin/createdb$$suffix" -h 127.0.0.1 -p "$$port" -U "$$user" "$$db"; \
@@ -204,6 +234,9 @@ smoke:
 extended:
 	python scripts/extended-test.py
 
+archive:
+	python scripts/archive-test.py
+
 screenshots:
 	node scripts/capture-screenshots.mjs
 
@@ -228,6 +261,21 @@ doctor:
 	@printf 'pnpm:     '; pnpm --version 2>/dev/null || printf 'missing\n'
 	@printf 'docker:   '; docker --version 2>/dev/null || printf 'missing (optional)\n'
 	@test -f .env && printf '.env:     present\n' || printf '.env:     missing (run make setup)\n'
+	@if [ -f .env ]; then \
+	  . ./.env; \
+	  dburl=$$(printf '%s' "$${DCMS_DATABASE_URL}" | tr -d '\r'); \
+	  pgbin=$$(pg_config --bindir 2>/dev/null || true); \
+	  psqlbin="$$pgbin/psql"; \
+	  if [ -x "$$psqlbin.exe" ]; then psqlbin="$$psqlbin.exe"; fi; \
+	  if [ -z "$$pgbin" ] || [ ! -x "$$psqlbin" ]; then \
+	    printf 'database: psql not found (install PostgreSQL or set DCMS_PG_BIN)\n'; \
+	  elif "$$psqlbin" "$$dburl" -tAc 'SELECT 1' >/dev/null 2>&1; then \
+	    printf 'database: reachable\n'; \
+	    "$$psqlbin" "$$dburl" -tAc "SELECT 'schema:   ' || version FROM schema_migrations ORDER BY applied_at DESC LIMIT 1" 2>/dev/null || true; \
+	  else \
+	    printf 'database: unreachable (run make db-init, or check DCMS_DATABASE_URL)\n'; \
+	  fi; \
+	fi
 
 install: build
 	cmake --install $(BUILD_DIR) --prefix $(PREFIX) --component dcms
@@ -253,6 +301,7 @@ distclean: clean
 
 setup:
 	@umask 077; if [ ! -f .env ]; then cp .env.example .env; printf 'Created .env from .env.example\n'; fi; chmod 600 .env 2>/dev/null || true
+	@tr -d '\r' < .env > .env.tmp && mv .env.tmp .env && chmod 600 .env 2>/dev/null || true
 	@if grep -q '^DCMS_DB_PASSWORD=replace-' .env; then \
 	  pw=$$(openssl rand -hex 16 2>/dev/null || python3 -c 'import secrets;print(secrets.token_hex(16))' 2>/dev/null || python -c 'import secrets;print(secrets.token_hex(16))'); \
 	  [ -n "$$pw" ] || { printf 'Install openssl or python to generate a database password\n' >&2; exit 1; }; \
