@@ -103,11 +103,14 @@ test.describe("DCMS member browser flow", () => {
     await expect(page.getByRole("heading", { name: "Send DC" })).toBeVisible();
 
     const sections = [
-      ["Markets", /market/i],
       ["Bounties", /bount/i],
+      ["Wallet", /wallet|xp/i],
+      ["Archive", /archive|pull/i],
+      ["Markets", /market/i],
       ["Governance", /proposal/i],
       ["Assets", /asset|inventory/i],
       ["Analytics", /index|analytic/i],
+      ["Notifications", /notification/i],
       ["Security", /security/i],
     ];
     for (const [label, text] of sections) {
@@ -131,6 +134,12 @@ test.describe("DCMS member browser flow", () => {
     expect(overflow).toBeLessThanOrEqual(2);
     await page.getByRole("link", { name: "Markets" }).click();
     await expect(page.locator("#app-view")).toContainText(/market/i);
+    await page.getByRole("link", { name: "Archive" }).click();
+    await expect(page.locator("#app-view")).toContainText(/archive|pull/i);
+    const archiveOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(archiveOverflow).toBeLessThanOrEqual(2);
   });
 
   test("logout clears the browser session", async ({ page }) => {
