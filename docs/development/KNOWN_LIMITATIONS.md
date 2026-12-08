@@ -22,6 +22,7 @@ decision.
 | API smoke suite | Passed 23/23 | `scripts/smoke-test.py` |
 | Extended integration suite | Passed 11/11 | `scripts/extended-test.py` |
 | XP, Archive, and card market | Passed 8/8 | `scripts/archive-test.py` |
+| Build Lab engine and API | Passed 8/8 | `scripts/buildlab-test.py` |
 | Browser tests | Passed 4/4 | Playwright, headless Chromium, desktop and 375px |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
@@ -57,7 +58,8 @@ The recorded suites do not cover:
   integration evidence is the black-box Python suites;
 - proposal deadlines, notice periods, or future effective dates;
 - enforcement of two filled evaluator seats for constitutional changes;
-- Build Lab gameplay, scenario authoring, multiplayer, and replay;
+- Build Lab scenario authoring workspace, checkpoint compression, asynchronous
+  multiplayer scheduling, and independent competitive scoring;
 - Atlas campaigns, educational challenges, and community objectives;
 - AI model-cost registry, evidence review, and quality-dependent subsidies;
 - physical card print definitions and fulfillment workflows;
