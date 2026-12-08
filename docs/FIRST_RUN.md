@@ -10,7 +10,13 @@ the deployment is usable. There are two paths; pick one.
 | Production bootstrap | A real club, classroom, or pilot | Accounts you create, with passwords only you know |
 
 Both paths need a built server and an initialised database. From the repository
-root:
+root, the fast path is one command:
+
+```bash
+make dev         # setup, local PostgreSQL, migrations, seed, build, and serve
+```
+
+The manual path exposes each step:
 
 ```bash
 make setup       # .env with generated database password and MFA key
