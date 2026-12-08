@@ -104,6 +104,8 @@ that is understandable by beginners and rigorous enough for an auditor:
   direct swaps, a 5% fee rounded up, and account-bound achievement cards.
 - Earn one weekly scratch-card entitlement from accepted contributions and
   reveal committed outcomes with accessible alternatives.
+- Play Build Lab scenarios solo, cooperatively, competitively, or in a sandbox;
+  investigate components, repair defects, verify fixes, and view the replay.
 - Send DC to another member atomically, with idempotency protection.
 - Propose issuance, retirement, or a term reward envelope; vote as a DMC member;
   require evaluator participation; execute approved policy automatically.
@@ -178,11 +180,12 @@ environment details.
 
 | Check | Result |
 |---|---|
-| CTest registrations (unit, domain, security, fuzz) | **319 passed** |
-| Domain/security unit tests (GoogleTest) | **162 passed (130 baseline, 32 new XP/Archive cases)** |
+| CTest registrations (unit, domain, security, fuzz) | **329 passed** |
+| Domain/security unit tests (GoogleTest) | **167 passed (includes XP, Archive, and Build Lab rules)** |
 | Black-box API and security smoke suite | **23 passed** |
 | Extended integration suite (MFA, revisions, retirement, rejection, races, auction settlement/dispute, automatic auction close, verified index) | **11 passed** |
 | XP, Archive, and card-market suite | **8 passed** |
+| Build Lab engine and API suite | **8 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **4 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -285,6 +288,7 @@ With the server running and a freshly seeded development database:
 make smoke
 make extended
 make archive
+make buildlab
 make e2e
 ```
 
@@ -343,6 +347,7 @@ infrastructure/       Docker and self-hosting assets
 - [Economic model and index mathematics](docs/economics/ECONOMIC_MODEL.md)
 - [Governance and voting rules](docs/governance/GOVERNANCE.md)
 - [Archive and XP economy](docs/ARCHIVE.md)
+- [Build Lab](docs/BUILD_LAB.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [HTTP API](docs/API.md) and [OpenAPI](docs/api/openapi.yaml)
 - [Deployment](docs/DEPLOYMENT.md)
