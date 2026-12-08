@@ -49,6 +49,7 @@ proven for every path, role, or deployment.
 | Disclosures and complaints | Smoke suite | Tested |
 | Secret scan, license inventory, and partial SBOM | GitHub Actions Security workflow | Executed |
 | Backup and restore drill | Scratch database restore with row counts compared | Tested |
+| XP and Archive settlement | Unique award indexes, CSPRNG pulls, idempotent commands, archive suite | Tested for core flows |
 
 ## 2. Open risks
 
@@ -64,7 +65,7 @@ proven for every path, role, or deployment.
 | No high availability | Single PostgreSQL primary | Outage stops the service | Decide and document; use backups and maintenance windows |
 | Evaluator seat enforcement gap | Service disables the all-evaluators rule and does not require two filled seats | A constitutional proposal could pass with vacant seats | Enable the rule and enforce seats with tests |
 | Governance deadline gap | No wall-clock deadline, draft, notice period, or future effective date | A proposal can close earlier than policy expects | Add scheduling and deadline handling |
-| Manual auction close | No scheduler | Auctions can remain open indefinitely | Add a scheduled close or an operator runbook |
+| Auction close scheduler | Automatic scheduler runs every 15 seconds | A crash or long lag can delay settlement | Monitor scheduler lag; close manually through the authorized route |
 | WebSocket push | Session-checked org-wide events with redacted payloads; clients refetch scoped data | Event metadata is still visible to connected members | Keep payloads redacted and revalidate sessions |
 | No file uploads | Do not add without review | Evidence handling is out of band | Keep the surface closed or design a reviewed upload path |
 | IE11 is retired | ES5 bundle parse verified; runtime not tested | Old browser has no security updates | Isolate old machines; plan a modern baseline |
@@ -101,8 +102,8 @@ assets until these gates are closed or explicitly accepted in writing by the
 deployment owner:
 
 - [x] Re-run the full suites after `007_security_hardening.sql` and the auth/MFA
-      hardening land; record the result (23 smoke, 10 extended, 4 browser,
-      130 unit tests on 2026-12-01).
+      hardening land; record the result (23 smoke, 11 extended, 8 XP/Archive,
+      4 browser, 162 unit tests on 2026-12-08).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
