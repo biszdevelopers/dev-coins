@@ -89,11 +89,14 @@ try {
   await login(page, "alice", process.env.DCMS_SMOKE_PASSWORD || "ChangeMe!Alice1");
   await shot(page, "dashboard");
   for (const [label, name] of [
+    ["Wallet", "wallet"],
+    ["Archive", "archive"],
     ["Markets", "markets"],
     ["Bounties", "bounties"],
     ["Governance", "governance"],
     ["Assets", "assets"],
     ["Analytics", "analytics"],
+    ["Notifications", "notifications"],
     ["Security", "security"],
   ]) {
     await page.getByRole("link", { name: label }).click();
