@@ -13,7 +13,11 @@
 #include <string>
 
 #include "application/auth/AuthContext.h"
+#include "application/archive/ArchiveService.h"
 #include "application/ledger/LedgerService.h"
+#include "application/notification/NotificationService.h"
+#include "application/xp/XpService.h"
+#include "domain/progression/XpPolicy.h"
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
@@ -104,9 +108,24 @@ std::string jsonText(const Json::Value& value)
     return Json::writeString(builder, value);
 }
 
-Json::Value defaultRubric()
+std::string rewardClassForMinor(std::int64_t rewardMinor)
 {
-    Json::Value criteria{Json::arrayValue};
+    const std::int64_t dc = rewardMinor / 100;
+    if (dc < 100)
+        return "MICRO";
+    if (dc < 250)
+        return "ROUTINE";
+    if (dc < 600)
+        return "SUBSTANTIAL";
+    if (dc < 1200)
+        return "ADVANCED";
+    if (dc < 2500)
+        return "STRATEGIC";
+    return "EXCEPTIONAL";
+}
+
+Json::Value defaultRubric()
+{    Json::Value criteria{Json::arrayValue};
     const struct
     {
         const char* name;
@@ -910,10 +929,91 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
             if (bountyUpdate.empty())
                 throw std::runtime_error("bounty acceptance failed");
 
+            std::int64_t xpAwarded = 0;
+            const auto automaticXp = domain::contributionXp(rewardAmount);
+            if (automaticXp.has_value() && *automaticXp > 0)
+            {
+                xpAwarded = *automaticXp;
+                XpService::appendEvent(transaction,
+                                       context.member.organizationId,
+                                       memberId,
+                                       xpAwarded,
+                                       0,
+                                       "BOUNTY_REWARD",
+                                       "Contribution award: 3 XP per DC",
+                                       "REWARD_GRANT",
+                                       grantId,
+                                       context.member.id);
+            }
+            const std::string rewardClass =
+                rewardClassForMinor(rewardAmount);
+            const int verified =
+                domain::verifiedExperienceForClass(rewardClass);
+            if (verified > 0)
+            {
+                transaction.execSqlSync(
+                    "INSERT INTO verified_experience_events "
+                    "(organization_id, member_id, delta, source, "
+                    " reference_type, reference_id, description) "
+                    "VALUES ($1, $2, $3, $4, 'REWARD_GRANT', $5, $6)",
+                    context.member.organizationId,
+                    memberId,
+                    static_cast<std::int64_t>(verified),
+                    "BOUNTY_" + rewardClass,
+                    grantId,
+                    "Accepted " + rewardClass + " contribution");
+                auto verifiedTotal = transaction.execSqlSync(
+                    "SELECT total FROM verified_experience "
+                    "WHERE organization_id = $1 AND member_id = $2",
+                    context.member.organizationId,
+                    memberId);
+                const auto total =
+                    verifiedTotal.empty()
+                        ? 0
+                        : verifiedTotal[0]["total"].as<std::int64_t>();
+                const int level = domain::verifiedLevel(total);
+                if (level >= 5)
+                    ArchiveService::grantAutomaticAchievement(
+                        transaction,
+                        context.member.organizationId,
+                        memberId,
+                        "LEVEL_5",
+                        std::to_string(total) + " verified experience");
+                if (level >= 10)
+                    ArchiveService::grantAutomaticAchievement(
+                        transaction,
+                        context.member.organizationId,
+                        memberId,
+                        "LEVEL_10",
+                        std::to_string(total) + " verified experience");
+            }
+            ArchiveService::grantAutomaticAchievement(
+                transaction,
+                context.member.organizationId,
+                memberId,
+                "FIRST_CONTRIBUTION",
+                grantId);
+            ArchiveService::grantWeeklyEntitlement(
+                transaction,
+                context.member.organizationId,
+                memberId);
+            NotificationService::notify(
+                transaction,
+                context.member.organizationId,
+                memberId,
+                "BOUNTY_AWARDED",
+                "Contribution accepted",
+                "You received " + std::to_string(rewardAmount / 100) +
+                    " DC and " + std::to_string(xpAwarded) + " earned XP.",
+                "reward_grant",
+                grantId);
+
             auditPayload["amount"] = money(rewardAmount);
             auditPayload["envelope_id"] = envelopeId;
             auditPayload["ledger_transaction_id"] = ledgerTransactionId;
             auditPayload["reward_grant_id"] = grantId;
+            auditPayload["xp_awarded"] = money(xpAwarded);
+            auditPayload["verified_experience"] = verified;
             infrastructure::appendAuditEvent(transaction,
                                              context.member.organizationId,
                                              context.member.id,
@@ -928,14 +1028,18 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
                                              "submission",
                                              submissionId,
                                              auditPayload);
-            return reviewResult(reviewId,
-                                submissionId,
-                                "ACCEPTED",
-                                bountyId,
-                                "ACCEPTED",
-                                grantId,
-                                ledgerTransactionId,
-                                rewardAmount);
+            Json::Value result = reviewResult(reviewId,
+                                              submissionId,
+                                              "ACCEPTED",
+                                              bountyId,
+                                              "ACCEPTED",
+                                              grantId,
+                                              ledgerTransactionId,
+                                              rewardAmount);
+            result["xp_awarded"] = money(xpAwarded);
+            result["verified_experience"] = money(verified);
+            result["reward_class"] = rewardClass;
+            return result;
         }
 
         const std::string bountyStatus =
