@@ -253,13 +253,12 @@ export function renderMarkets(container: HTMLElement): void {
           formatDc(readNumber(order, "price")),
           formatInteger(readNumber(order, "quantity")),
           formatInteger(readNumber(order, "remaining")),
-          status,
+          humanize(status),
           formatUtc(readString(order, "created_at")),
           action,
         ]);
       }
-      clearChildren(ordersBody);
-      if (rows.length === 0) {
+      clearChildren(ordersBody);      if (rows.length === 0) {
         ordersBody.appendChild(paragraph("You have no open orders in this market.", "muted"));
         return;
       }
@@ -573,7 +572,7 @@ export function renderMarkets(container: HTMLElement): void {
       rows.push([
         market.title,
         market.code ? market.code : "\u2014",
-        market.category ? market.category : "\u2014",
+        market.category ? humanize(market.category) : "\u2014",
         typeof market.reference_usd_cents === "undefined"
           ? "\u2014"
           : formatUsd(market.reference_usd_cents),
