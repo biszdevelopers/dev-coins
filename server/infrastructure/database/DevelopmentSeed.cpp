@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "application/ledger/LedgerService.h"
+#include "application/xp/XpService.h"
 #include "domain/common/Serialization.h"
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
@@ -263,21 +264,21 @@ Json::Value seedDevelopment(const Config& config)
             createWallet(tx, organizationId, "MEMBER", bob);
 
         const std::vector<std::string> voters = {admin, evaluator1, evaluator2};
-        executeIssuance(tx,
+        const std::string aliceGenesis = executeIssuance(tx,
                         organizationId,
                         admin,
                         voters,
                         aliceWallet,
-                        10000,
+                        20000,
                         "GENESIS",
                         "Genesis allocation: Alice",
                         "Founding educational allocation for the pilot cohort");
-        executeIssuance(tx,
+        const std::string bobGenesis = executeIssuance(tx,
                         organizationId,
                         admin,
                         voters,
                         bobWallet,
-                        10000,
+                        20000,
                         "GENESIS",
                         "Genesis allocation: Bob",
                         "Founding educational allocation for the pilot cohort");
@@ -290,6 +291,44 @@ Json::Value seedDevelopment(const Config& config)
                         "GENESIS",
                         "Genesis allocation: Club treasury",
                         "Working balance for treasury asset acquisitions and pilot operations");
+        for (const std::string& memberId : {alice, bob})
+        {
+            std::int64_t xpEventId = 0;
+            application::XpService::appendEvent(
+                tx,
+                organizationId,
+                memberId,
+                300,
+                0,
+                "GENESIS",
+                "Development genesis XP",
+                "SEED",
+                "",
+                admin,
+                &xpEventId);
+            tx.execSqlSync(
+                "INSERT INTO member_activations "
+                "(organization_id, member_id, ledger_transaction_id, "
+                " xp_event_id, dc_amount_minor, xp_amount) "
+                "VALUES ($1, $2, $3, $4, 20000, 300)",
+                organizationId,
+                memberId,
+                memberId == alice ? aliceGenesis : bobGenesis,
+                xpEventId);
+        }
+        for (const std::string& memberId : {admin, evaluator1, evaluator2})
+        {
+            application::XpService::appendEvent(tx,
+                                                organizationId,
+                                                memberId,
+                                                300,
+                                                0,
+                                                "EDUCATIONAL",
+                                                "Development seed XP",
+                                                "SEED",
+                                                "",
+                                                admin);
+        }
 
         auto envelope = tx.execSqlSync(
             "INSERT INTO monetary_proposals "
