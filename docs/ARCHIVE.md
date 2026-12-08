@@ -169,7 +169,8 @@ not download print-resolution images or embedded Base64 assets.
 
 ## Remaining work
 
-The Archive is independent of Build Lab gameplay. Functional gameplay cards,
-scenarios, multiplayer, Atlas campaigns, and physical print fulfillment are not
-implemented yet; see
+The Archive is independent of Build Lab gameplay. Build Lab now has functional
+cards, twenty scenarios, sessions, and replay, but scenario authoring,
+checkpoints, and independent competitive scoring remain. Atlas campaigns and
+physical print fulfillment are still missing; see
 [Known Limitations](development/KNOWN_LIMITATIONS.md).
