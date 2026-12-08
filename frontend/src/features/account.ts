@@ -371,7 +371,7 @@ export function renderDashboard(container: HTMLElement): void {
           confirmation += " Reference: " + data.id + ".";
         }
         if (data && data.status) {
-          confirmation += " Status: " + data.status + ".";
+          confirmation += " Status: " + humanize(data.status) + ".";
         }
         setNotice(complaintFeedback, confirmation, "success");
         complaintForm.reset();
