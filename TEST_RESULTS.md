@@ -33,12 +33,13 @@ the API suites.
 |---|---|---|
 | C++ build | Passed | `cmake --build --preset dev` |
 | Release build | Passed | `cmake --preset release && cmake --build --preset release` |
-| GoogleTest via CTest | 319 of 319 registrations passed | `ctest --preset dev --output-on-failure` |
-| GoogleTest, `dcms-tests` | 162 cases passed | `.build\dev\dcms-tests.exe` |
-| GoogleTest, `dcms-domain-tests` | 156 cases passed | `.build\dev\dcms-domain-tests.exe` |
+| GoogleTest via CTest | 329 of 329 registrations passed | `ctest --preset dev --output-on-failure` |
+| GoogleTest, `dcms-tests` | 167 cases passed | `.build\dev\dcms-tests.exe` |
+| GoogleTest, `dcms-domain-tests` | 161 cases passed | `.build\dev\dcms-domain-tests.exe` |
 | API smoke and security | 23 of 23 passed | `python scripts/smoke-test.py` |
 | Extended integration | 11 of 11 passed | `python scripts/extended-test.py` |
 | XP, Archive, and card market | 8 of 8 passed | `python scripts/archive-test.py` |
+| Build Lab engine and API | 8 of 8 passed | `python scripts/buildlab-test.py` |
 | Browser | 4 of 4 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -48,9 +49,9 @@ the API suites.
 | GitHub Actions | All jobs passed | Runs [46663221242](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221242), [46663221293](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221293), [46663257419](https://github.com/biszdevelopers/dev-coins/actions/runs/46663257419) |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
-The 319 CTest registrations are not 319 unique test definitions.
-`dcms-domain-tests` recompiles 156 domain cases that are also present in
-`dcms-tests`; `dcms-tests` adds the security cases. The 319th registration is
+The 329 CTest registrations are not 329 unique test definitions.
+`dcms-domain-tests` recompiles 161 domain cases that are also present in
+`dcms-tests`; `dcms-tests` adds the security cases. The 329th registration is
 the money fuzz driver.
 
 ## 3. Build
@@ -74,7 +75,7 @@ workflow on Linux with GCC and Clang; ThreadSanitizer is not run.
 ctest --preset dev --output-on-failure
 ```
 
-Result: 319 of 319 CTest registrations passed. CTest discovered cases from both
+Result: 329 of 329 CTest registrations passed. CTest discovered cases from both
 GoogleTest executables.
 
 Direct executable runs:
@@ -194,6 +195,27 @@ Covered checks:
 - Card-market sale with a rounded-up 5% fee and deterministic-use proceeds.
 - Notifications and the automatic First Pull achievement.
 
+## 6.2 Build Lab engine and API suite
+
+Prerequisites are the same as the smoke suite, plus loaded scenarios.
+
+```powershell
+python scripts/buildlab-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 8 of 8 checks passed on 2026-12-08.
+
+Covered checks:
+
+- Twenty published scenarios and the fifteen-card functional library.
+- Solo session start, hand size, action points, and hidden defect filtering.
+- Investigation and defect discovery.
+- Patch settlement and idempotent replay.
+- Regression verification and turn advancement.
+- Scenario completion, scoring, and ordered replay.
+- Authoritative server state after completion.
+- Rejection of actions after the session finishes.
+
 ## 7. Browser and frontend checks
 
 Build the frontend and run the browser suite:
@@ -222,7 +244,7 @@ Playwright result: 4 of 4 passed in headless Chromium on 2026-12-08.
 Covered tests:
 
 - Member signs in and traverses every member section, including Wallet,
-  Archive, and Notifications.
+  Archive, Build Lab, and Notifications.
 - Member screens remain usable at a 375px viewport, including the Archive.
 - Logout clears the browser session.
 - Evaluator opens the review workspace.
