@@ -17,7 +17,7 @@ import {
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatUtc } from "../core/format";
+import { formatUtc, humanize } from "../core/format";
 import { isRecord, readItems, readString } from "../core/json";
 import { readField, parseDateTimeLocal, requireText, selectedValues } from "../core/validation";
 
@@ -30,21 +30,21 @@ var roleOptions = [
 
 function rolesText(value: unknown): string {
   if (!Array.isArray(value)) {
-    return typeof value === "string" && value ? value : "\u2014";
+    return typeof value === "string" && value ? humanize(value) : "\u2014";
   }
   var parts: string[] = [];
   var index: number;
   for (index = 0; index < value.length; index += 1) {
     var role = value[index];
     if (typeof role === "string") {
-      parts.push(role);
+      parts.push(humanize(role));
     } else if (isRecord(role)) {
       var code = readString(role, "code");
       if (!code) {
         code = readString(role, "name");
       }
       if (code) {
-        parts.push(code);
+        parts.push(humanize(code));
       }
     }
   }
@@ -120,7 +120,7 @@ export function renderAdmin(container: HTMLElement): void {
       rows.push([
         readString(record, "username"),
         readString(record, "display_name"),
-        readString(record, "status"),
+        humanize(readString(record, "status")),
         rolesText(record["roles"]),
         isRecord(record) && record["mfa_enabled"] === true ? "Enabled" : "Disabled",
       ]);
@@ -309,7 +309,7 @@ export function renderAdmin(container: HTMLElement): void {
     var status = readString(record, "status");
     complaintDetail.appendChild(heading(subject ? subject : "Complaint", 3));
     var meta: string[] = [];
-    meta.push("Status: " + status);
+    meta.push("Status: " + humanize(status));
     meta.push("Created: " + formatUtc(readString(record, "created_at")));
     if (readString(record, "resolved_at")) {
       meta.push("Resolved: " + formatUtc(readString(record, "resolved_at")));
@@ -406,7 +406,7 @@ export function renderAdmin(container: HTMLElement): void {
       rows.push([
         readString(record, "subject"),
         readString(record, "member_username"),
-        readString(record, "status"),
+        humanize(readString(record, "status")),
         formatUtc(readString(record, "created_at")),
         formatUtc(readString(record, "resolved_at")),
         select,
