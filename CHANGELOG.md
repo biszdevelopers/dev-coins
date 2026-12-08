@@ -5,6 +5,57 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning when it begins publishing releases.
 
+## [0.2.0-alpha.1] - 2026-12-08
+
+### Added
+
+- XP provenance ledger with separate earned and deterministic-use balances,
+  verified experience, managed DC-to-XP conversion, and recorded rate history.
+- The Archive: seven collections, sixty-three distinct ordinary cards, seven
+  commemorative editions, and twenty-five account-bound achievement cards with
+  original procedural artwork and knowledge entries.
+- Server-authoritative card pulls with cryptographic randomness, published
+  rarity weights, pity counters, featured guarantees, five- and ten-pull
+  batches, and idempotent replay.
+- Selection vouchers every forty ordinary pulls, direct catalog purchases,
+  duplicate dismantling, Archive Fragments, crafting, customization treatments,
+  wishlists, and collection milestones.
+- XP card market with fixed-price listings, buyer offers, seller
+  counteroffers, direct swaps, account-bound trading rules, and a 5% fee
+  rounded up.
+- Weekly scratch-card entitlements with committed outcomes, XP, fragments,
+  foil, decoration, and commemorative rewards.
+- Achievement engine with automatic and evidence-based awards, achievement
+  cards, and verified-level milestones.
+- In-application notifications for contributions, pulls, sales, achievements,
+  and conversions.
+- Automatic contribution XP (3 XP per awarded DC) and verified experience on
+  accepted bounty rewards.
+- One-time genesis activation of 200 DC and 300 earned XP for newly created
+  members, with a durable uniqueness record.
+- Plain 2000s-style interface with square corners, bevel buttons, compact
+  Arial text, square rarity tags, and reduced-motion support.
+- `make dev` as the single-command setup and run path, plus a stronger
+  `make doctor` that reports database reachability and schema version.
+- Black-box `scripts/archive-test.py` covering XP, pulls, purchase,
+  dismantling, market settlement, achievements, and notifications.
+
+### Changed
+
+- `.env` line endings are normalized during `make setup` so shell recipes see
+  exact values on Windows.
+- Development seed now grants the revised 200 DC genesis allocation and 300
+  earned XP per seeded member.
+- The member navigation includes Wallet, Archive, and Notifications.
+- Browser and screenshot checks traverse the new sections.
+
+### Fixed
+
+- XP, verified-experience, and fragment projections now accept negative deltas
+  without violating non-negative constraints before the conflicting row is
+  updated.
+- Integer fragment writes use the correct PostgreSQL parameter width.
+
 ## [0.1.0-alpha.1] - 2026-12-01
 
 This is the first public pre-release. It is alpha software: features and the
