@@ -4,10 +4,13 @@ import Shot from './Shot.vue'
 const names = [
   'dashboard',
   'login',
+  'wallet',
+  'archive',
   'markets',
   'governance',
   'assets',
   'analytics',
+  'notifications',
   'security',
   'admin',
 ] as const
