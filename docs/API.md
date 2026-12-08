@@ -426,6 +426,30 @@ Notifications are written inside the same transaction as the event that caused
 them. They are informational and never a prerequisite for a financial
 operation.
 
+### Build Lab
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/build-lab/cards` | Functional card library, costs, and descriptions |
+| GET | `/build-lab/scenarios` | Published scenarios |
+| GET | `/build-lab/scenarios/{code}` | Scenario rules, components, objectives, hidden counts |
+| GET | `/build-lab/decks` | Own saved decks |
+| POST | `/build-lab/decks` | `{name,cards}`; exactly twelve unique cards |
+| GET | `/build-lab/sessions` | Sessions the caller has joined |
+| POST | `/build-lab/sessions` | `{scenario_code,mode,deck_id?}`; requires `Idempotency-Key` |
+| GET | `/build-lab/sessions/{id}` | Authorized public session state |
+| POST | `/build-lab/sessions/{id}/join` | Join a lobby |
+| POST | `/build-lab/sessions/{id}/start` | Host starts a lobby |
+| POST | `/build-lab/sessions/{id}/actions` | `{card_code,target_id?}`; requires `Idempotency-Key` |
+| POST | `/build-lab/sessions/{id}/end-turn` | End the current player's turn; requires `Idempotency-Key` |
+| POST | `/build-lab/sessions/{id}/abandon` | Host abandons the session |
+| GET | `/build-lab/sessions/{id}/replay` | Ordered action log and scenario metadata |
+
+The server stores the authoritative state, validates each card, and strips
+hidden defect details from ordinary responses. Card and end-turn replays with
+the same idempotency key return the existing session state without applying the
+action twice.
+
 ## Security invariants
 
 - **Session-bound MFA:** MFA verification belongs to the current session. A
