@@ -1,9 +1,12 @@
 import login from '../../../docs/screenshots/login.png'
 import dashboard from '../../../docs/screenshots/dashboard.png'
+import wallet from '../../../docs/screenshots/wallet.png'
+import archive from '../../../docs/screenshots/archive.png'
 import markets from '../../../docs/screenshots/markets.png'
 import governance from '../../../docs/screenshots/governance.png'
 import assets from '../../../docs/screenshots/assets.png'
 import analytics from '../../../docs/screenshots/analytics.png'
+import notifications from '../../../docs/screenshots/notifications.png'
 import security from '../../../docs/screenshots/security.png'
 import admin from '../../../docs/screenshots/admin.png'
 
@@ -34,6 +37,24 @@ export const screenshots = {
       'Member dashboard: wallet balance, direct transfers, recent ledger entries, disclosures and complaints.',
     width: 1440,
     height: 1629,
+  },
+  wallet: {
+    src: wallet,
+    title: 'Wallet and XP',
+    alt: 'DCMS wallet page showing earned XP, deterministic-use XP, verified level and a conversion quote',
+    caption:
+      'Earned XP, deterministic-use XP, verified experience, and a one-way DC conversion with an explicit quote.',
+    width: 1440,
+    height: 1000,
+  },
+  archive: {
+    src: archive,
+    title: 'Archive',
+    alt: 'DCMS Archive page with pulls, pity progress, collection progress and collectible cards',
+    caption:
+      'The Archive: fixed-cost pulls, published guarantees, collection progress, and procedural card art.',
+    width: 1440,
+    height: 1000,
   },
   markets: {
     src: markets,
@@ -71,14 +92,22 @@ export const screenshots = {
     width: 1440,
     height: 1018,
   },
-  security: {
-    src: security,
+  security: {    src: security,
     title: 'Security and privacy',
     alt: 'DCMS security page with MFA status, password change, data export and deletion request',
     caption:
       'Account security: MFA, password change, personal data export and deletion requests.',
     width: 1440,
     height: 1271,
+  },
+  notifications: {
+    src: notifications,
+    title: 'Notifications',
+    alt: 'DCMS notifications page showing unread account and Archive updates',
+    caption:
+      'In-application notifications for contributions, pulls, sales, achievements, and conversions.',
+    width: 1440,
+    height: 1000,
   },
   admin: {
     src: admin,
