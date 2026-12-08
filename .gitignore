@@ -60,3 +60,4 @@ frontend/public/css/*.css
 dist/
 
 .npmrc
+PLAN.md
