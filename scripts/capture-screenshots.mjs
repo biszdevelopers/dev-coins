@@ -91,6 +91,7 @@ try {
   for (const [label, name] of [
     ["Wallet", "wallet"],
     ["Archive", "archive"],
+    ["Build Lab", "buildlab"],
     ["Markets", "markets"],
     ["Bounties", "bounties"],
     ["Governance", "governance"],
@@ -103,6 +104,11 @@ try {
     await page.waitForTimeout(700);
     await shot(page, name);
   }
+
+  await page.getByRole("link", { name: "Build Lab" }).click();
+  await page.getByRole("button", { name: "Solo" }).first().click();
+  await page.waitForTimeout(800);
+  await shot(page, "buildlab-session");
 
   const reviewer = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await login(
