@@ -17,7 +17,7 @@ administrative action enters a hash-chained audit log.
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml"><img alt="Security" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml/badge.svg"></a>
   <a href="https://biszdevelopers.github.io/dev-coins/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-2E8B57"></a>
-  <a href="https://github.com/biszdevelopers/dev-coins/releases"><img alt="Release: 0.1.0-alpha.1" src="https://img.shields.io/badge/release-0.1.0--alpha.1-orange"></a>
+  <a href="https://github.com/biszdevelopers/dev-coins/releases"><img alt="Release: 0.2.0-alpha.1" src="https://img.shields.io/badge/release-0.2.0--alpha.1-orange"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C">
   <img alt="Drogon" src="https://img.shields.io/badge/server-Drogon-2E8B57">
@@ -28,11 +28,11 @@ administrative action enters a hash-chained audit log.
 
 **Documentation:** <https://biszdevelopers.github.io/dev-coins/>
 
-**Status:** `0.1.0-alpha.1` pre-release. Features and API may change. Do not use
+**Status:** `0.2.0-alpha.1` pre-release. Features and API may change. Do not use
 it with real money or real student data until the deployment gates in
 [SECURITY_STATUS.md](SECURITY_STATUS.md) are closed for your environment.
 
-**Jump to:** [Why](#why-this-exists) · [Screenshots](#screenshots) · [Features](#what-you-can-do) · [Architecture](#architecture) · [Verified](#verified-in-this-repository) · [Quick start](#quick-start) · [Repository map](#repository-map) · [Documentation](#documentation) · [Security](#security-and-legal-posture) · [Contributing](#contributing)
+**Jump to:** [Why](#why-this-exists) | [Screenshots](#screenshots) | [Features](#what-you-can-do) | [Architecture](#architecture) | [Verified](#verified-in-this-repository) | [Quick start](#quick-start) | [Repository map](#repository-map) | [Documentation](#documentation) | [Security](#security-and-legal-posture) | [Contributing](#contributing)
 
 ## Why this exists
 
@@ -42,6 +42,13 @@ that is understandable by beginners and rigorous enough for an auditor:
 
 - **Money is exact.** Every amount is an integer number of minor units
   (`1 DC = 100`). No floating-point balances.
+- **XP has provenance.** Earned XP, deterministic-use XP, and verified
+  experience are separate ledgers. Only earned XP can fund randomized pulls;
+  purchased or sale-derived XP cannot loop back into pull eligibility.
+- **The collectible economy is real.** Sixty-three ordinary cards across seven
+  collections, published rarity probabilities, pity and featured guarantees,
+  direct purchase, dismantling, crafting, customization, selection vouchers,
+  weekly scratch cards, and a fee-bearing XP card market.
 - **The ledger is authoritative.** Wallet balances are a trigger-maintained
   cache of double-entry postings. A transaction cannot commit unless its
   postings sum to zero.
@@ -69,6 +76,10 @@ that is understandable by beginners and rigorous enough for an auditor:
 |---|---|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Market](docs/screenshots/markets.png) |
 
+| Archive and pulls | Wallet and XP conversion |
+|---|---|
+| ![Archive](docs/screenshots/archive.png) | ![Wallet](docs/screenshots/wallet.png) |
+
 | Governance and voting | Assets and auctions |
 |---|---|
 | ![Governance](docs/screenshots/governance.png) | ![Assets](docs/screenshots/assets.png) |
@@ -80,6 +91,19 @@ that is understandable by beginners and rigorous enough for an auditor:
 ## What you can do
 
 - Join an organization and hold a personal DC wallet.
+- Hold earned XP, deterministic-use XP, verified experience, Archive Fragments,
+  and selection vouchers as separate resources with independent histories.
+- Convert DC to deterministic-use XP at a managed, versioned rate with an
+  explicit quote confirmation and no reverse conversion.
+- Pull cards for a fixed 100 earned XP, inspect pity and featured guarantees,
+  open five- and ten-pull batches, and receive a selection voucher every forty
+  ordinary pulls.
+- Buy ordinary cards deterministically, dismantle duplicates into fragments,
+  craft chosen cards, customize treatments, and maintain a wishlist.
+- Trade ordinary cards in a fixed-price XP market with offers, counteroffers,
+  direct swaps, a 5% fee rounded up, and account-bound achievement cards.
+- Earn one weekly scratch-card entitlement from accepted contributions and
+  reveal committed outcomes with accessible alternatives.
 - Send DC to another member atomically, with idempotency protection.
 - Propose issuance, retirement, or a term reward envelope; vote as a DMC member;
   require evaluator participation; execute approved policy automatically.
@@ -154,9 +178,11 @@ environment details.
 
 | Check | Result |
 |---|---|
-| Domain/security unit tests (GoogleTest) | **130 passed** |
+| CTest registrations (unit, domain, security, fuzz) | **319 passed** |
+| Domain/security unit tests (GoogleTest) | **162 passed (130 baseline, 32 new XP/Archive cases)** |
 | Black-box API and security smoke suite | **23 passed** |
 | Extended integration suite (MFA, revisions, retirement, rejection, races, auction settlement/dispute, automatic auction close, verified index) | **11 passed** |
+| XP, Archive, and card-market suite | **8 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **4 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -186,6 +212,16 @@ limitations, not footnotes.
 ### Build and run
 
 ```bash
+make dev        # setup, local PostgreSQL, migrations, seed, build, and serve
+```
+
+Open <http://127.0.0.1:8080/>. The seed creates `alice` / `bob` / `admin` /
+`evaluator1` / `evaluator2` with development passwords printed by `make seed`.
+Change them before any shared deployment.
+
+The individual steps are available when you want them:
+
+```bash
 make setup      # create .env, generate the database password and MFA key
 make db-init    # create and start a local PostgreSQL cluster
 make migrate    # apply database/migrations
@@ -203,7 +239,9 @@ make seed
 make run
 ```
 
-`make bootstrap` runs setup, `db-init`, migrate, and seed in one command. See
+`make doctor` prints the toolchain, database reachability, and current schema
+version without printing credentials. `make bootstrap` does everything `make
+dev` does except start the server. See
 [Configuration](docs/CONFIGURATION.md) for per-platform PostgreSQL installation
 and every `.env` value.
 
@@ -246,6 +284,7 @@ With the server running and a freshly seeded development database:
 ```bash
 make smoke
 make extended
+make archive
 make e2e
 ```
 
@@ -280,12 +319,14 @@ are marked simulated and cannot touch the live organization.
 Makefile              Task runner: build, test, run, db, docs, package
 CMakePresets.json     dev and release presets (Ninja)
 apps/server/          Process entry point, migrations, seed, classroom CLI
-server/domain/        Pure money, ledger, voting, matching, valuation, index logic
+server/domain/        Pure money, ledger, voting, matching, valuation, index,
+                      XP policy, pull engine, and Archive economy logic
 server/application/   Auth, accounts, governance, bounties, exchange, treasury,
-                      index, reporting, privacy use cases
+                      index, reporting, privacy, XP, Archive, card market,
+                      notifications
 server/infrastructure PostgreSQL, libsodium, configuration, audit, migrations
 server/web/           Drogon controllers, auth/CSRF helpers, rate limiting
-database/migrations/  Versioned schema and integrity hardening
+database/migrations/  Versioned schema, integrity hardening, Archive content
 frontend/             TypeScript 5.9.3 -> ES5, Rollup IIFE, plain CSS
 tests/                GoogleTest domain/security tests, Playwright browser tests
 simulations/          Deterministic ten-scenario economic simulator
@@ -301,6 +342,7 @@ infrastructure/       Docker and self-hosting assets
 - [Monetary constitution](docs/economics/MONETARY_CONSTITUTION.md)
 - [Economic model and index mathematics](docs/economics/ECONOMIC_MODEL.md)
 - [Governance and voting rules](docs/governance/GOVERNANCE.md)
+- [Archive and XP economy](docs/ARCHIVE.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [HTTP API](docs/API.md) and [OpenAPI](docs/api/openapi.yaml)
 - [Deployment](docs/DEPLOYMENT.md)
