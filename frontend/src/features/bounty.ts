@@ -154,7 +154,7 @@ export function renderBounties(container: HTMLElement): void {
       submissionOptions.push({
         value: submission.id,
         label:
-          submission.status +
+          humanize(submission.status ? submission.status : "") +
           " - " +
           (submission.member_username ? submission.member_username : submission.id),
       });
