@@ -1,6 +1,6 @@
 # Test Results
 
-Verification date: 2026-12-01. The results were recorded against the current working tree after the security hardening in migration 007 and the session-bound MFA changes.
+Verification date: 2026-12-08. The results were recorded against the current working tree after the security hardening in migration 007, the session-bound MFA changes, and the XP/Archive implementation in migrations 010-012.
 
 Migration 007 and the session-bound MFA, proposal-backed acquisition, and separation-of-duties changes are included in this run.
 
@@ -33,11 +33,12 @@ the API suites.
 |---|---|---|
 | C++ build | Passed | `cmake --build --preset dev` |
 | Release build | Passed | `cmake --preset release && cmake --build --preset release` |
-| GoogleTest via CTest | 256 of 256 registrations passed | `ctest --preset dev --output-on-failure` |
-| GoogleTest, `dcms-tests` | 130 cases passed | `.build\dev\dcms-tests.exe` |
-| GoogleTest, `dcms-domain-tests` | 125 cases passed | `.build\dev\dcms-domain-tests.exe` |
+| GoogleTest via CTest | 319 of 319 registrations passed | `ctest --preset dev --output-on-failure` |
+| GoogleTest, `dcms-tests` | 162 cases passed | `.build\dev\dcms-tests.exe` |
+| GoogleTest, `dcms-domain-tests` | 156 cases passed | `.build\dev\dcms-domain-tests.exe` |
 | API smoke and security | 23 of 23 passed | `python scripts/smoke-test.py` |
 | Extended integration | 11 of 11 passed | `python scripts/extended-test.py` |
+| XP, Archive, and card market | 8 of 8 passed | `python scripts/archive-test.py` |
 | Browser | 4 of 4 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -47,9 +48,10 @@ the API suites.
 | GitHub Actions | All jobs passed | Runs [46663221242](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221242), [46663221293](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221293), [46663257419](https://github.com/biszdevelopers/dev-coins/actions/runs/46663257419) |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
-The 256 CTest registrations are not 256 unique test definitions.
-`dcms-domain-tests` recompiles 125 domain cases that are also present in
-`dcms-tests`; `dcms-tests` adds the security cases.
+The 319 CTest registrations are not 319 unique test definitions.
+`dcms-domain-tests` recompiles 156 domain cases that are also present in
+`dcms-tests`; `dcms-tests` adds the security cases. The 319th registration is
+the money fuzz driver.
 
 ## 3. Build
 
@@ -72,7 +74,7 @@ workflow on Linux with GCC and Clang; ThreadSanitizer is not run.
 ctest --preset dev --output-on-failure
 ```
 
-Result: 256 of 256 CTest registrations passed. CTest discovered cases from both
+Result: 319 of 319 CTest registrations passed. CTest discovered cases from both
 GoogleTest executables.
 
 Direct executable runs:
@@ -113,7 +115,7 @@ In another terminal:
 python scripts/smoke-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 23 of 23 checks passed on 2026-12-01.
+Result: 23 of 23 checks passed on 2026-12-08.
 
 Covered checks:
 
@@ -153,7 +155,7 @@ helpers and uses a fresh seeded database.
 python scripts/extended-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 11 of 11 checks passed on 2026-12-01.
+Result: 11 of 11 checks passed on 2026-12-08.
 
 Covered checks:
 
@@ -169,6 +171,28 @@ Covered checks:
 - Auction dispute and refund.
 - Asset valuation.
 - Verified index path with sufficient observations.
+
+## 6.1 XP, Archive, and card-market suite
+
+Prerequisites are the same as the smoke suite.
+
+```powershell
+python scripts/archive-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 8 of 8 checks passed on 2026-12-08.
+
+Covered checks:
+
+- XP and Archive overview with seven collections and at least sixty ordinary
+  cards.
+- Single pull, idempotent replay, and binder insertion.
+- Invalid pull batch rejection.
+- Direct catalog purchase and exact XP deduction.
+- Duplicate dismantling into fragments.
+- Achievement-card purchase rejection.
+- Card-market sale with a rounded-up 5% fee and deterministic-use proceeds.
+- Notifications and the automatic First Pull achievement.
 
 ## 7. Browser and frontend checks
 
@@ -193,12 +217,13 @@ Result: passed. TypeScript compiles to ES5, Rollup emits an IIFE bundle, CSS is
 copied to `frontend/public/css`, and the ES5 check parses the bundle and rejects
 forbidden runtime APIs.
 
-Playwright result: 4 of 4 passed in headless Chromium on 2026-12-01.
+Playwright result: 4 of 4 passed in headless Chromium on 2026-12-08.
 
 Covered tests:
 
-- Member signs in and traverses every member section.
-- Member screens remain usable at a 375px viewport.
+- Member signs in and traverses every member section, including Wallet,
+  Archive, and Notifications.
+- Member screens remain usable at a 375px viewport, including the Archive.
 - Logout clears the browser session.
 - Evaluator opens the review workspace.
 
