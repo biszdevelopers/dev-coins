@@ -1,7 +1,7 @@
 # Known Limitations
 
 This document lists limitations that remain after the verified baseline of
-2026-12-01. Test results, commands, and environment details are in
+2026-12-08. Test results, commands, and environment details are in
 [TEST_RESULTS.md](../../TEST_RESULTS.md). Phase-level status is in
 [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md). Security posture is
 in [SECURITY_STATUS.md](../../SECURITY_STATUS.md).
@@ -15,12 +15,13 @@ decision.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Debug build | Passed 2026-12-01 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
-| Release build | Not tested | No dated result |
-| Unit and security tests | Passed 130 cases | `dcms-tests`; see TEST_RESULTS.md |
-| Domain test harness | Passed 125 cases | `dcms-domain-tests`; subset of the domain tests |
+| Debug build | Passed 2026-12-08 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
+| Release build | Not tested in this run | No dated result for this tree |
+| Unit and security tests | Passed 162 cases | `dcms-tests`; see TEST_RESULTS.md |
+| Domain test harness | Passed 156 cases | `dcms-domain-tests`; subset of the domain tests |
 | API smoke suite | Passed 23/23 | `scripts/smoke-test.py` |
 | Extended integration suite | Passed 11/11 | `scripts/extended-test.py` |
+| XP, Archive, and card market | Passed 8/8 | `scripts/archive-test.py` |
 | Browser tests | Passed 4/4 | Playwright, headless Chromium, desktop and 375px |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
@@ -48,7 +49,7 @@ reviewer.
 The recorded suites do not cover:
 
 - database row-level security;
-- file uploads;
+- file uploads and evidence quarantine;
 - backup restore against a live restored instance;
 - high availability or multi-region deployment;
 - external calibration of the index against market data;
@@ -56,6 +57,10 @@ The recorded suites do not cover:
   integration evidence is the black-box Python suites;
 - proposal deadlines, notice periods, or future effective dates;
 - enforcement of two filled evaluator seats for constitutional changes;
+- Build Lab gameplay, scenario authoring, multiplayer, and replay;
+- Atlas campaigns, educational challenges, and community objectives;
+- AI model-cost registry, evidence review, and quality-dependent subsidies;
+- physical card print definitions and fulfillment workflows;
 - IE11 runtime behavior;
 - an accessibility audit or WCAG conformance;
 - independent security, privacy, legal, or tax review.
