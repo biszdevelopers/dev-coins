@@ -14,6 +14,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
+#include "application/xp/XpService.h"
 
 namespace dcms::infrastructure
 {
@@ -287,6 +288,8 @@ Json::Value createMember(const Config& config, const std::string& rawUsername,
             transaction.execSqlSync("INSERT INTO wallets (organization_id, owner_member_id, kind) "
                                     "VALUES ($1, $2, 'MEMBER')",
                                     organization.id, memberId);
+            application::XpService::grantGenesisIfNeeded(
+                transaction, organization.id, memberId, "");
 
             Json::Value payload;
             payload["username"] = username;
