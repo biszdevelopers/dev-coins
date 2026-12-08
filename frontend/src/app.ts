@@ -9,6 +9,9 @@ import { renderAssets } from "./features/assets";
 import { renderReports } from "./features/reports";
 import { renderAdmin } from "./features/utilities";
 import { renderSecurity } from "./features/security";
+import { renderWallet } from "./features/wallet";
+import { renderArchive } from "./features/archive";
+import { renderNotifications } from "./features/notifications";
 
 initApplication(function () {
   registerSection({
@@ -17,15 +20,25 @@ initApplication(function () {
     load: renderDashboard,
   });
   registerSection({
+    id: "bounties",
+    label: "Bounties",
+    load: renderBounties,
+  });
+  registerSection({
+    id: "wallet",
+    label: "Wallet",
+    load: renderWallet,
+  });
+  registerSection({
+    id: "archive",
+    label: "Archive",
+    load: renderArchive,
+  });
+  registerSection({
     id: "markets",
     label: "Markets",
     load: renderMarkets,
     leave: leaveMarkets,
-  });
-  registerSection({
-    id: "bounties",
-    label: "Bounties",
-    load: renderBounties,
   });
   registerSection({
     id: "governance",
@@ -41,6 +54,11 @@ initApplication(function () {
     id: "analytics",
     label: "Analytics",
     load: renderReports,
+  });
+  registerSection({
+    id: "notifications",
+    label: "Notifications",
+    load: renderNotifications,
   });
   registerSection({
     id: "settings",
