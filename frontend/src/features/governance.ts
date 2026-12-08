@@ -19,7 +19,7 @@ import {
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatBps, formatDc, formatInteger, formatUtc } from "../core/format";
+import { formatBps, formatDc, formatInteger, formatUtc, humanize } from "../core/format";
 import { isRecord, readBoolean, readNumber, readString } from "../core/json";
 import type { Proposal } from "../core/models";
 import { parseDc, readChecked, readField, requireText } from "../core/validation";
@@ -71,9 +71,9 @@ var voteOptions = [
 
 function proposalMeta(proposal: Proposal): string {
   var meta: string[] = [];
-  meta.push("Kind: " + proposal.kind);
-  meta.push("Category: " + proposal.category);
-  meta.push("Status: " + proposal.status);
+  meta.push("Kind: " + humanize(proposal.kind));
+  meta.push("Category: " + humanize(proposal.category));
+  meta.push("Status: " + humanize(proposal.status));
   meta.push("Amount: " + formatDc(proposal.amount));
   if (proposal.proposer_username) {
     meta.push("Proposer: " + proposal.proposer_username);
@@ -413,10 +413,10 @@ export function renderGovernance(container: HTMLElement): void {
       });
       rows.push([
         proposal.title,
-        proposal.kind,
-        proposal.category,
+        humanize(proposal.kind),
+        humanize(proposal.category),
         formatDc(proposal.amount),
-        proposal.status,
+        humanize(proposal.status),
         formatUtc(proposal.created_at),
         select,
       ]);
