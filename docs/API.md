@@ -116,10 +116,12 @@ replay returns `409 IDEMPOTENCY_IN_PROGRESS`.
 ## Roles
 
 `MEMBER`, `ADMIN`, `DMC_MEMBER`, `EVALUATOR`, `MARKET_ADMIN`,
-`BOUNTY_REVIEWER`, `AUDITOR`. Marketplace and bounty administration roles do
-not by themselves authorise new issuance; bounty rewards require an approved
+`BOUNTY_REVIEWER`, `ARCHIVE_ADMIN`, `TREASURY_ADMIN`, `APPEAL_REVIEWER`,
+`MODERATOR`, `AUDITOR`. Marketplace, Archive, and bounty administration roles
+do not by themselves authorise new issuance; bounty rewards require an approved
 issuance envelope. Only `DMC_MEMBER` can authorise issuance or retirement
-through governance. Asset acquisitions additionally require MFA.
+through governance. Asset acquisitions and XP rate adjustments additionally
+require MFA.
 
 ## Endpoints
 
@@ -348,6 +350,81 @@ retained for legal or audit purposes.
 
 Administrators cannot suspend, reactivate, revoke sessions for, or anonymize
 their own account through these routes. System members cannot be changed here.
+
+### XP
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/xp` | Earned XP, deterministic-use XP, verified experience, level, rate, fragments, vouchers |
+| GET | `/xp/history` | Append-only XP provenance, `limit` and `offset` |
+| GET | `/xp/conversion/quote?dc_amount=` | Current rate and resulting deterministic-use XP |
+| POST | `/xp/conversions` | `{dc_amount,rate_milli}`; requires `Idempotency-Key` |
+| POST | `/xp/rate/adjust` | Recalculate the managed rate (`DMC_MEMBER`/`ADMIN`, MFA) |
+
+`dc_amount` is whole DC in minor units (100 per DC). Conversion is one way:
+DC moves to the Treasury and deterministic-use XP is issued. A stale
+`rate_milli` returns `409 RATE_CHANGED` without charging anything.
+
+### Archive
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/archive/overview` | XP summary, collection progress, pity counters, recent cards |
+| GET | `/archive/collections` | Collection definitions with owned/total counts |
+| GET | `/archive/cards` | Catalog filters: `collection`, `rarity`, `search`, `ownership`, `scope` |
+| GET | `/archive/cards/{id}` | Definition, owned instances, and active market listings |
+| GET | `/archive/binder` | Owned instances |
+| POST | `/archive/pulls` | `{batch_size:1|5|10}`; requires `Idempotency-Key` |
+| POST | `/archive/cards/{id}/purchase` | Direct purchase; requires `Idempotency-Key` |
+| POST | `/archive/instances/{id}/dismantle` | Convert a duplicate into fragments; requires `Idempotency-Key` |
+| POST | `/archive/craft` | `{card_definition_id}`; fragments and XP; requires `Idempotency-Key` |
+| GET | `/archive/vouchers` | Selection vouchers |
+| POST | `/archive/vouchers/{id}/redeem` | `{card_definition_id}`; requires `Idempotency-Key` |
+| POST | `/archive/instances/{id}/customize` | `{treatment,inscription?}`; requires `Idempotency-Key` |
+| POST | `/archive/wishlist` | `{card_definition_id,wanted}` |
+| GET | `/archive/scratch` | Weekly scratch entitlements and committed outcomes |
+| POST | `/archive/scratch/{id}/reveal` | Reveal once; repeats return the recorded outcome |
+| GET | `/archive/achievements` | Achievement definitions and award state |
+| POST | `/archive/achievements/{code}/grant` | Manual award (`ARCHIVE_ADMIN`/`ADMIN`) |
+
+Pulls consume earned XP only. The server uses a cryptographically secure
+generator, enforces published rarity weights and pity counters, and returns the
+original committed result for an idempotent replay. Catalog prices, fragment
+yields, crafting costs, and customization costs follow the governing schedule.
+
+### Card market
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/card-market/listings` | Active fixed-price listings |
+| GET | `/card-market/listings/mine` | Own listings |
+| POST | `/card-market/listings` | `{instance_id,price_xp}`; requires `Idempotency-Key` |
+| POST | `/card-market/listings/{id}/cancel` | Cancel an active listing |
+| POST | `/card-market/listings/{id}/buy` | Settle in XP; requires `Idempotency-Key` |
+| GET | `/card-market/offers` | Received and sent offers |
+| POST | `/card-market/offers` | `{instance_id,price_xp}`; requires `Idempotency-Key` |
+| POST | `/card-market/offers/{id}/respond` | `{action:accept|reject|counter,counter_price_xp?}` |
+| GET | `/card-market/swaps` | Swap proposals involving the caller |
+| POST | `/card-market/swaps` | `{offered_instance_id,requested_instance_id}` |
+| POST | `/card-market/swaps/{id}/respond` | `{action:accept|reject}` |
+| GET | `/card-market/sales` | Completed sales visible to the caller |
+
+The seller receives deterministic-use XP equal to the price minus a fee of
+`ceil(0.05 * price)`. Achievement cards, creator editions, and restricted
+credentials cannot be listed, offered, swapped, customized, or dismantled where
+the edition rules prohibit it.
+
+### Notifications
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/notifications` | Own notifications; `?unread=1` for unread only |
+| POST | `/notifications/{id}/read` | Mark one notification read |
+| POST | `/notifications/read-all` | Mark all unread notifications read |
+
+Notifications are written inside the same transaction as the event that caused
+them. They are informational and never a prerequisite for a financial
+operation.
 
 ## Security invariants
 
