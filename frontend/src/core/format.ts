@@ -137,6 +137,10 @@ var acronyms: { [key: string]: string } = {
   id: "ID",
   usd: "USD",
   dc: "DC",
+  xp: "XP",
+  dmc: "DMC",
+  dcx: "DCX",
+  ai: "AI",
   vwap: "VWAP",
   twap: "TWAP",
   dcpi: "DCPI",
@@ -144,6 +148,8 @@ var acronyms: { [key: string]: string } = {
   mfa: "MFA",
   csrf: "CSRF",
   api: "API",
+  url: "URL",
+  dcms: "DCMS",
 };
 
 export function humanize(key: string): string {
@@ -159,7 +165,7 @@ export function humanize(key: string): string {
     if (acronym) {
       out.push(acronym);
     } else {
-      out.push(part.charAt(0).toUpperCase() + part.substring(1));
+      out.push(part.charAt(0).toUpperCase() + part.substring(1).toLowerCase());
     }
   }
   return out.length > 0 ? out.join(" ") : key;
@@ -170,4 +176,12 @@ export function truncate(text: string, max: number): string {
     return text;
   }
   return text.substring(0, max) + "...";
+}
+
+export function countLabel(
+  value: number,
+  singular: string,
+  pluralForm: string,
+): string {
+  return value + " " + (value === 1 ? singular : pluralForm);
 }
