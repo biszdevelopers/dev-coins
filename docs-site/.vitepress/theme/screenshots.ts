@@ -2,6 +2,8 @@ import login from '../../../docs/screenshots/login.png'
 import dashboard from '../../../docs/screenshots/dashboard.png'
 import wallet from '../../../docs/screenshots/wallet.png'
 import archive from '../../../docs/screenshots/archive.png'
+import buildlab from '../../../docs/screenshots/buildlab.png'
+import buildlabSession from '../../../docs/screenshots/buildlab-session.png'
 import markets from '../../../docs/screenshots/markets.png'
 import governance from '../../../docs/screenshots/governance.png'
 import assets from '../../../docs/screenshots/assets.png'
@@ -55,6 +57,24 @@ export const screenshots = {
       'The Archive: fixed-cost pulls, published guarantees, collection progress, and procedural card art.',
     width: 1440,
     height: 1000,
+  },
+  buildlab: {
+    src: buildlab,
+    title: 'Build Lab scenarios',
+    alt: 'Build Lab scenario list with modes, difficulty, rewards, and start controls',
+    caption:
+      'Twenty server-driven scenarios across incident, architecture, algorithm, research, systems, release, cooperative, competitive, tutorial, and sandbox modes.',
+    width: 1440,
+    height: 1000,
+  },
+  buildlabSession: {
+    src: buildlabSession,
+    title: 'Build Lab session',
+    alt: 'Build Lab session showing resources, components, objectives, discovered defects, hand, and log',
+    caption:
+      'A live session: resources, components, objectives, discovered defects, a functional hand, and the action log.',
+    width: 1280,
+    height: 900,
   },
   markets: {
     src: markets,
