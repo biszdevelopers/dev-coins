@@ -14,6 +14,7 @@
 #include <unordered_map>
 
 #include "infrastructure/configuration/Config.h"
+#include "infrastructure/content/GameContent.h"
 #include "infrastructure/database/ClassroomSeed.h"
 #include "infrastructure/database/Database.h"
 #include "infrastructure/database/DevelopmentSeed.h"
@@ -145,6 +146,7 @@ void printHelp()
         << "  dcms-server --reset-member-password <username>\n"
         << "  dcms-server --create-classroom <slug> <name>\n"
         << "                              create an isolated simulation classroom\n"
+        << "  dcms-server --load-content  load Build Lab scenarios from content\n"
         << "  dcms-server --help          show this help\n\n"
         << "Member commands read the password from DCMS_ADMIN_PASSWORD.\n"
         << "Interactive alternative: pnpm run db:tui\n";
@@ -370,6 +372,7 @@ int main(int argc, char* argv[])
 
     bool migrate = false;
     bool seed = false;
+    bool loadContent = false;
     bool classroom = false;
     std::string classroomSlug;
     std::string classroomName;
@@ -396,6 +399,8 @@ int main(int argc, char* argv[])
             migrate = true;
         else if (argument == "--seed-dev")
             seed = true;
+        else if (argument == "--load-content")
+            loadContent = true;
         else if (argument == "--bootstrap-member")
         {
             if (i + 2 >= argc)
@@ -516,7 +521,18 @@ int main(int argc, char* argv[])
                 return 1;
             }
             const auto config = databaseOnlyConfig();
-            printJson(dcms::infrastructure::seedDevelopment(config));
+            Json::Value summary = dcms::infrastructure::seedDevelopment(config);
+            summary["game_content"] = dcms::infrastructure::loadGameContent(
+                envOr("DCMS_CONTENT_DIR", "content"));
+            printJson(summary);
+            return 0;
+        }
+        if (loadContent)
+        {
+            const auto config = databaseOnlyConfig();
+            dcms::infrastructure::Database::initialize(config);
+            printJson(dcms::infrastructure::loadGameContent(
+                envOr("DCMS_CONTENT_DIR", "content")));
             return 0;
         }
         if (memberCommand != MemberCommand::None)
