@@ -32,7 +32,7 @@ endif
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
 	docs-dev docs-preview e2e smoke extended archive buildlab buildlab-authoring \
 	aisubsidy lifecycle atlas atlas-authoring evidence governance treasury printing \
-	sanctions community screenshots lint format doctor content install package release clean \
+	sanctions community profiles abuse screenshots lint format doctor content install package release clean \
 	distclean security db-tui
 
 help:
@@ -70,6 +70,8 @@ help:
 	  '  make printing     Run print edition and fulfillment checks' \
 	  '  make sanctions    Run sanction proposal, appeal, and expiry checks' \
 	  '  make community    Run community objective progress and settlement checks' \
+	  '  make profiles     Run profile privacy and mastery checks' \
+	  '  make abuse        Run abuse signal detection and review checks' \
 	  '  make content      Load Build Lab scenarios from content/' \
 	  '  make smoke        Run the API smoke and security suite' \
 	  '  make lint         Lint frontend sources' \
@@ -287,6 +289,12 @@ sanctions:
 
 community:
 	python scripts/community-objectives-test.py
+
+profiles:
+	python scripts/profiles-test.py
+
+abuse:
+	python scripts/abuse-flags-test.py
 
 content: compile
 	$(SERVER) --load-content
