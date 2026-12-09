@@ -115,6 +115,11 @@ Json::Value orderJson(const drogon::orm::Row& row)
     item["status"] = row["status"].as<std::string>();
     item["delivery_address"] = row["delivery_address"].as<std::string>();
     item["batch_code"] = row["batch_code"].as<std::string>();
+    item["carrier"] = row["carrier"].as<std::string>();
+    item["tracking_number"] = row["tracking_number"].as<std::string>();
+    item["external_order_reference"] =
+        row["external_order_reference"].as<std::string>();
+    item["shipped_at"] = nullable(row, "shipped_at");
     item["defect_note"] = row["defect_note"].as<std::string>();
     item["resolution_note"] = row["resolution_note"].as<std::string>();
     item["created_at"] = row["created_at"].as<std::string>();
@@ -129,11 +134,13 @@ std::string orderSelect()
 {
     return "SELECT o.id::text AS id, o.edition_id::text AS edition_id, "
            "e.name AS edition_name, d.name AS card_name, "
-           "o.member_id::text AS member_id, m.username, o.quantity, "
+           "o.member_id::text AS member_id, m.username, m.display_name, o.quantity, "
            "o.unit_price_minor, o.total_minor, o.status, o.delivery_address, "
-           "o.batch_code, o.defect_note, o.resolution_note, "
+           "o.batch_code, o.carrier, o.tracking_number, "
+           "o.external_order_reference, o.defect_note, o.resolution_note, "
            "o.created_at::text AS created_at, o.approved_at::text AS approved_at, "
            "o.produced_at::text AS produced_at, o.ready_at::text AS ready_at, "
+           "o.shipped_at::text AS shipped_at, "
            "o.delivered_at::text AS delivered_at "
            "FROM print_orders o JOIN print_editions e ON e.id = o.edition_id "
            "JOIN card_definitions d ON d.id = e.card_definition_id "
@@ -182,6 +189,23 @@ void refundOrder(drogon::orm::Transaction& transaction,
         orderId,
         note,
         transactionId);
+}
+
+std::string csvField(const std::string& value)
+{
+    bool quoted = value.find_first_of(",\"\r\n") != std::string::npos;
+    if (!quoted)
+        return value;
+    std::string escaped = "\"";
+    for (char character : value)
+    {
+        if (character == '"')
+            escaped += "\"\"";
+        else
+            escaped += character;
+    }
+    escaped += "\"";
+    return escaped;
 }
 
 }  // namespace
@@ -693,6 +717,101 @@ Json::Value PrintService::resolveDefect(const AuthContext& context,
                 context.member.organizationId);
             return orderJson(updated[0]);
         });
+}
+
+Json::Value PrintService::setShipment(const AuthContext& context,
+                                      const std::string& orderId,
+                                      const Json::Value& body)
+{
+    requireTreasuryAdmin(context);
+    const std::string carrier = web::requireString(body, "carrier", 120);
+    const std::string tracking =
+        web::requireString(body, "tracking_number", 200);
+    const std::string external =
+        web::optionalString(body, "external_order_reference");
+    return infrastructure::inTransaction(
+        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+            auto updated = transaction.execSqlSync(
+                "UPDATE print_orders SET carrier = $3, tracking_number = $4, "
+                "external_order_reference = $5, shipped_at = COALESCE(shipped_at, now()) "
+                "WHERE id = $1 AND organization_id = $2 "
+                "AND status IN ('READY','DELIVERED') RETURNING id::text",
+                orderId,
+                context.member.organizationId,
+                carrier,
+                tracking,
+                external);
+            if (updated.empty())
+                throw web::ApiError(409, "PRINT_ORDER_NOT_READY",
+                                    "Only a ready or delivered order can carry shipment details");
+            Json::Value payload;
+            payload["order_id"] = orderId;
+            payload["carrier"] = carrier;
+            payload["tracking_number"] = tracking;
+            infrastructure::appendAuditEvent(transaction,
+                                             context.member.organizationId,
+                                             context.member.id,
+                                             "PRINT_SHIPMENT_RECORDED",
+                                             "print_order",
+                                             orderId,
+                                             payload);
+            auto rows = transaction.execSqlSync(
+                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
+                orderId,
+                context.member.organizationId);
+            return orderJson(rows[0]);
+        });
+}
+
+PrintService::BatchExport PrintService::exportBatch(
+    const AuthContext& context, const std::string& batchCode)
+{
+    requireTreasuryAdmin(context);
+    if (batchCode.empty() || batchCode.size() > 80)
+        throw web::ApiError(400, "INVALID_FIELD", "invalid batch code");
+    auto rows = infrastructure::Database::client()->execSqlSync(
+        orderSelect() +
+            "WHERE o.organization_id = $1 AND o.batch_code = $2 "
+            "AND o.status NOT IN ('CANCELLED','REFUNDED') "
+            "ORDER BY o.created_at, o.id",
+        context.member.organizationId,
+        batchCode);
+    if (rows.empty())
+        throw web::ApiError(404, "BATCH_NOT_FOUND",
+                            "No orders are recorded for this batch");
+    std::ostringstream csv;
+    csv << "order_id,edition,card,quantity,username,display_name,"
+           "delivery_address,carrier,tracking_number,external_reference,status\r\n";
+    for (const auto& row : rows)
+    {
+        csv << csvField(row["id"].as<std::string>()) << ','
+            << csvField(row["edition_name"].as<std::string>()) << ','
+            << csvField(row["card_name"].as<std::string>()) << ','
+            << row["quantity"].as<int>() << ','
+            << csvField(row["username"].as<std::string>()) << ','
+            << csvField(row["display_name"].as<std::string>()) << ','
+            << csvField(row["delivery_address"].as<std::string>()) << ','
+            << csvField(row["carrier"].as<std::string>()) << ','
+            << csvField(row["tracking_number"].as<std::string>()) << ','
+            << csvField(row["external_order_reference"].as<std::string>()) << ','
+            << csvField(row["status"].as<std::string>()) << "\r\n";
+    }
+    BatchExport result;
+    result.filename = "print-batch-" + batchCode + ".csv";
+    result.csv = csv.str();
+    Json::Value payload;
+    payload["batch_code"] = batchCode;
+    payload["order_count"] = static_cast<Json::Int64>(rows.size());
+    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+        infrastructure::appendAuditEvent(transaction,
+                                         context.member.organizationId,
+                                         context.member.id,
+                                         "PRINT_BATCH_EXPORTED",
+                                         "print_batch",
+                                         "",
+                                         payload);
+    });
+    return result;
 }
 
 }  // namespace dcms::application
