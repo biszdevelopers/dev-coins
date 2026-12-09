@@ -13,6 +13,7 @@ import { renderWallet } from "./features/wallet";
 import { renderArchive } from "./features/archive";
 import { renderNotifications } from "./features/notifications";
 import { renderBuildLab } from "./features/buildlab";
+import { renderSubsidy } from "./features/subsidy";
 
 initApplication(function () {
   registerSection({
@@ -39,6 +40,11 @@ initApplication(function () {
     id: "build-lab",
     label: "Build Lab",
     load: renderBuildLab,
+  });
+  registerSection({
+    id: "ai-subsidy",
+    label: "AI subsidy",
+    load: renderSubsidy,
   });
   registerSection({
     id: "markets",
