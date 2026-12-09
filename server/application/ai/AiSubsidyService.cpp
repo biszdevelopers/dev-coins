@@ -48,6 +48,20 @@ Json::Value number(std::int64_t value)
     return Json::Value(static_cast<Json::Int64>(value));
 }
 
+std::string upperCopy(std::string value)
+{
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    return value;
+}
+
+std::string lowerCopy(std::string value)
+{
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return value;
+}
+
 bool reviewer(const AuthContext& context)
 {
     return context.member.hasRole("BOUNTY_REVIEWER") ||
@@ -126,6 +140,10 @@ Json::Value claimJson(const Row& row)
         number(row["subsidy_ceiling_minor"].as<std::int64_t>());
     item["subsidy"] = number(row["subsidy_minor"].as<std::int64_t>());
     item["status"] = row["status"].as<std::string>();
+    item["ledger_transaction_id"] =
+        row["ledger_transaction_id"].isNull()
+            ? Json::Value::null
+            : Json::Value(row["ledger_transaction_id"].as<std::string>());
     item["decision_note"] = row["decision_note"].as<std::string>();
     item["reviewer_username"] = row["reviewer_username"].isNull()
                                     ? Json::Value::null
@@ -155,6 +173,7 @@ std::string claimSelect()
            "c.comparator_cost_micro, c.recognized_cost_micro, "
            "c.reference_usd_micro_per_dc, c.base_reward_minor, "
            "c.subsidy_ceiling_minor, c.subsidy_minor, c.status, "
+           "c.ledger_transaction_id::text AS ledger_transaction_id, "
            "c.decision_note, reviewer.username AS reviewer_username, " +
            web::sqlUtc("c.created_at") + " AS created_at, " +
            web::sqlUtc("c.decided_at") +
@@ -755,6 +774,11 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
                 row["status"].as<std::string>() != "UNDER_REVIEW")
                 throw web::ApiError(409, "CLAIM_NOT_PENDING",
                                     "The claim is not awaiting review");
+            if (!row["ledger_transaction_id"].isNull())
+                throw web::ApiError(409,
+                                    "CLAIM_ALREADY_SETTLED",
+                                    "A settled claim cannot be reviewed again; "
+                                    "open an appeal instead");
 
             const int functionality = body.isMember("functionality")
                                           ? static_cast<int>(web::requireInt64(
@@ -1001,6 +1025,293 @@ Json::Value AiSubsidyService::cancelClaim(const AuthContext& context,
             Json::Value result;
             result["claim"] = claimJson(loadClaim(
                 transaction, context.member.organizationId, claimId, false));
+            return result;
+        });
+}
+
+namespace
+{
+
+Json::Value appealJson(const Row& row)
+{
+    Json::Value item;
+    item["id"] = row["id"].as<std::string>();
+    item["claim_id"] = row["claim_id"].as<std::string>();
+    item["member_id"] = row["member_id"].as<std::string>();
+    item["username"] = row["username"].as<std::string>();
+    item["bounty_title"] = row["bounty_title"].as<std::string>();
+    item["model_name"] = row["model_name"].as<std::string>();
+    item["reason"] = row["reason"].as<std::string>();
+    item["evidence"] = row["evidence"].as<std::string>();
+    item["status"] = row["status"].as<std::string>();
+    item["decision_note"] = row["decision_note"].as<std::string>();
+    item["adjustment_minor"] =
+        number(row["adjustment_minor"].as<std::int64_t>());
+    item["created_at"] = row["created_at"].as<std::string>();
+    item["decided_at"] = row["decided_at"].isNull()
+                             ? Json::Value::null
+                             : Json::Value(row["decided_at"].as<std::string>());
+    return item;
+}
+
+}  // namespace
+
+Json::Value AiSubsidyService::appeals(const AuthContext& context,
+                                      bool mineOnly,
+                                      int limit)
+{
+    const bool privileged = reviewer(context);
+    auto rows = Database::client()->execSqlSync(
+        "SELECT a.id::text AS id, a.claim_id::text AS claim_id, "
+        "a.member_id::text AS member_id, m.username, b.title AS bounty_title, "
+        "model.model_name, a.reason, a.evidence, a.status, a.decision_note, "
+        "a.adjustment_minor, a.created_at::text AS created_at, "
+        "a.decided_at::text AS decided_at "
+        "FROM ai_claim_appeals a "
+        "JOIN ai_claims c ON c.id = a.claim_id "
+        "JOIN bounties b ON b.id = c.bounty_id "
+        "JOIN ai_models model ON model.id = c.model_id "
+        "JOIN members m ON m.id = a.member_id "
+        "WHERE a.organization_id = $1 AND (NOT $2::bool OR a.member_id = $3) "
+        "ORDER BY a.created_at DESC LIMIT $4::int",
+        context.member.organizationId,
+        mineOnly || !privileged,
+        context.member.id,
+        std::max(1, std::min(limit, 200)));
+    Json::Value items(Json::arrayValue);
+    for (const auto& row : rows)
+        items.append(appealJson(row));
+    Json::Value result;
+    result["items"] = items;
+    result["can_review"] = privileged;
+    return result;
+}
+
+Json::Value AiSubsidyService::createAppeal(const AuthContext& context,
+                                           const std::string& claimId,
+                                           const Json::Value& body)
+{
+    if (!looksLikeUuid(claimId))
+        throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
+    const std::string reason = web::requireString(body, "reason", 5000);
+    if (reason.size() < 20)
+        throw web::ApiError(422, "INVALID_FIELD",
+                            "The appeal reason must be at least 20 characters");
+    const std::string evidence = web::optionalString(body, "evidence", "");
+    return infrastructure::inTransaction(
+        [&](Transaction& transaction) -> Json::Value {
+            const Row claim = loadClaim(transaction,
+                                        context.member.organizationId,
+                                        claimId,
+                                        true);
+            if (claim["member_id"].as<std::string>() != context.member.id)
+                throw web::ApiError(403, "FORBIDDEN",
+                                    "Only the claimant may appeal");
+            const std::string status = claim["status"].as<std::string>();
+            if (status != "SETTLED" && status != "REJECTED")
+                throw web::ApiError(409, "CLAIM_NOT_DECIDED",
+                                    "Only a decided claim can be appealed");
+            auto existing = transaction.execSqlSync(
+                "SELECT 1 FROM ai_claim_appeals WHERE organization_id = $1 "
+                "AND claim_id = $2 AND member_id = $3 AND status = 'OPEN'",
+                context.member.organizationId,
+                claimId,
+                context.member.id);
+            if (!existing.empty())
+                throw web::ApiError(409, "APPEAL_ALREADY_OPEN",
+                                    "An appeal is already open for this claim");
+            auto inserted = transaction.execSqlSync(
+                "INSERT INTO ai_claim_appeals "
+                "(organization_id, claim_id, member_id, reason, evidence) "
+                "VALUES ($1, $2, $3, $4, $5) RETURNING id::text AS id, "
+                "created_at::text AS created_at",
+                context.member.organizationId,
+                claimId,
+                context.member.id,
+                reason,
+                evidence);
+            if (inserted.empty())
+                throw std::runtime_error("appeal insert failed");
+            Json::Value payload;
+            payload["appeal_id"] = inserted[0]["id"].as<std::string>();
+            payload["claim_id"] = claimId;
+            infrastructure::appendAuditEvent(transaction,
+                                             context.member.organizationId,
+                                             context.member.id,
+                                             "AI_APPEAL_OPENED",
+                                             "ai_appeal",
+                                             inserted[0]["id"].as<std::string>(),
+                                             payload);
+            Json::Value result;
+            result["id"] = inserted[0]["id"].as<std::string>();
+            result["claim_id"] = claimId;
+            result["status"] = "OPEN";
+            result["created_at"] = inserted[0]["created_at"].as<std::string>();
+            return result;
+        });
+}
+
+Json::Value AiSubsidyService::decideAppeal(const AuthContext& context,
+                                           const std::string& appealId,
+                                           const Json::Value& body)
+{
+    if (!looksLikeUuid(appealId))
+        throw web::ApiError(404, "APPEAL_NOT_FOUND", "Appeal not found");
+    if (!reviewer(context))
+        throw web::ApiError(403, "FORBIDDEN", "A reviewer role is required");
+    const std::string decision =
+        upperCopy(web::requireString(body, "decision", 20));
+    if (decision != "UPHELD" && decision != "OVERTURNED" &&
+        decision != "DISMISSED")
+        throw web::ApiError(400, "INVALID_FIELD", "invalid appeal decision");
+    const std::string note = web::requireString(body, "note", 5000);
+    const std::int64_t adjustment =
+        web::optionalInt64(body, "adjustment_minor", 0);
+    if (adjustment != 0 && decision != "OVERTURNED")
+        throw web::ApiError(422, "INVALID_FIELD",
+                            "Only an overturned appeal may adjust DC");
+    if (adjustment > 0)
+    {
+        // The positive adjustment uses an approved envelope.
+        const std::string envelopeId =
+            web::optionalString(body, "envelope_id");
+        if (envelopeId.empty())
+            throw web::ApiError(422, "INVALID_FIELD",
+                                "A positive adjustment requires an envelope");
+    }
+
+    return infrastructure::inTransaction(
+        [&](Transaction& transaction) -> Json::Value {
+            auto rows = transaction.execSqlSync(
+                "SELECT a.id::text AS id, a.claim_id::text AS claim_id, "
+                "a.member_id::text AS member_id, a.status, "
+                "c.reviewer_member_id::text AS claim_reviewer "
+                "FROM ai_claim_appeals a JOIN ai_claims c ON c.id = a.claim_id "
+                "WHERE a.id = $1 AND a.organization_id = $2 FOR UPDATE OF a",
+                appealId,
+                context.member.organizationId);
+            if (rows.empty())
+                throw web::ApiError(404, "APPEAL_NOT_FOUND", "Appeal not found");
+            const auto& row = rows[0];
+            if (row["status"].as<std::string>() != "OPEN")
+                throw web::ApiError(409, "APPEAL_NOT_OPEN",
+                                    "This appeal has already been decided");
+            if (row["member_id"].as<std::string>() == context.member.id)
+                throw web::ApiError(403, "SELF_REVIEW_FORBIDDEN",
+                                    "A member may not decide their own appeal");
+            if (!row["claim_reviewer"].isNull() &&
+                row["claim_reviewer"].as<std::string>() == context.member.id)
+                throw web::ApiError(403, "ORIGINAL_REVIEWER_FORBIDDEN",
+                                    "The original claim reviewer may not decide the appeal");
+
+            std::string adjustmentTransactionId;
+            if (adjustment > 0)
+            {
+                const std::string envelopeId =
+                    web::optionalString(body, "envelope_id");
+                auto envelope = transaction.execSqlSync(
+                    "SELECT id::text AS id, amount, envelope_consumed "
+                    "FROM monetary_proposals WHERE id = $1 AND organization_id = $2 "
+                    "AND kind = 'ISSUANCE_ENVELOPE' AND status = 'APPROVED' "
+                    "FOR UPDATE",
+                    envelopeId,
+                    context.member.organizationId);
+                if (envelope.empty())
+                    throw web::ApiError(404, "ENVELOPE_NOT_FOUND",
+                                        "Approved funding envelope not found");
+                const auto remaining =
+                    envelope[0]["amount"].as<std::int64_t>() -
+                    envelope[0]["envelope_consumed"].as<std::int64_t>();
+                if (remaining < adjustment)
+                    throw web::ApiError(409, "INSUFFICIENT_ENVELOPE",
+                                        "The envelope cannot fund this adjustment");
+                const std::string issuanceWallet = systemWalletId(
+                    transaction, context.member.organizationId, "ISSUANCE_CONTROL");
+                const std::string memberWallet = memberWalletId(
+                    transaction, context.member.organizationId,
+                    row["member_id"].as<std::string>());
+                LedgerTransactionSpec spec;
+                spec.organizationId = context.member.organizationId;
+                spec.kind = "ISSUANCE";
+                spec.description = "AI subsidy appeal adjustment";
+                spec.referenceType = "AI_APPEAL";
+                spec.referenceId = appealId;
+                spec.createdBy = context.member.id;
+                spec.postings = {{issuanceWallet, -adjustment},
+                                 {memberWallet, adjustment}};
+                adjustmentTransactionId =
+                    postLedgerTransaction(transaction, spec);
+                transaction.execSqlSync(
+                    "UPDATE monetary_proposals SET envelope_consumed = "
+                    "envelope_consumed + $2::bigint WHERE id = $1",
+                    envelopeId,
+                    std::to_string(adjustment));
+            }
+            else if (adjustment < 0)
+            {
+                const std::int64_t amount = -adjustment;
+                const std::string memberWallet = memberWalletId(
+                    transaction, context.member.organizationId,
+                    row["member_id"].as<std::string>());
+                if (lockedWalletBalance(transaction,
+                                        context.member.organizationId,
+                                        memberWallet) < amount)
+                    throw web::ApiError(409, "INSUFFICIENT_FUNDS",
+                                        "The member cannot fund this clawback");
+                const std::string issuanceWallet = systemWalletId(
+                    transaction, context.member.organizationId, "ISSUANCE_CONTROL");
+                LedgerTransactionSpec spec;
+                spec.organizationId = context.member.organizationId;
+                spec.kind = "ADJUSTMENT";
+                spec.description = "AI subsidy appeal clawback";
+                spec.referenceType = "AI_APPEAL";
+                spec.referenceId = appealId;
+                spec.createdBy = context.member.id;
+                spec.postings = {{memberWallet, -amount},
+                                 {issuanceWallet, amount}};
+                adjustmentTransactionId =
+                    postLedgerTransaction(transaction, spec);
+            }
+
+            transaction.execSqlSync(
+                "UPDATE ai_claim_appeals SET status = $2, decision_note = $3, "
+                "reviewer_member_id = $4, adjustment_minor = $5::bigint, "
+                "adjustment_transaction_id = NULLIF($6, '')::uuid, "
+                "decided_at = now() WHERE id = $1",
+                appealId,
+                decision,
+                note,
+                context.member.id,
+                std::to_string(adjustment),
+                adjustmentTransactionId);
+            Json::Value payload;
+            payload["appeal_id"] = appealId;
+            payload["decision"] = decision;
+            payload["adjustment_minor"] = number(adjustment);
+            infrastructure::appendAuditEvent(transaction,
+                                             context.member.organizationId,
+                                             context.member.id,
+                                             "AI_APPEAL_DECIDED",
+                                             "ai_appeal",
+                                             appealId,
+                                             payload);
+            NotificationService::notify(
+                transaction,
+                context.member.organizationId,
+                row["member_id"].as<std::string>(),
+                "AI_SUBSIDY",
+                "AI subsidy appeal decided",
+                "The appeal was " + lowerCopy(decision) + ". " + note,
+                "ai_appeal",
+                appealId);
+            Json::Value result;
+            result["id"] = appealId;
+            result["status"] = decision;
+            result["adjustment_minor"] = number(adjustment);
+            result["adjustment_transaction_id"] =
+                adjustmentTransactionId.empty()
+                    ? Json::Value::null
+                    : Json::Value(adjustmentTransactionId);
             return result;
         });
 }
