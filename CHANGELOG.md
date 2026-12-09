@@ -96,6 +96,14 @@ Versioning when it begins publishing releases.
 - Reviewable abuse signals for duplicate evidence hashes, circular member
   transfers, and rapid card resales, with an immutable review decision and a
   scheduler that does not duplicate flags.
+- Member-initiated content proposals with license and attribution records;
+  accepted proposals open a `MEMBER_CONTENT` bounty.
+- Operator-configured evidence scanner adapter, retention holds, expiry, and
+  tombstone garbage collection.
+- Print production-batch CSV export plus carrier, tracking number, external
+  reference, and shipment timestamps.
+- Database-level integrity tests, axe-core accessibility scans, a measured
+  authenticated load test, and a live restore drill.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
@@ -158,6 +166,14 @@ Versioning when it begins publishing releases.
 - Black-box `scripts/abuse-flags-test.py` covering reviewer authorization,
   duplicate-evidence detection, scan deduplication, and immutable review
   decisions.
+- Black-box `scripts/content-proposals-test.py` covering proposals, acceptance,
+  bounty linkage, rejection, and self-review prevention.
+- Black-box `scripts/evidence-retention-test.py` covering retention holds,
+  tombstone purge, download denial, and the scanner adapter.
+- `tests/integration/db_integrity_test.py` covering database constraints,
+  triggers, append-only records, and cache reconciliation.
+- Playwright axe-core scans, a measured load script, and a restore drill that
+  starts a second server against a restored database.
 
 ### Changed
 
