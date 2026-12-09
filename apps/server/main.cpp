@@ -23,6 +23,10 @@
 #include "infrastructure/outbox/Outbox.h"
 #include "infrastructure/security/Security.h"
 #include "application/treasury/AuctionService.h"
+#include "application/ai/AiSubsidyService.h"
+#include "application/auth/AuthContext.h"
+#include "application/game/BuildLabService.h"
+#include "application/governance/GovernanceService.h"
 #include "application/report/AuditSnapshotService.h"
 #include "web/HttpSupport.h"
 
@@ -241,6 +245,22 @@ int runServer()
             {
                 LOG_WARN << "auction scheduler: " << error.what();
             }
+            try
+            {
+                dcms::application::GovernanceService::settleDueProposals();
+            }
+            catch (const std::exception& error)
+            {
+                LOG_WARN << "governance scheduler: " << error.what();
+            }
+            try
+            {
+                dcms::application::BuildLabService::expireGameTurns();
+            }
+            catch (const std::exception& error)
+            {
+                LOG_WARN << "build lab scheduler: " << error.what();
+            }
         }
     }).detach();
 
@@ -376,6 +396,7 @@ int main(int argc, char* argv[])
     bool classroom = false;
     std::string classroomSlug;
     std::string classroomName;
+    std::string aiPriceFile;
 
     enum class MemberCommand
     {
@@ -401,6 +422,15 @@ int main(int argc, char* argv[])
             seed = true;
         else if (argument == "--load-content")
             loadContent = true;
+        else if (argument == "--import-ai-prices")
+        {
+            if (i + 1 >= argc)
+            {
+                std::cerr << "--import-ai-prices requires <json-file>\n";
+                return 2;
+            }
+            aiPriceFile = argv[++i];
+        }
         else if (argument == "--bootstrap-member")
         {
             if (i + 2 >= argc)
@@ -524,6 +554,66 @@ int main(int argc, char* argv[])
             Json::Value summary = dcms::infrastructure::seedDevelopment(config);
             summary["game_content"] = dcms::infrastructure::loadGameContent(
                 envOr("DCMS_CONTENT_DIR", "content"));
+            printJson(summary);
+            return 0;
+        }
+        if (!aiPriceFile.empty())
+        {
+            const auto config = databaseOnlyConfig();
+            dcms::infrastructure::Database::initialize(config);
+            std::ifstream input(aiPriceFile, std::ios::binary);
+            if (!input)
+            {
+                std::cerr << "Could not open AI price file: " << aiPriceFile << '\n';
+                return 2;
+            }
+            Json::CharReaderBuilder builder;
+            builder["collectComments"] = false;
+            Json::Value document;
+            std::string errors;
+            if (!Json::parseFromStream(builder, input, &document, &errors))
+            {
+                std::cerr << "Invalid AI price JSON: " << errors << '\n';
+                return 2;
+            }
+            const Json::Value models =
+                document.isArray() ? document : document["models"];
+            if (!models.isArray())
+            {
+                std::cerr << "AI price file must be an array or {models: []}\n";
+                return 2;
+            }
+            auto adminRows = dcms::infrastructure::Database::client()->execSqlSync(
+                "SELECT m.id::text AS member_id, m.organization_id::text "
+                "AS organization_id FROM members m "
+                "WHERE m.status = 'ACTIVE' AND EXISTS ("
+                "  SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
+                "  AND r.role_code = 'ADMIN') "
+                "ORDER BY m.created_at LIMIT 1");
+            if (adminRows.empty())
+            {
+                std::cerr << "No active administrator is available for the import\n";
+                return 2;
+            }
+            dcms::application::AuthContext context;
+            context.member.id = adminRows[0]["member_id"].as<std::string>();
+            context.member.organizationId =
+                adminRows[0]["organization_id"].as<std::string>();
+            context.member.roles = {"ADMIN"};
+
+            Json::Value summary;
+            Json::Value imported(Json::arrayValue);
+            int count = 0;
+            for (const auto& model : models)
+            {
+                dcms::application::AiSubsidyService::createModel(context, model);
+                imported.append(model.get("provider", "").asString() + "/" +
+                                model.get("model_name", "").asString() + "@" +
+                                model.get("model_version", "").asString());
+                ++count;
+            }
+            summary["imported"] = count;
+            summary["models"] = imported;
             printJson(summary);
             return 0;
         }
