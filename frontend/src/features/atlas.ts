@@ -450,11 +450,17 @@ function renderAtlasAuthoring(container: HTMLElement): void {
   var regionName = inputEl("name", "text");
   var regionDescription = textAreaEl("description", 2);
   var regionSort = inputEl("sort_order", "integer", "0");
+  var regionSeason = inputEl("season_code", "text");
+  var regionStarts = inputEl("starts_at", "datetime-local");
+  var regionEnds = inputEl("ends_at", "datetime-local");
   var regionSave = buttonEl("Save region draft", "submit", "button-primary");
   regionForm.appendChild(formField("Region code", regionCode));
   regionForm.appendChild(formField("Name", regionName));
   regionForm.appendChild(formField("Description", regionDescription));
   regionForm.appendChild(formField("Sort order", regionSort));
+  regionForm.appendChild(formField("Season code", regionSeason, "Optional seasonal label."));
+  regionForm.appendChild(formField("Season starts", regionStarts, "Optional."));
+  regionForm.appendChild(formField("Season ends", regionEnds, "Optional."));
   regionForm.appendChild(regionSave);
   panel.appendChild(regionForm);
 
@@ -673,6 +679,13 @@ function renderAtlasAuthoring(container: HTMLElement): void {
         name: regionName.value.trim(),
         description: regionDescription.value.trim(),
         sort_order: parseInt(regionSort.value, 10) || 0,
+        season_code: regionSeason.value.trim(),
+        starts_at: regionStarts.value
+          ? new Date(regionStarts.value).toISOString()
+          : "",
+        ends_at: regionEnds.value
+          ? new Date(regionEnds.value).toISOString()
+          : "",
       },
       function (error) {
         regionSave.disabled = false;
