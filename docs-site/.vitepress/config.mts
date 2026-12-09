@@ -123,6 +123,8 @@ export default defineConfig({
       { text: 'Build Lab', link: '/BUILD_LAB' },
       { text: 'Atlas', link: '/ATLAS' },
       { text: 'Evidence', link: '/EVIDENCE' },
+      { text: 'Treasury', link: '/TREASURY' },
+      { text: 'Printing', link: '/PRINTING' },
       { text: 'AI subsidy', link: '/AI_SUBSIDY' },
       { text: 'Security', link: '/security/THREAT_MODEL' },
       { text: 'Configuration', link: '/CONFIGURATION' },
@@ -162,6 +164,8 @@ export default defineConfig({
       { text: 'Build Lab', link: '/BUILD_LAB' },
       { text: 'Atlas', link: '/ATLAS' },
       { text: 'Evidence', link: '/EVIDENCE' },
+      { text: 'Treasury', link: '/TREASURY' },
+      { text: 'Printing', link: '/PRINTING' },
       { text: 'AI subsidy', link: '/AI_SUBSIDY' },
       {
         text: 'Security',
