@@ -178,7 +178,8 @@ These need a named owner and a recorded decision:
 - [ ] Whether IE11 remains a required baseline after the first deployment.
 - [ ] Whether MFA is required for all privileged roles or only administrators.
 - [ ] Session idle and absolute timeout values.
-- [ ] Password reset and account recovery process.
+- [x] Password reset and account recovery process (administrator-issued
+      single-use codes; see [MEMBER_LIFECYCLE.md](../MEMBER_LIFECYCLE.md)).
 - [ ] Whether email is used at all, and through which processor.
 - [ ] Bounty reward delegation limits within an envelope.
 - [ ] Asset valuation evidence format without file uploads.
