@@ -31,10 +31,10 @@ class BountyController : public drogon::HttpController<BountyController>
                   "/api/v1/bounties/{id}/team/join",
                   drogon::Post);
     ADD_METHOD_TO(BountyController::approveTeamMember,
-                  "/api/v1/bounties/{id}/team/{memberId}/approve",
+                  "/api/v1/bounties/{id}/team/approve",
                   drogon::Post);
     ADD_METHOD_TO(BountyController::rejectTeamMember,
-                  "/api/v1/bounties/{id}/team/{memberId}/reject",
+                  "/api/v1/bounties/{id}/team/reject",
                   drogon::Post);
     ADD_METHOD_TO(BountyController::setTeamShares,
                   "/api/v1/bounties/{id}/team/shares",
