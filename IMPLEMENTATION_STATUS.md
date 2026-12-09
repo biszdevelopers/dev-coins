@@ -42,6 +42,7 @@ Status labels:
 | 20 | Evidence uploads, content addressing, quarantine, review | Tested | Evidence suite 11/11; browser traversal |
 | 21 | Procurement budget, suppliers, receipts, inventory, Treasury Shop | Tested | Treasury suite 11/11; browser traversal |
 | 22 | Print editions, production authorization, batches, delivery, reprints | Tested | Printing suite 7/7; browser traversal |
+| 23 | Sanctions, suspensions, appeals, expiry | Tested | Sanctions suite 5/5; browser traversal |
 
 ## 2. Implemented
 
@@ -107,6 +108,8 @@ itself mean every endpoint, role, or failure mode was exercised.
 - Printing: print-eligible card editions with validated production specs,
   explicit activation authorization, DC payment, treasury approval, batch and
   delivery states, reprints, and defect refunds.
+- Sanctions: warning, restriction, and suspension records, independent approval,
+  subject appeals, expiry, and automatic reactivation.
 - Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
   coverage, stale detection, snapshots.
 - Audit: append-only events, per-organization hash chain, genesis anchor,
@@ -246,6 +249,7 @@ The 2026-12-09 record covers:
 - 11 of 11 evidence checks.
 - 11 of 11 treasury procurement and shop checks.
 - 7 of 7 printing checks.
+- 5 of 5 sanction checks.
 - 5 of 5 Playwright browser checks at desktop and 375px, including
   invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
   AI subsidy, and Notifications.
