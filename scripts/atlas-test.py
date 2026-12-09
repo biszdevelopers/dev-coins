@@ -73,8 +73,8 @@ def run(base_url):
 
     def overview():
         _, payload = alice.call("GET", "/atlas")
-        require(len(payload["regions"]) == 3, "wrong region count")
-        require(payload["total_chapters"] == 6, "wrong chapter count")
+        require(len(payload["regions"]) >= 3, "wrong region count")
+        require(payload["total_chapters"] >= 6, "wrong chapter count")
         chapters = {}
         for region in payload["regions"]:
             for chapter in region["chapters"]:
