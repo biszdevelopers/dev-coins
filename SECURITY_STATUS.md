@@ -64,6 +64,9 @@ proven for every path, role, or deployment.
 | Physical printing | Print-eligible editions, spec validation, MFA activation authorization, DC payment, production states, reprint/refund | Tested |
 | Sanctions | Reviewer proposal, MFA approval, suspension session revocation, independent appeals, expiry reactivation | Tested |
 | Community objectives | Verified-source progress, MFA administration, one-time XP settlement, window expiry | Tested |
+| Profiles | Private default, consent flags, verified picture evidence, no balances or grades | Tested |
+| Mastery | Administrator award under MFA, evidence note, audit, member notice | Tested |
+| Abuse review | Reviewer-only queue, immutable decisions, deduplicated scans | Tested |
 
 ## 2. Open risks
 
@@ -121,8 +124,8 @@ deployment owner:
       hardening land; record the result (23 smoke, 12 extended, 8 XP/Archive,
       10 Build Lab, 8 Build Lab authoring, 10 AI subsidy, 8 lifecycle, 10 Atlas,
       7 Atlas authoring, 11 evidence, 5 governance timers, 11 treasury,
-      7 printing, 5 sanctions, 4 community objectives, 5 browser, 181 unit
-      tests on 2026-12-09).
+      7 printing, 5 sanctions, 4 community objectives, 6 profiles, 4 abuse,
+      5 browser, 181 unit tests on 2026-12-09).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
