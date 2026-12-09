@@ -4,6 +4,7 @@ import wallet from '../../../docs/screenshots/wallet.png'
 import archive from '../../../docs/screenshots/archive.png'
 import buildlab from '../../../docs/screenshots/buildlab.png'
 import buildlabSession from '../../../docs/screenshots/buildlab-session.png'
+import subsidy from '../../../docs/screenshots/subsidy.png'
 import markets from '../../../docs/screenshots/markets.png'
 import governance from '../../../docs/screenshots/governance.png'
 import assets from '../../../docs/screenshots/assets.png'
@@ -75,6 +76,15 @@ export const screenshots = {
       'A live session: resources, components, objectives, discovered defects, a functional hand, and the action log.',
     width: 1280,
     height: 900,
+  },
+  subsidy: {
+    src: subsidy,
+    title: 'AI subsidy',
+    alt: 'AI subsidy claim form with accepted submission, model, comparator, usage, rubric scores, evidence, and claim history',
+    caption:
+      'Usage claims use official model prices, a lower-cost comparator, rubric quality, and an approved funding envelope.',
+    width: 1440,
+    height: 1000,
   },
   markets: {
     src: markets,
