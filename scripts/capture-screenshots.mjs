@@ -92,6 +92,7 @@ try {
     ["Wallet", "wallet"],
     ["Archive", "archive"],
     ["Build Lab", "buildlab"],
+    ["AI subsidy", "subsidy"],
     ["Markets", "markets"],
     ["Bounties", "bounties"],
     ["Governance", "governance"],
