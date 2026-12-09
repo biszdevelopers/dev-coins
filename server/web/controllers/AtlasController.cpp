@@ -90,4 +90,95 @@ void AtlasController::reviewSubmission(
     callback(response);
 }
 
+void AtlasController::authoring(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, false, [&](const application::AuthContext& context) {
+            return jsonResponse(
+                application::AtlasService::authoring(context));
+        });
+    callback(response);
+}
+
+void AtlasController::saveRegion(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            return jsonResponse(
+                application::AtlasService::saveRegion(context, jsonBody(request)),
+                201);
+        });
+    callback(response);
+}
+
+void AtlasController::saveChallenge(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            return jsonResponse(
+                application::AtlasService::saveChallenge(context,
+                                                          jsonBody(request)),
+                201);
+        });
+    callback(response);
+}
+
+void AtlasController::saveChapter(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            return jsonResponse(
+                application::AtlasService::saveChapter(context, jsonBody(request)),
+                201);
+        });
+    callback(response);
+}
+
+void AtlasController::publishRegion(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            return jsonResponse(application::AtlasService::publish(
+                context, "REGION", pathParameter(request, "code")));
+        });
+    callback(response);
+}
+
+void AtlasController::publishChallenge(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            return jsonResponse(application::AtlasService::publish(
+                context, "CHALLENGE", pathParameter(request, "code")));
+        });
+    callback(response);
+}
+
+void AtlasController::publishChapter(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            return jsonResponse(application::AtlasService::publish(
+                context, "CHAPTER", pathParameter(request, "code")));
+        });
+    callback(response);
+}
+
 }  // namespace dcms::web
