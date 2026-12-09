@@ -4,6 +4,8 @@ import wallet from '../../../docs/screenshots/wallet.png'
 import archive from '../../../docs/screenshots/archive.png'
 import buildlab from '../../../docs/screenshots/buildlab.png'
 import buildlabSession from '../../../docs/screenshots/buildlab-session.png'
+import atlas from '../../../docs/screenshots/atlas.png'
+import evidence from '../../../docs/screenshots/evidence.png'
 import subsidy from '../../../docs/screenshots/subsidy.png'
 import markets from '../../../docs/screenshots/markets.png'
 import governance from '../../../docs/screenshots/governance.png'
@@ -76,6 +78,24 @@ export const screenshots = {
       'A live session: resources, components, objectives, discovered defects, a functional hand, and the action log.',
     width: 1280,
     height: 900,
+  },
+  atlas: {
+    src: atlas,
+    title: 'Atlas campaign',
+    alt: 'Atlas campaign page with regions, chapter status, knowledge entries, and challenge submissions',
+    caption:
+      'The Atlas connects verified Build Lab results, reviewed challenges, and readings into a first-completion campaign.',
+    width: 1440,
+    height: 1784,
+  },
+  evidence: {
+    src: evidence,
+    title: 'Evidence',
+    alt: 'Evidence page with chunked upload form, association and visibility controls, and a review queue',
+    caption:
+      'Chunked uploads are content-addressed and quarantined. Visibility, associations, and review are explicit.',
+    width: 1440,
+    height: 1000,
   },
   subsidy: {
     src: subsidy,
