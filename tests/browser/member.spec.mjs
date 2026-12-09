@@ -112,6 +112,8 @@ test.describe("DCMS member browser flow", () => {
       ["Evidence", /evidence|upload|quarantin/i],
       ["AI subsidy", /ai subsidy|claim|model/i],
       ["Markets", /market/i],
+      ["Treasury", /treasury|shop|procurement/i],
+      ["Printing", /print|edition|production/i],
       ["Governance", /proposal/i],
       ["Assets", /asset|inventory/i],
       ["Analytics", /index|analytic/i],
