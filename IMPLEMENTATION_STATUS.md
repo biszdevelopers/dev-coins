@@ -36,6 +36,7 @@ Status labels:
 | 14 | Security assurance | Partially tested | Functional security tests; no independent review |
 | 15 | XP provenance, Archive, card market, achievements, notifications | Tested for core flows | 319 CTest registrations; archive suite 8/8; browser 4/4 |
 | 16 | Build Lab scenarios, engine, decks, sessions, replay, rewards | Partially tested | 329 CTest registrations; Build Lab suite 8/8; browser traversal |
+| 17 | AI model pricing, usage claims, review, subsidy settlement | Tested for core flow | 347 CTest registrations; AI subsidy suite 9/9 |
 
 ## 2. Implemented
 
@@ -106,6 +107,9 @@ itself mean every endpoint, role, or failure mode was exercised.
   objective evaluation, fifteen functional cards, deck validation, solo and
   lobby-based multiplayer sessions, ordered actions, replay, hidden-defect
   filtering, and weekly-capped rewards.
+- AI subsidy: model registry, accepted-submission eligibility, claim quotes,
+  comparator recognition, quality and cost ceilings, envelope settlement, and
+  automatic earned XP.
 
 ### 2.2 Frontend
 
@@ -122,6 +126,8 @@ itself mean every endpoint, role, or failure mode was exercised.
   market, scratch cards, and achievements.
 - Build Lab page with scenario discovery, deck builder, session play, target
   selection, resources, objectives, replay, and multiplayer lobby controls.
+- AI subsidy page with model pricing, claim submission, quality scoring,
+  comparator selection, eligibility, reviewer queue, and settlement records.
 - Notifications page with unread filtering and mark-read actions.
 - Plain 2000s-style light interface with square corners, bevel buttons,
   compact Arial text, square rarity tags, and reduced-motion behavior.
@@ -179,15 +185,16 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 The 2026-12-08 record covers:
 
-- 329 CTest registrations, including money, ledger, market, index, governance,
-  XP policy, pull engine, Archive economy, Build Lab rules, and the security
-  suite.
+- 347 CTest registrations, including money, ledger, market, index, governance,
+  XP policy, pull engine, Archive economy, Build Lab rules, AI subsidy math,
+  and the security suite.
 - 23 of 23 API smoke and security checks.
 - 11 of 11 extended integration checks.
 - 8 of 8 XP, Archive, and card-market checks.
 - 8 of 8 Build Lab engine and API checks.
+- 9 of 9 AI subsidy checks.
 - 4 of 4 Playwright browser checks at desktop and 375px, including Wallet,
-  Archive, Build Lab, and Notifications.
+  Archive, Build Lab, AI subsidy, and Notifications.
 - ES5 parse and forbidden-API scan.
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.
