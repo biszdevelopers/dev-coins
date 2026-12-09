@@ -184,6 +184,15 @@ export function post<T>(
   request<T>("POST", path, body, callback, options);
 }
 
+export function put<T>(
+  path: string,
+  body: unknown,
+  callback: ApiCallback<T>,
+  options?: RequestOptions,
+): void {
+  request<T>("PUT", path, body, callback, options);
+}
+
 export function putBinary<T>(
   path: string,
   body: Blob | ArrayBuffer,
