@@ -50,6 +50,8 @@ the API suites.
 | Print editions and fulfillment | 7 of 7 passed | `python scripts/printing-test.py` |
 | Sanctions | 5 of 5 passed | `python scripts/sanctions-test.py` |
 | Community objectives | 4 of 4 passed | `python scripts/community-objectives-test.py` |
+| Profiles and mastery | 6 of 6 passed | `python scripts/profiles-test.py` |
+| Abuse review | 4 of 4 passed | `python scripts/abuse-flags-test.py` |
 | Browser | 5 of 5 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -458,6 +460,42 @@ Covered checks:
 - Verified Build Lab completion driving collective progress.
 - One-time settlement and participant XP award.
 - Unreached objective cancellation without payment.
+
+## 6.12 Profiles and mastery suite
+
+Prerequisites are the same as the smoke suite.
+
+```powershell
+python scripts/profiles-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 6 of 6 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Private-by-default profiles and hidden details.
+- Published consent-controlled sections.
+- Avatar, favorite-card, and mastery-track validation.
+- Administrator-only evidence-backed mastery awards.
+- Opt-in verified-contribution leaderboard.
+- Publication withdrawal.
+
+## 6.13 Abuse review suite
+
+Prerequisites are the same as the smoke suite.
+
+```powershell
+python scripts/abuse-flags-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 4 of 4 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Reviewer-only queue and scan authorization.
+- Duplicate evidence hash detection.
+- Repeated scan deduplication.
+- Review-note validation, immutable decisions, and actor recording.
 
 ## 7. Browser and frontend checks
 
