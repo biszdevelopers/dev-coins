@@ -24,6 +24,27 @@ class BountyController : public drogon::HttpController<BountyController>
     ADD_METHOD_TO(BountyController::claimBounty,
                   "/api/v1/bounties/{id}/claim",
                   drogon::Post);
+    ADD_METHOD_TO(BountyController::bountyTeam,
+                  "/api/v1/bounties/{id}/team",
+                  drogon::Get);
+    ADD_METHOD_TO(BountyController::joinTeam,
+                  "/api/v1/bounties/{id}/team/join",
+                  drogon::Post);
+    ADD_METHOD_TO(BountyController::approveTeamMember,
+                  "/api/v1/bounties/{id}/team/{memberId}/approve",
+                  drogon::Post);
+    ADD_METHOD_TO(BountyController::rejectTeamMember,
+                  "/api/v1/bounties/{id}/team/{memberId}/reject",
+                  drogon::Post);
+    ADD_METHOD_TO(BountyController::setTeamShares,
+                  "/api/v1/bounties/{id}/team/shares",
+                  drogon::Post);
+    ADD_METHOD_TO(BountyController::consentTeamAllocation,
+                  "/api/v1/bounties/{id}/team/consent",
+                  drogon::Post);
+    ADD_METHOD_TO(BountyController::leaveTeam,
+                  "/api/v1/bounties/{id}/team/leave",
+                  drogon::Post);
     ADD_METHOD_TO(BountyController::createSubmission,
                   "/api/v1/bounties/{id}/submissions",
                   drogon::Post);
@@ -45,6 +66,27 @@ class BountyController : public drogon::HttpController<BountyController>
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
     void claimBounty(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void bountyTeam(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void joinTeam(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void approveTeamMember(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void rejectTeamMember(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void setTeamShares(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void consentTeamAllocation(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void leaveTeam(
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
     void createSubmission(
