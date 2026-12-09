@@ -53,6 +53,8 @@ Generate the key with `openssl rand -hex 32`, `python -c "import secrets; print(
 |---|---|---|
 | `DCMS_MIGRATIONS_DIR` | `database/migrations` | Used by `dcms-server --migrate` and `make migrate`. |
 | `DCMS_STATIC_DIR` | `frontend/public` | Frontend document root. Installed packages normally use `/usr/local/share/dcms/frontend`. |
+| `DCMS_EVIDENCE_ROOT` | `runtime-data` | Evidence object store and temporary chunks. Must be writable and outside the static directory. |
+| `DCMS_EVIDENCE_MAX_BYTES` | `20971520` | Per-file upload limit, capped at 100 MB. Chunk bodies stay under the 1 MB request limit. |
 
 Relative paths are resolved from the working directory the server starts in.
 Use absolute paths for services and containers.
