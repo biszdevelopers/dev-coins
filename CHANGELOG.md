@@ -70,7 +70,10 @@ Versioning when it begins publishing releases.
   rewards.
 - AI subsidy: a priced model registry, accepted-submission eligibility,
   idempotent usage claims, exact quality and cost ceilings, comparator
-  recognition, envelope funding, settlement, and automatic XP.
+  recognition, envelope funding, settlement, automatic XP, and independent
+  appeals with optional envelope-funded or clawback corrections.
+- AI subsidy model price import through `--import-ai-prices` from a reviewed
+  JSON file, with the administrator recorded as the actor.
 - Invitation-based registration with single-use, hashed codes; administrator
   invitation listing and revocation; public invitation redemption.
 - Account recovery with administrator-issued single-use codes, optional MFA
@@ -79,17 +82,35 @@ Versioning when it begins publishing releases.
   from the sign-in page.
 - Atlas campaign with three regions, six chapters, prerequisite unlocking,
   scenario- and challenge-gated completion, and exactly-once chapter XP.
+- Atlas authoring with draft regions, chapters, and challenges, version history,
+  publication gating, and cycle checks.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
   content types, quarantine, visibility, associations, authorized downloads,
   and audited review decisions.
+- Governance notice periods, wall-clock voting deadlines, scheduled future
+  effective dates, worker closure of expired proposals, and cancellation of
+  scheduled proposals.
+- Build Lab authoring with validated drafts, version history, publication
+  control, sandbox previews, 25-action checkpoints, independent competitive
+  player scores, and asynchronous turn deadlines.
+- Treasury procurement with a separate $500 USD budget, suppliers, approval,
+  ordering, receipts, actual-cost reconciliation, inventory creation, and
+  member demand requests.
+- Treasury Shop listings backed by real assets, DC reservations, delivery,
+  cancellation, disputes, refunds, and ownership transfer.
+- Two evaluator seats and two evaluator approvals for `MONETARY_POLICY` and
+  `EXTRAORDINARY` proposals, exposed through the vote tally.
+- Physical print editions with the 63x88 mm / 3 mm bleed / 300 DPI specification,
+  explicit production activation, DC payment, treasury approval, batches,
+  delivery, reprints, and defect refunds.
 - `content/scenarios` loader with `--load-content` and `make content`.
 - Black-box `scripts/buildlab-test.py` covering scenario start, investigation,
   repair, verification, idempotent replay, completion, replay, and state hiding.
 - Black-box `scripts/ai-subsidy-test.py` covering funded fixture creation,
   model registration, submission acceptance, claim replay, duplicate usage,
-  self-review rejection, approval, settlement, and read-back.
+  self-review rejection, approval, settlement, read-back, and appeals.
 - Black-box `scripts/member-lifecycle-test.py` covering invitation
   registration, opening allocation, single-use codes, failed-registration
   rollback, revocation, token secrecy, authorization, and account recovery.
@@ -97,9 +118,22 @@ Versioning when it begins publishing releases.
   reading completion, scenario gating, challenge submission, self-review
   rejection, reviewer acceptance, chapter auto-completion, and duplicate
   submission rejection.
+- Black-box `scripts/atlas-authoring-test.py` covering administrator-only
+  authoring, drafts, publication gates, cycles, and version history.
 - Black-box `scripts/evidence-test.py` covering chunked upload, hashing,
   quarantine, downloads, visibility, rejection reasons, deduplication,
   content-type checks, traversal rejection, and cancellation.
+- Black-box `scripts/governance-timers-test.py` covering notice periods, voting
+  deadlines, scheduler expiry, future effective dates, cancellation, and
+  inconsistent windows.
+- Black-box `scripts/buildlab-authoring-test.py` covering administrator-only
+  authoring, validation, drafts, previews, publication, versions, and
+  authorship.
+- Black-box `scripts/treasury-test.py` covering the procurement budget,
+  suppliers, approval limits, receipt reconciliation, member demand, real
+  inventory, shop orders, delivery, cancellation, and dispute refunds.
+- Black-box `scripts/printing-test.py` covering print editions, authorization,
+  DC payment, production, delivery, reprint, cancellation, and pausing.
 
 ### Changed
 
