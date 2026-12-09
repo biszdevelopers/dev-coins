@@ -83,7 +83,7 @@ Versioning when it begins publishing releases.
 - Atlas campaign with three regions, six chapters, prerequisite unlocking,
   scenario- and challenge-gated completion, and exactly-once chapter XP.
 - Atlas authoring with draft regions, chapters, and challenges, version history,
-  publication gating, and cycle checks.
+  publication gating, seasonal windows, and cycle checks.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
