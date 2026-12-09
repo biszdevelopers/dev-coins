@@ -30,9 +30,10 @@ endif
 
 .PHONY: help all build compile assets test check run dev migrate seed bootstrap \
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
-	docs-dev docs-preview e2e smoke extended archive buildlab aisubsidy \
-	lifecycle atlas evidence screenshots lint format doctor content install \
-	package release clean distclean security db-tui
+	docs-dev docs-preview e2e smoke extended archive buildlab buildlab-authoring \
+	aisubsidy lifecycle atlas atlas-authoring evidence governance treasury printing \
+	screenshots lint format doctor content install package release clean \
+	distclean security db-tui
 
 help:
 	@printf '%s\n' \
@@ -58,10 +59,15 @@ help:
 	  '  make e2e          Run the Playwright browser suite' \
 	  '  make archive      Run XP, Archive, and card-market checks' \
 	  '  make buildlab     Run Build Lab engine and API checks' \
+	  '  make buildlab-authoring Run Build Lab authoring and preview checks' \
 	  '  make aisubsidy    Run AI subsidy pricing and settlement checks' \
 	  '  make lifecycle    Run invitation, registration, and recovery checks' \
 	  '  make atlas        Run Atlas campaign and challenge checks' \
+	  '  make atlas-authoring Run Atlas authoring and publication checks' \
 	  '  make evidence     Run evidence upload and review checks' \
+	  '  make governance   Run governance deadline and effective-date checks' \
+	  '  make treasury     Run procurement, budget, and shop checks' \
+	  '  make printing     Run print edition and fulfillment checks' \
 	  '  make content      Load Build Lab scenarios from content/' \
 	  '  make smoke        Run the API smoke and security suite' \
 	  '  make lint         Lint frontend sources' \
@@ -247,6 +253,9 @@ archive:
 buildlab:
 	python scripts/buildlab-test.py
 
+buildlab-authoring:
+	python scripts/buildlab-authoring-test.py
+
 aisubsidy:
 	python scripts/ai-subsidy-test.py
 
@@ -256,8 +265,20 @@ lifecycle:
 atlas:
 	python scripts/atlas-test.py
 
+atlas-authoring:
+	python scripts/atlas-authoring-test.py
+
 evidence:
 	python scripts/evidence-test.py
+
+governance:
+	python scripts/governance-timers-test.py
+
+treasury:
+	python scripts/treasury-test.py
+
+printing:
+	python scripts/printing-test.py
 
 content: compile
 	$(SERVER) --load-content
