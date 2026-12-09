@@ -148,6 +148,11 @@ void upsertScenario(const Json::Value& item)
 
 }  // namespace
 
+void validateGameScenario(const Json::Value& item)
+{
+    validateScenario(item);
+}
+
 Json::Value loadGameContent(const std::string& directory)
 {
     const std::filesystem::path root(directory);
