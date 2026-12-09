@@ -1,5 +1,5 @@
-import { generateIdempotencyKey, get, post } from "../core/api-client";
-import { getSession } from "../core/application";
+import { generateIdempotencyKey, get, post, request } from "../core/api-client";
+import { getSession, hasRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -14,6 +14,7 @@ import {
   showEmpty,
   showLoading,
   tableEl,
+  textAreaEl,
   wrapTable,
 } from "../core/dom";
 import { formatInteger, formatUtc, humanize, toNumber } from "../core/format";
@@ -396,6 +397,9 @@ export function renderBuildLab(container: HTMLElement): void {
       ["sessions", "My sessions"],
       ["deck", "Deck builder"],
     ];
+    if (hasRole("ADMIN")) {
+      names.push(["author", "Author"]);
+    }
     names.forEach(function (pair) {
       var button = buttonEl(pair[1], "button", "tab");
       button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
@@ -408,9 +412,277 @@ export function renderBuildLab(container: HTMLElement): void {
       loadScenarios();
     } else if (name === "deck") {
       renderDeckBuilder();
+    } else if (name === "author") {
+      renderAuthoring();
     } else {
       loadSessions();
     }
+  }
+
+  function renderAuthoring(): void {
+    clearChildren(body);
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Scenario authoring", 2));
+    panel.appendChild(
+      paragraph(
+        "Definitions are validated with the same rules as the content loader. Saving creates a new version and unpublishes the scenario until you publish it. Preview starts a sandbox session and never pays XP.",
+        "muted small",
+      ),
+    );
+    var notice = alertBox();
+    var listBody = el("div");
+    var formNotice = alertBox();
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var code = inputEl("code", "text");
+    var title = inputEl("title", "text");
+    var mode = selectEl(
+      "mode",
+      [
+        { value: "INCIDENT", label: "Incident" },
+        { value: "ARCHITECTURE", label: "Architecture" },
+        { value: "ALGORITHM", label: "Algorithm" },
+        { value: "RESEARCH", label: "Research" },
+        { value: "SYSTEMS", label: "Systems" },
+        { value: "RELEASE", label: "Release" },
+        { value: "COOPERATIVE", label: "Cooperative" },
+        { value: "COMPETITIVE", label: "Competitive" },
+        { value: "SANDBOX", label: "Sandbox" },
+        { value: "TUTORIAL", label: "Tutorial" },
+      ],
+      false,
+    );
+    var difficulty = selectEl(
+      "difficulty",
+      [
+        { value: "INTRO", label: "Intro" },
+        { value: "STANDARD", label: "Standard" },
+        { value: "ADVANCED", label: "Advanced" },
+        { value: "EXPERT", label: "Expert" },
+      ],
+      false,
+    );
+    var reward = inputEl("reward_xp", "number", "30");
+    var definition = textAreaEl("definition", 16);
+    definition.setAttribute("spellcheck", "false");
+    var save = buttonEl("Save draft", "submit", "button-primary");
+    var publish = buttonEl("Publish", "button");
+    var preview = buttonEl("Preview sandbox", "button");
+    var reset = buttonEl("New scenario", "button");
+
+    form.appendChild(formField("Code", code, "Lowercase slug, 3-80 characters."));
+    form.appendChild(formField("Title", title));
+    form.appendChild(formField("Mode", mode));
+    form.appendChild(formField("Difficulty", difficulty));
+    form.appendChild(formField("Reward XP", reward, "First completion only."));
+    form.appendChild(formField("Definition JSON", definition));
+    form.appendChild(save);
+    form.appendChild(publish);
+    form.appendChild(preview);
+    form.appendChild(reset);
+    panel.appendChild(notice);
+    panel.appendChild(listBody);
+    panel.appendChild(formNotice);
+    panel.appendChild(form);
+    body.appendChild(panel);
+
+    var editingCode = "";
+
+    function fill(item: unknown): void {
+      if (!isRecord(item)) {
+        return;
+      }
+      editingCode = readString(item, "code");
+      code.value = editingCode;
+      code.disabled = true;
+      title.value = readString(item, "title");
+      mode.value = readString(item, "mode");
+      difficulty.value = readString(item, "difficulty");
+      reward.value = String(item["reward_xp"] || 0);
+      definition.value = JSON.stringify(item["definition"] || {}, null, 2);
+      setNotice(
+        formNotice,
+        "Editing " + editingCode + ", version " + String(item["content_version"] || 1) + ". Saving creates a new version.",
+        "info",
+      );
+    }
+
+    function resetForm(): void {
+      editingCode = "";
+      code.disabled = false;
+      form.reset();
+      reward.value = "30";
+      setNotice(formNotice, "", "error");
+    }
+
+    function loadAuthoring(): void {
+      showLoading(listBody, "Loading scenarios...");
+      get<unknown>("/build-lab/admin/scenarios", function (error, data) {
+        if (error) {
+          setNotice(notice, error.message, "error");
+          showEmpty(listBody, "Could not load authoring content.");
+          return;
+        }
+        clearChildren(listBody);
+        var items = isRecord(data) && Array.isArray(data["items"]) ? data["items"] : [];
+        var rows: Array<Array<string | HTMLElement>> = [];
+        var index: number;
+        for (index = 0; index < items.length; index += 1) {
+          var item = items[index];
+          if (!isRecord(item)) {
+            continue;
+          }
+          var selectButton = buttonEl("Edit", "button");
+          selectButton.setAttribute("data-author-code", readString(item, "code"));
+          selectButton.addEventListener("click", function (event) {
+            var target = event.currentTarget as HTMLButtonElement;
+            var targetCode = target.getAttribute("data-author-code");
+            var found: unknown = null;
+            var itemIndex: number;
+            for (itemIndex = 0; itemIndex < items.length; itemIndex += 1) {
+              if (readString(items[itemIndex], "code") === targetCode) {
+                found = items[itemIndex];
+                break;
+              }
+            }
+            fill(found);
+          });
+          rows.push([
+            readString(item, "code"),
+            readString(item, "title"),
+            humanize(readString(item, "mode")),
+            humanize(readString(item, "difficulty")),
+            String(item["content_version"] || 1),
+            item["published"] === true ? "Published" : "Draft",
+            selectButton,
+          ]);
+        }
+        listBody.appendChild(
+          wrapTable(
+            tableEl(
+              ["Code", "Title", "Mode", "Difficulty", "Version", "State", "Action"],
+              rows,
+            ),
+          ),
+        );
+      });
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      setNotice(formNotice, "", "error");
+      var codeText = code.value.trim();
+      var titleText = title.value.trim();
+      if (!codeText || !/^[a-z0-9][a-z0-9-]{2,79}$/.test(codeText)) {
+        setNotice(formNotice, "Enter a lowercase scenario code.", "error");
+        code.focus();
+        return;
+      }
+      if (!titleText) {
+        setNotice(formNotice, "Enter a title.", "error");
+        title.focus();
+        return;
+      }
+      var parsedDefinition: unknown;
+      try {
+        parsedDefinition = JSON.parse(definition.value);
+      } catch (error) {
+        void error;
+        setNotice(formNotice, "The definition is not valid JSON.", "error");
+        definition.focus();
+        return;
+      }
+      var rewardValue = parseInt(reward.value, 10);
+      if (isNaN(rewardValue) || rewardValue < 0 || rewardValue > 1000) {
+        setNotice(formNotice, "Enter a reward between 0 and 1000 XP.", "error");
+        reward.focus();
+        return;
+      }
+      var payload: { [key: string]: unknown } = {
+        code: codeText,
+        title: titleText,
+        mode: mode.value,
+        difficulty: difficulty.value,
+        reward_xp: rewardValue,
+        definition: parsedDefinition,
+      };
+      save.disabled = true;
+      var method = editingCode ? "PUT" : "POST";
+      var path = editingCode
+        ? "/build-lab/admin/scenarios/" + encodeURIComponent(editingCode)
+        : "/build-lab/admin/scenarios";
+      request<unknown>(method, path, payload, function (error) {
+        save.disabled = false;
+        if (error) {
+          setNotice(formNotice, error.message, "error");
+          return;
+        }
+        setNotice(
+          formNotice,
+          editingCode ? "New draft version saved." : "Scenario draft created.",
+          "success",
+        );
+        loadAuthoring();
+      });
+    });
+
+    publish.addEventListener("click", function () {
+      if (!editingCode) {
+        setNotice(formNotice, "Save the scenario before publishing.", "error");
+        return;
+      }
+      publish.disabled = true;
+      post<unknown>(
+        "/build-lab/admin/scenarios/" + encodeURIComponent(editingCode) + "/publish",
+        {},
+        function (error) {
+          publish.disabled = false;
+          if (error) {
+            setNotice(formNotice, error.message, "error");
+            return;
+          }
+          setNotice(formNotice, "Scenario published.", "success");
+          loadAuthoring();
+        },
+      );
+    });
+
+    preview.addEventListener("click", function () {
+      if (!editingCode) {
+        setNotice(formNotice, "Save the scenario before previewing.", "error");
+        return;
+      }
+      preview.disabled = true;
+      post<unknown>(
+        "/build-lab/sessions",
+        {
+          scenario_code: editingCode,
+          mode: "SANDBOX",
+          preview: true,
+        },
+        function (error, data) {
+          preview.disabled = false;
+          if (error) {
+            setNotice(formNotice, error.message, "error");
+            return;
+          }
+          var response = parseSession(data);
+          if (!response) {
+            setNotice(formNotice, "The preview response was invalid.", "error");
+            return;
+          }
+          renderSession(response);
+        },
+        { idempotencyKey: generateIdempotencyKey() },
+      );
+    });
+
+    reset.addEventListener("click", function (event) {
+      event.preventDefault();
+      resetForm();
+    });
+
+    loadAuthoring();
   }
 
   function openSession(id: string): void {
