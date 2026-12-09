@@ -57,6 +57,20 @@ Accepting a challenge pays the challenge XP once. If a chapter is linked to the
 challenge and its prerequisite is already complete, the same transaction also
 completes the chapter and pays the chapter XP. The two rewards are separate.
 
+## Authoring and publication
+
+Administrators have an authoring panel on the Atlas page and can write
+regions, challenges, and chapters as drafts. Saving creates a row in
+`atlas_content_versions`; it also sets `published = false` so live members do
+not see the change until publication.
+
+- A region must be published before its chapters can be published.
+- Chapters require an existing region and may reference an existing
+  prerequisite chapter, Build Lab scenario, and Atlas challenge.
+- Prerequisite chains are checked for cycles.
+- Publishing a region, challenge, or chapter records an additional version and
+  audit event.
+
 ## API
 
 | Method | Path | Purpose |
@@ -67,6 +81,13 @@ completes the chapter and pays the chapter XP. The two rewards are separate.
 | POST | `/atlas/challenges/{code}/submissions` | Submit evidence |
 | GET | `/atlas/submissions?mine=1` | Own submissions, or the reviewer queue |
 | POST | `/atlas/submissions/{id}/review` | Record a review decision |
+| GET | `/atlas/admin` | Draft and published authoring catalogue (`ADMIN`) |
+| POST | `/atlas/admin/regions` | Save a region draft |
+| POST | `/atlas/admin/challenges` | Save a challenge draft |
+| POST | `/atlas/admin/chapters` | Save a chapter draft |
+| POST | `/atlas/admin/regions/{code}/publish` | Publish a region |
+| POST | `/atlas/admin/challenges/{code}/publish` | Publish a challenge |
+| POST | `/atlas/admin/chapters/{code}/publish` | Publish a chapter |
 
 ## Reward integrity
 
@@ -78,6 +99,7 @@ completes the chapter and pays the chapter XP. The two rewards are separate.
 
 ## Content status
 
-Campaign definitions are seeded declaratively in migration `017_atlas.sql`. A
-native authoring and publication workspace for Atlas content is not yet
-implemented; see [KNOWN_LIMITATIONS.md](development/KNOWN_LIMITATIONS.md).
+The seeded campaign is defined in migration `017_atlas.sql`. Administrators can
+create and version additional regions, chapters, and challenges from the
+authoring panel. Community submission and seasonal event administration remain
+future work; see [KNOWN_LIMITATIONS.md](development/KNOWN_LIMITATIONS.md).
