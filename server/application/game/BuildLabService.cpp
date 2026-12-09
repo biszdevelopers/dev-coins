@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <map>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -17,6 +19,7 @@
 #include "application/xp/XpService.h"
 #include "domain/game/BuildLab.h"
 #include "infrastructure/audit/AuditLog.h"
+#include "infrastructure/content/GameContent.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
 
@@ -53,6 +56,13 @@ Json::Value number(std::int64_t value)
     return Json::Value(static_cast<Json::Int64>(value));
 }
 
+std::string upperCopy(std::string value)
+{
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    return value;
+}
+
 Json::Value optionalText(const Row& row, const std::string& column)
 {
     if (row[column].isNull())
@@ -65,6 +75,18 @@ std::string jsonText(const Json::Value& value)
     Json::StreamWriterBuilder builder;
     builder["indentation"] = "";
     return Json::writeString(builder, value);
+}
+
+Json::Value parseObjectText(const std::string& text)
+{
+    Json::CharReaderBuilder builder;
+    builder["collectComments"] = false;
+    Json::Value value;
+    std::string errors;
+    std::istringstream stream(text);
+    if (!Json::parseFromStream(builder, stream, &value, &errors))
+        throw std::runtime_error("stored JSON is invalid");
+    return value;
 }
 
 std::vector<std::string> parseDeck(const Json::Value& value)
@@ -102,6 +124,9 @@ Json::Value sessionJson(const Row& row)
     item["turn_number"] = number(row["turn_number"].as<std::int64_t>());
     item["score"] = number(row["score"].as<std::int64_t>());
     item["host_member_id"] = row["host_member_id"].as<std::string>();
+    item["turn_timeout_seconds"] =
+        row["turn_timeout_seconds"].as<int>();
+    item["turn_deadline_at"] = optionalText(row, "turn_deadline_at");
     item["created_at"] = row["created_at"].as<std::string>();
     item["started_at"] = optionalText(row, "started_at");
     item["completed_at"] = optionalText(row, "completed_at");
@@ -112,7 +137,9 @@ std::string sessionSelect()
 {
     return "SELECT s.id::text AS id, s.scenario_id::text AS scenario_id, "
            "g.code, g.title, s.mode, s.status, s.max_players, s.turn_number, "
-           "s.score, s.host_member_id::text AS host_member_id, " +
+           "s.score, s.host_member_id::text AS host_member_id, "
+           "s.turn_timeout_seconds, " +
+           web::sqlUtc("s.turn_deadline_at") + " AS turn_deadline_at, " +
            web::sqlUtc("s.created_at") + " AS created_at, " +
            web::sqlUtc("s.started_at") + " AS started_at, " +
            web::sqlUtc("s.completed_at") + " AS completed_at "
@@ -126,7 +153,7 @@ Json::Value playersJson(Transaction& transaction,
 {
     auto rows = transaction.execSqlSync(
         "SELECT p.member_id::text AS member_id, m.username AS username, "
-        "p.seat, p.status, p.ready "
+        "p.seat, p.status, p.ready, p.score, p.result::text AS result "
         "FROM game_session_players p "
         "JOIN members m ON m.id = p.member_id "
         "WHERE p.organization_id = $1 AND p.session_id = $2 "
@@ -142,6 +169,8 @@ Json::Value playersJson(Transaction& transaction,
         item["seat"] = number(row["seat"].as<std::int64_t>());
         item["status"] = row["status"].as<std::string>();
         item["ready"] = row["ready"].as<bool>();
+        item["score"] = row["score"].as<int>();
+        item["result"] = parseObjectText(row["result"].as<std::string>());
         items.append(item);
     }
     return items;
@@ -245,17 +274,70 @@ void awardCompletion(Transaction& transaction,
     if (!state["completed"].asBool())
         return;
     auto scenario = transaction.execSqlSync(
-        "SELECT g.id::text AS id, g.code, g.reward_xp "
+        "SELECT g.id::text AS id, g.code, g.reward_xp, s.mode "
         "FROM game_sessions s JOIN game_scenarios g ON g.id = s.scenario_id "
         "WHERE s.id = $1 AND s.organization_id = $2",
         sessionId,
         organizationId);
     if (scenario.empty())
         throw std::runtime_error("game scenario disappeared");
+    if (scenario[0]["mode"].as<std::string>() == "SANDBOX")
+        return;
+    const std::string mode = scenario[0]["mode"].as<std::string>();
     const std::string scenarioId = scenario[0]["id"].as<std::string>();
     const std::string scenarioCode = scenario[0]["code"].as<std::string>();
     const int rewardXp = scenario[0]["reward_xp"].as<int>();
     const int score = state["score"].asInt();
+
+    if (mode == "COMPETITIVE")
+    {
+        auto contributions = transaction.execSqlSync(
+            "SELECT actor_member_id::text AS member_id, "
+            "       COALESCE(card_code, '') AS card_code, COUNT(*) AS uses "
+            "FROM game_actions "
+            "WHERE session_id = $1 AND organization_id = $2 "
+            "AND action = 'PLAY_CARD' "
+            "GROUP BY actor_member_id, card_code",
+            sessionId,
+            organizationId);
+        std::map<std::string, int> points;
+        for (const auto& row : contributions)
+        {
+            const std::string card = row["card_code"].as<std::string>();
+            const int uses = row["uses"].as<int>();
+            int perUse = 4;
+            if (card == "debugger")
+                perUse = 10;
+            else if (card == "patch")
+                perUse = 15;
+            else if (card == "regression_test")
+                perUse = 10;
+            else if (card == "profiler")
+                perUse = 8;
+            else if (card == "optimization")
+                perUse = 12;
+            else if (card == "refactor")
+                perUse = 8;
+            else if (card == "rollback")
+                perUse = 5;
+            points[row["member_id"].as<std::string>()] += perUse * uses;
+        }
+        for (const auto& entry : points)
+        {
+            Json::Value result;
+            result["points"] = entry.second;
+            result["session_score"] = score;
+            transaction.execSqlSync(
+                "UPDATE game_session_players SET score = $3, result = $4::jsonb "
+                "WHERE session_id = $1 AND organization_id = $2 "
+                "AND member_id = $5",
+                sessionId,
+                organizationId,
+                entry.second,
+                jsonText(result),
+                entry.first);
+        }
+    }
 
     auto players = transaction.execSqlSync(
         "SELECT member_id::text AS member_id FROM game_session_players "
@@ -335,6 +417,8 @@ void updateSession(Transaction& transaction,
         "UPDATE game_sessions SET state = $3::jsonb, status = $4, "
         "turn_number = $5, turn_member_id = $6, score = $7, "
         "result = $8::jsonb, "
+        "turn_deadline_at = CASE WHEN $4 = 'ACTIVE' "
+        "  THEN now() + make_interval(secs => turn_timeout_seconds) ELSE NULL END, "
         "completed_at = CASE WHEN $4 IN ('COMPLETED','FAILED') "
         "                    THEN COALESCE(completed_at, now()) ELSE NULL END "
         "WHERE id = $1 AND organization_id = $2",
@@ -346,6 +430,30 @@ void updateSession(Transaction& transaction,
         turnMemberId,
         state["score"].asInt(),
         jsonText(result));
+}
+
+void maybeSaveCheckpoint(Transaction& transaction,
+                         const std::string& organizationId,
+                         const std::string& sessionId)
+{
+    auto counts = transaction.execSqlSync(
+        "SELECT COUNT(*) AS total FROM game_actions "
+        "WHERE session_id = $1 AND organization_id = $2",
+        sessionId,
+        organizationId);
+    if (counts.empty())
+        return;
+    const int sequence = counts[0]["total"].as<int>();
+    if (sequence == 0 || sequence % 25 != 0)
+        return;
+    transaction.execSqlSync(
+        "INSERT INTO game_checkpoints (session_id, sequence, state) "
+        "SELECT id, $2, state FROM game_sessions "
+        "WHERE id = $1 AND organization_id = $3 "
+        "ON CONFLICT DO NOTHING",
+        sessionId,
+        sequence,
+        organizationId);
 }
 
 }  // namespace
@@ -511,6 +619,17 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
         mode != "SANDBOX")
         throw web::ApiError(400, "INVALID_FIELD",
                             "mode must be SOLO, COOPERATIVE, COMPETITIVE, or SANDBOX");
+    const bool preview = body.get("preview", false).asBool();
+    if (preview && !context.member.hasRole("ADMIN"))
+        throw web::ApiError(403, "FORBIDDEN",
+                            "Only an administrator may preview drafts");
+    if (preview && mode != "SANDBOX")
+        throw web::ApiError(422, "INVALID_FIELD",
+                            "A draft preview must use sandbox mode");
+    std::int64_t turnTimeout =
+        web::optionalInt64(body, "turn_timeout_seconds", 604800);
+    turnTimeout = std::max<std::int64_t>(
+        5, std::min<std::int64_t>(turnTimeout, 2592000));
 
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -537,10 +656,13 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
 
             auto scenario = transaction.execSqlSync(
                 "SELECT id::text AS id, definition::text AS definition, "
-                "content_version, reward_xp, mode FROM game_scenarios "
-                "WHERE code = $1 AND published",
+                "content_version, reward_xp, mode, published FROM game_scenarios "
+                "WHERE code = $1",
                 scenarioCode);
             if (scenario.empty())
+                throw web::ApiError(404, "SCENARIO_NOT_FOUND",
+                                    "Scenario not found");
+            if (!scenario[0]["published"].as<bool>() && !preview)
                 throw web::ApiError(404, "SCENARIO_NOT_FOUND",
                                     "Scenario not found");
             Json::CharReaderBuilder builder;
@@ -590,9 +712,12 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
                 "INSERT INTO game_sessions "
                 "(organization_id, scenario_id, scenario_version, "
                 " scenario_snapshot, host_member_id, mode, status, max_players, "
-                " state, turn_number, turn_member_id, score, started_at) "
+                " state, turn_number, turn_member_id, score, started_at, "
+                " turn_timeout_seconds, turn_deadline_at) "
                 "VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9::jsonb, 1, "
-                "        $5, 0, CASE WHEN $7 = 'ACTIVE' THEN now() ELSE NULL END) "
+                "        $5, 0, CASE WHEN $7 = 'ACTIVE' THEN now() ELSE NULL END, "
+                "        $10::int, CASE WHEN $7 = 'ACTIVE' "
+                "             THEN now() + make_interval(secs => $10::int) ELSE NULL END) "
                 "RETURNING id::text",
                 context.member.organizationId,
                 scenario[0]["id"].as<std::string>(),
@@ -602,7 +727,8 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
                 mode,
                 status,
                 maxPlayers,
-                jsonText(state));
+                jsonText(state),
+                static_cast<int>(turnTimeout));
             const std::string sessionId = inserted[0]["id"].as<std::string>();
             transaction.execSqlSync(
                 "INSERT INTO game_session_players "
@@ -780,7 +906,8 @@ Json::Value BuildLabService::startLobby(const AuthContext& context,
             const std::string first = players[0]["member_id"].as<std::string>();
             transaction.execSqlSync(
                 "UPDATE game_sessions SET status = 'ACTIVE', "
-                "started_at = now(), turn_member_id = $2, turn_number = 1 "
+                "started_at = now(), turn_member_id = $2, turn_number = 1, "
+                "turn_deadline_at = now() + make_interval(secs => turn_timeout_seconds) "
                 "WHERE id = $1",
                 sessionId,
                 first);
@@ -887,6 +1014,9 @@ Json::Value BuildLabService::playCard(const AuthContext& context,
                           status,
                           rows[0]["turn_member"].as<std::string>(),
                           result);
+            maybeSaveCheckpoint(transaction,
+                                context.member.organizationId,
+                                sessionId);
             if (status == "COMPLETED")
                 awardCompletion(transaction,
                                 context.member.organizationId,
@@ -995,6 +1125,9 @@ Json::Value BuildLabService::endTurn(const AuthContext& context,
                           status,
                           nextMember,
                           result);
+            maybeSaveCheckpoint(transaction,
+                                context.member.organizationId,
+                                sessionId);
             if (status == "COMPLETED")
                 awardCompletion(transaction,
                                 context.member.organizationId,
@@ -1097,6 +1230,327 @@ Json::Value BuildLabService::replay(const AuthContext& context,
             result["actions"] = items;
             return result;
         });
+}
+
+Json::Value BuildLabService::authoringScenarios(const AuthContext& context)
+{
+    if (!context.member.hasRole("ADMIN"))
+        throw web::ApiError(403, "FORBIDDEN",
+                            "An administrator may author scenarios");
+    auto rows = infrastructure::Database::client()->execSqlSync(
+        "SELECT g.id::text AS id, g.code, g.title, g.mode, g.difficulty, "
+        "       g.description, g.content_version, g.definition::text AS definition, "
+        "       g.reward_xp, g.published, g.created_at, g.updated_at, "
+        "       creator.username AS created_by, "
+        "       (SELECT COUNT(*) FROM game_scenario_versions v "
+        "        WHERE v.scenario_id = g.id) AS version_count "
+        "FROM game_scenarios g "
+        "LEFT JOIN members creator ON creator.id = g.created_by "
+        "ORDER BY g.updated_at DESC, g.code");
+    Json::Value items(Json::arrayValue);
+    for (const auto& row : rows)
+    {
+        Json::Value item;
+        item["id"] = row["id"].as<std::string>();
+        item["code"] = row["code"].as<std::string>();
+        item["title"] = row["title"].as<std::string>();
+        item["mode"] = row["mode"].as<std::string>();
+        item["difficulty"] = row["difficulty"].as<std::string>();
+        item["description"] = row["description"].as<std::string>();
+        item["content_version"] = row["content_version"].as<int>();
+        item["definition"] =
+            parseObjectText(row["definition"].as<std::string>());
+        item["reward_xp"] = row["reward_xp"].as<int>();
+        item["published"] = row["published"].as<bool>();
+        item["created_by"] =
+            row["created_by"].isNull()
+                ? Json::Value::null
+                : Json::Value(row["created_by"].as<std::string>());
+        item["created_at"] = row["created_at"].as<std::string>();
+        item["updated_at"] = row["updated_at"].as<std::string>();
+        item["version_count"] = row["version_count"].as<int>();
+        items.append(item);
+    }
+    Json::Value result;
+    result["items"] = items;
+    return result;
+}
+
+Json::Value BuildLabService::saveScenario(const AuthContext& context,
+                                          const Json::Value& body,
+                                          const std::string& existingCode)
+{
+    if (!context.member.hasRole("ADMIN"))
+        throw web::ApiError(403, "FORBIDDEN",
+                            "An administrator may author scenarios");
+    const std::string code =
+        existingCode.empty()
+            ? web::requireString(body, "code", 80)
+            : existingCode;
+    if (!std::regex_match(code, std::regex("^[a-z0-9][a-z0-9-]{2,79}$")))
+        throw web::ApiError(422, "INVALID_FIELD",
+                            "code must be a lowercase slug");
+    const std::string title = web::requireString(body, "title", 200);
+    const std::string mode = upperCopy(web::requireString(body, "mode", 20));
+    const std::string difficulty =
+        upperCopy(web::requireString(body, "difficulty", 20));
+    const std::string description = web::optionalString(body, "description");
+    const std::int64_t rewardXp = web::optionalInt64(body, "reward_xp", 0);
+    if (rewardXp < 0 || rewardXp > 1000)
+        throw web::ApiError(422, "INVALID_FIELD",
+                            "reward_xp must be between 0 and 1000");
+    if (!body.isMember("definition") || !body["definition"].isObject())
+        throw web::ApiError(422, "INVALID_FIELD",
+                            "definition must be a JSON object");
+    Json::Value validation;
+    validation["code"] = code;
+    validation["title"] = title;
+    validation["mode"] = mode;
+    validation["difficulty"] = difficulty;
+    validation["definition"] = body["definition"];
+    try
+    {
+        infrastructure::validateGameScenario(validation);
+    }
+    catch (const std::exception& error)
+    {
+        throw web::ApiError(422, "INVALID_SCENARIO", error.what());
+    }
+
+    return infrastructure::inTransaction(
+        [&](Transaction& transaction) -> Json::Value {
+            auto existing = transaction.execSqlSync(
+                "SELECT id::text AS id, content_version, created_by::text AS created_by "
+                "FROM game_scenarios WHERE code = $1 FOR UPDATE",
+                code);
+            const int version =
+                existing.empty() ? 1 : existing[0]["content_version"].as<int>() + 1;
+            auto upserted = transaction.execSqlSync(
+                "INSERT INTO game_scenarios "
+                "(code, title, mode, difficulty, description, content_version, "
+                " definition, reward_xp, published, published_at, created_by, updated_at) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, false, NULL, $9, now()) "
+                "ON CONFLICT (code) DO UPDATE SET "
+                "title = EXCLUDED.title, mode = EXCLUDED.mode, "
+                "difficulty = EXCLUDED.difficulty, description = EXCLUDED.description, "
+                "content_version = EXCLUDED.content_version, "
+                "definition = EXCLUDED.definition, reward_xp = EXCLUDED.reward_xp, "
+                "published = false, published_at = NULL, updated_at = now() "
+                "RETURNING id::text AS id",
+                code,
+                title,
+                mode,
+                difficulty,
+                description,
+                version,
+                jsonText(body["definition"]),
+                std::to_string(rewardXp),
+                context.member.id);
+            if (upserted.empty())
+                throw std::runtime_error("scenario upsert failed");
+            const std::string scenarioId = upserted[0]["id"].as<std::string>();
+
+            transaction.execSqlSync(
+                "INSERT INTO game_scenario_versions "
+                "(scenario_id, content_version, title, mode, difficulty, description, "
+                " definition, reward_xp, published, created_by) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, false, $9) "
+                "ON CONFLICT (scenario_id, content_version) DO NOTHING",
+                scenarioId,
+                version,
+                title,
+                mode,
+                difficulty,
+                description,
+                jsonText(body["definition"]),
+                std::to_string(rewardXp),
+                context.member.id);
+
+            Json::Value payload;
+            payload["code"] = code;
+            payload["content_version"] = version;
+            payload["published"] = false;
+            infrastructure::appendAuditEvent(transaction,
+                                             context.member.organizationId,
+                                             context.member.id,
+                                             "GAME_SCENARIO_SAVED",
+                                             "game_scenario",
+                                             scenarioId,
+                                             payload);
+
+            Json::Value result;
+            result["id"] = scenarioId;
+            result["code"] = code;
+            result["title"] = title;
+            result["mode"] = mode;
+            result["difficulty"] = difficulty;
+            result["content_version"] = version;
+            result["published"] = false;
+            result["definition"] = body["definition"];
+            return result;
+        });
+}
+
+Json::Value BuildLabService::publishScenario(const AuthContext& context,
+                                             const std::string& code)
+{
+    if (!context.member.hasRole("ADMIN"))
+        throw web::ApiError(403, "FORBIDDEN",
+                            "An administrator may publish scenarios");
+    return infrastructure::inTransaction(
+        [&](Transaction& transaction) -> Json::Value {
+            auto rows = transaction.execSqlSync(
+                "SELECT id::text AS id, code, title, content_version, published "
+                "FROM game_scenarios WHERE code = $1 FOR UPDATE",
+                code);
+            if (rows.empty())
+                throw web::ApiError(404, "SCENARIO_NOT_FOUND",
+                                    "Scenario not found");
+            const std::string scenarioId = rows[0]["id"].as<std::string>();
+            const int version = rows[0]["content_version"].as<int>();
+            transaction.execSqlSync(
+                "UPDATE game_scenarios SET published = true, published_at = now(), "
+                "updated_at = now() WHERE id = $1",
+                scenarioId);
+            transaction.execSqlSync(
+                "UPDATE game_scenario_versions SET published = true "
+                "WHERE scenario_id = $1 AND content_version = $2",
+                scenarioId,
+                version);
+            Json::Value payload;
+            payload["code"] = code;
+            payload["content_version"] = version;
+            infrastructure::appendAuditEvent(transaction,
+                                             context.member.organizationId,
+                                             context.member.id,
+                                             "GAME_SCENARIO_PUBLISHED",
+                                             "game_scenario",
+                                             scenarioId,
+                                             payload);
+
+            Json::Value result;
+            result["id"] = scenarioId;
+            result["code"] = code;
+            result["content_version"] = version;
+            result["published"] = true;
+            return result;
+        });
+}
+
+Json::Value BuildLabService::checkpoints(const AuthContext& context,
+                                         const std::string& sessionId)
+{
+    if (!looksLikeUuid(sessionId))
+        throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
+    auto rows = infrastructure::Database::client()->execSqlSync(
+        "SELECT c.session_id::text AS session_id, c.sequence, c.state::text AS state, "
+        "       c.created_at "
+        "FROM game_checkpoints c "
+        "JOIN game_sessions s ON s.id = c.session_id "
+        "WHERE c.session_id = $1 AND s.organization_id = $2 "
+        "AND (s.host_member_id = $3 OR EXISTS ("
+        "  SELECT 1 FROM game_session_players p WHERE p.session_id = s.id "
+        "  AND p.member_id = $3 AND p.status = 'JOINED') OR $4::bool) "
+        "ORDER BY c.sequence",
+        sessionId,
+        context.member.organizationId,
+        context.member.id,
+        context.member.hasRole("ADMIN") ||
+            context.member.hasRole("AUDITOR"));
+    Json::Value items(Json::arrayValue);
+    for (const auto& row : rows)
+    {
+        Json::Value item;
+        item["sequence"] = row["sequence"].as<int>();
+        item["state"] = parseObjectText(row["state"].as<std::string>());
+        item["created_at"] = row["created_at"].as<std::string>();
+        items.append(item);
+    }
+    Json::Value result;
+    result["session_id"] = sessionId;
+    result["items"] = items;
+    return result;
+}
+
+int BuildLabService::expireGameTurns()
+{
+    auto due = infrastructure::Database::client()->execSqlSync(
+        "SELECT id::text AS id, organization_id::text AS organization_id "
+        "FROM game_sessions WHERE status = 'ACTIVE' "
+        "AND turn_deadline_at IS NOT NULL AND turn_deadline_at <= now() "
+        "ORDER BY turn_deadline_at LIMIT 20");
+    int processed = 0;
+    for (const auto& row : due)
+    {
+        const std::string sessionId = row["id"].as<std::string>();
+        const std::string organizationId =
+            row["organization_id"].as<std::string>();
+        try
+        {
+            infrastructure::inTransaction([&](Transaction& transaction) {
+                auto sessions = transaction.execSqlSync(
+                    "SELECT state::text AS state, turn_member_id::text AS turn_member, "
+                    "status, turn_timeout_seconds FROM game_sessions "
+                    "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
+                    sessionId,
+                    organizationId);
+                if (sessions.empty() ||
+                    sessions[0]["status"].as<std::string>() != "ACTIVE")
+                    return;
+                Json::Value state =
+                    parseObjectText(sessions[0]["state"].as<std::string>());
+                const std::string turnMember =
+                    sessions[0]["turn_member"].as<std::string>();
+                const int timeout =
+                    sessions[0]["turn_timeout_seconds"].as<int>();
+                domain::endTurn(state);
+                std::string nextMember = turnMember;
+                if (state["players"].isArray() && state["players"].size() > 0)
+                    nextMember = state["players"][static_cast<Json::ArrayIndex>(
+                        std::min<int>(state["turn_index"].asInt(),
+                                      state["players"].size() - 1))]
+                                     .asString();
+                const std::string status = state["completed"].asBool()
+                                               ? "COMPLETED"
+                                               : state["failed"].asBool() ? "FAILED"
+                                                                           : "ACTIVE";
+                recordAction(transaction,
+                             organizationId,
+                             sessionId,
+                             turnMember,
+                             state["turn"].asInt(),
+                             "END_TURN",
+                             "",
+                             "",
+                             "Turn timed out after " + std::to_string(timeout) +
+                                 " seconds");
+                Json::Value result;
+                result["score"] = state["score"];
+                result["completed"] = state["completed"];
+                result["failed"] = state["failed"];
+                updateSession(transaction,
+                              organizationId,
+                              sessionId,
+                              state,
+                              status,
+                              nextMember,
+                              result);
+                maybeSaveCheckpoint(transaction, organizationId, sessionId);
+                if (status == "COMPLETED")
+                    awardCompletion(transaction,
+                                    organizationId,
+                                    sessionId,
+                                    "",
+                                    state);
+            });
+            ++processed;
+        }
+        catch (const std::exception&)
+        {
+            // The next scheduler tick retries.
+        }
+    }
+    return processed;
 }
 
 }  // namespace dcms::application
