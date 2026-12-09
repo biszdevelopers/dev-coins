@@ -11,8 +11,13 @@ import {
   inputEl,
   linkEl,
   paragraph,
+  selectEl,
   setNotice,
+  showEmpty,
+  showLoading,
+  tableEl,
   textAreaEl,
+  wrapTable,
 } from "../core/dom";
 import { isRecord, readString } from "../core/json";
 import { humanize } from "../core/format";
@@ -434,4 +439,102 @@ export function renderSecurity(container: HTMLElement): void {
       },
     );
   });
+
+  renderSanctions(container);
+}
+
+function renderSanctions(container: HTMLElement): void {
+  var panel = el("div", "panel");
+  panel.appendChild(heading("Sanctions", 2));
+  panel.appendChild(
+    paragraph(
+      "A warning, restriction, or suspension is proposed with evidence and approved by an administrator. An active sanction can be appealed within seven days.",
+      "muted small",
+    ),
+  );
+  var notice = alertBox();
+  var list = el("div");
+  panel.appendChild(notice);
+  panel.appendChild(list);
+  container.appendChild(panel);
+
+  var sanctionSelect = selectEl("sanction_id", [], false);
+  var reason = textAreaEl("reason", 3);
+  var evidence = textAreaEl("evidence", 2);
+  var submit = buttonEl("Appeal", "submit", "button-primary");
+  var form = document.createElement("form");
+  form.setAttribute("novalidate", "novalidate");
+  form.appendChild(formField("Sanction", sanctionSelect));
+  form.appendChild(formField("Reason", reason));
+  form.appendChild(formField("Evidence", evidence, "Optional."));
+  form.appendChild(submit);
+  panel.appendChild(form);
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!sanctionSelect.value) {
+      setNotice(notice, "No active sanction can be appealed.", "error");
+      return;
+    }
+    submit.disabled = true;
+    post<unknown>(
+      "/sanctions/" + encodeURIComponent(sanctionSelect.value) + "/appeal",
+      { reason: reason.value.trim(), evidence: evidence.value.trim() },
+      function (error) {
+        submit.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Appeal recorded.", "success");
+        form.reset();
+        loadSanctions();
+      },
+    );
+  });
+
+  function loadSanctions(): void {
+    showLoading(list, "Loading sanctions...");
+    get<unknown>("/sanctions", function (error, data) {
+      if (error) {
+        showEmpty(list, "Could not load sanctions.");
+        setNotice(notice, error.message, "error");
+        return;
+      }
+      var items = isRecord(data) && Array.isArray(data["items"]) ? data["items"] : [];
+      clearChildren(list);
+      clearChildren(sanctionSelect);
+      var rows: string[][] = [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item)) {
+          continue;
+        }
+        rows.push([
+          humanize(readString(item, "kind")),
+          humanize(readString(item, "status")),
+          readString(item, "reason"),
+          readString(item, "starts_at"),
+          readString(item, "ends_at"),
+        ]);
+        if (readString(item, "status") === "ACTIVE") {
+          var option = document.createElement("option");
+          option.value = readString(item, "id");
+          option.textContent =
+            humanize(readString(item, "kind")) + ": " + readString(item, "reason");
+          sanctionSelect.appendChild(option);
+        }
+      }
+      if (rows.length === 0) {
+        list.appendChild(paragraph("No sanctions on this account.", "muted"));
+      } else {
+        list.appendChild(
+          wrapTable(tableEl(["Kind", "Status", "Reason", "Starts", "Ends"], rows)),
+        );
+      }
+    });
+  }
+
+  loadSanctions();
 }
