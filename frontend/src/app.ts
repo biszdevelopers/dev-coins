@@ -13,6 +13,8 @@ import { renderWallet } from "./features/wallet";
 import { renderArchive } from "./features/archive";
 import { renderNotifications } from "./features/notifications";
 import { renderBuildLab } from "./features/buildlab";
+import { renderAtlas } from "./features/atlas";
+import { renderEvidence } from "./features/evidence";
 import { renderSubsidy } from "./features/subsidy";
 
 initApplication(function () {
@@ -40,6 +42,16 @@ initApplication(function () {
     id: "build-lab",
     label: "Build Lab",
     load: renderBuildLab,
+  });
+  registerSection({
+    id: "atlas",
+    label: "Atlas",
+    load: renderAtlas,
+  });
+  registerSection({
+    id: "evidence",
+    label: "Evidence",
+    load: renderEvidence,
   });
   registerSection({
     id: "ai-subsidy",
