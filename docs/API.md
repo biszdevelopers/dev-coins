@@ -617,6 +617,23 @@ Chapter completion checks the prerequisite, the linked completed Build Lab
 scenario (not a sandbox), or the linked accepted challenge in the same
 transaction. Each chapter pays XP once. A member cannot review their own
 challenge, and only one submission per member and challenge can be accepted.
+Region start and end windows control visibility: future seasons stay hidden,
+ended seasons remain readable with `ended` set and archived chapters, and a
+chapter outside its active window cannot award progress.
+
+### Community objectives
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/community/objectives` | Goals with live progress and own share |
+| POST | `/community/objectives` | Create a goal (`ADMIN` + MFA) |
+| POST | `/community/objectives/{id}/settle` | Check and settle a goal (`ADMIN` + MFA) |
+| POST | `/community/objectives/{id}/cancel` | Cancel an active goal (`ADMIN` + MFA) |
+
+Sources are `BOUNTY_ACCEPTED`, `ATLAS_CHALLENGE`, and
+`BUILD_LAB_COMPLETED`; the optional `source_filter` narrows by bounty category,
+challenge kind, or session mode. Each distinct contributor receives the stated
+100-400 XP once. See [COMMUNITY.md](COMMUNITY.md).
 
 ### Build Lab
 
@@ -635,7 +652,7 @@ challenge, and only one submission per member and challenge can be accepted.
 | POST | `/build-lab/sessions/{id}/actions` | `{card_code,target_id?}`; requires `Idempotency-Key` |
 | POST | `/build-lab/sessions/{id}/end-turn` | End the current player's turn; requires `Idempotency-Key` |
 | POST | `/build-lab/sessions/{id}/abandon` | Host abandons the session |
-| GET | `/build-lab/sessions/{id}/replay` | Ordered action log and scenario metadata |
+| GET | `/build-lab/sessions/{id}/replay` | Ordered action log, latest checkpoint, and post-checkpoint actions |
 | GET | `/build-lab/sessions/{id}/checkpoints` | Snapshot list, authorized participants or auditors |
 | GET | `/build-lab/admin/scenarios` | Draft and published catalogue (`ADMIN`) |
 | POST | `/build-lab/admin/scenarios` | Validate and save a draft (`ADMIN`) |
@@ -645,7 +662,9 @@ challenge, and only one submission per member and challenge can be accepted.
 The server stores the authoritative state, validates each card, and strips
 hidden defect details from ordinary responses. Card and end-turn replays with
 the same idempotency key return the existing session state without applying the
-action twice.
+action twice. Replay responses include the latest compact checkpoint and the
+actions after it, so a long session can be reconstructed without replaying
+every action from the beginning.
 
 ### AI subsidy
 
