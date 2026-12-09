@@ -32,7 +32,7 @@ endif
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
 	docs-dev docs-preview e2e smoke extended archive buildlab buildlab-authoring \
 	aisubsidy lifecycle atlas atlas-authoring evidence governance treasury printing \
-	screenshots lint format doctor content install package release clean \
+	sanctions screenshots lint format doctor content install package release clean \
 	distclean security db-tui
 
 help:
@@ -68,6 +68,7 @@ help:
 	  '  make governance   Run governance deadline and effective-date checks' \
 	  '  make treasury     Run procurement, budget, and shop checks' \
 	  '  make printing     Run print edition and fulfillment checks' \
+	  '  make sanctions    Run sanction proposal, appeal, and expiry checks' \
 	  '  make content      Load Build Lab scenarios from content/' \
 	  '  make smoke        Run the API smoke and security suite' \
 	  '  make lint         Lint frontend sources' \
@@ -279,6 +280,9 @@ treasury:
 
 printing:
 	python scripts/printing-test.py
+
+sanctions:
+	python scripts/sanctions-test.py
 
 content: compile
 	$(SERVER) --load-content
