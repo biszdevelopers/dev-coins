@@ -69,13 +69,12 @@ The recorded suites do not cover:
 - external calibration of the index against market data;
 - a `tests/integration` directory with database-level tests; the current
   integration evidence is the black-box Python suites;
-- automated seasonal rotation and community-run events outside the verified
-  objective sources;
+- community-run seasonal events outside the verified objective sources;
+- member-initiated content proposals; creators can submit to published content
+  bounties but cannot open a new proposal from the member interface;
 - external moderation of profile pictures beyond the evidence review process;
 - detection coverage beyond duplicate evidence, circular member transfers, and
   rapid card resales; the remaining categories rely on audit review;
-- Atlas community-authored chapters or challenges through a dedicated Atlas
-  submission form; creators currently propose content through bounty listings;
 - external print-vendor and carrier integration;
 - IE11 runtime behavior;
 - an accessibility audit or WCAG conformance;
