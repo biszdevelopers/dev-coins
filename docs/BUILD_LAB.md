@@ -86,8 +86,9 @@ unique first-completion guard.
 ## Replay
 
 Each session stores its scenario snapshot and ordered action log. The replay
-endpoint returns the actions in sequence order. Historical sessions keep the
-rules they started with; later content edits do not rewrite a finished replay.
+endpoint returns the actions in sequence order, the latest compact checkpoint,
+and the actions after that checkpoint. Historical sessions keep the rules they
+started with; later content edits do not rewrite a finished replay.
 
 ## Scenario content
 
@@ -145,5 +146,6 @@ checkpoints, and the administrator authoring routes.
 Sessions keep the authoritative JSON state as a working cache and an ordered
 action log for replay. `game_checkpoints` records a state snapshot every 25
 actions, and `game_scenario_versions` preserves published and draft definitions.
-Replay still rebuilds from the ordered actions; checkpoint-assisted replay is
-not implemented. See [Known Limitations](development/KNOWN_LIMITATIONS.md).
+Replay responses expose the latest checkpoint and the actions after it, so a
+client can rebuild a long session from compact state instead of replaying every
+action from the beginning.
