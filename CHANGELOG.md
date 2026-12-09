@@ -43,9 +43,15 @@ Versioning when it begins publishing releases.
   engine, fifteen functional cards, deck builder, solo, cooperative,
   competitive, and sandbox sessions, ordered replays, and weekly-capped XP
   rewards.
+- AI subsidy: a priced model registry, accepted-submission eligibility,
+  idempotent usage claims, exact quality and cost ceilings, comparator
+  recognition, envelope funding, settlement, and automatic XP.
 - `content/scenarios` loader with `--load-content` and `make content`.
 - Black-box `scripts/buildlab-test.py` covering scenario start, investigation,
   repair, verification, idempotent replay, completion, replay, and state hiding.
+- Black-box `scripts/ai-subsidy-test.py` covering funded fixture creation,
+  model registration, submission acceptance, claim replay, duplicate usage,
+  self-review rejection, approval, settlement, and read-back.
 
 ### Changed
 
