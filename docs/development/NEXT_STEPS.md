@@ -21,18 +21,22 @@ Related documents:
 
 ## 1. Verified baseline
 
-Completed on 2026-12-01 against `v0.1.0-alpha.1`:
+Completed on 2026-12-09 against the current tree:
 
 - [x] Configured and built the `dev` preset on Windows 11 with GCC 16.2.0 and
       CMake/Ninja (MSYS2 UCRT64).
-- [x] Started `dcms-server` against PostgreSQL 18 and confirmed health plus the
+- [x] Started `dcms-server` against PostgreSQL and confirmed health plus the
       full controller set.
-- [x] Applied migrations 001 through 007 to the local database.
-- [x] Ran 130 GoogleTest unit and security cases, plus the 125-case domain
-      harness.
+- [x] Applied migrations `001` through `032` to a fresh development database.
+- [x] Ran 357 GoogleTest registrations, including 181 unit and security cases
+      and the 175-case domain harness.
 - [x] Ran `scripts/smoke-test.py`: 23/23 passed.
-- [x] Ran `scripts/extended-test.py`: 11/11 passed.
-- [x] Ran Playwright in headless Chromium at desktop and 375px: 4/4 passed.
+- [x] Ran `scripts/extended-test.py`: 12/12 passed.
+- [x] Ran the subsystem suites: Archive 8/8, Build Lab 10/10 and 8/8
+      authoring, AI subsidy 10/10, lifecycle 8/8, Atlas 10/10 and 7/7
+      authoring, evidence 11/11, governance 5/5, treasury 11/11, printing 7/7,
+      sanctions 5/5, community objectives 4/4, profiles 6/6, abuse review 4/4.
+- [x] Ran Playwright in headless Chromium at desktop and 375px: 5/5 passed.
 - [x] Ran the ES5 parse and forbidden-runtime scan.
 - [x] Ran `dcms-sim --self-test`: 10/10 scenarios, deterministic same-seed
       reports.
@@ -47,21 +51,22 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 
 ### 2.1 Security verification
 
-- [ ] Build and run ASan and UBSan; record results.
 - [ ] Add a TSan job and run it against concurrency-sensitive code.
-- [ ] Record clang-tidy or equivalent static-analysis output.
-- [ ] Run dependency vulnerability and license scans; record output and
-      triage.
-- [ ] Add fuzz targets for money parsing and structured input parsers.
 - [ ] Commission an independent security review and penetration test.
 - [ ] Review the threat model with an independent reviewer.
+- [ ] Add signed periodic audit snapshots or an external anchor for the audit
+      head.
+- [ ] Decide whether database row-level security is required in addition to the
+      application-enforced organization scope.
+- [ ] Decide whether an existing system malware scanner will be integrated, or
+      record that quarantined files remain restricted until human review.
+- [ ] Add a global request limiter and per-endpoint quotas beyond login
+      throttling.
 
 ### 2.2 Production deployment
 
 - [ ] Deploy behind a TLS reverse proxy and verify headers, cookies, and
       redirects.
-- [ ] Set proxy request size limits and application-level global request
-      limiting; keep login throttling.
 - [ ] Decide whether login throttling must survive restart and scale across
       processes; if yes, move it to a shared store.
 - [ ] Execute a backup and restore drill against a live restored instance, then
@@ -70,17 +75,19 @@ The order below respects dependencies. It is a suggestion, not a commitment.
       incident response runbook.
 - [ ] Decide on high availability and failover, or record that a single
       primary is accepted.
+- [ ] Define evidence retention, reference counting, and physical deletion.
 
-### 2.3 Governance and operations completeness
+### 2.3 Content and service completeness
 
-- [ ] Add proposal deadlines and notice periods.
-- [ ] Add draft, published-period, and future effective-date handling.
-- [ ] Enable the "all evaluators approve" rule for constitutional changes.
-- [ ] Enforce two filled evaluator seats and test vacant-seat behavior.
-- [ ] Add signed periodic audit snapshots or external anchoring.
-- [ ] Add a scheduler or explicit expiry for auction close.
-- [ ] Replace 10-second polling with WebSocket or server-sent events if live
-      updates are required.
+- [ ] Add a member-initiated content proposal form that feeds the bounty
+      marketplace; members can currently submit to published content bounties
+      but cannot open a new proposal.
+- [ ] Add community-run seasonal events beyond the verified objective sources.
+- [ ] Integrate an external print vendor and carrier when one is selected.
+- [ ] Add dedicated moderation for profile pictures if the evidence review is
+      not sufficient.
+- [ ] Extend abuse detection beyond duplicate evidence, circular transfers, and
+      rapid card resales if the audit review proves insufficient.
 
 ### 2.4 Data protection
 
@@ -90,6 +97,8 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 - [ ] Confirm student-data approvals, parent notice, and consent requirements
       for classroom use.
 - [ ] Review logs and exports for personal data and set retention limits.
+- [ ] Review profile publication, picture evidence, and mastery records with the
+      privacy owner.
 
 ### 2.5 Compatibility
 
@@ -113,10 +122,11 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 ### 2.7 Documentation
 
 - [ ] Keep [API.md](../API.md) and `docs/api/openapi.yaml` aligned with the
-      controllers.
-- [ ] Finish the separate VitePress site under `docs-site` and link it to the
+      controllers; the Markdown API is current, the OpenAPI file lags newer
+      subsystems.
+- [x] Build the separate VitePress site under `docs-site` and link it to the
       canonical Markdown files.
-- [ ] Add a changelog entry for user-visible changes.
+- [x] Add a changelog entry for user-visible changes.
 - [ ] Replace all placeholder contacts before deployment.
 - [ ] Re-run the documentation link and ASCII checks after edits.
 
@@ -124,23 +134,38 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 
 | Gate | Command or method | Result | Date | Reviewer |
 |---|---|---|---|---|
-| Debug build | `cmake --build --preset dev` | Passed | 2026-12-01 | Automated |
-| Release build | `cmake --build --preset release` | Passed | 2026-12-01 | Automated |
-| Unit tests | `ctest --preset dev` | 130 unique cases passed | 2026-12-01 | Automated |
-| Domain harness | `dcms-domain-tests.exe` | 125 cases passed | 2026-12-01 | Automated |
-| API smoke | `python scripts/smoke-test.py` | 23/23 passed | 2026-12-01 | Automated |
-| Extended integration | `python scripts/extended-test.py` | 11/11 passed | 2026-12-01 | Automated |
-| Browser tests | `pnpm test:browser` | 4/4 passed | 2026-12-01 | Automated |
-| ES5 guard | `pnpm check:es5` | Passed | 2026-12-01 | Automated |
-| Simulator | `dcms-sim --self-test` | 10/10 passed | 2026-12-01 | Automated |
-| Ledger reconciliation | Supply report after live flows | 0/0 | 2026-12-01 | Automated |
-| ASan | CI sanitizer job | Passed | 2026-12-01 | CI |
-| UBSan | CI sanitizer job | Passed | 2026-12-01 | CI |
+| Debug build | `cmake --build --preset dev` | Passed | 2026-12-09 | Automated |
+| Release build | `cmake --build --preset release` | Not tested in this run | | |
+| Unit tests | `ctest --preset dev` | 357 registrations passed | 2026-12-09 | Automated |
+| Domain harness | `dcms-domain-tests.exe` | 175 cases passed | 2026-12-09 | Automated |
+| API smoke | `python scripts/smoke-test.py` | 23/23 passed | 2026-12-09 | Automated |
+| Extended integration | `python scripts/extended-test.py` | 12/12 passed | 2026-12-09 | Automated |
+| Archive and XP | `python scripts/archive-test.py` | 8/8 passed | 2026-12-09 | Automated |
+| Build Lab | `python scripts/buildlab-test.py` | 10/10 passed | 2026-12-09 | Automated |
+| Build Lab authoring | `python scripts/buildlab-authoring-test.py` | 8/8 passed | 2026-12-09 | Automated |
+| AI subsidy | `python scripts/ai-subsidy-test.py` | 10/10 passed | 2026-12-09 | Automated |
+| Member lifecycle | `python scripts/member-lifecycle-test.py` | 8/8 passed | 2026-12-09 | Automated |
+| Atlas | `python scripts/atlas-test.py` | 10/10 passed | 2026-12-09 | Automated |
+| Atlas authoring | `python scripts/atlas-authoring-test.py` | 7/7 passed | 2026-12-09 | Automated |
+| Evidence | `python scripts/evidence-test.py` | 11/11 passed | 2026-12-09 | Automated |
+| Governance timers | `python scripts/governance-timers-test.py` | 5/5 passed | 2026-12-09 | Automated |
+| Treasury | `python scripts/treasury-test.py` | 11/11 passed | 2026-12-09 | Automated |
+| Printing | `python scripts/printing-test.py` | 7/7 passed | 2026-12-09 | Automated |
+| Sanctions | `python scripts/sanctions-test.py` | 5/5 passed | 2026-12-09 | Automated |
+| Community objectives | `python scripts/community-objectives-test.py` | 4/4 passed | 2026-12-09 | Automated |
+| Profiles and mastery | `python scripts/profiles-test.py` | 6/6 passed | 2026-12-09 | Automated |
+| Abuse review | `python scripts/abuse-flags-test.py` | 4/4 passed | 2026-12-09 | Automated |
+| Browser tests | `pnpm test:browser` | 5/5 passed | 2026-12-09 | Automated |
+| ES5 guard | `pnpm check:es5` | Passed | 2026-12-09 | Automated |
+| Simulator | `dcms-sim --self-test` | 10/10 passed | 2026-12-09 | Automated |
+| Ledger reconciliation | Supply report after live flows | 0/0 | 2026-12-09 | Automated |
+| ASan | CI sanitizer job | Passed | 2026-12-09 | CI |
+| UBSan | CI sanitizer job | Passed | 2026-12-09 | CI |
 | TSan | Sanitizer build | Not run | | |
-| Static analysis | CI clang-tidy job | Passed | 2026-12-01 | CI |
-| Dependency scan | CI audit, license, SBOM | Passed | 2026-12-01 | CI |
-| Authorization matrix | Test suite | Partial | 2026-12-01 | Automated |
-| Backup restore | Restore drill | Passed | 2026-12-01 | Automated |
+| Static analysis | CI clang-tidy job | Passed | 2026-12-09 | CI |
+| Dependency scan | CI audit, license, SBOM | Passed for JavaScript; C++ scan absent | 2026-12-09 | CI |
+| Authorization matrix | Test suite | Partial | 2026-12-09 | Automated |
+| Backup restore | Restore drill | Passed against a scratch database | 2026-12-09 | Automated |
 | Load test | Measured scenario | Not run | | |
 | Threat model review | Review record | Not run | | |
 | Independent security review | External report | Not run | | |
@@ -163,11 +188,12 @@ evidence.
 - [x] Updated `GOVERNANCE.md` for the 6666-bps two-thirds threshold and the
       implemented closure model.
 - [x] Updated `CLASSROOM_MODE.md` for the classroom CLI.
-- [ ] Update `PRIVACY.md` and `DATA_PROTECTION.md` when data categories or
-      retention change.
-- [ ] Update `ECONOMIC_MODEL.md` when a formula, window, or threshold changes.
-- [ ] Update `GOVERNANCE.md` when a role or threshold changes.
-- [ ] Add a changelog entry for user-visible changes.
+- [x] Updated `PRIVACY.md` and `DATA_PROTECTION.md` for profile publication and
+      mastery records.
+- [x] Updated `ECONOMIC_MODEL.md` when a formula, window, or threshold changes.
+- [x] Updated `GOVERNANCE.md` when a role or threshold changes.
+- [x] Add a changelog entry for user-visible changes.
+- [ ] Keep `docs/api/openapi.yaml` aligned with the Markdown API.
 - [ ] Replace all placeholder contacts before deployment.
 
 ## 5. Open decisions
@@ -182,8 +208,8 @@ These need a named owner and a recorded decision:
       single-use codes; see [MEMBER_LIFECYCLE.md](../MEMBER_LIFECYCLE.md)).
 - [ ] Whether email is used at all, and through which processor.
 - [ ] Bounty reward delegation limits within an envelope.
-- [ ] Asset valuation evidence format without file uploads.
-- [ ] Auction reserve, minimum increment, and automatic close policy.
+- [ ] Asset valuation evidence retention and format.
+- [ ] Auction reserve and minimum increment policy; automatic close exists.
 - [ ] Index basket composition and rebalancing schedule.
 - [ ] Data retention values confirmed by counsel.
 - [ ] Whether a mainland-China deployment is in scope.
