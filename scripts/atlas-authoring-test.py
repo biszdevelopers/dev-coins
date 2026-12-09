@@ -137,6 +137,36 @@ def run(base_url):
 
     check("chapters require a published region", chapter_needs_region)
 
+    def seasonal_region():
+        season_code = "season-" + tag
+        admin.call(
+            "POST",
+            "/atlas/admin/regions",
+            {
+                "code": season_code,
+                "name": "Future season",
+                "description": "A season that has not started.",
+                "season_code": "spring-2030",
+                "starts_at": "2030-01-01T00:00:00Z",
+                "ends_at": "2030-03-01T00:00:00Z",
+            },
+            expected=201,
+        )
+        admin.call(
+            "POST", f"/atlas/admin/regions/{season_code}/publish", {}
+        )
+        _, public = alice.call("GET", "/atlas")
+        require(
+            not any(item["code"] == season_code for item in public["regions"]),
+            "a future season is publicly visible",
+        )
+        _, authoring = admin.call("GET", "/atlas/admin")
+        match = [item for item in authoring["regions"] if item["code"] == season_code]
+        require(match and match[0]["season_code"] == "spring-2030",
+                "season metadata was not saved")
+
+    check("future seasons are hidden until their window opens", seasonal_region)
+
     def publish():
         admin.call(
             "POST", f"/atlas/admin/regions/{state['region']}/publish", {}
