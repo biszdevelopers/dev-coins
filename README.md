@@ -111,7 +111,10 @@ that is understandable by beginners and rigorous enough for an auditor:
 - Follow the Atlas campaign through regions and chapters, complete verified
   scenarios and readings, submit educational challenges for review, and earn
   first-completion XP. Administrators can author new regions, chapters, and
-  challenges with version history and explicit publication.
+  challenges with version history, seasonal windows, and explicit publication.
+- Join community objectives that count verified bounty, Atlas, or Build Lab
+  records and reward each contributor once when the collective threshold is
+  reached.
 - Upload evidence in resumable chunks, keep it content-addressed and
   quarantined, associate it with submissions or claims, and release it through
   an audited review.
@@ -220,6 +223,7 @@ environment details.
 | Treasury procurement and shop suite | **11 passed** |
 | Print edition and fulfillment suite | **7 passed** |
 | Sanctions suite | **5 passed** |
+| Community objectives suite | **4 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -332,6 +336,7 @@ make governance
 make treasury
 make printing
 make sanctions
+make community
 make e2e
 ```
 
@@ -393,6 +398,7 @@ infrastructure/       Docker and self-hosting assets
 - [Archive and XP economy](docs/ARCHIVE.md)
 - [Build Lab](docs/BUILD_LAB.md)
 - [Atlas](docs/ATLAS.md)
+- [Community objectives](docs/COMMUNITY.md)
 - [Evidence](docs/EVIDENCE.md)
 - [Treasury, procurement, and the shop](docs/TREASURY.md)
 - [Physical printing and fulfillment](docs/PRINTING.md)
