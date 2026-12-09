@@ -326,6 +326,196 @@ def main():
 
     suite.check("bounty revision and reward", bounty_revision)
 
+    def bounty_team_and_milestones():
+        envelope_id = find_envelope()
+        _, created = evaluator1.call(
+            "POST",
+            "/bounties",
+            {
+                "title": "Extended team bounty",
+                "description": "Team allocation and milestone settlement test.",
+                "objective": "Prove team shares and milestones settle correctly.",
+                "deliverables": "Two milestones and a final product.",
+                "acceptance_criteria": "Each milestone is accepted separately.",
+                "category": "PROGRAMMING",
+                "difficulty": "STANDARD",
+                "reward_min": 100,
+                "reward_max": 500,
+                "max_team_size": 2,
+                "deadline": iso_in(60 * 24 * 7),
+                "registration_deadline": iso_in(60 * 24 * 5),
+                "reviewer_username": "evaluator1",
+                "envelope_id": envelope_id,
+                "milestones": [
+                    {"ordinal": 1, "title": "Specification",
+                     "amount_minor": 200},
+                    {"ordinal": 2, "title": "Implementation",
+                     "amount_minor": 100},
+                ],
+            },
+            expected=[200, 201],
+        )
+        bounty = created if created.get("id") else created.get("bounty", {})
+        bounty_id = bounty.get("id")
+        require(bounty_id, "team bounty creation returned no id")
+        milestones = created.get("milestones", [])
+        require(len(milestones) == 2, "team bounty milestones missing")
+        by_ordinal = {item["ordinal"]: item["id"] for item in milestones}
+        require(by_ordinal.get(1) and by_ordinal.get(2),
+                "milestone ordinals missing")
+
+        alice.call("POST", f"/bounties/{bounty_id}/claim", None,
+                   expected=[200, 201])
+        bob.call("POST", f"/bounties/{bounty_id}/team/join", None,
+                 expected=[200, 201])
+        _, team = alice.call("GET", f"/bounties/{bounty_id}/team",
+                             expected=200)
+        pending = [m for m in team.get("members", [])
+                   if m.get("status") == "PENDING"]
+        require(len(pending) == 1 and pending[0]["username"] == "bob",
+                "join request was not pending")
+
+        alice.call(
+            "POST", f"/bounties/{bounty_id}/team/{pending[0]['member_id']}/approve",
+            None, expected=[200, 201],
+        )
+        _, team = alice.call("GET", f"/bounties/{bounty_id}/team",
+                             expected=200)
+        active = [m for m in team.get("members", [])
+                  if m.get("status") == "ACTIVE"]
+        require(len(active) == 2, "approved team member is not active")
+        shares = {m["username"]: int(m["share_bps"]) for m in active}
+        require(shares.get("alice") == 5000 and shares.get("bob") == 5000,
+                f"default equal shares are wrong: {shares}")
+
+        _, team = alice.call(
+            "POST",
+            f"/bounties/{bounty_id}/team/shares",
+            {
+                "shares": [
+                    {"member_id": active[0]["member_id"], "share_bps": 6000},
+                    {"member_id": active[1]["member_id"], "share_bps": 4000},
+                ]
+            },
+            expected=[200, 201],
+        )
+        require(team["allocation_accepted"] is False,
+                "changing shares did not reset allocation consent")
+
+        bob.call("POST", f"/bounties/{bounty_id}/team/consent", None,
+                 expected=[200, 201])
+        _, submitted = bob.call(
+            "POST",
+            f"/bounties/{bounty_id}/submissions",
+            {"content": "Specification milestone.", "milestone_id": by_ordinal[1]},
+            expected=[200, 201],
+        )
+        milestone_submission = submitted.get("submission_id")
+        require(milestone_submission, "milestone submission id missing")
+        evaluator1.call(
+            "POST",
+            f"/submissions/{milestone_submission}/reviews",
+            {
+                "total_score": 90,
+                "comments": "Milestone accepted.",
+                "decision": "ACCEPTED",
+            },
+            expected=[409],
+        )
+        alice.call("POST", f"/bounties/{bounty_id}/team/consent", None,
+                   expected=[200, 201])
+
+        _, proposal = evaluator1.call(
+            "GET", f"/governance/proposals/{envelope_id}", expected=200
+        )
+        envelope_before = int(proposal["proposal"]["envelope_consumed"])
+        _, alice_before_payload = alice.call("GET", "/wallets", expected=200)
+        _, bob_before_payload = bob.call("GET", "/wallets", expected=200)
+        alice_before = int(alice_before_payload["items"][0]["balance"])
+        bob_before = int(bob_before_payload["items"][0]["balance"])
+
+        evaluator1.call(
+            "POST",
+            f"/submissions/{milestone_submission}/reviews",
+            {
+                "total_score": 90,
+                "comments": "Milestone accepted.",
+                "decision": "ACCEPTED",
+            },
+            expected=[200, 201],
+        )
+        _, alice_after_milestone = alice.call("GET", "/wallets", expected=200)
+        _, bob_after_milestone = bob.call("GET", "/wallets", expected=200)
+        require(
+            int(alice_after_milestone["items"][0]["balance"]) == alice_before + 120,
+            "milestone share for the leader is wrong",
+        )
+        require(
+            int(bob_after_milestone["items"][0]["balance"]) == bob_before + 80,
+            "milestone share for the teammate is wrong",
+        )
+
+        _, detail = bob.call("GET", f"/bounties/{bounty_id}", expected=200)
+        require(detail["bounty"]["status"] == "CLAIMED",
+                "milestone acceptance finalized the bounty")
+        first = [m for m in detail["milestones"]
+                 if m["id"] == by_ordinal[1]][0]
+        require(first["status"] == "ACCEPTED",
+                "accepted milestone was not settled")
+        _, proposal = evaluator1.call(
+            "GET", f"/governance/proposals/{envelope_id}", expected=200
+        )
+        require(int(proposal["proposal"]["envelope_consumed"]) ==
+                envelope_before + 200,
+                "milestone did not consume the envelope amount")
+
+        _, final_submission = bob.call(
+            "POST",
+            f"/bounties/{bounty_id}/submissions",
+            {"content": "Final implementation delivered."},
+            expected=[200, 201],
+        )
+        final_id = final_submission.get("submission_id")
+        require(final_id, "final submission id missing")
+        evaluator1.call(
+            "POST",
+            f"/submissions/{final_id}/reviews",
+            {
+                "total_score": 95,
+                "comments": "Final acceptance.",
+                "decision": "ACCEPTED",
+                "reward_amount": 200,
+            },
+            expected=[200, 201],
+        )
+        _, alice_after_final = alice.call("GET", "/wallets", expected=200)
+        _, bob_after_final = bob.call("GET", "/wallets", expected=200)
+        require(
+            int(alice_after_final["items"][0]["balance"]) == alice_before + 240,
+            "final share for the leader is wrong",
+        )
+        require(
+            int(bob_after_final["items"][0]["balance"]) == bob_before + 160,
+            "final share for the teammate is wrong",
+        )
+        _, detail = alice.call("GET", f"/bounties/{bounty_id}", expected=200)
+        require(detail["bounty"]["status"] == "ACCEPTED",
+                "final acceptance did not accept the bounty")
+        evaluator1.call(
+            "POST",
+            f"/submissions/{final_id}/reviews",
+            {
+                "total_score": 95,
+                "comments": "Duplicate payment attempt.",
+                "decision": "ACCEPTED",
+                "reward_amount": 200,
+            },
+            expected=[409],
+        )
+
+    suite.check("bounty team shares and milestone settlement",
+                bounty_team_and_milestones)
+
     def supply_snapshot():
         _, supply = admin.call("GET", "/reports/supply", expected=200)
         return supply
