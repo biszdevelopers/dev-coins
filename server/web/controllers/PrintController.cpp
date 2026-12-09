@@ -140,6 +140,41 @@ void PrintController::markDelivered(
                      }));
 }
 
+void PrintController::setShipment(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request, true,
+                     [&](const application::AuthContext& context) {
+                         requireJsonContentType(request);
+                         return jsonResponse(
+                             application::PrintService::setShipment(
+                                 context, pathParameter(request, "id"),
+                                 jsonBody(request)));
+                     }));
+}
+
+void PrintController::exportBatch(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request, false,
+                     [&](const application::AuthContext& context) {
+                         const auto file =
+                             application::PrintService::exportBatch(
+                                 context, pathParameter(request, "batch"));
+                         auto result = drogon::HttpResponse::newHttpResponse();
+                         result->setStatusCode(drogon::k200OK);
+                         result->setContentTypeString("text/csv; charset=utf-8");
+                         result->addHeader(
+                             "Content-Disposition",
+                             "attachment; filename=\"" + file.filename + "\"");
+                         result->addHeader("X-Content-Type-Options", "nosniff");
+                         result->setBody(file.csv);
+                         return result;
+                     }));
+}
+
 void PrintController::cancelOrder(
     const drogon::HttpRequestPtr& request,
     std::function<void(const drogon::HttpResponsePtr&)>&& callback)
