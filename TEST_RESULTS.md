@@ -44,7 +44,7 @@ the API suites.
 | AI subsidy | 10 of 10 passed | `python scripts/ai-subsidy-test.py` |
 | Member lifecycle | 8 of 8 passed | `python scripts/member-lifecycle-test.py` |
 | Atlas campaign and challenges | 10 of 10 passed | `python scripts/atlas-test.py` |
-| Atlas authoring | 6 of 6 passed | `python scripts/atlas-authoring-test.py` |
+| Atlas authoring | 7 of 7 passed | `python scripts/atlas-authoring-test.py` |
 | Evidence uploads and review | 11 of 11 passed | `python scripts/evidence-test.py` |
 | Treasury procurement and shop | 11 of 11 passed | `python scripts/treasury-test.py` |
 | Print editions and fulfillment | 7 of 7 passed | `python scripts/printing-test.py` |
@@ -323,13 +323,14 @@ Covered checks:
 python scripts/atlas-authoring-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 6 of 6 checks passed on 2026-12-09.
+Result: 7 of 7 checks passed on 2026-12-09.
 
 Covered checks:
 
 - Administrator-only authoring access.
 - Private draft regions.
 - Region publication required before chapter publication.
+- Future seasons hidden until their window opens.
 - Publication of the region, challenge, and chapter.
 - Version history and state in the authoring catalogue.
 - Prerequisite cycle refusal.
