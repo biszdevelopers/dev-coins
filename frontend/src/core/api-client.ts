@@ -184,6 +184,73 @@ export function post<T>(
   request<T>("POST", path, body, callback, options);
 }
 
+export function putBinary<T>(
+  path: string,
+  body: Blob | ArrayBuffer,
+  contentType: string,
+  callback: ApiCallback<T>,
+  chunkIndex?: string,
+): void {
+  var xhr = new XMLHttpRequest();
+  var finished = false;
+
+  function complete(error: ApiError | null, data: T | null): void {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    callback(error, data);
+  }
+
+  xhr.open("PUT", "/api/v1" + path, true);
+  xhr.withCredentials = true;
+  xhr.setRequestHeader("Accept", "application/json");
+  xhr.setRequestHeader("Content-Type", contentType);
+  xhr.setRequestHeader("X-CSRF-Token", csrfToken);
+  xhr.setRequestHeader("X-CSRFToken", csrfToken);
+  if (typeof chunkIndex !== "undefined") {
+    xhr.setRequestHeader("X-DCMS-Chunk-Index", chunkIndex);
+  }
+  xhr.timeout = 120000;
+  xhr.onload = function (): void {
+    var payload: unknown = null;
+    if (xhr.responseText) {
+      try {
+        payload = JSON.parse(xhr.responseText);
+      } catch (error) {
+        void error;
+        payload = null;
+      }
+    }
+    if (xhr.status >= 200 && xhr.status < 300) {
+      complete(null, payload as T);
+      return;
+    }
+    complete(buildError(xhr.status, payload), null);
+  };
+  xhr.onerror = function (): void {
+    complete(
+      {
+        status: 0,
+        code: "NETWORK_ERROR",
+        message: "Could not reach the server. Check your connection and try again.",
+      },
+      null,
+    );
+  };
+  xhr.ontimeout = function (): void {
+    complete(
+      {
+        status: 0,
+        code: "REQUEST_TIMEOUT",
+        message: "The upload timed out. Try again.",
+      },
+      null,
+    );
+  };
+  xhr.send(body);
+}
+
 export function del<T>(path: string, callback: ApiCallback<T>): void {
   request<T>("DELETE", path, null, callback);
 }
