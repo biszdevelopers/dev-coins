@@ -83,7 +83,11 @@ Versioning when it begins publishing releases.
 - Atlas campaign with three regions, six chapters, prerequisite unlocking,
   scenario- and challenge-gated completion, and exactly-once chapter XP.
 - Atlas authoring with draft regions, chapters, and challenges, version history,
-  publication gating, seasonal windows, and cycle checks.
+  publication gating, seasonal windows, read-only historical seasons, and cycle
+  checks.
+- Community objectives derived from accepted bounty contributions, accepted
+  Atlas challenges, or completed Build Lab sessions, with live progress and one
+  XP reward per contributor.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
@@ -93,8 +97,8 @@ Versioning when it begins publishing releases.
   effective dates, worker closure of expired proposals, and cancellation of
   scheduled proposals.
 - Build Lab authoring with validated drafts, version history, publication
-  control, sandbox previews, 25-action checkpoints, independent competitive
-  player scores, and asynchronous turn deadlines.
+  control, sandbox previews, 25-action checkpoints, checkpoint-assisted replay,
+  independent competitive player scores, and asynchronous turn deadlines.
 - Treasury procurement with a separate $500 USD budget, suppliers, approval,
   ordering, receipts, actual-cost reconciliation, inventory creation, and
   member demand requests.
@@ -138,6 +142,8 @@ Versioning when it begins publishing releases.
   DC payment, production, delivery, reprint, cancellation, and pausing.
 - Black-box `scripts/sanctions-test.py` covering authorization, proposal,
   approval, subject visibility, appeals, overturning, and expiry reactivation.
+- Black-box `scripts/community-objectives-test.py` covering administrator-only
+  creation, verified progress, one-time settlement, and cancellation.
 
 ### Changed
 
