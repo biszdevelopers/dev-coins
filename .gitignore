@@ -8,6 +8,7 @@ CMakeUserPresets.json
 
 # Local PostgreSQL cluster and runtime state
 .local/
+runtime-data/
 .pnpm-store/
 
 # Dependencies
