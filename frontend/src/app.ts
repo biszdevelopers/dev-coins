@@ -15,6 +15,8 @@ import { renderNotifications } from "./features/notifications";
 import { renderBuildLab } from "./features/buildlab";
 import { renderAtlas } from "./features/atlas";
 import { renderEvidence } from "./features/evidence";
+import { renderTreasury } from "./features/treasury";
+import { renderPrinting } from "./features/printing";
 import { renderSubsidy } from "./features/subsidy";
 
 initApplication(function () {
@@ -63,6 +65,16 @@ initApplication(function () {
     label: "Markets",
     load: renderMarkets,
     leave: leaveMarkets,
+  });
+  registerSection({
+    id: "treasury",
+    label: "Treasury",
+    load: renderTreasury,
+  });
+  registerSection({
+    id: "printing",
+    label: "Printing",
+    load: renderPrinting,
   });
   registerSection({
     id: "governance",
