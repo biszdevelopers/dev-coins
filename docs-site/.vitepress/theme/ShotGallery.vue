@@ -10,6 +10,8 @@ const names = [
   'buildlabSession',
   'atlas',
   'evidence',
+  'treasury',
+  'printing',
   'subsidy',
   'markets',
   'governance',
