@@ -65,7 +65,8 @@ regions, challenges, and chapters as drafts. Saving creates a row in
 not see the change until publication.
 
 - A region may carry a season code and start/end window. A published season is
-  hidden from members until `starts_at` and disappears after `ends_at`.
+  hidden from members until `starts_at`, becomes current inside the window, and
+  remains visible after `ends_at` as read-only history with archived chapters.
 - A region must be published before its chapters can be published.
 - Chapters require an existing region and may reference an existing
   prerequisite chapter, Build Lab scenario, and Atlas challenge.
@@ -103,5 +104,7 @@ not see the change until publication.
 
 The seeded campaign is defined in migration `017_atlas.sql`. Administrators can
 create and version additional regions, chapters, and challenges from the
-authoring panel. Community submission and seasonal event administration remain
-future work; see [KNOWN_LIMITATIONS.md](development/KNOWN_LIMITATIONS.md).
+authoring panel. Seasonal windows keep future regions hidden and preserve ended
+regions as read-only history. Community objectives and their verified sources
+are described in [COMMUNITY.md](COMMUNITY.md). Community-authored chapter
+submissions are handled through the bounty marketplace.
