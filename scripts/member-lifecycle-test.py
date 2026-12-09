@@ -105,7 +105,10 @@ class Client:
         try:
             with self.opener.open(request, timeout=30) as response:
                 payload = response.read().decode("utf-8")
-                return response.status, json.loads(payload) if payload else None
+                try:
+                    return response.status, json.loads(payload) if payload else None
+                except json.JSONDecodeError:
+                    return response.status, payload
         except urllib.error.HTTPError as error:
             payload = error.read().decode("utf-8")
             try:
