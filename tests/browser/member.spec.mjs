@@ -104,6 +104,7 @@ test.describe("DCMS member browser flow", () => {
     await expect(page.getByRole("heading", { name: "Send DC" })).toBeVisible();
 
     const sections = [
+      ["Profile", /profile|mastery|biography/i],
       ["Bounties", /bount/i],
       ["Wallet", /wallet|xp/i],
       ["Archive", /archive|pull/i],
