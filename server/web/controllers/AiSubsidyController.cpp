@@ -119,4 +119,52 @@ void AiSubsidyController::cancelClaim(
                      }));
 }
 
+void AiSubsidyController::appeals(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     false,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::AiSubsidyService::appeals(
+                                 context,
+                                 optionalQuery(request, "mine") == "1",
+                                 limitParameter(request, 100)));
+                     }));
+}
+
+void AiSubsidyController::createAppeal(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         requireJsonContentType(request);
+                         return jsonResponse(
+                             application::AiSubsidyService::createAppeal(
+                                 context,
+                                 pathParameter(request, "id"),
+                                 jsonBody(request)),
+                             201);
+                     }));
+}
+
+void AiSubsidyController::decideAppeal(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         requireJsonContentType(request);
+                         return jsonResponse(
+                             application::AiSubsidyService::decideAppeal(
+                                 context,
+                                 pathParameter(request, "id"),
+                                 jsonBody(request)));
+                     }));
+}
+
 }  // namespace dcms::web
