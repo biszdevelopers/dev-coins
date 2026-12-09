@@ -93,6 +93,8 @@ try {
     ["Wallet", "wallet"],
     ["Archive", "archive"],
     ["Build Lab", "buildlab"],
+    ["Atlas", "atlas"],
+    ["Evidence", "evidence"],
     ["AI subsidy", "subsidy"],
     ["Markets", "markets"],
     ["Bounties", "bounties"],
