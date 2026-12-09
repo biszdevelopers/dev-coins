@@ -74,6 +74,122 @@
       </form>
 
       <p class="muted small">Access is restricted to organization members.</p>
+
+      <form id="register-form" novalidate>
+        <fieldset>
+          <legend>Redeem an invitation</legend>
+          <p class="hint">
+            Membership is verified by an administrator. Enter the one-time invitation
+            code you were given.
+          </p>
+          <div class="form-row">
+            <label for="register-token">Invitation code</label>
+            <input
+              id="register-token"
+              name="token"
+              type="text"
+              autocomplete="one-time-code"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+            />
+          </div>
+          <div class="form-row">
+            <label for="register-username">Username</label>
+            <input
+              id="register-username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              autocapitalize="none"
+              required
+            />
+            <p class="hint">3-40 characters using a-z, 0-9, underscore, dot, or dash.</p>
+          </div>
+          <div class="form-row">
+            <label for="register-display-name">Display name</label>
+            <input
+              id="register-display-name"
+              name="display_name"
+              type="text"
+              autocomplete="name"
+              required
+            />
+          </div>
+          <div class="form-row">
+            <label for="register-password">Password</label>
+            <input
+              id="register-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+          <div class="form-row">
+            <label for="register-confirm">Confirm password</label>
+            <input
+              id="register-confirm"
+              name="confirm_password"
+              type="password"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+          <div id="register-alert" class="alert alert-error" role="alert" hidden></div>
+          <div id="register-notice" class="alert alert-info" role="status" hidden></div>
+          <button type="submit" class="button-primary" id="register-submit">
+            Create account
+          </button>
+        </fieldset>
+      </form>
+
+      <form id="recover-form" novalidate>
+        <fieldset>
+          <legend>Recover an account</legend>
+          <p class="hint">
+            Ask an administrator for a one-time recovery code. Resetting the
+            password ends every existing session.
+          </p>
+          <div class="form-row">
+            <label for="recover-token">Recovery code</label>
+            <input
+              id="recover-token"
+              name="token"
+              type="text"
+              autocomplete="one-time-code"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+            />
+          </div>
+          <div class="form-row">
+            <label for="recover-password">New password</label>
+            <input
+              id="recover-password"
+              name="new_password"
+              type="password"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+          <div class="form-row">
+            <label for="recover-confirm">Confirm new password</label>
+            <input
+              id="recover-confirm"
+              name="confirm_password"
+              type="password"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+          <div id="recover-alert" class="alert alert-error" role="alert" hidden></div>
+          <div id="recover-notice" class="alert alert-info" role="status" hidden></div>
+          <button type="submit" class="button-primary" id="recover-submit">
+            Reset password
+          </button>
+        </fieldset>
+      </form>
     </main>
     <script src="/assets/login.js"></script>
   </body>
