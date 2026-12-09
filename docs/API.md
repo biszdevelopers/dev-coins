@@ -606,7 +606,7 @@ Print designs must use 63 x 88 mm trim, 3 mm bleed, portrait, and at least
 | GET | `/atlas/submissions` | Own submissions; reviewers see the organization queue |
 | POST | `/atlas/submissions/{id}/review` | Record `{decision,score,feedback}` as a reviewer |
 | GET | `/atlas/admin` | Draft and published catalogue (`ADMIN`) |
-| POST | `/atlas/admin/regions` | Save a region draft |
+| POST | `/atlas/admin/regions` | Save `{code,name,description?,season_code?,starts_at?,ends_at?}` |
 | POST | `/atlas/admin/challenges` | Save a challenge draft |
 | POST | `/atlas/admin/chapters` | Save a chapter draft |
 | POST | `/atlas/admin/regions/{code}/publish` | Publish a region |
