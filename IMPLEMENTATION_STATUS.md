@@ -23,7 +23,7 @@ Status labels:
 | 1 | Identity, sessions, CSRF, MFA, roles, login throttling | Tested | Smoke and extended suites; 176 unit/security cases |
 | 2 | Wallets, transfers, double-entry ledger, escrow, idempotency | Tested | Smoke and extended suites; 0/0 reconciliation |
 | 3 | Governance proposals, votes, thresholds, issuance, retirement, envelopes | Tested | Smoke and extended suites; governance unit tests |
-| 4 | Bounties, submissions, reviews, revisions, reward grants | Tested | Smoke and extended suites |
+| 4 | Bounties, teams, allocations, milestones, rubric judging, submissions, reviews, revisions, reward grants | Implemented; core paths tested | Smoke and extended suites cover single-member and team milestone flows |
 | 5 | Assets, acquisitions, valuations, inventory | Tested | Smoke and extended suites; valuation unit tests |
 | 6 | Exchange, orders, matching, holdings, reserved escrow | Tested | Smoke and extended suites, including double-spend race |
 | 7 | Auctions, bids, escrow, settlement, disputes, receipt confirmation | Tested | Smoke and extended suites; close is manual |
@@ -56,7 +56,9 @@ itself mean every endpoint, role, or failure mode was exercised.
   - accounts and ledger: wallets, wallet transactions, transfers, transaction
     detail;
   - governance: proposals, proposal detail, votes, cancel, thresholds;
-  - bounties: listings, detail, claim, submissions, reviews, rewards;
+  - bounties: listings, detail, claim, team roster, join requests, approvals,
+    rejects, share allocation, consent, withdrawal, submissions with optional
+    milestones, reviews with rubric scores, milestone settlement, rewards;
   - exchange: markets, book, trades, holdings, orders, cancel, treasury orders,
     allocations;
   - treasury: assets, acquisitions, asset detail, valuations, inventory,
