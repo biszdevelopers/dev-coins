@@ -1,0 +1,576 @@
+import { generateIdempotencyKey, get, post } from "../core/api-client";
+import { hasAnyRole } from "../core/application";
+import {
+  alertBox,
+  buttonEl,
+  clearChildren,
+  el,
+  formField,
+  heading,
+  inputEl,
+  paragraph,
+  selectEl,
+  setNotice,
+  showEmpty,
+  showLoading,
+  tableEl,
+  textAreaEl,
+  wrapTable,
+} from "../core/dom";
+import { formatDc, formatUtc, humanize, toNumber } from "../core/format";
+import { isRecord, readString } from "../core/json";
+
+interface Submission {
+  submission_id: string;
+  bounty_id: string;
+  title: string;
+  reward: number;
+  reward_min: number;
+  reward_max: number;
+  review_id: string | null;
+}
+
+interface ModelOption {
+  id: string;
+  provider: string;
+  model_name: string;
+  model_version: string;
+  input_price_micro_per_mtok: number;
+  output_price_micro_per_mtok: number;
+}
+
+interface Envelope {
+  id: string;
+  title: string;
+  remaining: number;
+}
+
+interface Eligibility {
+  submissions: Submission[];
+  models: ModelOption[];
+  envelopes: Envelope[];
+  is_reviewer: boolean;
+}
+
+interface Claim {
+  id: string;
+  bounty_title: string;
+  member_username: string;
+  provider: string;
+  model_name: string;
+  model_version: string;
+  period_start: string;
+  period_end: string;
+  input_tokens: number;
+  output_tokens: number;
+  functionality: number;
+  quality: number;
+  understanding: number;
+  quality_score: string;
+  actual_cost_micro: number;
+  comparator_cost_micro: number;
+  recognized_cost_micro: number;
+  base_reward: number;
+  subsidy_ceiling: number;
+  subsidy: number;
+  status: string;
+  decision_note: string;
+  reviewer_username: string | null;
+  created_at: string;
+}
+
+function asNumber(value: unknown): number {
+  return typeof value === "number" || typeof value === "string"
+    ? toNumber(value)
+    : 0;
+}
+
+function optionalString(raw: Record<string, unknown>, key: string): string | null {
+  var value = raw[key];
+  return typeof value === "string" ? value : null;
+}
+
+function parseEligibility(data: unknown): Eligibility {
+  var result: Eligibility = {
+    submissions: [],
+    models: [],
+    envelopes: [],
+    is_reviewer: false,
+  };
+  if (!isRecord(data)) {
+    return result;
+  }
+  result.is_reviewer = data["is_reviewer"] === true;
+  if (Array.isArray(data["submissions"])) {
+    (data["submissions"] as unknown[]).forEach(function (item) {
+      if (isRecord(item)) {
+        result.submissions.push({
+          submission_id: readString(item, "submission_id"),
+          bounty_id: readString(item, "bounty_id"),
+          title: readString(item, "title"),
+          reward: asNumber(item["reward"]),
+          reward_min: asNumber(item["reward_min"]),
+          reward_max: asNumber(item["reward_max"]),
+          review_id: optionalString(item, "review_id"),
+        });
+      }
+    });
+  }
+  if (Array.isArray(data["models"])) {
+    (data["models"] as unknown[]).forEach(function (item) {
+      if (isRecord(item)) {
+        result.models.push({
+          id: readString(item, "id"),
+          provider: readString(item, "provider"),
+          model_name: readString(item, "model_name"),
+          model_version: readString(item, "model_version"),
+          input_price_micro_per_mtok: asNumber(item["input_price_micro_per_mtok"]),
+          output_price_micro_per_mtok: asNumber(item["output_price_micro_per_mtok"]),
+        });
+      }
+    });
+  }
+  if (Array.isArray(data["envelopes"])) {
+    (data["envelopes"] as unknown[]).forEach(function (item) {
+      if (isRecord(item)) {
+        result.envelopes.push({
+          id: readString(item, "id"),
+          title: readString(item, "title"),
+          remaining: asNumber(item["remaining"]),
+        });
+      }
+    });
+  }
+  return result;
+}
+
+function parseClaims(data: unknown): Claim[] {
+  var items: Claim[] = [];
+  if (!isRecord(data) || !Array.isArray(data["items"])) {
+    return items;
+  }
+  (data["items"] as unknown[]).forEach(function (item) {
+    if (!isRecord(item)) {
+      return;
+    }
+    items.push({
+      id: readString(item, "id"),
+      bounty_title: readString(item, "bounty_title"),
+      member_username: readString(item, "member_username"),
+      provider: readString(item, "provider"),
+      model_name: readString(item, "model_name"),
+      model_version: readString(item, "model_version"),
+      period_start: readString(item, "period_start"),
+      period_end: readString(item, "period_end"),
+      input_tokens: asNumber(item["input_tokens"]),
+      output_tokens: asNumber(item["output_tokens"]),
+      functionality: asNumber(item["functionality"]),
+      quality: asNumber(item["quality"]),
+      understanding: asNumber(item["understanding"]),
+      quality_score: readString(item, "quality_score"),
+      actual_cost_micro: asNumber(item["actual_cost_micro"]),
+      comparator_cost_micro: asNumber(item["comparator_cost_micro"]),
+      recognized_cost_micro: asNumber(item["recognized_cost_micro"]),
+      base_reward: asNumber(item["base_reward"]),
+      subsidy_ceiling: asNumber(item["subsidy_ceiling"]),
+      subsidy: asNumber(item["subsidy"]),
+      status: readString(item, "status"),
+      decision_note: readString(item, "decision_note"),
+      reviewer_username: optionalString(item, "reviewer_username"),
+      created_at: readString(item, "created_at"),
+    });
+  });
+  return items;
+}
+
+function usd(micro: number): string {
+  return "$" + (micro / 1000000).toFixed(4);
+}
+
+export function renderSubsidy(container: HTMLElement): void {
+  var feedback = alertBox();
+  var body = el("div");
+  var state: { eligibility: Eligibility; claims: Claim[] } = {
+    eligibility: { submissions: [], models: [], envelopes: [], is_reviewer: false },
+    claims: [],
+  };
+
+  container.appendChild(heading("AI subsidy", 1));
+  container.appendChild(
+    paragraph(
+      "AI costs are recognized only when usage, official prices, and a lower-cost comparator are verified. The subsidy is the lower of the quality ceiling and 25% of the verified additional cost.",
+      "muted",
+    ),
+  );
+  container.appendChild(feedback);
+  container.appendChild(body);
+
+  function load(callback?: () => void): void {
+    showLoading(body, "Loading claims...");
+    get<unknown>("/ai/eligibility", function (eligibilityError, eligibilityData) {
+      if (eligibilityError) {
+        setNotice(feedback, eligibilityError.message, "error");
+        showEmpty(body, "Could not load AI eligibility.");
+        return;
+      }
+      state.eligibility = parseEligibility(eligibilityData);
+      get<unknown>("/ai/claims?limit=100", function (claimError, claimData) {
+        if (claimError) {
+          setNotice(feedback, claimError.message, "error");
+          showEmpty(body, "Could not load claims.");
+          return;
+        }
+        state.claims = parseClaims(claimData);
+        render(callback);
+      });
+    });
+  }
+
+  function modelLabel(model: ModelOption): string {
+    return model.provider + " " + model.model_name +
+      (model.model_version ? " " + model.model_version : "");
+  }
+
+  function render(callback?: () => void): void {
+    clearChildren(body);
+    renderClaimForm();
+    renderClaims();
+    if (state.eligibility.is_reviewer) {
+      renderReviewQueue();
+    }
+    if (hasAnyRole(["ADMIN", "DMC_MEMBER"])) {
+      renderModelForm();
+    }
+    if (callback) {
+      callback();
+    }
+  }
+
+  function renderClaimForm(): void {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Submit a claim", 2));
+    if (state.eligibility.submissions.length === 0) {
+      panel.appendChild(
+        paragraph("No accepted submissions with a reward grant are available.", "muted"),
+      );
+      body.appendChild(panel);
+      return;
+    }
+    if (state.eligibility.models.length === 0) {
+      panel.appendChild(
+        paragraph(
+          "No model prices are registered yet. An administrator must add the official model prices before a claim can be submitted.",
+          "muted",
+        ),
+      );
+      body.appendChild(panel);
+      return;
+    }
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var submission = selectEl("submission_id", []);
+    state.eligibility.submissions.forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item.submission_id;
+      option.textContent =
+        item.title + " (" + formatDc(item.reward) + " base)";
+      submission.appendChild(option);
+    });
+    var model = selectEl("model_id", []);
+    var comparator = selectEl("comparator_model_id", []);
+    state.eligibility.models.forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = modelLabel(item);
+      model.appendChild(option);
+      var comparison = document.createElement("option");
+      comparison.value = item.id;
+      comparison.textContent = modelLabel(item);
+      comparator.appendChild(comparison);
+    });
+    if (comparator.options.length > 1) {
+      comparator.selectedIndex = 1;
+    }
+    var periodStart = inputEl("period_start", "date");
+    var periodEnd = inputEl("period_end", "date");
+    var now = new Date();
+    var weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    periodEnd.value = now.toISOString().substring(0, 10);
+    periodStart.value = weekAgo.toISOString().substring(0, 10);
+    var inputTokens = inputEl("input_tokens", "number");
+    inputTokens.value = "0";
+    var outputTokens = inputEl("output_tokens", "number");
+    outputTokens.value = "0";
+    var cachedTokens = inputEl("cached_input_tokens", "number");
+    cachedTokens.value = "0";
+    var toolCost = inputEl("tool_cost_micro", "number");
+    toolCost.value = "0";
+    var functionality = inputEl("functionality", "number");
+    functionality.value = "0";
+    var quality = inputEl("quality", "number");
+    quality.value = "0";
+    var understanding = inputEl("understanding", "number");
+    understanding.value = "0";
+    var evidence = inputEl("evidence", "text");
+    evidence.setAttribute("maxlength", "2000");
+    var explanation = textAreaEl("explanation", 3);
+    var submit = buttonEl("Submit claim", "submit", "button-primary");
+    form.appendChild(formField("Accepted submission", submission));
+    form.appendChild(formField("Model", model));
+    form.appendChild(formField("Lower-cost comparator", comparator));
+    form.appendChild(formField("Usage start", periodStart));
+    form.appendChild(formField("Usage end", periodEnd));
+    form.appendChild(formField("Input tokens", inputTokens));
+    form.appendChild(formField("Output tokens", outputTokens));
+    form.appendChild(formField("Cached input tokens", cachedTokens));
+    form.appendChild(formField("Direct tool cost, micro-USD", toolCost, "1000000 micro-USD is $1.00."));
+    form.appendChild(formField("Functionality 0-35", functionality));
+    form.appendChild(formField("Quality 0-25", quality));
+    form.appendChild(formField("Understanding 0-25", understanding));
+    form.appendChild(formField("Evidence reference", evidence));
+    form.appendChild(formField("Explanation", explanation));
+    form.appendChild(submit);
+    panel.appendChild(form);
+    body.appendChild(panel);
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var selectedSubmission =
+        state.eligibility.submissions[submission.selectedIndex];
+      if (!selectedSubmission) {
+        setNotice(feedback, "Choose an accepted submission.", "error");
+        return;
+      }
+      submit.disabled = true;
+      post<unknown>(
+        "/ai/claims",
+        {
+          bounty_id: selectedSubmission.bounty_id,
+          submission_id: submission.value,
+          model_id: model.value,
+          comparator_model_id: comparator.value,
+          period_start: periodStart.value,
+          period_end: periodEnd.value,
+          input_tokens: Number(inputTokens.value),
+          output_tokens: Number(outputTokens.value),
+          cached_input_tokens: Number(cachedTokens.value),
+          tool_cost_micro: Number(toolCost.value),
+          functionality: Number(functionality.value),
+          quality: Number(quality.value),
+          understanding: Number(understanding.value),
+          evidence: evidence.value.trim(),
+          explanation: explanation.value.trim(),
+        },
+        function (error, data) {
+          submit.disabled = false;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          var calculation =
+            isRecord(data) && isRecord(data["calculation"]) ? data["calculation"] : null;
+          var subsidy = calculation ? asNumber(calculation["subsidy"]) : 0;
+          setNotice(
+            feedback,
+            "Claim submitted. Calculated subsidy: " + formatDc(subsidy) + ".",
+            "success",
+          );
+          load();
+        },
+        { idempotencyKey: generateIdempotencyKey() },
+      );
+    });
+  }
+
+  function renderClaims(): void {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Claims", 2));
+    if (state.claims.length === 0) {
+      panel.appendChild(paragraph("No claims yet.", "muted"));
+      body.appendChild(panel);
+      return;
+    }
+    var rows: Array<Array<Node | string>> = [];
+    state.claims.forEach(function (claim) {
+      rows.push([
+        claim.bounty_title,
+        state.eligibility.is_reviewer ? claim.member_username : claim.model_name,
+        formatUtc(claim.period_start) + " to " + formatUtc(claim.period_end),
+        humanize(claim.status),
+        asNumber(claim.quality_score).toFixed(2),
+        formatDc(claim.subsidy),
+        formatUtc(claim.created_at),
+      ]);
+    });
+    panel.appendChild(
+      wrapTable(
+        tableEl(
+          ["Bounty", state.eligibility.is_reviewer ? "Member" : "Model", "Period", "Status", "Quality", "Subsidy", "Created"],
+          rows,
+        ),
+      ),
+    );
+    body.appendChild(panel);
+  }
+
+  function renderReviewQueue(): void {
+    var pending = state.claims.filter(function (claim) {
+      return claim.status === "SUBMITTED" || claim.status === "UNDER_REVIEW";
+    });
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Review queue", 2));
+    if (pending.length === 0) {
+      panel.appendChild(paragraph("No claims are waiting for review.", "muted"));
+      body.appendChild(panel);
+      return;
+    }
+    pending.forEach(function (claim) {
+      var details = el("div", "report-block");
+      details.appendChild(heading(claim.bounty_title + " by " + claim.member_username, 3));
+      details.appendChild(
+        paragraph(
+          claim.model_name + ", actual " + usd(claim.actual_cost_micro) +
+            ", comparator " + usd(claim.comparator_cost_micro) +
+            ", recognized " + usd(claim.recognized_cost_micro),
+          "muted small",
+        ),
+      );
+      var envelope = selectEl("envelope_id", []);
+      state.eligibility.envelopes.forEach(function (item) {
+        var option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = item.title + " (" + formatDc(item.remaining) + " left)";
+        envelope.appendChild(option);
+      });
+      var functionality = inputEl("functionality", "number");
+      functionality.value = String(claim.functionality);
+      var quality = inputEl("quality", "number");
+      quality.value = String(claim.quality);
+      var understanding = inputEl("understanding", "number");
+      understanding.value = String(claim.understanding);
+      var note = inputEl("note", "text");
+      note.value = claim.decision_note;
+      details.appendChild(formField("Envelope", envelope));
+      details.appendChild(formField("Functionality", functionality));
+      details.appendChild(formField("Quality", quality));
+      details.appendChild(formField("Understanding", understanding));
+      details.appendChild(formField("Decision note", note));
+      var actions = el("div", "toolbar");
+      var approve = buttonEl("Approve", "button", "button-primary");
+      var reject = buttonEl("Reject", "button", "button-danger");
+      actions.appendChild(approve);
+      actions.appendChild(reject);
+      details.appendChild(actions);
+      approve.addEventListener("click", function () {
+        review(claim, "approve", note.value, functionality.value, quality.value, understanding.value, envelope.value);
+      });
+      reject.addEventListener("click", function () {
+        review(claim, "reject", note.value, functionality.value, quality.value, understanding.value, "");
+      });
+      panel.appendChild(details);
+    });
+    body.appendChild(panel);
+  }
+
+  function review(
+    claim: Claim,
+    action: string,
+    note: string,
+    functionality: string,
+    quality: string,
+    understanding: string,
+    envelopeId: string,
+  ): void {
+    if (!note.trim()) {
+      setNotice(feedback, "A decision note is required.", "error");
+      return;
+    }
+    if (action === "approve" && !envelopeId) {
+      setNotice(feedback, "An approved funding envelope is required.", "error");
+      return;
+    }
+    post<unknown>(
+      "/ai/claims/" + encodeURIComponent(claim.id) + "/review",
+      {
+        action: action,
+        note: note.trim(),
+        functionality: Number(functionality),
+        quality: Number(quality),
+        understanding: Number(understanding),
+        envelope_id: action === "approve" ? envelopeId : undefined,
+      },
+      function (error, data) {
+        if (error) {
+          setNotice(feedback, error.message, "error");
+          return;
+        }
+        var settlement =
+          isRecord(data) && isRecord(data["claim"]) ? data["claim"] : null;
+        setNotice(
+          feedback,
+          action === "approve"
+            ? "Claim settled for " + formatDc(settlement ? asNumber(settlement["subsidy"]) : 0) + "."
+            : "Claim rejected.",
+          "success",
+        );
+        load();
+      },
+    );
+  }
+
+  function renderModelForm(): void {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Model pricing registry", 2));
+    panel.appendChild(
+      paragraph(
+        "Enter official prices in USD per million tokens. Do not invent a price.",
+        "muted small",
+      ),
+    );
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var provider = inputEl("provider", "text");
+    var modelName = inputEl("model_name", "text");
+    var modelVersion = inputEl("model_version", "text");
+    var inputPrice = inputEl("input_price", "number");
+    var outputPrice = inputEl("output_price", "number");
+    var reference = inputEl("official_reference", "text");
+    var submit = buttonEl("Register model", "submit", "button-primary");
+    form.appendChild(formField("Provider", provider));
+    form.appendChild(formField("Model", modelName));
+    form.appendChild(formField("Version", modelVersion));
+    form.appendChild(formField("Input price, USD per million tokens", inputPrice));
+    form.appendChild(formField("Output price, USD per million tokens", outputPrice));
+    form.appendChild(formField("Official reference", reference));
+    form.appendChild(submit);
+    panel.appendChild(form);
+    body.appendChild(panel);
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      submit.disabled = true;
+      post<unknown>(
+        "/ai/models",
+        {
+          provider: provider.value.trim(),
+          model_name: modelName.value.trim(),
+          model_version: modelVersion.value.trim(),
+          input_price_micro_per_mtok: Math.round(Number(inputPrice.value) * 1000000),
+          output_price_micro_per_mtok: Math.round(Number(outputPrice.value) * 1000000),
+          official_reference: reference.value.trim(),
+        },
+        function (error) {
+          submit.disabled = false;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          setNotice(feedback, "Model registered.", "success");
+          form.reset();
+          load();
+        },
+      );
+    });
+  }
+
+  load();
+}
