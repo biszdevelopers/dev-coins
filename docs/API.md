@@ -224,16 +224,59 @@ interest and must vote `RECUSE`; any other vote returns
 | Method | Path | Description |
 |---|---|---|
 | GET | `/bounties` | List bounties (`status`, `limit`, `offset`) |
-| GET | `/bounties/{id}` | Bounty, reviewer, submissions visible to caller |
+| GET | `/bounties/{id}` | Bounty, reviewer, team, milestones, submissions visible to caller |
 | POST | `/bounties` | Create bounty (`BOUNTY_REVIEWER`/`ADMIN`) |
-| POST | `/bounties/{id}/claim` | Claim an open bounty |
-| POST | `/bounties/{id}/submissions` | Submit work (claimant only) |
+| POST | `/bounties/{id}/claim` | Claim an open bounty; the claimant becomes team leader |
+| GET | `/bounties/{id}/team` | Team roster, shares, seats, and viewer controls |
+| POST | `/bounties/{id}/team/join` | Request to join the team (`PENDING`) |
+| POST | `/bounties/{id}/team/{memberId}/approve` | Approve a pending member (leader/`ADMIN`) |
+| POST | `/bounties/{id}/team/{memberId}/reject` | Reject a pending member (leader/`ADMIN`) |
+| POST | `/bounties/{id}/team/shares` | Set exact member shares in basis points (leader/`ADMIN`) |
+| POST | `/bounties/{id}/team/consent` | Accept the current allocation as an active member |
+| POST | `/bounties/{id}/team/leave` | Leave the team as an active member |
+| POST | `/bounties/{id}/submissions` | Submit work (claimant or active team member) |
 | POST | `/submissions/{id}/reviews` | Review/accept/reject; accepted work grants DC |
 | GET | `/rewards` | Reward grants visible to caller (`limit`, `offset`) |
 
-A bounty reviewer cannot claim their own bounty, and only the claimant may
-submit work. An accepted review requires `reward_amount` within the bounty
-range and an approved reward envelope with sufficient remaining balance.
+A bounty reviewer cannot claim their own bounty. The claimant becomes the team
+leader with 10000 basis points; `max_team_size` (1-8) bounds the seats. When a
+member is approved the team rebalances to equal shares, with any remainder
+assigned to the earliest joiners. Leaders may set exact shares totalling 10000
+basis points; members whose share changed must accept the allocation again.
+Joining members accept by being approved. A team payment requires every active
+member to have accepted the allocation and rejects with
+`409 ALLOCATION_NOT_ACCEPTED` otherwise. `GET /bounties/{id}/team` returns
+`members`, `allocation_accepted`, `can_manage`, and `viewer_*` flags. Bounties
+created before teams existed have no rows and fall back to the claimant
+receiving 10000 basis points.
+
+`POST /bounties` accepts optional `max_team_size` (default 1),
+`registration_deadline` (ISO-8601, must be in the future), and `milestones`.
+Each milestone carries `ordinal` (1-20, unique), `title`, optional
+`deliverables`, `acceptance_criteria`, `deadline`, and a positive
+`amount_minor`. Milestones are limited to 20 and their total may not exceed
+`reward_max`. Published bounties lock their reward.
+
+`POST /bounties/{id}/submissions` accepts an optional `milestone_id` belonging
+to the bounty and still open for submission. Accepting a milestone submission
+pays exactly that milestone amount, splits it across active team members by
+`floor(amount * share_bps / 10000)`, marks the milestone `ACCEPTED`, and returns
+the bounty to `CLAIMED` for further work. Accepting a submission without a
+milestone is final: it pays the reviewed `reward_amount`, rejects with
+`422 REWARD_EXCEEDS_MAX` when accepted milestones plus the final amount exceed
+`reward_max`, and marks the bounty `ACCEPTED`. Envelope consumption, reward
+grants, XP (3 per awarded DC), verified experience, the first-contribution
+achievement, and the weekly entitlement are calculated per member from that
+member's own share. One grant per submission and member is allowed; duplicate
+payment returns `409 DUPLICATE_REWARD`. Accepted milestones remain settled if a
+bounty is later cancelled.
+
+Review bodies accept an optional `scores` object (`{"criterion": score}`) or
+array (`[{"name": "criterion", "score": 90}]`). Scores are integers from 0 to
+100 and must match the bounty rubric criteria. When scores are supplied,
+`total_score` is computed from the rubric weights and stored with the criterion
+scores; otherwise `total_score` remains required. An accepted review still
+requires an approved reward envelope with sufficient remaining balance.
 
 ### Markets
 
