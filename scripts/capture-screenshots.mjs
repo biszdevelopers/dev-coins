@@ -97,6 +97,8 @@ try {
     ["Evidence", "evidence"],
     ["AI subsidy", "subsidy"],
     ["Markets", "markets"],
+    ["Treasury", "treasury"],
+    ["Printing", "printing"],
     ["Bounties", "bounties"],
     ["Governance", "governance"],
     ["Assets", "assets"],
