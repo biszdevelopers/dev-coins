@@ -64,6 +64,8 @@ regions, challenges, and chapters as drafts. Saving creates a row in
 `atlas_content_versions`; it also sets `published = false` so live members do
 not see the change until publication.
 
+- A region may carry a season code and start/end window. A published season is
+  hidden from members until `starts_at` and disappears after `ends_at`.
 - A region must be published before its chapters can be published.
 - Chapters require an existing region and may reference an existing
   prerequisite chapter, Build Lab scenario, and Atlas challenge.
