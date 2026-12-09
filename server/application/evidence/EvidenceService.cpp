@@ -26,6 +26,8 @@ namespace
 
 const std::regex kUuidPattern(
     R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIsoTimestampPattern(
+    R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 
 const std::set<std::string> kCategories = {
     "SOURCE_CODE", "REPOSITORY", "EXECUTABLE", "DOCUMENT", "IMAGE",
@@ -809,7 +811,9 @@ Json::Value EvidenceService::review(const AuthContext& context,
                 decision == "VERIFIED" ? std::string() : reason;
             transaction.execSqlSync(
                 "UPDATE evidence_items SET status = $2, rejection_reason = $3, "
-                "reviewer_id = $4, reviewed_at = now() WHERE id = $1",
+                "reviewer_id = $4, reviewed_at = now(), "
+                "deleted_at = CASE WHEN $2 = 'DELETED' THEN COALESCE(deleted_at, now()) "
+                "                  ELSE deleted_at END WHERE id = $1",
                 evidenceId,
                 decision,
                 storedReason,
@@ -845,6 +849,176 @@ Json::Value EvidenceService::review(const AuthContext& context,
             result["reason"] = reason;
             return result;
         });
+}
+
+Json::Value EvidenceService::setRetention(const AuthContext& context,
+                                          const std::string& evidenceId,
+                                          const Json::Value& body)
+{
+    if (!context.member.hasRole("ADMIN"))
+        throw web::ApiError(403, "FORBIDDEN",
+                            "An administrator may set retention");
+    if (!std::regex_match(evidenceId, kUuidPattern))
+        throw web::ApiError(404, "EVIDENCE_NOT_FOUND", "Evidence not found");
+    const bool hasHold = body.isMember("retention_hold");
+    if (hasHold && !body["retention_hold"].isBool())
+        throw web::ApiError(400, "INVALID_FIELD",
+                            "retention_hold must be a boolean");
+    const bool hasUntil = body.isMember("retention_until");
+    const std::string until =
+        hasUntil ? web::optionalString(body, "retention_until") : std::string();
+    if (hasUntil && !until.empty() &&
+        !std::regex_match(until, kIsoTimestampPattern))
+        throw web::ApiError(400, "INVALID_FIELD",
+                            "retention_until must use ISO 8601");
+    if (!hasHold && !hasUntil)
+        throw web::ApiError(400, "INVALID_FIELD",
+                            "retention_hold or retention_until is required");
+
+    return infrastructure::inTransaction(
+        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+            auto rows = transaction.execSqlSync(
+                "SELECT id::text AS id FROM evidence_items "
+                "WHERE id = $1 AND organization_id = $2 AND status <> 'DELETED' "
+                "FOR UPDATE",
+                evidenceId,
+                context.member.organizationId);
+            if (rows.empty())
+                throw web::ApiError(404, "EVIDENCE_NOT_FOUND",
+                                    "Evidence not found");
+            transaction.execSqlSync(
+                "UPDATE evidence_items SET "
+                "retention_hold = CASE WHEN $2::bool THEN $3::boolean "
+                "                       ELSE retention_hold END, "
+                "retention_until = COALESCE(NULLIF($4, '')::timestamptz, "
+                "                           retention_until) "
+                "WHERE id = $1",
+                evidenceId,
+                hasHold,
+                hasHold ? body["retention_hold"].asBool() : false,
+                until);
+            Json::Value payload;
+            payload["evidence_id"] = evidenceId;
+            payload["retention_hold"] = hasHold
+                                            ? body["retention_hold"].asBool()
+                                            : Json::Value::null;
+            payload["retention_until"] = until.empty()
+                                             ? Json::Value::null
+                                             : Json::Value(until);
+            infrastructure::appendAuditEvent(transaction,
+                                             context.member.organizationId,
+                                             context.member.id,
+                                             "EVIDENCE_RETENTION_SET",
+                                             "evidence",
+                                             evidenceId,
+                                             payload);
+            auto updated = transaction.execSqlSync(
+                "SELECT retention_hold, retention_until::text AS retention_until "
+                "FROM evidence_items WHERE id = $1",
+                evidenceId);
+            Json::Value result;
+            result["id"] = evidenceId;
+            result["retention_hold"] = updated[0]["retention_hold"].as<bool>();
+            result["retention_until"] =
+                updated[0]["retention_until"].isNull()
+                    ? Json::Value::null
+                    : Json::Value(updated[0]["retention_until"].as<std::string>());
+            return result;
+        });
+}
+
+int EvidenceService::scanPending(const std::string& command, int limit)
+{
+    if (command.empty())
+        return 0;
+    std::vector<std::pair<std::string, std::string>> items;
+    {
+        auto rows = infrastructure::Database::client()->execSqlSync(
+            "SELECT id::text AS id, sha256 FROM evidence_items "
+            "WHERE scan_status = 'NOT_SCANNED' AND status <> 'DELETED' "
+            "ORDER BY created_at LIMIT $1::int",
+            std::max(1, std::min(limit, 100)));
+        for (const auto& row : rows)
+            items.emplace_back(row["id"].as<std::string>(),
+                               row["sha256"].as<std::string>());
+    }
+    int scanned = 0;
+    for (const auto& item : items)
+    {
+        const std::string& id = item.first;
+        const auto path = objectPath(item.second);
+        if (!std::filesystem::exists(path))
+        {
+            infrastructure::Database::client()->execSqlSync(
+                "UPDATE evidence_items SET scan_status = 'FAILED' WHERE id = $1",
+                id);
+            ++scanned;
+            continue;
+        }
+        infrastructure::Database::client()->execSqlSync(
+            "UPDATE evidence_items SET scan_status = 'PENDING' WHERE id = $1",
+            id);
+        const std::string fullCommand =
+            command + " \"" + path.string() + "\"";
+        const int exitCode = std::system(fullCommand.c_str());
+        infrastructure::Database::client()->execSqlSync(
+            "UPDATE evidence_items SET scan_status = $2 WHERE id = $1",
+            id,
+            exitCode == 0 ? "PASSED" : "FAILED");
+        ++scanned;
+    }
+    return scanned;
+}
+
+Json::Value EvidenceService::collectGarbage()
+{
+    auto client = infrastructure::Database::client();
+    Json::Value result;
+
+    auto expiredUploads = client->execSqlSync(
+        "UPDATE evidence_uploads SET status = 'EXPIRED' "
+        "WHERE status = 'UPLOADING' AND expires_at <= now() "
+        "RETURNING id::text AS id");
+    for (const auto& row : expiredUploads)
+    {
+        std::error_code error;
+        std::filesystem::remove_all(uploadDirectory(row["id"].as<std::string>()),
+                                    error);
+    }
+
+    client->execSqlSync(
+        "UPDATE members SET avatar_evidence_id = NULL "
+        "WHERE avatar_evidence_id IN ("
+        "  SELECT id FROM evidence_items "
+        "  WHERE status <> 'DELETED' AND NOT retention_hold "
+        "  AND retention_until <= now())");
+
+    auto deleted = client->execSqlSync(
+        "UPDATE evidence_items SET status = 'DELETED', deleted_at = now() "
+        "WHERE status <> 'DELETED' AND NOT retention_hold "
+        "AND retention_until <= now() RETURNING id::text AS id");
+    result["uploads_expired"] = static_cast<Json::Int64>(expiredUploads.size());
+    result["items_marked_deleted"] = static_cast<Json::Int64>(deleted.size());
+
+    auto purgeHashes = client->execSqlSync(
+        "SELECT sha256 FROM evidence_items "
+        "WHERE status = 'DELETED' AND deleted_at <= now() - interval '30 days' "
+        "AND NOT EXISTS (SELECT 1 FROM evidence_items live "
+        "                WHERE live.sha256 = evidence_items.sha256 "
+        "                AND live.status <> 'DELETED') "
+        "GROUP BY sha256");
+    for (const auto& row : purgeHashes)
+    {
+        const std::string sha = row["sha256"].as<std::string>();
+        std::error_code error;
+        std::filesystem::remove(objectPath(sha), error);
+        client->execSqlSync(
+            "DELETE FROM evidence_items WHERE sha256 = $1 "
+            "AND status = 'DELETED' AND deleted_at <= now() - interval '30 days'",
+            sha);
+    }
+    result["objects_purged"] = static_cast<Json::Int64>(purgeHashes.size());
+    return result;
 }
 
 }  // namespace dcms::application
