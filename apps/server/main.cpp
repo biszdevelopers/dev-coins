@@ -28,6 +28,7 @@
 #include "application/game/BuildLabService.h"
 #include "application/governance/GovernanceService.h"
 #include "application/report/AuditSnapshotService.h"
+#include "application/community/CommunityObjectiveService.h"
 #include "application/sanction/SanctionService.h"
 #include "web/HttpSupport.h"
 
@@ -269,6 +270,14 @@ int runServer()
             catch (const std::exception& error)
             {
                 LOG_WARN << "sanction scheduler: " << error.what();
+            }
+            try
+            {
+                dcms::application::CommunityObjectiveService::settleDue();
+            }
+            catch (const std::exception& error)
+            {
+                LOG_WARN << "community objective scheduler: " << error.what();
             }
         }
     }).detach();
