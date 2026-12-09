@@ -182,14 +182,26 @@ export DCMS_ADMIN_PASSWORD='a-long-unique-password'
 ./build/dev/dcms-server --create-member bob "Bob Ramos"
 ```
 
-Each member gets the `MEMBER` role and a member wallet automatically. There is
-no email delivery: send the initial password out of band, and require the member
-to change it and enrol MFA at first sign-in.
+Each new member gets the `MEMBER` role, a member wallet, and the exactly-once
+opening position of 200 DC and 300 earned XP. There is no email delivery: send
+the initial password out of band, and require the member to change it and enrol
+MFA at first sign-in.
 
-Administrators can also create members from the web UI under **Utilities ->
+Administrators can also create members from the web UI under **Administration ->
 Members**. That API deliberately limits grants to `MEMBER`, `MARKET_ADMIN`,
 `BOUNTY_REVIEWER`, and `AUDITOR`. It cannot mint `DMC_MEMBER` or `EVALUATOR`;
 those seats go through the TUI or CLI, which is the controlled bootstrap path.
+
+For self-service onboarding, issue a single-use invitation under
+**Administration -> Member invitations**. Send the 64-character code to the
+verified person out of band. The code works once, expires after the configured
+hours, and grants the opening position when redeemed at **Redeem an
+invitation** on the sign-in page.
+
+If a member loses the password or authenticator, verify their identity and use
+**Administration -> Issue a recovery code**. Recovery codes are single use,
+expire after 5-1440 minutes, revoke existing sessions, and clear MFA when the
+administrator selects that option. They never issue DC or XP a second time.
 
 ## Member and role management
 
