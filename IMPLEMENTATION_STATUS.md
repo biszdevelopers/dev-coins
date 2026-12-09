@@ -38,6 +38,8 @@ Status labels:
 | 16 | Build Lab scenarios, engine, decks, sessions, replay, rewards | Partially tested | 329 CTest registrations; Build Lab suite 8/8; browser traversal |
 | 17 | AI model pricing, usage claims, review, subsidy settlement | Tested for core flow | 347 CTest registrations; AI subsidy suite 9/9 |
 | 18 | Invitation registration, opening allocation, recovery codes | Tested | Member lifecycle suite 8/8; browser 5/5 |
+| 19 | Atlas regions, chapters, prerequisites, challenges, progress | Tested | Atlas suite 10/10; browser traversal |
+| 20 | Evidence uploads, content addressing, quarantine, review | Tested | Evidence suite 11/11; browser traversal |
 
 ## 2. Implemented
 
@@ -112,6 +114,12 @@ itself mean every endpoint, role, or failure mode was exercised.
 - AI subsidy: model registry, accepted-submission eligibility, claim quotes,
   comparator recognition, quality and cost ceilings, envelope settlement, and
   automatic earned XP.
+- Atlas: three regions, six chapters, prerequisite unlocking, scenario and
+  challenge gating, exactly-once chapter XP, and reviewed educational
+  challenges with weighted rubrics.
+- Evidence: resumable chunked uploads, SHA-256 content-addressed objects,
+  member and organization quotas, allowed content types, quarantine, visibility
+  tiers, associations, authorized downloads, and audited review states.
 
 ### 2.2 Frontend
 
@@ -132,6 +140,11 @@ itself mean every endpoint, role, or failure mode was exercised.
   selection, resources, objectives, replay, and multiplayer lobby controls.
 - AI subsidy page with model pricing, claim submission, quality scoring,
   comparator selection, eligibility, reviewer queue, and settlement records.
+- Atlas page with campaign progress, chapter actions, knowledge entries,
+  challenge evidence forms, rubrics, and the reviewer queue.
+- Evidence page with chunked upload progress, association and visibility
+  controls, download links, quarantine status, and the admin/auditor review
+  queue.
 - Notifications page with unread filtering and mark-read actions.
 - Plain 2000s-style light interface with square corners, bevel buttons,
   compact Arial text, square rarity tags, and reduced-motion behavior.
@@ -198,9 +211,11 @@ The 2026-12-09 record covers:
 - 8 of 8 Build Lab engine and API checks.
 - 9 of 9 AI subsidy checks.
 - 8 of 8 member lifecycle checks.
+- 10 of 10 Atlas checks.
+- 11 of 11 evidence checks.
 - 5 of 5 Playwright browser checks at desktop and 375px, including
-  invitations, recovery, Wallet, Archive, Build Lab, AI subsidy, and
-  Notifications.
+  invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
+  AI subsidy, and Notifications.
 - ES5 parse and forbidden-API scan.
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.
