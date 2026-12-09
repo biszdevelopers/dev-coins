@@ -120,6 +120,7 @@ export default defineConfig({
       { text: 'Governance', link: '/governance/GOVERNANCE' },
       { text: 'Archive and XP', link: '/ARCHIVE' },
       { text: 'Build Lab', link: '/BUILD_LAB' },
+      { text: 'AI subsidy', link: '/AI_SUBSIDY' },
       { text: 'Security', link: '/security/THREAT_MODEL' },
       { text: 'Configuration', link: '/CONFIGURATION' },
       { text: 'Deployment', link: '/DEPLOYMENT' },
@@ -155,6 +156,7 @@ export default defineConfig({
       { text: 'Governance', link: '/governance/GOVERNANCE' },
       { text: 'Archive and XP', link: '/ARCHIVE' },
       { text: 'Build Lab', link: '/BUILD_LAB' },
+      { text: 'AI subsidy', link: '/AI_SUBSIDY' },
       {
         text: 'Security',
         collapsed: false,
