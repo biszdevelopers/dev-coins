@@ -90,7 +90,9 @@ that is understandable by beginners and rigorous enough for an auditor:
 
 ## What you can do
 
-- Join an organization and hold a personal DC wallet.
+- Join an organization through a single-use invitation, receive the opening
+  position, and recover a lost password or authenticator through an
+  administrator-issued code.
 - Hold earned XP, deterministic-use XP, verified experience, Archive Fragments,
   and selection vouchers as separate resources with independent histories.
 - Convert DC to deterministic-use XP at a managed, versioned rate with an
@@ -190,7 +192,8 @@ environment details.
 | XP, Archive, and card-market suite | **8 passed** |
 | Build Lab engine and API suite | **8 passed** |
 | AI subsidy suite | **9 passed** |
-| Browser tests (Playwright, Chromium, desktop and 375px) | **4 passed** |
+| Member lifecycle suite | **8 passed** |
+| Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
 | Ledger reconciliation after live API flows | **0 unbalanced transactions, 0 wallet-cache mismatches** |
@@ -294,6 +297,7 @@ make extended
 make archive
 make buildlab
 make aisubsidy
+make lifecycle
 make e2e
 ```
 
@@ -348,6 +352,7 @@ infrastructure/       Docker and self-hosting assets
 ## Documentation
 
 - [Configuration and .env reference](docs/CONFIGURATION.md)
+- [Membership, invitations, and recovery](docs/MEMBER_LIFECYCLE.md)
 - [Monetary constitution](docs/economics/MONETARY_CONSTITUTION.md)
 - [Economic model and index mathematics](docs/economics/ECONOMIC_MODEL.md)
 - [Governance and voting rules](docs/governance/GOVERNANCE.md)
