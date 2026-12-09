@@ -37,6 +37,8 @@
     "test:buildlab": "python scripts/buildlab-test.py",
     "test:aisubsidy": "python scripts/ai-subsidy-test.py",
     "test:lifecycle": "python scripts/member-lifecycle-test.py",
+    "test:atlas": "python scripts/atlas-test.py",
+    "test:evidence": "python scripts/evidence-test.py",
     "db:tui": "node scripts/db-tui.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs"
   },
