@@ -30,8 +30,9 @@ endif
 
 .PHONY: help all build compile assets test check run dev migrate seed bootstrap \
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
-	docs-dev docs-preview e2e smoke extended archive buildlab screenshots lint \
-	format doctor content install package release clean distclean security db-tui
+	docs-dev docs-preview e2e smoke extended archive buildlab aisubsidy \
+	screenshots lint format doctor content install package release clean \
+	distclean security db-tui
 
 help:
 	@printf '%s\n' \
@@ -57,6 +58,7 @@ help:
 	  '  make e2e          Run the Playwright browser suite' \
 	  '  make archive      Run XP, Archive, and card-market checks' \
 	  '  make buildlab     Run Build Lab engine and API checks' \
+	  '  make aisubsidy    Run AI subsidy pricing and settlement checks' \
 	  '  make content      Load Build Lab scenarios from content/' \
 	  '  make smoke        Run the API smoke and security suite' \
 	  '  make lint         Lint frontend sources' \
@@ -241,6 +243,9 @@ archive:
 
 buildlab:
 	python scripts/buildlab-test.py
+
+aisubsidy:
+	python scripts/ai-subsidy-test.py
 
 content: compile
 	$(SERVER) --load-content
