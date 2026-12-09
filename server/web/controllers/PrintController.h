@@ -29,6 +29,10 @@ class PrintController : public drogon::HttpController<PrintController>
                   "/api/v1/print/orders/{id}/ready", drogon::Post);
     ADD_METHOD_TO(PrintController::markDelivered,
                   "/api/v1/print/orders/{id}/deliver", drogon::Post);
+    ADD_METHOD_TO(PrintController::setShipment,
+                  "/api/v1/print/orders/{id}/shipment", drogon::Post);
+    ADD_METHOD_TO(PrintController::exportBatch,
+                  "/api/v1/print/batches/{batch}/export", drogon::Get);
     ADD_METHOD_TO(PrintController::cancelOrder,
                   "/api/v1/print/orders/{id}/cancel", drogon::Post);
     ADD_METHOD_TO(PrintController::requestReprint,
@@ -62,6 +66,12 @@ class PrintController : public drogon::HttpController<PrintController>
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
     void markDelivered(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void setShipment(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void exportBatch(
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
     void cancelOrder(
