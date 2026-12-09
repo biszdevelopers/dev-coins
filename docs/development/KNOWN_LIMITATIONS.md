@@ -27,7 +27,7 @@ decision.
 | AI subsidy | Passed 10/10 | `scripts/ai-subsidy-test.py` |
 | Member lifecycle | Passed 8/8 | `scripts/member-lifecycle-test.py` |
 | Atlas campaign and challenges | Passed 10/10 | `scripts/atlas-test.py` |
-| Atlas authoring | Passed 6/6 | `scripts/atlas-authoring-test.py` |
+| Atlas authoring | Passed 7/7 | `scripts/atlas-authoring-test.py` |
 | Governance timer suite | Passed 5/5 | `scripts/governance-timers-test.py` |
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
 | Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
@@ -67,8 +67,8 @@ The recorded suites do not cover:
 - a `tests/integration` directory with database-level tests; the current
   integration evidence is the black-box Python suites;
 - Build Lab checkpoint-assisted replay optimization;
-- Atlas seasonal campaign administration and community-submitted chapters or
-  challenges;
+- Atlas community-submitted chapters or challenges and automated seasonal
+  content rotation;
 - community objectives and seasonal events;
 - external print-vendor and carrier integration;
 - IE11 runtime behavior;
