@@ -135,6 +135,8 @@ that is understandable by beginners and rigorous enough for an auditor:
 - Define physical print editions with the 63x88 mm, 3 mm bleed, portrait,
   300 DPI specification; pay in DC, authorize production, record batches and
   delivery, and handle reprints or refunds.
+- Record a warning, restriction, or suspension with evidence, independent
+  approval, a seven-day appeal window, and automatic expiry or reactivation.
 - Acquire member assets for the club only through an approved
   `ASSET_ACQUISITION` proposal, with comparables, a haircut, and a physical
   inventory record.
@@ -217,6 +219,7 @@ environment details.
 | Governance timer suite | **5 passed** |
 | Treasury procurement and shop suite | **11 passed** |
 | Print edition and fulfillment suite | **7 passed** |
+| Sanctions suite | **5 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -328,6 +331,7 @@ make evidence
 make governance
 make treasury
 make printing
+make sanctions
 make e2e
 ```
 
@@ -392,6 +396,7 @@ infrastructure/       Docker and self-hosting assets
 - [Evidence](docs/EVIDENCE.md)
 - [Treasury, procurement, and the shop](docs/TREASURY.md)
 - [Physical printing and fulfillment](docs/PRINTING.md)
+- [Sanctions](docs/SANCTIONS.md)
 - [AI subsidy](docs/AI_SUBSIDY.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [HTTP API](docs/API.md) and [OpenAPI](docs/api/openapi.yaml)
