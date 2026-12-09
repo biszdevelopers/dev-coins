@@ -635,6 +635,33 @@ Sources are `BOUNTY_ACCEPTED`, `ATLAS_CHALLENGE`, and
 challenge kind, or session mode. Each distinct contributor receives the stated
 100-400 XP once. See [COMMUNITY.md](COMMUNITY.md).
 
+### Profiles and mastery
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/profiles/me` | Own editable profile, privacy settings, and mastery |
+| PUT | `/profiles/me` | Update supplied fields; omitted fields stay unchanged |
+| GET | `/profiles/member/{username}` | Published profile, or a private marker |
+| GET | `/profiles/leaderboard` | Opted-in verified-contribution leaderboard |
+| POST | `/profiles/mastery` | Award a stage `{member_id,track_code,stage,evidence}` (`ADMIN` + MFA) |
+
+Profiles are private by default. `profile_visibility` is `PRIVATE` or
+`MEMBERS`; contribution, collection, and achievement sections have separate
+consent flags. Profile pictures must be verified, organization-visible image
+evidence uploaded by the member. See [PROFILES.md](PROFILES.md).
+
+### Abuse review
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/abuse/flags` | Review queue (`ADMIN`, `EVALUATOR`, `AUDITOR`) |
+| POST | `/abuse/scan` | Run detectors now (`ADMIN` + MFA) |
+| POST | `/abuse/flags/{id}/review` | `{status:REVIEWED|DISMISSED,note}` |
+
+Flags are review leads: duplicate evidence hashes, circular member transfers
+inside 24 hours, and rapid card resales. A flag never establishes guilt. The
+worker repeats the scan and the unique key prevents duplicate flags.
+
 ### Build Lab
 
 | Method | Path | Description |
