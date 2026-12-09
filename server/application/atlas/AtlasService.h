@@ -30,6 +30,17 @@ class AtlasService
     static Json::Value reviewSubmission(const AuthContext& context,
                                         const std::string& submissionId,
                                         const Json::Value& body);
+
+    static Json::Value authoring(const AuthContext& context);
+    static Json::Value saveRegion(const AuthContext& context,
+                                  const Json::Value& body);
+    static Json::Value saveChallenge(const AuthContext& context,
+                                     const Json::Value& body);
+    static Json::Value saveChapter(const AuthContext& context,
+                                   const Json::Value& body);
+    static Json::Value publish(const AuthContext& context,
+                               const std::string& contentType,
+                               const std::string& code);
 };
 
 }  // namespace dcms::application
