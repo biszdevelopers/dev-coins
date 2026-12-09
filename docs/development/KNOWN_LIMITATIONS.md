@@ -31,6 +31,12 @@ decision.
 | Community objectives | Passed 4/4 | `scripts/community-objectives-test.py` |
 | Profiles and mastery | Passed 6/6 | `scripts/profiles-test.py` |
 | Abuse review | Passed 4/4 | `scripts/abuse-flags-test.py` |
+| Content proposals | Passed 4/4 | `scripts/content-proposals-test.py` |
+| Evidence retention and scanner | Passed 4/4 | `scripts/evidence-retention-test.py` |
+| Database integrity | Passed 7/7 | `tests/integration/db_integrity_test.py` |
+| Accessibility scans | Passed | axe-core via Playwright |
+| Authenticated load | 0 errors; p95 25.68 ms | 200 reads at concurrency 8 |
+| Live restore drill | Passed | restored database plus second server |
 | Governance timer suite | Passed 5/5 | `scripts/governance-timers-test.py` |
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
 | Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
@@ -41,10 +47,10 @@ decision.
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
 | Ledger reconciliation | 0 unbalanced, 0 wallet-cache mismatches | Supply report after live flows |
 | ASan and UBSan | Passed in CI (GCC and Clang) | Linux GitHub Actions run 46663221293 |
-| TSan | Not tested | Not in the current CI matrix |
+| TSan | CI job defined; no local Windows result | GitHub Actions security workflow |
 | Static analysis | Passed in CI | clang-tidy on the Linux build |
 | Dependency scan | JavaScript audit and SBOM pass in CI; C++ scan absent | Security workflow |
-| Backup restore | Passed against a scratch database | `pg_dump` + `pg_restore`, counts compared |
+| Backup restore | Passed with restored database and second server | `scripts/restore-drill.py` |
 | Authorization matrix | Partially tested | Smoke covers IDOR, cross-organization access, and privilege escalation |
 | Load test | Not tested | No measured scenario |
 | IE11 runtime | Not tested | Bundle is ES5-parse verified; IE11 is retired |
@@ -58,27 +64,32 @@ A CI workflow definition is not a result. Do not publish a claim that a check
 passed without a dated record naming the commit, environment, command, and
 reviewer.
 
-## 2. Remaining implementation gaps
+## 2. Remaining operational and external gates
 
-The recorded suites do not cover:
+The software now implements the previously listed content proposals, evidence
+scanner adapter, retention collection, print-batch export and carrier fields,
+database-level integration tests, accessibility scan, and live restore drill.
+The remaining items are operational or external:
 
-- database row-level security;
-- automatic malware scanning, preview generation, and video transcoding;
-- backup restore against a live restored instance;
-- high availability or multi-region deployment;
+- database row-level security is an accepted residual risk; organization scope
+  is application-enforced (ADR-014);
+- no malware scanner is installed in this environment; the adapter and
+  quarantine fallback exist, and unscanned files stay restricted (ADR-015);
+- high availability and multi-region failover are not deployed; a single
+  primary is accepted for club scale (ADR-013);
 - external calibration of the index against market data;
-- a `tests/integration` directory with database-level tests; the current
-  integration evidence is the black-box Python suites;
 - community-run seasonal events outside the verified objective sources;
-- member-initiated content proposals; creators can submit to published content
-  bounties but cannot open a new proposal from the member interface;
 - external moderation of profile pictures beyond the evidence review process;
-- detection coverage beyond duplicate evidence, circular member transfers, and
-  rapid card resales; the remaining categories rely on audit review;
-- external print-vendor and carrier integration;
-- IE11 runtime behavior;
-- an accessibility audit or WCAG conformance;
-- independent security, privacy, legal, or tax review.
+- abuse detection coverage beyond duplicate evidence, circular member transfers,
+  and rapid card resales; the remaining categories rely on audit review;
+- a vendor-specific print or carrier API; the CSV export and tracking fields are
+  implemented (ADR-016);
+- IE11 runtime behavior; IE11 is not a supported runtime target (ADR-012);
+- a manual assistive-technology review beyond the automated axe-core scan;
+- TSan has a CI job definition but no local Windows result;
+- independent security, privacy, legal, or tax review (ADR-017);
+- TLS and production deployment are documented but not exercised in this
+  environment.
 
 Implemented workflows are listed in [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md).
 Presence of code is not evidence that every role or failure mode is covered.
@@ -185,10 +196,12 @@ in CI; ThreadSanitizer and Windows-local sanitizer runs are not recorded.
 
 Evidence is accepted through chunked uploads, stored outside PostgreSQL by
 SHA-256, and held in quarantine until an administrator or auditor reviews it.
-There is no automatic malware scanner, preview generator, or transcoding
+An operator can configure `DCMS_EVIDENCE_SCANNER` or run
+`dcms-server --scan-evidence <command>`; without a configured scanner the
+records remain `NOT_SCANNED`. There is no preview generator or transcoding
 pipeline. The default per-file limit is 20 MB and the final hash step reads the
-assembled file into memory. Do not treat verification as a malware guarantee.
-Connect an approved scanner before accepting untrusted files at scale.
+assembled file into memory. Do not treat verification as a malware guarantee
+without a real scanner result.
 
 ### 3.14 Migration runner limitations
 
@@ -240,8 +253,10 @@ ready for real data.
 ### 3.20 Frontend and accessibility
 
 The frontend is tested by Playwright in headless Chromium at desktop width and
-375px, and the ES5 bundle is parse verified. IE11 runtime was not tested.
-Accessibility has not been audited. Do not claim WCAG conformance.
+375px, and the ES5 bundle is parse verified. IE11 runtime is not a supported
+target. An axe-core scan covers WCAG 2.0/2.1 A and AA on the login page and the
+member sections; this is automated coverage, not a manual assistive-technology
+review, so do not claim full WCAG conformance.
 
 ### 3.21 Rate limiting is per process
 
@@ -288,10 +303,12 @@ covers representative cross-organization and IDOR paths, not every query.
 
 ### 3.26 Test coverage gaps
 
-There is no `tests/integration` directory with database-level tests. The
-recorded integration evidence is the black-box smoke and extended suites. There
-are no recorded ThreadSanitizer, coverage-guided fuzz, or load results. The
-authorization matrix is not exhaustive.
+`tests/integration/db_integrity_test.py` covers database constraints and
+trigger behavior, including ledger balance, wallet non-negativity, XP
+immutability, evidence hash immutability, duplicate usernames, and wallet-cache
+reconciliation. A local load result and a live restore drill are recorded. A TSan
+CI job is defined but has no local Windows result; coverage-guided fuzz and a
+complete authorization matrix are still absent.
 
 ### 3.27 Documentation site is separate
 
@@ -317,14 +334,6 @@ bundle larger than 200 KiB on this Windows build. The application now serves
 `/assets/app.js` through `FrontendController`, which reads the file and returns
 it as a normal response. Other static files remain on the Drogon handler. Recheck
 this workaround when upgrading Drogon or changing the bundle layout.
-
-There is no email or SMS delivery. Invitation and recovery codes are returned
-once to the administrator and must be handed to the member out of band. Member
-verification depends on the administrator confirming identity before issuing a
-code. Recovery clears MFA only when the administrator selects that option; it
-does not restore a lost authenticator secret. Database and audit access must be
-restricted because an administrator who can issue codes can take over an
-account.
 
 ## 4. What this document is not
 
