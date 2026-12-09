@@ -170,6 +170,194 @@ export function initLoginPage(): void {
   });
 
   usernameEl.focus();
+
+  var registerForm = document.getElementById("register-form") as HTMLFormElement | null;
+  var registerToken = document.getElementById("register-token") as HTMLInputElement | null;
+  var registerUsername = document.getElementById("register-username") as HTMLInputElement | null;
+  var registerDisplay = document.getElementById("register-display-name") as HTMLInputElement | null;
+  var registerPassword = document.getElementById("register-password") as HTMLInputElement | null;
+  var registerConfirm = document.getElementById("register-confirm") as HTMLInputElement | null;
+  var registerSubmit = document.getElementById("register-submit") as HTMLButtonElement | null;
+  var registerAlert = document.getElementById("register-alert");
+  var registerNotice = document.getElementById("register-notice");
+
+  if (
+    registerForm &&
+    registerToken &&
+    registerUsername &&
+    registerDisplay &&
+    registerPassword &&
+    registerConfirm &&
+    registerSubmit
+  ) {
+    var registerFormEl: HTMLFormElement = registerForm;
+    var registerTokenEl: HTMLInputElement = registerToken;
+    var registerUsernameEl: HTMLInputElement = registerUsername;
+    var registerDisplayEl: HTMLInputElement = registerDisplay;
+    var registerPasswordEl: HTMLInputElement = registerPassword;
+    var registerConfirmEl: HTMLInputElement = registerConfirm;
+    var registerSubmitEl: HTMLButtonElement = registerSubmit;
+
+    registerFormEl.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (registerAlert) {
+        setHidden(registerAlert, true);
+      }
+      if (registerNotice) {
+        setHidden(registerNotice, true);
+      }
+      var token = registerTokenEl.value.trim().toLowerCase();
+      var username = registerUsernameEl.value.trim().toLowerCase();
+      var displayName = registerDisplayEl.value.trim();
+      var password = registerPasswordEl.value;
+      var confirm = registerConfirmEl.value;
+      if (!/^[0-9a-f]{64}$/.test(token)) {
+        registerFail(registerAlert, "Enter the 64-character invitation code.");
+        registerTokenEl.focus();
+        return;
+      }
+      if (!/^[a-z0-9_.-]{3,40}$/.test(username)) {
+        registerFail(
+          registerAlert,
+          "Use 3-40 characters: a-z, 0-9, underscore, dot, or dash.",
+        );
+        registerUsernameEl.focus();
+        return;
+      }
+      if (!displayName) {
+        registerFail(registerAlert, "Enter a display name.");
+        registerDisplayEl.focus();
+        return;
+      }
+      if (password.length < 12) {
+        registerFail(registerAlert, "The password must be at least 12 characters.");
+        registerPasswordEl.focus();
+        return;
+      }
+      if (password !== confirm) {
+        registerFail(registerAlert, "The passwords do not match.");
+        registerConfirmEl.focus();
+        return;
+      }
+
+      var originalLabel = registerSubmitEl.textContent;
+      registerSubmitEl.disabled = true;
+      registerSubmitEl.textContent = "Creating account...";
+      post<unknown>(
+        "/auth/register",
+        {
+          token: token,
+          username: username,
+          display_name: displayName,
+          password: password,
+        },
+        function (error) {
+          registerSubmitEl.disabled = false;
+          registerSubmitEl.textContent = originalLabel;
+          if (error) {
+            registerFail(registerAlert, error.message);
+            return;
+          }
+          registerFormEl.reset();
+          usernameEl.value = username;
+          passwordEl.value = "";
+          if (registerNotice) {
+            registerNotice.textContent =
+              "Your account is ready. Sign in with the username and password you chose.";
+            setHidden(registerNotice, false);
+          }
+          passwordEl.focus();
+        },
+        { suppressUnauthorized: true },
+      );
+    });
+  }
+
+  var recoverForm = document.getElementById("recover-form") as HTMLFormElement | null;
+  var recoverToken = document.getElementById("recover-token") as HTMLInputElement | null;
+  var recoverPassword = document.getElementById("recover-password") as HTMLInputElement | null;
+  var recoverConfirm = document.getElementById("recover-confirm") as HTMLInputElement | null;
+  var recoverSubmit = document.getElementById("recover-submit") as HTMLButtonElement | null;
+  var recoverAlert = document.getElementById("recover-alert");
+  var recoverNotice = document.getElementById("recover-notice");
+
+  if (
+    recoverForm &&
+    recoverToken &&
+    recoverPassword &&
+    recoverConfirm &&
+    recoverSubmit
+  ) {
+    var recoverFormEl: HTMLFormElement = recoverForm;
+    var recoverTokenEl: HTMLInputElement = recoverToken;
+    var recoverPasswordEl: HTMLInputElement = recoverPassword;
+    var recoverConfirmEl: HTMLInputElement = recoverConfirm;
+    var recoverSubmitEl: HTMLButtonElement = recoverSubmit;
+
+    recoverFormEl.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (recoverAlert) {
+        setHidden(recoverAlert, true);
+      }
+      if (recoverNotice) {
+        setHidden(recoverNotice, true);
+      }
+      var token = recoverTokenEl.value.trim().toLowerCase();
+      var password = recoverPasswordEl.value;
+      var confirm = recoverConfirmEl.value;
+      if (!/^[0-9a-f]{64}$/.test(token)) {
+        registerFail(recoverAlert, "Enter the 64-character recovery code.");
+        recoverTokenEl.focus();
+        return;
+      }
+      if (password.length < 12) {
+        registerFail(recoverAlert, "The password must be at least 12 characters.");
+        recoverPasswordEl.focus();
+        return;
+      }
+      if (password !== confirm) {
+        registerFail(recoverAlert, "The passwords do not match.");
+        recoverConfirmEl.focus();
+        return;
+      }
+
+      var originalLabel = recoverSubmitEl.textContent;
+      recoverSubmitEl.disabled = true;
+      recoverSubmitEl.textContent = "Resetting...";
+      post<unknown>(
+        "/auth/recover",
+        { token: token, new_password: password },
+        function (error, data) {
+          recoverSubmitEl.disabled = false;
+          recoverSubmitEl.textContent = originalLabel;
+          if (error) {
+            registerFail(recoverAlert, error.message);
+            return;
+          }
+          recoverFormEl.reset();
+          if (isRecord(data)) {
+            usernameEl.value = String(data["username"] ? data["username"] : "");
+          }
+          passwordEl.value = "";
+          if (recoverNotice) {
+            recoverNotice.textContent =
+              "Your password was reset. Sign in with the new password.";
+            setHidden(recoverNotice, false);
+          }
+          passwordEl.focus();
+        },
+        { suppressUnauthorized: true },
+      );
+    });
+  }
+}
+
+function registerFail(element: HTMLElement | null, message: string): void {
+  if (!element) {
+    return;
+  }
+  element.textContent = message;
+  setHidden(element, false);
 }
 
 function transactionAmount(transaction: Transaction, walletId: string): number | null {
