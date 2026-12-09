@@ -30,6 +30,7 @@
 #include "application/report/AuditSnapshotService.h"
 #include "application/abuse/AbuseFlagService.h"
 #include "application/community/CommunityObjectiveService.h"
+#include "application/evidence/EvidenceService.h"
 #include "application/sanction/SanctionService.h"
 #include "web/HttpSupport.h"
 
@@ -154,6 +155,10 @@ void printHelp()
         << "  dcms-server --create-classroom <slug> <name>\n"
         << "                              create an isolated simulation classroom\n"
         << "  dcms-server --load-content  load Build Lab scenarios from content\n"
+        << "  dcms-server --scan-evidence [command]\n"
+        << "                              scan unscanned evidence objects\n"
+        << "  dcms-server --collect-evidence-garbage\n"
+        << "                              expire uploads and purge retained evidence\n"
         << "  dcms-server --help          show this help\n\n"
         << "Member commands read the password from DCMS_ADMIN_PASSWORD.\n"
         << "Interactive alternative: pnpm run db:tui\n";
@@ -232,6 +237,7 @@ int runServer()
                     client->execSqlSync(
                         "DELETE FROM idempotency_keys "
                         "WHERE created_at < now() - interval '30 days'");
+                    dcms::application::EvidenceService::collectGarbage();
                 }
                 catch (const std::exception& error)
                 {
@@ -287,6 +293,19 @@ int runServer()
             catch (const std::exception& error)
             {
                 LOG_WARN << "abuse scan scheduler: " << error.what();
+            }
+            if (!dcms::infrastructure::runtimeConfig().evidenceScannerCommand.empty())
+            {
+                try
+                {
+                    dcms::application::EvidenceService::scanPending(
+                        dcms::infrastructure::runtimeConfig().evidenceScannerCommand,
+                        10);
+                }
+                catch (const std::exception& error)
+                {
+                    LOG_WARN << "evidence scanner: " << error.what();
+                }
             }
         }
     }).detach();
@@ -421,6 +440,9 @@ int main(int argc, char* argv[])
     bool seed = false;
     bool loadContent = false;
     bool classroom = false;
+    bool scanEvidence = false;
+    bool collectEvidenceGarbage = false;
+    std::string scanCommand;
     std::string classroomSlug;
     std::string classroomName;
     std::string aiPriceFile;
@@ -458,6 +480,14 @@ int main(int argc, char* argv[])
             }
             aiPriceFile = argv[++i];
         }
+        else if (argument == "--scan-evidence")
+        {
+            scanEvidence = true;
+            if (i + 1 < argc && argv[i + 1][0] != '-')
+                scanCommand = argv[++i];
+        }
+        else if (argument == "--collect-evidence-garbage")
+            collectEvidenceGarbage = true;
         else if (argument == "--bootstrap-member")
         {
             if (i + 2 >= argc)
@@ -582,6 +612,34 @@ int main(int argc, char* argv[])
             summary["game_content"] = dcms::infrastructure::loadGameContent(
                 envOr("DCMS_CONTENT_DIR", "content"));
             printJson(summary);
+            return 0;
+        }
+        if (scanEvidence)
+        {
+            const auto config = databaseOnlyConfig();
+            dcms::infrastructure::Database::initialize(config);
+            const std::string command =
+                scanCommand.empty()
+                    ? envOr("DCMS_EVIDENCE_SCANNER", "")
+                    : scanCommand;
+            if (command.empty())
+            {
+                std::cerr << "--scan-evidence requires a command or "
+                             "DCMS_EVIDENCE_SCANNER\n";
+                return 2;
+            }
+            const int scanned =
+                dcms::application::EvidenceService::scanPending(command, 200);
+            Json::Value summary;
+            summary["scanned"] = scanned;
+            printJson(summary);
+            return 0;
+        }
+        if (collectEvidenceGarbage)
+        {
+            const auto config = databaseOnlyConfig();
+            dcms::infrastructure::Database::initialize(config);
+            printJson(dcms::application::EvidenceService::collectGarbage());
             return 0;
         }
         if (!aiPriceFile.empty())
