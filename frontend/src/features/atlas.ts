@@ -101,6 +101,14 @@ export function renderAtlas(container: HTMLElement): void {
         }
         var panel = el("div", "panel");
         panel.appendChild(heading(readString(region, "name"), 2));
+        if (region["ended"] === true) {
+          panel.appendChild(
+            paragraph(
+              "This season has ended. Its chapters remain available to read.",
+              "muted small",
+            ),
+          );
+        }
         var chapters = Array.isArray(region["chapters"]) ? region["chapters"] : [];
         var rows: Array<Array<string | HTMLElement>> = [];
         var chapterIndex: number;
@@ -418,7 +426,214 @@ export function renderAtlas(container: HTMLElement): void {
   loadOverview();
   loadChallenges();
   loadReviewQueue();
+  renderCommunityObjectives(container);
   renderAtlasAuthoring(container);
+}
+
+function renderCommunityObjectives(container: HTMLElement): void {
+  var panel = el("div", "panel");
+  panel.appendChild(heading("Community objectives", 2));
+  panel.appendChild(
+    paragraph(
+      "A collective goal completes when enough verified contributions fall inside its window. Each participant then receives the stated XP once.",
+      "muted small",
+    ),
+  );
+  var notice = alertBox();
+  var listBody = el("div");
+  panel.appendChild(notice);
+  panel.appendChild(listBody);
+  container.appendChild(panel);
+
+  var canManage = hasRole("ADMIN");
+
+  if (canManage) {
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var code = inputEl("code", "text");
+    var title = inputEl("title", "text");
+    var description = textAreaEl("description", 2);
+    var sourceType = selectEl(
+      "source_type",
+      [
+        { value: "BOUNTY_ACCEPTED", label: "Accepted bounty contributions" },
+        { value: "ATLAS_CHALLENGE", label: "Accepted Atlas challenges" },
+        { value: "BUILD_LAB_COMPLETED", label: "Completed Build Lab sessions" },
+      ],
+      false,
+    );
+    var sourceFilter = inputEl("source_filter", "text");
+    var threshold = inputEl("threshold", "integer", "1");
+    var rewardXp = inputEl("reward_xp", "integer", "100");
+    var startsAt = inputEl("starts_at", "datetime-local");
+    var endsAt = inputEl("ends_at", "datetime-local");
+    var submit = buttonEl("Create objective", "submit", "button-primary");
+    form.appendChild(formField("Code", code));
+    form.appendChild(formField("Title", title));
+    form.appendChild(formField("Description", description));
+    form.appendChild(formField("Verified source", sourceType));
+    form.appendChild(
+      formField(
+        "Source filter",
+        sourceFilter,
+        "Optional bounty category, challenge kind, or Build Lab mode.",
+      ),
+    );
+    form.appendChild(formField("Threshold", threshold));
+    form.appendChild(formField("Reward XP per participant", rewardXp));
+    form.appendChild(formField("Starts", startsAt, "Optional; defaults to now."));
+    form.appendChild(formField("Ends", endsAt, "Optional."));
+    form.appendChild(submit);
+    panel.appendChild(form);
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var reward = parseInt(rewardXp.value, 10);
+      if (reward < 100 || reward > 400) {
+        setNotice(notice, "Reward XP must be between 100 and 400.", "error");
+        return;
+      }
+      var payload: Record<string, unknown> = {
+        code: code.value.trim(),
+        title: title.value.trim(),
+        description: description.value.trim(),
+        source_type: sourceType.value,
+        source_filter: sourceFilter.value.trim(),
+        threshold: parseInt(threshold.value, 10) || 1,
+        reward_xp: reward,
+      };
+      if (startsAt.value) {
+        payload["starts_at"] = new Date(startsAt.value).toISOString();
+      }
+      if (endsAt.value) {
+        payload["ends_at"] = new Date(endsAt.value).toISOString();
+      }
+      submit.disabled = true;
+      post<unknown>("/community/objectives", payload, function (error) {
+        submit.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Objective created.", "success");
+        form.reset();
+        threshold.value = "1";
+        rewardXp.value = "100";
+        loadObjectives();
+      });
+    });
+  }
+
+  function loadObjectives(): void {
+    showLoading(listBody, "Loading objectives...");
+    get<unknown>("/community/objectives", function (error, data) {
+      if (error) {
+        showEmpty(listBody, "Could not load community objectives.");
+        setNotice(notice, error.message, "error");
+        return;
+      }
+      var items = readItems(data);
+      clearChildren(listBody);
+      if (items.length === 0) {
+        listBody.appendChild(paragraph("No community objectives are open.", "muted"));
+        return;
+      }
+      var rows: Array<Array<string | HTMLElement>> = [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item)) {
+          continue;
+        }
+        var thresholdValue = numberValue(item, "threshold");
+        var progressValue = numberValue(item, "progress");
+        var status = readString(item, "status");
+        var actions = el("div");
+        if (canManage && status === "ACTIVE") {
+          var settle = buttonEl("Settle", "button");
+          settle.setAttribute("data-objective-id", readString(item, "id"));
+          settle.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var id = button.getAttribute("data-objective-id");
+            if (!id) {
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/community/objectives/" + encodeURIComponent(id) + "/settle",
+              {},
+              function (settleError) {
+                button.disabled = false;
+                if (settleError) {
+                  setNotice(notice, settleError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Settlement checked.", "success");
+                loadObjectives();
+              },
+            );
+          });
+          actions.appendChild(settle);
+
+          var cancel = buttonEl("Cancel", "button", "button-danger");
+          cancel.setAttribute("data-objective-id", readString(item, "id"));
+          cancel.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var id = button.getAttribute("data-objective-id");
+            if (!id || !window.confirm("Cancel this community objective?")) {
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/community/objectives/" + encodeURIComponent(id) + "/cancel",
+              {},
+              function (cancelError) {
+                button.disabled = false;
+                if (cancelError) {
+                  setNotice(notice, cancelError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Objective cancelled.", "success");
+                loadObjectives();
+              },
+            );
+          });
+          actions.appendChild(cancel);
+        }
+        rows.push([
+          readString(item, "title"),
+          humanize(readString(item, "source_type")),
+          String(progressValue) + " / " + String(thresholdValue),
+          String(numberValue(item, "participants")),
+          String(numberValue(item, "own_contribution")),
+          String(numberValue(item, "reward_xp")),
+          formatUtc(readString(item, "ends_at")),
+          humanize(status),
+          actions,
+        ]);
+      }
+      listBody.appendChild(
+        wrapTable(
+          tableEl(
+            [
+              "Objective",
+              "Source",
+              "Progress",
+              "Participants",
+              "Your share",
+              "XP",
+              "Ends",
+              "Status",
+              "Actions",
+            ],
+            rows,
+          ),
+        ),
+      );
+    });
+  }
+
+  loadObjectives();
 }
 
 function renderAtlasAuthoring(container: HTMLElement): void {
