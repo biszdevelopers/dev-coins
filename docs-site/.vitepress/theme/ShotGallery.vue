@@ -4,6 +4,7 @@ import Shot from './Shot.vue'
 const names = [
   'dashboard',
   'login',
+  'profile',
   'wallet',
   'archive',
   'buildlab',
