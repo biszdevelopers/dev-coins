@@ -284,6 +284,99 @@ changing a flag.
 - Follow-up: authorization tests for cross-organization access and simulation
   exclusion.
 
+## ADR-012: IE11 is not a runtime target
+
+**Status:** Accepted.
+
+**Context:** The specification names IE11 and newer. Microsoft retired IE11 in
+2022 and the development environment cannot run it. The frontend still compiles
+to ES5 and passes the ES5 parse and forbidden-API scan.
+
+**Decision:** Keep the ES5 output and the legacy-safe DOM code, but do not claim
+IE11 runtime compatibility. Supported browsers are current Chromium, Edge,
+Firefox, and Safari. A deployment that genuinely needs IE11 must fund a real
+runtime test and accept that IE11 receives no security updates.
+
+**Consequences:** The bundle remains broadly compatible, but the compatibility
+claim is limited to tested modern browsers and the ES5 parse result.
+
+## ADR-013: Single PostgreSQL primary for club scale
+
+**Status:** Accepted.
+
+**Context:** DCMS serves 16-30 members. A streaming replica or automatic
+failover adds operational complexity that the deployment has not funded.
+
+**Decision:** Operate one primary PostgreSQL server with regular `pg_dump`
+backups and a tested restore procedure. The restore drill restores into a
+scratch database and starts a second server against it. A manual failover
+runbook is documented for an operator who chooses to add a replica later.
+
+**Consequences:** A primary outage stops the service until restore or manual
+failover. This is acceptable for the declared scale, not for an
+availability-critical deployment.
+
+## ADR-014: Application-enforced tenant isolation without RLS
+
+**Status:** Accepted, with residual risk.
+
+**Context:** Every service scopes queries by `organization_id`, and the
+authorization suites cover cross-organization denial. PostgreSQL row-level
+security would require a per-request session variable on every pooled
+connection, including the many direct read queries, and a second database role.
+
+**Decision:** Keep organization isolation in the application and the tested
+query paths. Do not claim row-level security. Add RLS if DCMS becomes a
+multi-tenant service with untrusted database clients or a larger operator team.
+
+**Consequences:** A missed `organization_id` predicate remains a code-review
+risk. The smoke and extended suites include cross-organization denial, but they
+cannot prove the absence of every missing predicate.
+
+## ADR-015: Evidence scanning is an operator-configured external command
+
+**Status:** Accepted.
+
+**Context:** The specification prefers existing system scanning facilities and
+requires unscanned files to remain restricted. No scanner is installed in the
+development environment.
+
+**Decision:** Evidence uploads stay `NOT_SCANNED` and quarantined until an
+administrator configures `DCMS_EVIDENCE_SCANNER` or runs
+`dcms-server --scan-evidence <command>`. The command receives the stored object
+path and returns zero for a pass. Files are never labelled scanned without a
+real command result.
+
+**Consequences:** Human review remains mandatory when no scanner is installed.
+A scanner outage leaves uploads quarantined rather than releasing them.
+
+## ADR-016: Print-vendor integration uses an explicit export and carrier fields
+
+**Status:** Accepted.
+
+**Context:** No print vendor or carrier API has been selected.
+
+**Decision:** Provide a production-batch CSV export, carrier, tracking number,
+external reference, and shipment timestamp. A vendor-specific API adapter is
+added only after a vendor and contract are selected.
+
+**Consequences:** The internal fulfillment workflow is complete; sending the CSV
+to a vendor and importing carrier events remain operator steps.
+
+## ADR-017: External audits are deployment gates
+
+**Status:** Accepted.
+
+**Context:** Independent security, privacy, legal, and tax reviews require
+people outside the project.
+
+**Decision:** The software provides the evidence and checklists, but cannot
+perform those reviews. A live deployment must record the reviewer, scope, date,
+and findings before claiming compliance.
+
+**Consequences:** This repository can be technically complete while those
+reviews remain open. They are not represented as passed.
+
 ## Related documents
 
 - [Architecture](../architecture/ARCHITECTURE.md)
