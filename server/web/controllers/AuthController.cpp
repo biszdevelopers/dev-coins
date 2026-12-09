@@ -10,6 +10,7 @@
 #include <string>
 
 #include "application/auth/AuthService.h"
+#include "application/member/MemberLifecycleService.h"
 #include "infrastructure/configuration/Config.h"
 #include "infrastructure/realtime/RealtimeHub.h"
 #include "web/HttpSupport.h"
@@ -27,6 +28,12 @@ RateLimiter& loginLimiter()
 RateLimiter& mfaLimiter()
 {
     static RateLimiter limiter(5, std::chrono::minutes(5));
+    return limiter;
+}
+
+RateLimiter& lifecycleLimiter()
+{
+    static RateLimiter limiter(10, std::chrono::minutes(15));
     return limiter;
 }
 
@@ -290,6 +297,69 @@ void AuthController::disableMfa(
             payload["mfa_enabled"] = false;
             return jsonResponse(payload);
         });
+    callback(response);
+}
+
+void AuthController::registerMember(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guardedPublic([&]() -> drogon::HttpResponsePtr {
+        requireJsonContentType(request);
+        const Json::Value body = jsonBody(request);
+        RateLimiter& limiter = lifecycleLimiter();
+        const std::string key = "register|" + clientIp(request);
+        if (limiter.blocked(key))
+            throw ApiError(429,
+                           "TOO_MANY_ATTEMPTS",
+                           "Too many invitation attempts; try again later");
+        try
+        {
+            auto result =
+                jsonResponse(application::MemberLifecycleService::registerMember(
+                                 body),
+                             201);
+            limiter.clear(key);
+            return result;
+        }
+        catch (const ApiError& error)
+        {
+            if (error.code() == "INVALID_INVITATION")
+                limiter.recordFailure(key);
+            throw;
+        }
+    });
+    callback(response);
+}
+
+void AuthController::recoverAccount(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guardedPublic([&]() -> drogon::HttpResponsePtr {
+        requireJsonContentType(request);
+        const Json::Value body = jsonBody(request);
+        RateLimiter& limiter = lifecycleLimiter();
+        const std::string key = "recover|" + clientIp(request);
+        if (limiter.blocked(key))
+            throw ApiError(429,
+                           "TOO_MANY_ATTEMPTS",
+                           "Too many recovery attempts; try again later");
+        try
+        {
+            auto result =
+                jsonResponse(application::MemberLifecycleService::recoverAccount(
+                    body));
+            limiter.clear(key);
+            return result;
+        }
+        catch (const ApiError& error)
+        {
+            if (error.code() == "INVALID_RECOVERY")
+                limiter.recordFailure(key);
+            throw;
+        }
+    });
     callback(response);
 }
 
