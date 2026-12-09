@@ -12,6 +12,7 @@ import argparse
 import http.cookiejar
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -92,6 +93,8 @@ def require(condition, message):
 def run(base_url):
     alice = Client(base_url)
     alice.login("alice")
+    bob = Client(base_url)
+    bob.login("bob")
     passes = 0
     failures = 0
 
@@ -221,6 +224,103 @@ def run(base_url):
         require(status == 409, "finished session accepted another action")
 
     check("finished sessions reject actions", invalid_action)
+
+    def competitive_scoring():
+        _, created = alice.call(
+            "POST",
+            "/build-lab/sessions",
+            {"scenario_code": "first-incident", "mode": "COMPETITIVE"},
+            expected=201,
+            idempotency=key(),
+        )
+        session_id = created["session"]["id"]
+        require(created["session"]["status"] == "LOBBY",
+                "competitive session did not open a lobby")
+        bob.call("POST", f"/build-lab/sessions/{session_id}/join", None)
+        _, started = alice.call(
+            "POST", f"/build-lab/sessions/{session_id}/start", {},
+            idempotency=key(),
+        )
+        require(started["session"]["status"] == "ACTIVE",
+                "competitive session did not start")
+
+        def act(client, card, target=""):
+            _, payload = client.call(
+                "POST",
+                f"/build-lab/sessions/{session_id}/actions",
+                {"card_code": card, "target_id": target},
+                idempotency=key(),
+            )
+            return payload
+
+        def end_turn(client):
+            _, payload = client.call(
+                "POST",
+                f"/build-lab/sessions/{session_id}/end-turn",
+                {},
+                idempotency=key(),
+            )
+            return payload
+
+        act(alice, "debugger", "web")
+        act(alice, "patch", "crash-loop")
+        end_turn(alice)
+        act(bob, "regression_test", "crash-loop")
+        act(bob, "rollback", "")
+        end_turn(bob)
+        finished = act(alice, "load_balancer", "")
+        require(finished["session"]["status"] == "COMPLETED",
+                "competitive scenario did not complete")
+        players = {
+            item["username"]: item for item in finished["players"]
+        }
+        require(players["alice"]["score"] > 0,
+                "the host has no independent score")
+        require(players["bob"]["score"] > 0,
+                "the guest has no independent score")
+        require(players["alice"]["score"] != players["bob"]["score"],
+                "competitive scores were not independent")
+        require(players["alice"]["result"]["points"] ==
+                players["alice"]["score"],
+                "competitive result and score disagree")
+
+    check("competitive players receive independent scores", competitive_scoring)
+
+    def asynchronous_timeout():
+        _, created = alice.call(
+            "POST",
+            "/build-lab/sessions",
+            {
+                "scenario_code": "first-incident",
+                "mode": "COMPETITIVE",
+                "turn_timeout_seconds": 5,
+            },
+            expected=201,
+            idempotency=key(),
+        )
+        session_id = created["session"]["id"]
+        bob.call("POST", f"/build-lab/sessions/{session_id}/join", None)
+        alice.call(
+            "POST", f"/build-lab/sessions/{session_id}/start", {},
+            idempotency=key(),
+        )
+        deadline = time.time() + 40
+        payload = None
+        while time.time() < deadline:
+            _, payload = alice.call("GET", f"/build-lab/sessions/{session_id}")
+            if payload["session"]["turn_number"] >= 2:
+                break
+            time.sleep(2)
+        require(payload is not None and payload["session"]["turn_number"] >= 2,
+                "the stalled turn did not advance")
+        require(payload["session"]["turn_deadline_at"],
+                "the new turn has no deadline")
+        alice.call(
+            "POST", f"/build-lab/sessions/{session_id}/abandon", {},
+            idempotency=key(),
+        )
+
+    check("a stalled async turn advances on its deadline", asynchronous_timeout)
 
     print()
     print(f"{passes} passed, {failures} failed")
