@@ -52,9 +52,16 @@ proven for every path, role, or deployment.
 | XP and Archive settlement | Unique award indexes, CSPRNG pulls, idempotent commands, archive suite | Tested for core flows |
 | Build Lab state and rewards | Server-authoritative JSON state, hidden defect filtering, unique first-completion rewards, Build Lab suite | Tested for core flows |
 | AI subsidy settlement | Priced registry, unique usage periods, quality and cost ceilings, envelope funding, AI suite | Tested for core flow |
+| AI subsidy appeals | Independent reviewer, original-reviewer exclusion, envelope-funded positive correction, clawback, audit and notification | Tested |
 | Invitation registration and recovery | Hashed single-use tokens, expiry, transactional consumption, opening-allocation uniqueness, session revocation, lifecycle suite | Tested |
+| Bounty team settlement | Exact basis-point shares, consent gate, per-member grants, milestone uniqueness, envelope accounting, extended suite | Tested for core flow |
+| Governance notice and deadlines | Server-enforced voting window, worker closure, scheduled effective dates, treasury-attributed execution, timer suite | Tested |
 | Atlas progress and challenges | Per-member chapter keys, verified scenario/challenge gates, exactly-once XP, accepted-submission uniqueness, self-review prevention, Atlas suite | Tested |
+| Atlas authoring | Admin-only draft writes, version snapshots, publication gates, prerequisite cycle checks | Tested |
 | Evidence uploads | Chunked size-bound writes, SHA-256 addressing, quotas, allowlisted types, path rejection, quarantine, visibility tiers, audited review | Tested |
+| Treasury procurement | Separate USD budget, category checks, MFA approval, receipt cap, real inventory creation, audited state | Tested |
+| Treasury Shop | Asset-backed listings, DC ledger payment, stock reservation, delivery ownership, refunds, dispute review | Tested |
+| Physical printing | Print-eligible editions, spec validation, MFA activation authorization, DC payment, production states, reprint/refund | Tested |
 
 ## 2. Open risks
 
@@ -68,8 +75,8 @@ proven for every path, role, or deployment.
 | Signed snapshots are not notarised | Ed25519-signed snapshots with an optional append-only anchor file | A host operator controlling DB and anchor can still hide a rewrite | Export anchors to an independent sink or notary |
 | Backup and restore drill | Passed against a scratch database | `pg_dump` + `pg_restore`; counts matched | Encrypt dumps and re-verify the audit head after a restore |
 | No high availability | Single PostgreSQL primary | Outage stops the service | Decide and document; use backups and maintenance windows |
-| Evaluator seat enforcement gap | Service disables the all-evaluators rule and does not require two filled seats | A constitutional proposal could pass with vacant seats | Enable the rule and enforce seats with tests |
-| Governance deadline gap | No wall-clock deadline, draft, notice period, or future effective date | A proposal can close earlier than policy expects | Add scheduling and deadline handling |
+| Evaluator seat enforcement gap | Two active evaluator seats and two approving evaluators are required for `MONETARY_POLICY` and `EXTRAORDINARY` categories | A proposal fails rather than passing with vacant seats | Keep evaluator seats filled and monitor the tally |
+| Governance deadline gap | Notice, voting deadline, and effective date are implemented; the worker runs every 15 seconds | A stopped worker delays closure and execution; failed execution retries without a failure counter | Monitor worker ticks and add an alert on repeated execution failure |
 | Auction close scheduler | Automatic scheduler runs every 15 seconds | A crash or long lag can delay settlement | Monitor scheduler lag; close manually through the authorized route |
 | WebSocket push | Session-checked org-wide events with redacted payloads; clients refetch scoped data | Event metadata is still visible to connected members | Keep payloads redacted and revalidate sessions |
 | No file uploads | Do not add without review | Evidence handling is out of band | Keep the surface closed or design a reviewed upload path |
@@ -110,8 +117,9 @@ deployment owner:
 
 - [x] Re-run the full suites after `007_security_hardening.sql` and the auth/MFA
       hardening land; record the result (23 smoke, 11 extended, 8 XP/Archive,
-      8 Build Lab, 9 AI subsidy, 8 lifecycle, 10 Atlas, 11 evidence,
-      5 browser, 176 unit tests on 2026-12-09).
+      10 Build Lab, 9 Build Lab authoring, 10 AI subsidy, 8 lifecycle, 10 Atlas,
+      6 Atlas authoring, 11 evidence, 5 governance timers, 11 treasury,
+      7 printing, 5 browser, 181 unit tests on 2026-12-09).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
