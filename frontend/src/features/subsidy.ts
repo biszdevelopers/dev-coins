@@ -573,4 +573,226 @@ export function renderSubsidy(container: HTMLElement): void {
   }
 
   load();
+  renderAppeals(container);
+}
+
+function renderAppeals(container: HTMLElement): void {
+  var panel = el("div", "panel");
+  panel.appendChild(heading("AI subsidy appeals", 2));
+  panel.appendChild(
+    paragraph(
+      "A claimant may appeal a settled or rejected claim. An independent reviewer records the outcome. An overturned appeal may include a positive envelope-funded adjustment or a negative clawback.",
+      "muted small",
+    ),
+  );
+  var notice = alertBox();
+  var list = el("div");
+  panel.appendChild(notice);
+  panel.appendChild(list);
+  container.appendChild(panel);
+
+  var claimSelect = selectEl("claim_id", [], false);
+  var reason = textAreaEl("reason", 3);
+  var evidence = textAreaEl("evidence", 2);
+  var submit = buttonEl("Open appeal", "submit", "button-primary");
+  var form = document.createElement("form");
+  form.setAttribute("novalidate", "novalidate");
+  form.appendChild(formField("Claim", claimSelect));
+  form.appendChild(formField("Reason", reason, "At least 20 characters."));
+  form.appendChild(formField("Evidence", evidence, "Optional text evidence."));
+  form.appendChild(submit);
+  panel.appendChild(form);
+
+  var reviewForm: HTMLFormElement | null = null;
+  var reviewSelect: HTMLSelectElement | null = null;
+  var reviewDecision: HTMLSelectElement | null = null;
+  var reviewNote: HTMLTextAreaElement | null = null;
+  var reviewAdjustment: HTMLInputElement | null = null;
+  var reviewEnvelope: HTMLInputElement | null = null;
+
+  function loadAppeals(): void {
+    showLoading(list, "Loading appeals...");
+    get<unknown>("/ai/appeals?limit=100", function (error, data) {
+      if (error) {
+        setNotice(notice, error.message, "error");
+        showEmpty(list, "Could not load appeals.");
+        return;
+      }
+      var items = isRecord(data) && Array.isArray(data["items"]) ? data["items"] : [];
+      clearChildren(list);
+      var rows: Array<Array<string | HTMLElement>> = [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item)) {
+          continue;
+        }
+        rows.push([
+          readString(item, "bounty_title"),
+          readString(item, "model_name"),
+          readString(item, "username"),
+          humanize(readString(item, "status")),
+          typeof item["adjustment_minor"] === "number"
+            ? formatDc(item["adjustment_minor"])
+            : "\u2014",
+          formatUtc(readString(item, "created_at")),
+        ]);
+      }
+      list.appendChild(
+        wrapTable(
+          tableEl(["Bounty", "Model", "Claimant", "Status", "Adjustment", "Opened"], rows),
+        ),
+      );
+      if (isRecord(data) && data["can_review"] === true && items.length > 0) {
+        renderReviewForm(items);
+      }
+    });
+    get<unknown>("/ai/claims?limit=100", function (error, data) {
+      if (error) {
+        return;
+      }
+      var claims = isRecord(data) && Array.isArray(data["items"]) ? data["items"] : [];
+      clearChildren(claimSelect);
+      var index: number;
+      for (index = 0; index < claims.length; index += 1) {
+        var claim = claims[index];
+        if (!isRecord(claim)) {
+          continue;
+        }
+        var status = readString(claim, "status");
+        if (status !== "SETTLED" && status !== "REJECTED") {
+          continue;
+        }
+        var option = document.createElement("option");
+        option.value = readString(claim, "id");
+        option.textContent =
+          readString(claim, "bounty_title") +
+          " / " +
+          readString(claim, "provider") +
+          " " +
+          readString(claim, "model_name");
+        claimSelect.appendChild(option);
+      }
+    });
+  }
+
+  function renderReviewForm(items: unknown[]): void {
+    if (reviewForm) {
+      return;
+    }
+    reviewForm = document.createElement("form");
+    reviewForm.setAttribute("novalidate", "novalidate");
+    reviewSelect = selectEl("appeal_id", [], false);
+    reviewDecision = selectEl(
+      "decision",
+      [
+        { value: "UPHELD", label: "Upheld" },
+        { value: "OVERTURNED", label: "Overturned" },
+        { value: "DISMISSED", label: "Dismissed" },
+      ],
+      false,
+    );
+    reviewNote = textAreaEl("note", 3);
+    reviewAdjustment = inputEl("adjustment_minor", "integer", "0");
+    reviewEnvelope = inputEl("envelope_id", "text");
+    var reviewSubmit = buttonEl("Record appeal decision", "submit", "button-primary");
+    reviewForm.appendChild(formField("Appeal", reviewSelect));
+    reviewForm.appendChild(formField("Decision", reviewDecision));
+    reviewForm.appendChild(formField("Note", reviewNote));
+    reviewForm.appendChild(formField("Adjustment in minor units", reviewAdjustment, "Negative for a clawback."));
+    reviewForm.appendChild(formField("Envelope id", reviewEnvelope, "Required for a positive adjustment."));
+    reviewForm.appendChild(reviewSubmit);
+    panel.appendChild(reviewForm);
+
+    var index: number;
+    var select = reviewSelect;
+    if (select) {
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item) || readString(item, "status") !== "OPEN") {
+          continue;
+        }
+        var option = document.createElement("option");
+        option.value = readString(item, "id");
+        option.textContent =
+          readString(item, "username") +
+          " / " +
+          readString(item, "bounty_title");
+        select.appendChild(option);
+      }
+    }
+
+    reviewForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var appealId = reviewSelect ? reviewSelect.value : "";
+      var decision = reviewDecision ? reviewDecision.value : "";
+      var noteText = reviewNote ? reviewNote.value.trim() : "";
+      if (!appealId || noteText.length < 3) {
+        setNotice(notice, "Select an appeal and record a note.", "error");
+        return;
+      }
+      var adjustment = reviewAdjustment
+        ? parseInt(reviewAdjustment.value, 10)
+        : 0;
+      if (isNaN(adjustment)) {
+        adjustment = 0;
+      }
+      var body: { [key: string]: unknown } = {
+        decision: decision,
+        note: noteText,
+        adjustment_minor: adjustment,
+      };
+      if (reviewEnvelope && reviewEnvelope.value.trim()) {
+        body["envelope_id"] = reviewEnvelope.value.trim();
+      }
+      reviewSubmit.disabled = true;
+      post<unknown>(
+        "/ai/appeals/" + encodeURIComponent(appealId) + "/decide",
+        body,
+        function (error) {
+          reviewSubmit.disabled = false;
+          if (error) {
+            setNotice(notice, error.message, "error");
+            return;
+          }
+          setNotice(notice, "Appeal decision recorded.", "success");
+          if (reviewForm) {
+            reviewForm.reset();
+          }
+          loadAppeals();
+        },
+      );
+    });
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!claimSelect.value) {
+      setNotice(notice, "No decided claim is available.", "error");
+      return;
+    }
+    var reasonText = reason.value.trim();
+    if (reasonText.length < 20) {
+      setNotice(notice, "Enter at least 20 characters of reason.", "error");
+      reason.focus();
+      return;
+    }
+    submit.disabled = true;
+    post<unknown>(
+      "/ai/claims/" + encodeURIComponent(claimSelect.value) + "/appeals",
+      { reason: reasonText, evidence: evidence.value.trim() },
+      function (error) {
+        submit.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Appeal opened.", "success");
+        form.reset();
+        loadAppeals();
+      },
+    );
+  });
+
+  loadAppeals();
 }
