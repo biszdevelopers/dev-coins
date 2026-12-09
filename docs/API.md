@@ -561,6 +561,21 @@ The USD procurement budget is separate from DC monetary authorization. Shop
 purchases move DC from the buyer to the treasury wallet; refunds move it back.
 See [TREASURY.md](TREASURY.md).
 
+### Sanctions
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/sanctions` | Own sanctions, or all sanctions for reviewers |
+| POST | `/sanctions` | Propose `{member_id,kind,reason,evidence?,duration_minutes?}` |
+| POST | `/sanctions/{id}/approve` | Activate with MFA (`ADMIN`) |
+| POST | `/sanctions/{id}/reject` | Reject a proposal with a note |
+| POST | `/sanctions/{id}/appeal` | Subject appeals an active sanction |
+| POST | `/sanctions/{id}/appeal-decide` | `{decision,note}` as an independent reviewer |
+
+Kinds are `WARNING`, `RESTRICTION`, and `SUSPENSION`. A suspension sets the
+member status to `SUSPENDED` and revokes sessions; expiry restores `ACTIVE` when
+no other suspension remains. See [SANCTIONS.md](SANCTIONS.md).
+
 ### Printing
 
 | Method | Path | Description |
