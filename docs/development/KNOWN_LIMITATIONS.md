@@ -23,6 +23,7 @@ decision.
 | Extended integration suite | Passed 11/11 | `scripts/extended-test.py` |
 | XP, Archive, and card market | Passed 8/8 | `scripts/archive-test.py` |
 | Build Lab engine and API | Passed 8/8 | `scripts/buildlab-test.py` |
+| AI subsidy | Passed 9/9 | `scripts/ai-subsidy-test.py` |
 | Browser tests | Passed 4/4 | Playwright, headless Chromium, desktop and 375px |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
@@ -61,7 +62,7 @@ The recorded suites do not cover:
 - Build Lab scenario authoring workspace, checkpoint compression, asynchronous
   multiplayer scheduling, and independent competitive scoring;
 - Atlas campaigns, educational challenges, and community objectives;
-- AI model-cost registry, evidence review, and quality-dependent subsidies;
+- AI subsidy evidence attachments, appeals, and automated price ingestion;
 - physical card print definitions and fulfillment workflows;
 - IE11 runtime behavior;
 - an accessibility audit or WCAG conformance;
