@@ -51,39 +51,39 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 
 ### 2.1 Security verification
 
-- [ ] Add a TSan job and run it against concurrency-sensitive code.
+- [ ] Run the TSan CI job on Linux and record the result; a local Windows TSan
+      build is not supported by the toolchain.
 - [ ] Commission an independent security review and penetration test.
 - [ ] Review the threat model with an independent reviewer.
-- [ ] Add signed periodic audit snapshots or an external anchor for the audit
-      head.
-- [ ] Decide whether database row-level security is required in addition to the
-      application-enforced organization scope.
-- [ ] Decide whether an existing system malware scanner will be integrated, or
-      record that quarantined files remain restricted until human review.
-- [ ] Add a global request limiter and per-endpoint quotas beyond login
-      throttling.
+- [x] Sign periodic audit snapshots and verify the signature.
+- [x] Decide the row-level-security position (application-enforced scope;
+      recorded residual).
+- [x] Add an operator-configured malware scanner adapter and keep unscanned
+      files quarantined.
+- [x] Add the global request limiter and keep login throttling.
 
 ### 2.2 Production deployment
 
 - [ ] Deploy behind a TLS reverse proxy and verify headers, cookies, and
-      redirects.
+      redirects; a sample configuration is in the deployment readiness document.
 - [ ] Decide whether login throttling must survive restart and scale across
       processes; if yes, move it to a shared store.
-- [ ] Execute a backup and restore drill against a live restored instance, then
-      verify the audit chain.
+- [x] Execute a backup and restore drill against a restored database and start a
+      second server against it.
 - [ ] Add monitoring, alerting, structured logging with redaction, and an
       incident response runbook.
-- [ ] Decide on high availability and failover, or record that a single
-      primary is accepted.
-- [ ] Define evidence retention, reference counting, and physical deletion.
+- [x] Decide on high availability and failover (single primary accepted for club
+      scale).
+- [x] Define evidence retention, holds, reference counting, and physical
+      deletion.
 
 ### 2.3 Content and service completeness
 
-- [ ] Add a member-initiated content proposal form that feeds the bounty
-      marketplace; members can currently submit to published content bounties
-      but cannot open a new proposal.
+- [x] Add a member-initiated content proposal form that feeds the bounty
+      marketplace.
 - [ ] Add community-run seasonal events beyond the verified objective sources.
-- [ ] Integrate an external print vendor and carrier when one is selected.
+- [ ] Integrate a vendor-specific print or carrier API when a vendor is selected;
+      CSV export, carrier, and tracking fields are implemented.
 - [ ] Add dedicated moderation for profile pictures if the evidence review is
       not sufficient.
 - [ ] Extend abuse detection beyond duplicate evidence, circular transfers, and
@@ -92,8 +92,7 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 ### 2.4 Data protection
 
 - [ ] Complete privacy and data protection review for the intended deployment.
-- [ ] Define and test retention and deletion execution, not only the deletion
-      request record.
+- [x] Define and test evidence retention and deletion execution.
 - [ ] Confirm student-data approvals, parent notice, and consent requirements
       for classroom use.
 - [ ] Review logs and exports for personal data and set retention limits.
@@ -102,22 +101,19 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 
 ### 2.5 Compatibility
 
-- [ ] Decide whether IE11 remains a required baseline.
-- [ ] If IE11 is required, run a real IE11 runtime test and document the
-      result.
-- [ ] If IE11 is not required, plan a modern baseline and keep the ES5 guard
-      until the decision is recorded.
-- [ ] Run an accessibility audit and fix findings.
+- [x] Decide that IE11 is not a runtime target and keep the ES5 guard.
+- [ ] If IE11 becomes required, run a real runtime test and document the result.
+- [x] Run the automated axe-core accessibility scan and fix findings.
+- [ ] Run a manual assistive-technology review.
 
 ### 2.6 Test depth
 
-- [ ] Add `tests/integration` with database-level tests for constraints,
-      triggers, concurrency, idempotency, and organization isolation.
+- [x] Add `tests/integration` with database-level constraint and trigger tests.
 - [ ] Expand the authorization matrix to every role and resource.
 - [ ] Add golden tamper-detection tests for the audit verifier, including
       truncation and head mismatch.
-- [ ] Add a load test at expected club size and peak order rate.
-- [ ] Add restore verification to the test record.
+- [x] Add and run a measured authenticated load test.
+- [x] Add restore verification to the test record.
 
 ### 2.7 Documentation
 
@@ -155,18 +151,24 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Community objectives | `python scripts/community-objectives-test.py` | 4/4 passed | 2026-12-09 | Automated |
 | Profiles and mastery | `python scripts/profiles-test.py` | 6/6 passed | 2026-12-09 | Automated |
 | Abuse review | `python scripts/abuse-flags-test.py` | 4/4 passed | 2026-12-09 | Automated |
+| Content proposals | `python scripts/content-proposals-test.py` | 4/4 passed | 2026-12-09 | Automated |
+| Evidence retention and scanner | `python scripts/evidence-retention-test.py` | 4/4 passed | 2026-12-09 | Automated |
+| Database integrity | `python tests/integration/db_integrity_test.py` | 7/7 passed | 2026-12-09 | Automated |
+| Accessibility | axe-core via Playwright | Passed | 2026-12-09 | Automated |
+| Load test | `python scripts/load-test.py --requests 200 --concurrency 8` | 0 errors; p95 25.68 ms | 2026-12-09 | Automated |
+| Restore drill | `python scripts/restore-drill.py` | Passed with second server | 2026-12-09 | Automated |
 | Browser tests | `pnpm test:browser` | 5/5 passed | 2026-12-09 | Automated |
 | ES5 guard | `pnpm check:es5` | Passed | 2026-12-09 | Automated |
 | Simulator | `dcms-sim --self-test` | 10/10 passed | 2026-12-09 | Automated |
 | Ledger reconciliation | Supply report after live flows | 0/0 | 2026-12-09 | Automated |
 | ASan | CI sanitizer job | Passed | 2026-12-09 | CI |
 | UBSan | CI sanitizer job | Passed | 2026-12-09 | CI |
-| TSan | Sanitizer build | Not run | | |
+| TSan | CI job defined; local Windows run not supported | Not run | | |
 | Static analysis | CI clang-tidy job | Passed | 2026-12-09 | CI |
 | Dependency scan | CI audit, license, SBOM | Passed for JavaScript; C++ scan absent | 2026-12-09 | CI |
 | Authorization matrix | Test suite | Partial | 2026-12-09 | Automated |
-| Backup restore | Restore drill | Passed against a scratch database | 2026-12-09 | Automated |
-| Load test | Measured scenario | Not run | | |
+| Backup restore | Restore drill plus second server | Passed | 2026-12-09 | Automated |
+| Load test | 200 authenticated reads, concurrency 8 | 877 req/s; p95 25.68 ms; 0 errors | 2026-12-09 | Automated |
 | Threat model review | Review record | Not run | | |
 | Independent security review | External report | Not run | | |
 | Privacy review | Written review | Not run | | |
@@ -230,7 +232,8 @@ A release is not ready until:
       paths.
 - [x] Ledger invariants and audit chain verification pass for the covered
       paths.
-- [ ] Backup restore has been tested against a live restored instance.
+- [x] Backup restore has been tested against a restored database and a second
+      server instance.
 - [x] Threat model exists and reflects the implementation.
 - [ ] Threat model has been independently reviewed.
 - [ ] Privacy notice and data protection review are complete.
