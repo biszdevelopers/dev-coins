@@ -368,6 +368,100 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Redeem a membership invitation
+      description: |
+        Public endpoint. Redeems a single-use invitation, creates an `ACTIVE`
+        member, adds the assignable roles, creates the member wallet, and grants
+        the exactly-once opening position of 200 DC and 300 earned XP. A failed
+        attempt does not consume the invitation.
+      operationId: registerMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+      responses:
+        '201':
+          description: Member created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          description: Missing fields or an invalid invitation code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Username already exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Invitation used, revoked, or expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /auth/recover:
+    post:
+      tags: [Auth]
+      summary: Redeem an account recovery code
+      description: |
+        Public endpoint. Resets the password, deletes every session, and clears
+        MFA when the recovery code authorized it. Does not issue DC or XP.
+      operationId: recoverAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryRequest'
+      responses:
+        '200':
+          description: Password reset completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryResponse'
+        '400':
+          description: Missing fields or an invalid recovery code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: Recovery code used or expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /members:
     get:
       tags: [Members]
@@ -436,6 +530,152 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /members/invitations:
+    get:
+      tags: [Members]
+      summary: List membership invitations
+      description: Requires `ADMIN`. Returns the last 100 invitations without their codes.
+      operationId: listInvitations
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Invitation list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [Members]
+      summary: Issue a membership invitation
+      description: |
+        Requires `ADMIN` and CSRF. The 64-character code is returned once and
+        stored only as a SHA-256 hash. Issuing any non-member role requires a
+        session MFA proof.
+      operationId: createInvitation
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationCreateRequest'
+      responses:
+        '201':
+          description: Invitation issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationIssueResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /members/invitations/{id}/revoke:
+    post:
+      tags: [Members]
+      summary: Revoke an unused invitation
+      description: Requires `ADMIN` and CSRF. A used invitation cannot be revoked.
+      operationId: revokeInvitation
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Invitation revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Invitation has already been used.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /members/{id}/recovery:
+    post:
+      tags: [Members]
+      summary: Issue an account recovery code
+      description: |
+        Requires `ADMIN`, CSRF, and a session MFA proof. The code is returned
+        once, expires after 5-1440 minutes, is single use, and revokes every
+        session when redeemed. It never issues DC or XP.
+      operationId: createRecovery
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryIssueRequest'
+      responses:
+        '201':
+          description: Recovery code issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryIssueResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /members/{id}/suspend:
@@ -3102,6 +3342,153 @@ components:
       properties:
         mfa_enabled:
           type: boolean
+    RegistrationRequest:
+      type: object
+      required: [token, username, display_name, password]
+      properties:
+        token:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        username:
+          type: string
+          pattern: '^[a-z0-9_.-]{3,40}$'
+        display_name:
+          type: string
+          maxLength: 200
+        password:
+          type: string
+          minLength: 12
+          maxLength: 200
+    RegistrationResponse:
+      type: object
+      required: [member]
+      properties:
+        member:
+          type: object
+          required: [id, username, display_name, status, organization_slug]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+            display_name:
+              type: string
+            status:
+              type: string
+              const: ACTIVE
+            organization_slug:
+              type: string
+    RecoveryRequest:
+      type: object
+      required: [token, new_password]
+      properties:
+        token:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        new_password:
+          type: string
+          minLength: 12
+          maxLength: 200
+    RecoveryResponse:
+      type: object
+      required: [username, status, mfa_reset]
+      properties:
+        username:
+          type: string
+        status:
+          type: string
+          const: ok
+        mfa_reset:
+          type: boolean
+    InvitationCreateRequest:
+      type: object
+      properties:
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [MEMBER, MARKET_ADMIN, BOUNTY_REVIEWER, AUDITOR]
+        expires_in_hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+          default: 168
+    Invitation:
+      type: object
+      required: [id, roles, status, created_by, created_at, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        roles:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [ACTIVE, USED, EXPIRED, REVOKED]
+        created_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+          nullable: true
+        used_member_id:
+          type: string
+          format: uuid
+          nullable: true
+    InvitationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitation'
+    InvitationIssueResponse:
+      type: object
+      required: [invitation, token]
+      properties:
+        invitation:
+          $ref: '#/components/schemas/Invitation'
+        token:
+          type: string
+          description: Plaintext single-use code, returned once.
+    RecoveryIssueRequest:
+      type: object
+      properties:
+        expires_in_minutes:
+          type: integer
+          minimum: 5
+          maximum: 1440
+          default: 60
+        reset_mfa:
+          type: boolean
+          default: true
+    RecoveryIssueResponse:
+      type: object
+      required: [token, member_id, username, reset_mfa, expires_at]
+      properties:
+        token:
+          type: string
+          description: Plaintext single-use code, returned once.
+        member_id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        reset_mfa:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
     Organization:
       type: object
       required: [id, name, slug, deployment_profile]
