@@ -22,7 +22,7 @@ import {
 import { formatBps, formatDc, formatInteger, formatUtc, humanize } from "../core/format";
 import { isRecord, readBoolean, readNumber, readString } from "../core/json";
 import type { Proposal } from "../core/models";
-import { parseDc, readChecked, readField, requireText } from "../core/validation";
+import { parseDc, parseDateTimeLocal, readChecked, readField, requireText } from "../core/validation";
 
 interface ProposalList {
   items?: Proposal[];
@@ -80,6 +80,18 @@ function proposalMeta(proposal: Proposal): string {
   }
   if (proposal.created_at) {
     meta.push("Created: " + formatUtc(proposal.created_at));
+  }
+  if (proposal.voting_starts_at) {
+    meta.push("Voting starts: " + formatUtc(proposal.voting_starts_at));
+  }
+  if (proposal.voting_ends_at) {
+    meta.push("Voting ends: " + formatUtc(proposal.voting_ends_at));
+  }
+  if (proposal.effective_at) {
+    meta.push("Effective: " + formatUtc(proposal.effective_at));
+  }
+  if (proposal.decision_note) {
+    meta.push("Note: " + proposal.decision_note);
   }
   return meta.join(" | ");
 }
@@ -488,6 +500,9 @@ export function renderGovernance(container: HTMLElement): void {
     var financialImpact = textAreaEl("financial_impact", 3);
     var supplyChange = textAreaEl("supply_change", 3);
     var purchasingPower = textAreaEl("purchasing_power_impact", 3);
+    var votingStarts = inputEl("voting_starts_at", "datetime-local");
+    var votingEnds = inputEl("voting_ends_at", "datetime-local");
+    var effectiveAt = inputEl("effective_at", "datetime-local");
     var submit = buttonEl("Create proposal", "submit", "button-primary");
 
     form.appendChild(formField("Kind", kind));
@@ -499,6 +514,27 @@ export function renderGovernance(container: HTMLElement): void {
     form.appendChild(formField("Financial impact", financialImpact));
     form.appendChild(formField("Supply change", supplyChange));
     form.appendChild(formField("Purchasing power impact", purchasingPower));
+    form.appendChild(
+      formField(
+        "Voting starts",
+        votingStarts,
+        "Optional. Defaults to now; set a future time for a notice period.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Voting ends",
+        votingEnds,
+        "Optional. Defaults to seven days from creation.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Effective at",
+        effectiveAt,
+        "Optional. A future time delays issuance or retirement execution.",
+      ),
+    );
     form.appendChild(submit);
     panel.appendChild(feedback);
     panel.appendChild(form);
@@ -540,6 +576,26 @@ export function renderGovernance(container: HTMLElement): void {
       var recipientText = readField(form, "recipient_username").trim();
       if (recipientText) {
         body["recipient_username"] = recipientText;
+      }
+      var windows: Array<[string, string]> = [
+        ["voting_starts_at", readField(form, "voting_starts_at")],
+        ["voting_ends_at", readField(form, "voting_ends_at")],
+        ["effective_at", readField(form, "effective_at")],
+      ];
+      var windowIndex: number;
+      for (windowIndex = 0; windowIndex < windows.length; windowIndex += 1) {
+        var pair = windows[windowIndex];
+        if (!pair) {
+          continue;
+        }
+        var parsed = parseDateTimeLocal(pair[1], false);
+        if (!parsed.ok) {
+          setNotice(feedback, parsed.message, "error");
+          return;
+        }
+        if (parsed.value) {
+          body[pair[0]] = parsed.value;
+        }
       }
 
       var originalLabel = submit.textContent;
