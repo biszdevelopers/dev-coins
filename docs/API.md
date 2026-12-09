@@ -429,8 +429,7 @@ operation.
 ### Build Lab
 
 | Method | Path | Description |
-|---|---|---|
-| GET | `/build-lab/cards` | Functional card library, costs, and descriptions |
+|---|---|---|| GET | `/build-lab/cards` | Functional card library, costs, and descriptions |
 | GET | `/build-lab/scenarios` | Published scenarios |
 | GET | `/build-lab/scenarios/{code}` | Scenario rules, components, objectives, hidden counts |
 | GET | `/build-lab/decks` | Own saved decks |
@@ -449,6 +448,23 @@ The server stores the authoritative state, validates each card, and strips
 hidden defect details from ordinary responses. Card and end-turn replays with
 the same idempotency key return the existing session state without applying the
 action twice.
+
+### AI subsidy
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/ai/models` | Model pricing registry |
+| POST | `/ai/models` | Register a priced model (`ADMIN`/`DMC_MEMBER`) |
+| GET | `/ai/eligibility` | Accepted rewarded submissions, models, envelopes, reviewer flag |
+| GET | `/ai/claims` | Own claims, or all claims for reviewers |
+| GET | `/ai/claims/{id}` | Claim detail and current calculation |
+| POST | `/ai/claims` | Submit a claim; requires `Idempotency-Key` |
+| POST | `/ai/claims/{id}/review` | Approve or reject (`BOUNTY_REVIEWER`/`ADMIN`/`EVALUATOR`) |
+| POST | `/ai/claims/{id}/cancel` | Cancel a pending claim |
+
+Approval requires a decision note and an approved issuance envelope. The
+settlement records one issuance transaction, one AI subsidy XP event, and the
+envelope consumption in the same database transaction.
 
 ## Security invariants
 
