@@ -46,15 +46,27 @@ Versioning when it begins publishing releases.
 - AI subsidy: a priced model registry, accepted-submission eligibility,
   idempotent usage claims, exact quality and cost ceilings, comparator
   recognition, envelope funding, settlement, and automatic XP.
+- Invitation-based registration with single-use, hashed codes; administrator
+  invitation listing and revocation; public invitation redemption.
+- Account recovery with administrator-issued single-use codes, optional MFA
+  clearing, password reset, session revocation, audit records, and notices.
+- Web administration for invitations and recovery, plus redeeming either code
+  from the sign-in page.
 - `content/scenarios` loader with `--load-content` and `make content`.
 - Black-box `scripts/buildlab-test.py` covering scenario start, investigation,
   repair, verification, idempotent replay, completion, replay, and state hiding.
 - Black-box `scripts/ai-subsidy-test.py` covering funded fixture creation,
   model registration, submission acceptance, claim replay, duplicate usage,
   self-review rejection, approval, settlement, and read-back.
+- Black-box `scripts/member-lifecycle-test.py` covering invitation
+  registration, opening allocation, single-use codes, failed-registration
+  rollback, revocation, token secrecy, authorization, and account recovery.
 
 ### Changed
 
+- Member creation through the web administration endpoint now grants the
+  exactly-once opening position, matching the CLI, seed, and registration
+  paths. Repeated activation and recovery attempts do not issue resources.
 - `.env` line endings are normalized during `make setup` so shell recipes see
   exact values on Windows.
 - Development seed now grants the revised 200 DC genesis allocation and 300
