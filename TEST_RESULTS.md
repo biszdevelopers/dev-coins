@@ -1,6 +1,6 @@
 # Test Results
 
-Verification date: 2026-12-09. The results were recorded against the current working tree after the security hardening in migration 007, the session-bound MFA changes, the XP/Archive implementation in migrations 010-012, the Build Lab tables, and the AI subsidy tables in migration 015.
+Verification date: 2026-12-09. The results were recorded against the current working tree after the security hardening in migration 007, the session-bound MFA changes, the XP/Archive implementation in migrations 010-012, the Build Lab tables, the AI subsidy tables in migration 015, and the member lifecycle tables in migration 016.
 
 Migration 007 and the session-bound MFA, proposal-backed acquisition, and separation-of-duties changes are included in this run.
 
@@ -41,7 +41,8 @@ the API suites.
 | XP, Archive, and card market | 8 of 8 passed | `python scripts/archive-test.py` |
 | Build Lab engine and API | 8 of 8 passed | `python scripts/buildlab-test.py` |
 | AI subsidy | 9 of 9 passed | `python scripts/ai-subsidy-test.py` |
-| Browser | 4 of 4 passed | `pnpm test:browser` |
+| Member lifecycle | 8 of 8 passed | `python scripts/member-lifecycle-test.py` |
+| Browser | 5 of 5 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
 | Backup and restore | Passed against a scratch database | `pg_dump` + `pg_restore`; organization/member/ledger/audit counts matched |
@@ -239,6 +240,29 @@ Covered checks:
 - Review approval and settlement.
 - XP issuance, ledger transaction creation, and read-back of the settled claim.
 
+## 6.4 Member lifecycle suite
+
+Prerequisites are the same as the smoke suite. The suite enrols MFA for the
+administrator when needed and stores the secret in `.local/smoke-secrets.json`.
+
+```powershell
+python scripts/member-lifecycle-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 8 of 8 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Invitation registration, wallet creation, and the 200 DC / 300 earned XP
+  opening position.
+- Single use of an invitation code.
+- Duplicate-username rollback without consuming the invitation.
+- Revocation and refusal of revoked codes.
+- Invitation listing without token disclosure.
+- Administrator-only invitation issuance.
+- Recovery resetting the password, clearing MFA, and revoking sessions.
+- Single use of a recovery code.
+
 ## 7. Browser and frontend checks
 
 Build the frontend and run the browser suite:
@@ -262,7 +286,7 @@ Result: passed. TypeScript compiles to ES5, Rollup emits an IIFE bundle, CSS is
 copied to `frontend/public/css`, and the ES5 check parses the bundle and rejects
 forbidden runtime APIs.
 
-Playwright result: 4 of 4 passed in headless Chromium on 2026-12-09.
+Playwright result: 5 of 5 passed in headless Chromium on 2026-12-09.
 
 Covered tests:
 
@@ -270,6 +294,7 @@ Covered tests:
   Archive, Build Lab, and Notifications.
 - Member screens remain usable at a 375px viewport, including the Archive.
 - Logout clears the browser session.
+- Sign-in page invitation and recovery forms validate their codes.
 - Evaluator opens the review workspace.
 
 The browser suite uses the seeded accounts and the MFA secrets written to
