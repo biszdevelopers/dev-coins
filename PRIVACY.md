@@ -34,6 +34,8 @@ Operator contact:
 | Wallet balances and ledger entries | Operate the internal economy and keep records |
 | Orders, trades, escrows, auctions, holdings | Operate the marketplace |
 | Bounty submissions, reviews, and rewards | Run educational activities |
+| Optional profile biography, picture evidence, favorite card, and selected mastery tracks | Let the member publish a consent-controlled profile |
+| Mastery awards and evidence notes | Record verified credentials |
 | Proposals, votes, abstentions, recusals | Record governance decisions |
 | Asset records and custody | Track club-owned property |
 | Complaints and disputes | Resolve problems |
@@ -122,9 +124,9 @@ member's personal data or secrets such as password hashes and session tokens.
 
 ## Deletion
 
-Deletion removes or pseudonymizes profile data, sessions, optional content, and
-contact details. Ledger and audit entries are retained with a pseudonymous
-identifier. The operator records the request and any legal basis for retaining
+Deletion removes or pseudonymizes profile data, mastery records, sessions,
+optional content, and contact details. Ledger and audit entries are retained
+with a pseudonymous identifier. The operator records the request and any legal basis for retaining
 data.
 
 ## Children and school data
@@ -137,7 +139,9 @@ Design safeguards:
 
 - separate organization per class or club;
 - pseudonymous accounts where possible;
-- no public profiles or public balances by default;
+- no public profiles or public balances by default; a profile stays private
+  until the member publishes it to the organization, and balances are never
+  included;
 - no advertising, profiling, or sale;
 - minimum collection;
 - teacher-controlled retention;
