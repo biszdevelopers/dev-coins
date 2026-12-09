@@ -46,6 +46,10 @@ Status labels:
 | 24 | Community objectives from verified records | Tested | Community objectives suite 4/4 |
 | 25 | Consent-controlled profiles, mastery stages, leaderboard | Tested | Profiles suite 6/6; browser traversal |
 | 26 | Reviewable abuse signals | Tested | Abuse review suite 4/4 |
+| 27 | Member-initiated content proposals and bounty creation | Tested | Content proposal suite 4/4 |
+| 28 | Evidence scanner adapter, retention holds, and garbage collection | Tested | Retention suite 4/4 |
+| 29 | Print batch export, carrier, and tracking fields | Tested | Printing suite 7/7 |
+| 30 | Database integrity tests, accessibility scan, load, and live restore drill | Tested | DB integrity 7/7; axe pages pass; load and restore results recorded |
 
 ## 2. Implemented
 
@@ -125,6 +129,17 @@ itself mean every endpoint, role, or failure mode was exercised.
 - Abuse review: duplicate evidence hashes, circular transfers, and rapid card
   resales create reviewable flags; scans are deduplicated and decisions are
   immutable and audited.
+- Content proposals: members submit original content with a license and
+  attribution; reviewers accept or reject, and acceptance opens a
+  `MEMBER_CONTENT` bounty in the marketplace.
+- Evidence operations: an operator-configured scanner adapter records
+  `PASSED`/`FAILED`, retention holds and expiry are recorded, and the garbage
+  collector expires partial uploads and purges tombstoned objects.
+- Print fulfillment: production-batch CSV export, carrier, tracking number,
+  external reference, and shipment timestamps.
+- Verification assets: database-level integrity tests, axe-core accessibility
+  scans, a measured authenticated load test, and a restore drill that starts a
+  second server against a restored database.
 - Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
   coverage, stale detection, snapshots.
 - Audit: append-only events, per-organization hash chain, genesis anchor,
@@ -206,10 +221,10 @@ itself mean every endpoint, role, or failure mode was exercised.
 ### 2.3 Operations and test assets
 
 - GNU Make task runner and portable CMake presets for build, test, run,\n  database, documentation, and packaging workflows.
-- Migration runner for `001` through `032`, including the security-hardening,
+- Migration runner for `001` through `035`, including the security-hardening,
   Archive, Build Lab, AI subsidy, identity, Atlas, evidence, governance,
-  treasury, printing, sanctions, community objective, profile, mastery, and
-  abuse-review migrations.
+  treasury, printing, sanctions, community objective, profile, mastery,
+  abuse-review, content-proposal, retention, and print-shipping migrations.
 - Smoke and extended Python suites.
 - GoogleTest unit and security suites.
 - Deterministic simulator with 10 scenarios.
@@ -223,25 +238,25 @@ itself mean every endpoint, role, or failure mode was exercised.
 |---|---|---|---|
 | Proposal deadlines, notice periods, future effective dates | Tested | `voting_starts_at`, `voting_ends_at`, `effective_at`, `SCHEDULED`, and the governance worker are implemented; five timer checks pass | Keep the worker in the deployment heartbeat |
 | All-evaluators rule and two filled evaluator seats | Tested | Two active evaluator seats and two approvals are enforced for constitutional categories | Keep the seats filled in the deployment |
-| Signed periodic audit snapshots | Deferred | The chain is tamper-evident but the head is not externally anchored | Add signed snapshots or an external sink |
-| Full-chain audit verification | Partially tested | The verifier scans at most 10000 events per call | Add pagination or an offline full-chain run |
-| Global request rate limiting | Not implemented | Only login is throttled; other endpoints have no quota | Add a global limiter and per-endpoint limits |
-| Durable or shared login throttle | Not implemented | The in-process limiter resets on restart and is not shared | Move to a shared store if required |
+| Signed periodic audit snapshots | Implemented | Ed25519 snapshots are recorded and verified; an optional anchor file can be exported off-host | Keep the signing key and anchor outside the database host |
+| Full-chain audit verification | Implemented | Verification checks a bounded slice and advances a cursor until the recorded head | Re-run until `chain_complete` is true |
+| Global request rate limiting | Implemented | API requests are limited to 600 per minute per peer IP | Keep the proxy limit aligned |
+| Durable or shared login throttle | Accepted residual | The in-process limiter resets on restart and is not shared | Move to a shared store if scaling out |
 | WebSocket live updates | Implemented | The outbox worker pushes audited events; polling remains the fallback | Keep authorization-scoped events covered as new domains are added |
 | Automatic auction close | Implemented | The scheduler closes expired auctions; the extended suite checks it | Monitor scheduler lag |
-| Evidence uploads | Tested | Chunked uploads, quarantine, authorization, and review pass 11 checks | Keep the scanner decision documented |
+| Evidence uploads | Tested | Chunked uploads, quarantine, authorization, and review pass 11 checks | Configure a scanner for automated results |
 | Build Lab gameplay | Tested | Scenario engine, cards, multiplayer, authoring, and checkpoints pass 10 + 8 checks | Keep content versions intact |
-| Atlas campaigns and educational challenges | Tested | Campaign, challenges, authoring, and seasonal history pass 10 + 7 checks | Community-authored Atlas forms remain future work |
+| Atlas campaigns and educational challenges | Tested | Campaign, challenges, authoring, seasonal history, and content proposals pass 10 + 7 + 4 checks | Community-run events remain a content decision |
 | AI model-cost registry and subsidies | Tested | Registry, claims, review, settlement, and appeals pass 10 checks | Keep model prices administered |
-| Physical card printing and fulfillment | Tested | Editions, authorization, payment, batches, delivery, and refunds pass 7 checks | Production stays disabled until authorized |
-| Evidence retention and garbage collection | Deferred | Uploads exist, but no automated retention sweep or physical deletion runs | Add reference counting and retention holds |
-| Database row-level security | Deferred | Organization scope is application-enforced | Add RLS as defense in depth or record the residual |
+| Physical card printing and fulfillment | Tested | Editions, authorization, payment, batches, delivery, refunds, export, and tracking pass 7 checks | Production stays disabled until authorized |
+| Evidence retention and garbage collection | Tested | Retention holds, expiry, tombstone purge, and scanner adapter pass 4 checks | Keep the scanner configured in production |
+| Database row-level security | Accepted residual | Organization scope is application-enforced and covered by cross-organization tests | Add RLS if the deployment becomes multi-tenant with untrusted database clients |
 | Outbox producer and consumer | Implemented | Audited events are pushed to authorized WebSocket clients | Add new event types as domains grow |
-| Integration test directory | Deferred | Integration evidence is black-box HTTP, not database-level tests | Add `tests/integration` |
-| Sanitizers, TSan, static analysis, dependency scans | Partially tested | ASan/UBSan and clang-tidy pass in CI; TSan and C++ advisory scanning are absent | Add TSan and a C++ dependency scanner |
-| Load and soak test | Not tested | Synchronous ORM calls limit throughput | Measure at expected club size |
-| Backup restore drill | Passed | Scratch database restored with matching row counts | Repeat against the production topology |
-| TLS and production deployment | Not tested | Tests used loopback HTTP | Deploy behind a reverse proxy and verify |
+| Integration test directory | Tested | `tests/integration/db_integrity_test.py` covers ledger, wallet, XP, evidence, and username constraints | Add more constraints as schemas change |
+| Sanitizers, TSan, static analysis, dependency scans | Partially tested | ASan/UBSan, clang-tidy, and JavaScript audit pass in CI; a TSan job is defined | Run TSan on Linux and add a C++ advisory scanner |
+| Load and soak test | Tested | 200 authenticated reads at concurrency 8: 877 req/s, p95 25.68 ms, 0 errors | Repeat at production topology |
+| Backup restore drill | Passed | A scratch database was restored and a second server started against it with matching counts | Repeat against the production host |
+| TLS and production deployment | Not tested | Documented nginx/TLS configuration; tests used loopback HTTP | Deploy and verify headers, cookies, redirects, and upload limits |
 | High availability | Deferred | Single primary, no failover | Decide and document |
 | IE11 runtime | Not tested | ES5 bundle is parse verified; IE11 is retired | Decide whether IE11 remains a target |
 | Accessibility audit | Not tested | Playwright checks layout, not WCAG conformance | Audit and fix |
@@ -274,6 +289,12 @@ The 2026-12-09 record covers:
 - 4 of 4 community objective checks.
 - 6 of 6 profile and mastery checks.
 - 4 of 4 abuse review checks.
+- 4 of 4 content proposal checks.
+- 4 of 4 evidence retention and scanner checks.
+- 7 of 7 database integrity checks.
+- axe-core accessibility scans of the login page and member sections.
+- 200 authenticated reads at concurrency 8 with 0 errors and p95 25.68 ms.
+- A restore drill that started a second server against the restored database.
 - 5 of 5 Playwright browser checks at desktop and 375px, including
   invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
   AI subsidy, and Notifications.
@@ -281,9 +302,9 @@ The 2026-12-09 record covers:
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.
 
-It does not cover release builds on every platform, sanitizers, load, TLS,
-IE11 runtime, accessibility audit, or independent review. See
-[TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
+It does not cover release builds on every platform, TSan on Windows, TLS
+deployment, IE11 runtime, a manual assistive-technology review, or independent
+review. See [TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
 [docs/development/NEXT_STEPS.md](docs/development/NEXT_STEPS.md) for the
 remaining gates.
 
