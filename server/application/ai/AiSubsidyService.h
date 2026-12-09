@@ -36,6 +36,16 @@ class AiSubsidyService
 
     static Json::Value cancelClaim(const AuthContext& context,
                                    const std::string& claimId);
+
+    static Json::Value appeals(const AuthContext& context,
+                               bool mineOnly,
+                               int limit);
+    static Json::Value createAppeal(const AuthContext& context,
+                                    const std::string& claimId,
+                                    const Json::Value& body);
+    static Json::Value decideAppeal(const AuthContext& context,
+                                    const std::string& appealId,
+                                    const Json::Value& body);
 };
 
 }  // namespace dcms::application
