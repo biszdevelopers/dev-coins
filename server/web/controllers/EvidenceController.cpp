@@ -129,4 +129,17 @@ void EvidenceController::review(
     callback(response);
 }
 
+void EvidenceController::setRetention(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            return jsonResponse(application::EvidenceService::setRetention(
+                context, pathParameter(request, "id"), jsonBody(request)));
+        });
+    callback(response);
+}
+
 }  // namespace dcms::web
