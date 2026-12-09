@@ -31,8 +31,8 @@ endif
 .PHONY: help all build compile assets test check run dev migrate seed bootstrap \
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
 	docs-dev docs-preview e2e smoke extended archive buildlab aisubsidy \
-	lifecycle screenshots lint format doctor content install package release \
-	clean distclean security db-tui
+	lifecycle atlas evidence screenshots lint format doctor content install \
+	package release clean distclean security db-tui
 
 help:
 	@printf '%s\n' \
@@ -60,6 +60,8 @@ help:
 	  '  make buildlab     Run Build Lab engine and API checks' \
 	  '  make aisubsidy    Run AI subsidy pricing and settlement checks' \
 	  '  make lifecycle    Run invitation, registration, and recovery checks' \
+	  '  make atlas        Run Atlas campaign and challenge checks' \
+	  '  make evidence     Run evidence upload and review checks' \
 	  '  make content      Load Build Lab scenarios from content/' \
 	  '  make smoke        Run the API smoke and security suite' \
 	  '  make lint         Lint frontend sources' \
@@ -250,6 +252,12 @@ aisubsidy:
 
 lifecycle:
 	python scripts/member-lifecycle-test.py
+
+atlas:
+	python scripts/atlas-test.py
+
+evidence:
+	python scripts/evidence-test.py
 
 content: compile
 	$(SERVER) --load-content
