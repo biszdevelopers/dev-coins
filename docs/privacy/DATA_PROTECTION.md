@@ -36,6 +36,7 @@ deployer configures an external service. That must be documented before use.
 | Governance records | Proposals, rationale, votes, abstentions, recusals, conflicts | DMC and evaluators | Yes |
 | Asset records | Inventory, valuation, custody, acquisition, seller | Administrators and evaluators | Yes when used |
 | User content | Bounty submissions, review comments, complaints, dispute statements | Members and reviewers | When used |
+| Profile content | Biography, authorized picture evidence, favorite card, selected mastery tracks, consent flags | Member and reviewers | Optional |
 | Audit records | Actor, event type, references, payload, chain hash | System | Yes |
 | Simulation records | The same categories, marked simulated | System | When used |
 | Technical logs | Access logs, errors, rate-limit events | System and proxy | Yes, minimized |
@@ -172,8 +173,8 @@ Intended process:
 1. Verify the requester's identity.
 2. Identify data that can be deleted, data that must be retained, and data that
    can be pseudonymized.
-3. Delete or anonymize profile fields, session data, optional content, and
-   contact details.
+3. Delete or anonymize profile fields, mastery records, session data, optional
+   content, and contact details.
 4. Replace the display name and username with a tombstone or pseudonym.
 5. Keep ledger and audit entries, linked to a pseudonymous member identifier,
    because deleting them would break balances, audit history, or legal
@@ -205,7 +206,9 @@ Design safeguards:
 
 - separate organization per class or club;
 - pseudonymous accounts;
-- no public profiles or public balances by default;
+- no public profiles or public balances by default; profiles are private until
+  the member publishes them to the organization, and balances are never part of
+  a profile;
 - no advertising, profiling, or sale;
 - minimum collection;
 - teacher-controlled retention;
