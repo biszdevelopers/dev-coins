@@ -524,15 +524,19 @@ operation.
 | POST | `/evidence/uploads/{id}/complete` | Assemble, hash, store, and create the record |
 | DELETE | `/evidence/uploads/{id}` | Cancel an in-progress upload |
 | GET | `/evidence` | List visible records; filter by `association_type` and `association_id` |
-| GET | `/evidence/{id}/download` | Authorized file download |
+| GET | `/evidence/{id}/download` | Authorized file download; `?inline=1` for approved images |
 | POST | `/evidence/{id}/review` | Admin or auditor decision with a reason where required |
+| POST | `/evidence/{id}/retention` | Set a hold or retention date (`ADMIN`) |
 
 Uploads are limited to 20 MB per file by default, 500 MB per member, and 5 GB
 per organization. Content is stored outside PostgreSQL, addressed by SHA-256,
-and starts `QUARANTINED` with `scan_status = NOT_SCANNED`. A private record is
-visible to its uploader, administrators, auditors, and attached reviewers.
-Verification is an explicit audited decision; it is not inferred from an
-upload. See [EVIDENCE.md](EVIDENCE.md).
+and starts `QUARANTINED` with `scan_status = NOT_SCANNED`. Configure
+`DCMS_EVIDENCE_SCANNER` or run `dcms-server --scan-evidence <command>` to record
+`PASSED` or `FAILED`; without a scanner the file remains `NOT_SCANNED`.
+`dcms-server --collect-evidence-garbage` expires partial uploads and purges
+tombstoned objects after retention. A private record is visible to its uploader,
+administrators, auditors, and attached reviewers. Verification is an explicit
+audited decision; it is not inferred from an upload. See [EVIDENCE.md](EVIDENCE.md).
 
 ### Treasury and shop
 
@@ -587,13 +591,29 @@ no other suspension remains. See [SANCTIONS.md](SANCTIONS.md).
 | POST | `/print/orders/{id}/approve` | Treasury approval with MFA |
 | POST | `/print/orders/{id}/batch` | Start a production batch |
 | POST | `/print/orders/{id}/ready` | Mark ready for delivery |
+| POST | `/print/orders/{id}/shipment` | Record carrier, tracking number, and external reference |
+| GET | `/print/batches/{batch}/export` | Download a production-batch CSV |
 | POST | `/print/orders/{id}/deliver` | Record delivery |
 | POST | `/print/orders/{id}/cancel` | Cancel and refund |
 | POST | `/print/orders/{id}/reprint` | Buyer defect report |
 | POST | `/print/orders/{id}/resolve` | Treasury reprint or refund |
 
 Print designs must use 63 x 88 mm trim, 3 mm bleed, portrait, and at least
-300 DPI. See [PRINTING.md](PRINTING.md).
+300 DPI. The batch export is the vendor handoff; carrier and tracking fields are
+recorded per order. See [PRINTING.md](PRINTING.md).
+
+### Content proposals
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/content/proposals` | Own proposals, or the review queue |
+| POST | `/content/proposals` | `{kind,title,description,license?,attribution?}` |
+| POST | `/content/proposals/{id}/review` | Accept or reject; acceptance opens a `MEMBER_CONTENT` bounty |
+
+Kinds are `CARD_ART`, `ARTWORK`, `EDUCATIONAL_ENTRY`, `CAMPAIGN_CHAPTER`,
+`GAME_SCENARIO`, `MECHANIC`, `COSMETIC`, `CHALLENGE`, and `BALANCE_CHANGE`.
+Acceptance requires `reward_min`, optional `reward_max`, and an optional
+`difficulty`/`deadline`; the accepted proposal is linked to the new bounty.
 
 ### Atlas
 
