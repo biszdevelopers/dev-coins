@@ -1,5 +1,9 @@
 # Deployment
 
+The condensed operating checklist, TLS sample, HA decision, scanner
+configuration, load result, and accessibility result are in
+[operations/DEPLOYMENT_READINESS.md](operations/DEPLOYMENT_READINESS.md).
+
 This guide covers a self-hosted DCMS pilot. It is not a certification and does
 not replace a security, privacy, legal, or tax review. Read
 [SECURITY.md](../SECURITY.md) and the
