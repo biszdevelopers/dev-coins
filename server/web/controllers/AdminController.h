@@ -43,6 +43,18 @@ class AdminController : public drogon::HttpController<AdminController>
     ADD_METHOD_TO(AdminController::anonymizeMember,
                   "/api/v1/members/{id}/anonymize",
                   drogon::Post);
+    ADD_METHOD_TO(AdminController::listInvitations,
+                  "/api/v1/members/invitations",
+                  drogon::Get);
+    ADD_METHOD_TO(AdminController::createInvitation,
+                  "/api/v1/members/invitations",
+                  drogon::Post);
+    ADD_METHOD_TO(AdminController::revokeInvitation,
+                  "/api/v1/members/invitations/{id}/revoke",
+                  drogon::Post);
+    ADD_METHOD_TO(AdminController::createRecovery,
+                  "/api/v1/members/{id}/recovery",
+                  drogon::Post);
     METHOD_LIST_END
 
     void listMembers(
@@ -86,6 +98,22 @@ class AdminController : public drogon::HttpController<AdminController>
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
 
     void anonymizeMember(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void listInvitations(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void createInvitation(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void revokeInvitation(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void createRecovery(
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
 };
