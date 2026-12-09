@@ -97,11 +97,14 @@ void BountyController::approveTeamMember(
     callback(guarded(request,
                      true,
                      [&](const application::AuthContext& context) {
+                         requireJsonContentType(request);
                          return jsonResponse(
                              application::BountyService::approveTeamMember(
                                  context,
                                  pathParameter(request, "id"),
-                                 pathParameter(request, "memberId")));
+                                 requireString(jsonBody(request),
+                                               "member_id",
+                                               36)));
                      }));
 }
 
@@ -112,11 +115,14 @@ void BountyController::rejectTeamMember(
     callback(guarded(request,
                      true,
                      [&](const application::AuthContext& context) {
+                         requireJsonContentType(request);
                          return jsonResponse(
                              application::BountyService::rejectTeamMember(
                                  context,
                                  pathParameter(request, "id"),
-                                 pathParameter(request, "memberId")));
+                                 requireString(jsonBody(request),
+                                               "member_id",
+                                               36)));
                      }));
 }
 
