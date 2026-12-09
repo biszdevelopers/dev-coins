@@ -53,6 +53,20 @@ class BuildLabService
 
     static Json::Value replay(const AuthContext& context,
                               const std::string& sessionId);
+
+    static Json::Value authoringScenarios(const AuthContext& context);
+
+    static Json::Value saveScenario(const AuthContext& context,
+                                    const Json::Value& body,
+                                    const std::string& existingCode);
+
+    static Json::Value publishScenario(const AuthContext& context,
+                                       const std::string& code);
+
+    static Json::Value checkpoints(const AuthContext& context,
+                                   const std::string& sessionId);
+
+    static int expireGameTurns();
 };
 
 }  // namespace dcms::application
