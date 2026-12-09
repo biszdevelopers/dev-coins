@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning when it begins publishing releases.
 
+## [Unreleased]
+
+### Added
+
+- Bounty teams: `max_team_size`, registration deadlines, leader/request/
+  approval/withdrawal lifecycle, basis-point allocations with per-member
+  consent, and equal-share defaults.
+- Bounty milestones: up to twenty individually assessable stages with amounts,
+  deliverables, acceptance criteria, and deadlines; milestone acceptance pays
+  the milestone amount per team share and returns the bounty to work, while the
+  final acceptance settles the remaining reward.
+- Criterion-level rubric judging: review bodies accept `scores` objects or
+  arrays, validate them against the bounty rubric, and compute the weighted
+  `total_score`.
+- `docs/BOUNTY_TEAMS.md` describing allocation, consent, and settlement rules.
+
+### Changed
+
+- Reward grants are now unique per submission and member so each active team
+  member receives one grant.
+- Any active team member may submit work; the claimant-only restriction is
+  lifted for team bounties.
+- Single-member bounties continue to fall back to the claimant receiving 10000
+  basis points when no team rows exist.
+
 ## [0.2.0-alpha.1] - 2026-12-08
 
 ### Added
