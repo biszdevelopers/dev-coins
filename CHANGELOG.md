@@ -88,6 +88,14 @@ Versioning when it begins publishing releases.
 - Community objectives derived from accepted bounty contributions, accepted
   Atlas challenges, or completed Build Lab sessions, with live progress and one
   XP reward per contributor.
+- Consent-controlled member profiles with biographies, verified profile
+  pictures, selected mastery tracks, contribution portfolios, collection
+  displays, achievements, and an opt-in verified-contribution leaderboard.
+- Evidence-backed mastery across eleven tracks and five stages, awarded by an
+  administrator with an audit record and member notification.
+- Reviewable abuse signals for duplicate evidence hashes, circular member
+  transfers, and rapid card resales, with an immutable review decision and a
+  scheduler that does not duplicate flags.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
@@ -144,6 +152,12 @@ Versioning when it begins publishing releases.
   approval, subject visibility, appeals, overturning, and expiry reactivation.
 - Black-box `scripts/community-objectives-test.py` covering administrator-only
   creation, verified progress, one-time settlement, and cancellation.
+- Black-box `scripts/profiles-test.py` covering privacy defaults, publication,
+  consent flags, input validation, mastery awards, the leaderboard, and
+  withdrawal.
+- Black-box `scripts/abuse-flags-test.py` covering reviewer authorization,
+  duplicate-evidence detection, scan deduplication, and immutable review
+  decisions.
 
 ### Changed
 
