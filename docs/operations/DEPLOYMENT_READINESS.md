@@ -85,8 +85,8 @@ substitute for a manual assistive-technology review.
 ## Load result
 
 On 2026-12-09, `python scripts/load-test.py --requests 200 --concurrency 8`
-against the local authenticated `/wallets` path returned 0 errors, 877 requests
-per second, p50 4.32 ms, p95 25.68 ms, and max 52.18 ms. This is a single-host
+against the local authenticated `/wallets` path returned 0 errors, 424 requests
+per second, p50 6.72 ms, p95 50.03 ms, and max 177.2 ms. This is a single-host
 development measurement, not a production capacity claim.
 
 ## Browser support
