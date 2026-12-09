@@ -165,7 +165,57 @@ def run(base_url):
         require(match and match[0]["season_code"] == "spring-2030",
                 "season metadata was not saved")
 
-    check("future seasons are hidden until their window opens", seasonal_region)
+        past_code = "past-" + tag
+        past_chapter = "past-chapter-" + tag
+        admin.call(
+            "POST",
+            "/atlas/admin/regions",
+            {
+                "code": past_code,
+                "name": "Archived season",
+                "description": "A season that has ended.",
+                "season_code": "archive-2020",
+                "starts_at": "2020-01-01T00:00:00Z",
+                "ends_at": "2020-03-01T00:00:00Z",
+            },
+            expected=201,
+        )
+        admin.call("POST", f"/atlas/admin/regions/{past_code}/publish", {})
+        admin.call(
+            "POST",
+            "/atlas/admin/chapters",
+            {
+                "code": past_chapter,
+                "region_code": past_code,
+                "title": "Archived chapter",
+                "description": "A chapter from the ended season.",
+                "knowledge_entry": "Archived knowledge.",
+                "sort_order": 1,
+                "xp_reward": 30,
+            },
+            expected=201,
+        )
+        admin.call("POST", f"/atlas/admin/chapters/{past_chapter}/publish", {})
+        _, public_again = alice.call("GET", "/atlas")
+        archived = [
+            item for item in public_again["regions"] if item["code"] == past_code
+        ]
+        require(archived and archived[0]["ended"] is True,
+                "an ended season is not historically visible")
+        archived_chapters = {
+            item["code"]: item for item in archived[0]["chapters"]
+        }
+        require(archived_chapters[past_chapter]["status"] == "ARCHIVED",
+                "an ended chapter is not archived")
+        status, _ = alice.call(
+            "POST",
+            f"/atlas/chapters/{past_chapter}/complete",
+            {},
+            expected=409,
+        )
+        require(status == 409, "an ended chapter still awarded progress")
+
+    check("seasons open, close, and remain in history", seasonal_region)
 
     def publish():
         admin.call(
