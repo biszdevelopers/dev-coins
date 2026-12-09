@@ -1350,7 +1350,7 @@ Json::Value BountyService::createBounty(const AuthContext& context,
             " acceptance_criteria, category, difficulty, reward_min, "
             " reward_max, deadline, reviewer_id, envelope_id, status, rubric, "
             " created_by, max_team_size, registration_deadline) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, "
+            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::bigint, $10::bigint, "
             "        NULLIF($11, '')::timestamptz, NULLIF($12, '')::uuid, "
             "        NULLIF($13, '')::uuid, 'OPEN', $14::jsonb, $15, $16, "
             "        NULLIF($17, '')::timestamptz) "
@@ -1363,14 +1363,14 @@ Json::Value BountyService::createBounty(const AuthContext& context,
             acceptanceCriteria,
             category,
             difficulty,
-            rewardMin,
-            rewardMax,
+            std::to_string(rewardMin),
+            std::to_string(rewardMax),
             deadline,
             reviewerId,
             envelopeId,
             jsonText(rubric),
             context.member.id,
-            maxTeamSize,
+            static_cast<int>(maxTeamSize),
             registrationDeadline);
         if (inserted.empty())
             throw std::runtime_error("bounty insert failed");
