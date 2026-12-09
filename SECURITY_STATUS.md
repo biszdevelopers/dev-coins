@@ -62,6 +62,7 @@ proven for every path, role, or deployment.
 | Treasury procurement | Separate USD budget, category checks, MFA approval, receipt cap, real inventory creation, audited state | Tested |
 | Treasury Shop | Asset-backed listings, DC ledger payment, stock reservation, delivery ownership, refunds, dispute review | Tested |
 | Physical printing | Print-eligible editions, spec validation, MFA activation authorization, DC payment, production states, reprint/refund | Tested |
+| Sanctions | Reviewer proposal, MFA approval, suspension session revocation, independent appeals, expiry reactivation | Tested |
 
 ## 2. Open risks
 
@@ -116,10 +117,10 @@ assets until these gates are closed or explicitly accepted in writing by the
 deployment owner:
 
 - [x] Re-run the full suites after `007_security_hardening.sql` and the auth/MFA
-      hardening land; record the result (23 smoke, 11 extended, 8 XP/Archive,
-      10 Build Lab, 9 Build Lab authoring, 10 AI subsidy, 8 lifecycle, 10 Atlas,
+      hardening land; record the result (23 smoke, 12 extended, 8 XP/Archive,
+      10 Build Lab, 8 Build Lab authoring, 10 AI subsidy, 8 lifecycle, 10 Atlas,
       6 Atlas authoring, 11 evidence, 5 governance timers, 11 treasury,
-      7 printing, 5 browser, 181 unit tests on 2026-12-09).
+      7 printing, 5 sanctions, 5 browser, 181 unit tests on 2026-12-09).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
