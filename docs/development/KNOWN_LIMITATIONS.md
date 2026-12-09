@@ -1,7 +1,7 @@
 # Known Limitations
 
 This document lists limitations that remain after the verified baseline of
-2026-12-08. Test results, commands, and environment details are in
+2026-12-09. Test results, commands, and environment details are in
 [TEST_RESULTS.md](../../TEST_RESULTS.md). Phase-level status is in
 [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md). Security posture is
 in [SECURITY_STATUS.md](../../SECURITY_STATUS.md).
@@ -15,16 +15,17 @@ decision.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Debug build | Passed 2026-12-08 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
+| Debug build | Passed 2026-12-09 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
 | Release build | Not tested in this run | No dated result for this tree |
-| Unit and security tests | Passed 162 cases | `dcms-tests`; see TEST_RESULTS.md |
-| Domain test harness | Passed 156 cases | `dcms-domain-tests`; subset of the domain tests |
+| Unit and security tests | Passed 176 cases | `dcms-tests`; see TEST_RESULTS.md |
+| Domain test harness | Passed 170 cases | `dcms-domain-tests`; subset of the domain tests |
 | API smoke suite | Passed 23/23 | `scripts/smoke-test.py` |
 | Extended integration suite | Passed 11/11 | `scripts/extended-test.py` |
 | XP, Archive, and card market | Passed 8/8 | `scripts/archive-test.py` |
 | Build Lab engine and API | Passed 8/8 | `scripts/buildlab-test.py` |
 | AI subsidy | Passed 9/9 | `scripts/ai-subsidy-test.py` |
-| Browser tests | Passed 4/4 | Playwright, headless Chromium, desktop and 375px |
+| Member lifecycle | Passed 8/8 | `scripts/member-lifecycle-test.py` |
+| Browser tests | Passed 5/5 | Playwright, headless Chromium, desktop and 375px |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
 | Ledger reconciliation | 0 unbalanced, 0 wallet-cache mismatches | Supply report after live flows |
@@ -288,6 +289,16 @@ The VitePress documentation site under `docs-site` is deployed to GitHub Pages
 at <https://biszdevelopers.github.io/dev-coins/> by the Documentation workflow.
 The Markdown files under `docs/` remain the source of truth. The site is not
 versioned with a release.
+
+### 3.28 Invitations and recovery are administrator-mediated
+
+There is no email or SMS delivery. Invitation and recovery codes are returned
+once to the administrator and must be handed to the member out of band. Member
+verification depends on the administrator confirming identity before issuing a
+code. Recovery clears MFA only when the administrator selects that option; it
+does not restore a lost authenticator secret. Database and audit access must be
+restricted because an administrator who can issue codes can take over an
+account.
 
 ## 4. What this document is not
 
