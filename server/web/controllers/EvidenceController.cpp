@@ -104,7 +104,11 @@ void EvidenceController::download(
             result->setStatusCode(drogon::k200OK);
             result->setContentTypeString(file.contentType);
             result->addHeader("Content-Disposition",
-                              "attachment; filename=\"" + file.filename + "\"");
+                              (request->getParameter("inline") == "1"
+                                   ? "inline"
+                                   : "attachment") +
+                                  std::string("; filename=\"") + file.filename +
+                                  "\"");
             result->addHeader("X-Content-Type-Options", "nosniff");
             result->setBody(file.bytes);
             return result;
