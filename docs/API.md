@@ -199,6 +199,16 @@ Proposal kinds: `ISSUANCE`, `ISSUANCE_ENVELOPE`, `RETIREMENT`,
 `PROJECT_CONTRIBUTION`, `ASSET_ACQUISITION`, `MONETARY_POLICY`, `RETIREMENT`,
 `EXTRAORDINARY`.
 
+`POST /governance/proposals` accepts optional `voting_starts_at`,
+`voting_ends_at`, and `effective_at` ISO 8601 timestamps. The default voting
+window starts now and ends in seven days; the default effective time is
+immediate. A future start is a notice period. Votes before the start return
+`VOTING_NOT_OPEN`; votes after the end return `VOTING_CLOSED`. Issuance and
+retirement approved before a future effective time become `SCHEDULED` and are
+executed by the governance worker when it arrives. A proposal whose window ends
+without approval becomes `REJECTED` with a recorded note. A scheduled proposal
+may still be cancelled.
+
 Kind/category validation applies:
 
 - `ASSET_ACQUISITION` must use the `ASSET_ACQUISITION` category.
@@ -219,6 +229,10 @@ A voter whose member wallet is the proposal recipient has a direct financial
 interest and must vote `RECUSE`; any other vote returns
 `403 CONFLICT_RECUSAL_REQUIRED`.
 
+`MONETARY_POLICY` and `EXTRAORDINARY` proposals require two active evaluator
+seats and at least two evaluator approvals. An eligible proposal does not
+execute on DMC approval alone; it waits for the second evaluator approval.
+
 ### Educational rewards
 
 | Method | Path | Description |
@@ -229,8 +243,8 @@ interest and must vote `RECUSE`; any other vote returns
 | POST | `/bounties/{id}/claim` | Claim an open bounty; the claimant becomes team leader |
 | GET | `/bounties/{id}/team` | Team roster, shares, seats, and viewer controls |
 | POST | `/bounties/{id}/team/join` | Request to join the team (`PENDING`) |
-| POST | `/bounties/{id}/team/{memberId}/approve` | Approve a pending member (leader/`ADMIN`) |
-| POST | `/bounties/{id}/team/{memberId}/reject` | Reject a pending member (leader/`ADMIN`) |
+| POST | `/bounties/{id}/team/approve` | Approve `{member_id}` (leader/`ADMIN`) |
+| POST | `/bounties/{id}/team/reject` | Reject `{member_id}` (leader/`ADMIN`) |
 | POST | `/bounties/{id}/team/shares` | Set exact member shares in basis points (leader/`ADMIN`) |
 | POST | `/bounties/{id}/team/consent` | Accept the current allocation as an active member |
 | POST | `/bounties/{id}/team/leave` | Leave the team as an active member |
@@ -520,6 +534,52 @@ visible to its uploader, administrators, auditors, and attached reviewers.
 Verification is an explicit audited decision; it is not inferred from an
 upload. See [EVIDENCE.md](EVIDENCE.md).
 
+### Treasury and shop
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/treasury/budget` | Category budgets, committed, spent, and remaining |
+| GET/POST | `/treasury/suppliers` | Supplier records (`ADMIN`/`MARKET_ADMIN`) |
+| GET/POST | `/treasury/procurement` | Procurement proposals |
+| GET | `/treasury/procurement/{id}` | Proposal detail |
+| POST | `/treasury/procurement/{id}/approve` | Budget-checked approval (`ADMIN`/`MARKET_ADMIN` + MFA) |
+| POST | `/treasury/procurement/{id}/order` | Mark ordered (+ MFA) |
+| POST | `/treasury/procurement/{id}/receive` | Record actual cost, receipt, and inventory (+ MFA) |
+| POST | `/treasury/procurement/{id}/cancel` | Cancel with a reason |
+| GET/POST | `/treasury/requests` | Member demand and its records |
+| POST | `/treasury/requests/{id}/decide` | Accept, decline, or mark purchased |
+| GET/POST | `/shop/items` | Browse, or list an in-inventory asset |
+| POST | `/shop/items/{id}/withdraw` | Withdraw an unreserved listing |
+| GET | `/shop/orders` | Own orders, or all orders for treasury |
+| POST | `/shop/items/{id}/orders` | Reserve stock and pay DC; requires `Idempotency-Key` |
+| POST | `/shop/orders/{id}/confirm` | Confirm delivery and release inventory |
+| POST | `/shop/orders/{id}/cancel` | Cancel and refund DC |
+| POST | `/shop/orders/{id}/dispute` | Open a buyer dispute |
+| POST | `/shop/orders/{id}/resolve` | Treasury refund or complete a dispute |
+
+The USD procurement budget is separate from DC monetary authorization. Shop
+purchases move DC from the buyer to the treasury wallet; refunds move it back.
+See [TREASURY.md](TREASURY.md).
+
+### Printing
+
+| Method | Path | Description |
+|---|---|---|
+| GET/POST | `/print/editions` | Active editions, or create a draft (`ADMIN`/`MARKET_ADMIN`) |
+| POST | `/print/editions/{id}/status` | Activate with MFA and an authorization reference, pause, or retire |
+| GET | `/print/orders` | Own orders, or all orders for treasury |
+| POST | `/print/editions/{id}/orders` | Submit and pay DC; requires `Idempotency-Key` |
+| POST | `/print/orders/{id}/approve` | Treasury approval with MFA |
+| POST | `/print/orders/{id}/batch` | Start a production batch |
+| POST | `/print/orders/{id}/ready` | Mark ready for delivery |
+| POST | `/print/orders/{id}/deliver` | Record delivery |
+| POST | `/print/orders/{id}/cancel` | Cancel and refund |
+| POST | `/print/orders/{id}/reprint` | Buyer defect report |
+| POST | `/print/orders/{id}/resolve` | Treasury reprint or refund |
+
+Print designs must use 63 x 88 mm trim, 3 mm bleed, portrait, and at least
+300 DPI. See [PRINTING.md](PRINTING.md).
+
 ### Atlas
 
 | Method | Path | Description |
@@ -530,6 +590,13 @@ upload. See [EVIDENCE.md](EVIDENCE.md).
 | POST | `/atlas/challenges/{code}/submissions` | Submit `{content}` as challenge evidence |
 | GET | `/atlas/submissions` | Own submissions; reviewers see the organization queue |
 | POST | `/atlas/submissions/{id}/review` | Record `{decision,score,feedback}` as a reviewer |
+| GET | `/atlas/admin` | Draft and published catalogue (`ADMIN`) |
+| POST | `/atlas/admin/regions` | Save a region draft |
+| POST | `/atlas/admin/challenges` | Save a challenge draft |
+| POST | `/atlas/admin/chapters` | Save a chapter draft |
+| POST | `/atlas/admin/regions/{code}/publish` | Publish a region |
+| POST | `/atlas/admin/challenges/{code}/publish` | Publish a challenge |
+| POST | `/atlas/admin/chapters/{code}/publish` | Publish a chapter |
 
 Chapter completion checks the prerequisite, the linked completed Build Lab
 scenario (not a sandbox), or the linked accepted challenge in the same
@@ -554,6 +621,11 @@ challenge, and only one submission per member and challenge can be accepted.
 | POST | `/build-lab/sessions/{id}/end-turn` | End the current player's turn; requires `Idempotency-Key` |
 | POST | `/build-lab/sessions/{id}/abandon` | Host abandons the session |
 | GET | `/build-lab/sessions/{id}/replay` | Ordered action log and scenario metadata |
+| GET | `/build-lab/sessions/{id}/checkpoints` | Snapshot list, authorized participants or auditors |
+| GET | `/build-lab/admin/scenarios` | Draft and published catalogue (`ADMIN`) |
+| POST | `/build-lab/admin/scenarios` | Validate and save a draft (`ADMIN`) |
+| PUT | `/build-lab/admin/scenarios/{code}` | Save a new version and unpublish (`ADMIN`) |
+| POST | `/build-lab/admin/scenarios/{code}/publish` | Publish the current version (`ADMIN`) |
 
 The server stores the authoritative state, validates each card, and strips
 hidden defect details from ordinary responses. Card and end-turn replays with
@@ -572,6 +644,9 @@ action twice.
 | POST | `/ai/claims` | Submit a claim; requires `Idempotency-Key` |
 | POST | `/ai/claims/{id}/review` | Approve or reject (`BOUNTY_REVIEWER`/`ADMIN`/`EVALUATOR`) |
 | POST | `/ai/claims/{id}/cancel` | Cancel a pending claim |
+| GET | `/ai/appeals` | Own appeals, or all appeals for reviewers |
+| POST | `/ai/claims/{id}/appeals` | Open an appeal with `{reason,evidence?}` |
+| POST | `/ai/appeals/{id}/decide` | `{decision,note,adjustment_minor?,envelope_id?}` |
 
 Approval requires a decision note and an approved issuance envelope. The
 settlement records one issuance transaction, one AI subsidy XP event, and the
