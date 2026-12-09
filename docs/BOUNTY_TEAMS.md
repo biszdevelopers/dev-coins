@@ -11,8 +11,8 @@ to eight seats and may define up to twenty milestones.
    `CLAIMED` or `REVISION_REQUESTED`, before `registration_deadline`, and while
    a seat is free. The request is `PENDING`.
 3. The leader (or an administrator) approves the request with
-   `POST /bounties/{id}/team/{memberId}/approve`. Approval fills a seat up to
-   `max_team_size`.
+   `POST /bounties/{id}/team/approve` and a `member_id` body. Approval fills a
+   seat up to `max_team_size`.
 4. Rejection or withdrawal moves the row to `LEFT`. A leader may not leave once
    any work has been submitted; before that, leadership transfers to the
    earliest active member. A leader cannot leave without an active successor.
@@ -85,8 +85,8 @@ criterion scores. Without `scores`, `total_score` is required as before.
 |---|---|
 | GET | `/bounties/{id}/team` |
 | POST | `/bounties/{id}/team/join` |
-| POST | `/bounties/{id}/team/{memberId}/approve` |
-| POST | `/bounties/{id}/team/{memberId}/reject` |
+| POST | `/bounties/{id}/team/approve` | `{member_id}` |
+| POST | `/bounties/{id}/team/reject` | `{member_id}` |
 | POST | `/bounties/{id}/team/shares` |
 | POST | `/bounties/{id}/team/consent` |
 | POST | `/bounties/{id}/team/leave` |
