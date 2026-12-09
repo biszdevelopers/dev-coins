@@ -1201,6 +1201,24 @@ Json::Value BuildLabService::replay(const AuthContext& context,
                                                      context.member.id,
                                                      sessionId,
                                                      false);
+            auto checkpointRows = transaction.execSqlSync(
+                "SELECT sequence, state::text AS state, " +
+                    web::sqlUtc("created_at") +
+                    " AS created_at FROM game_checkpoints "
+                    "WHERE session_id = $1 "
+                    "ORDER BY sequence DESC LIMIT 1",
+                sessionId);
+            Json::Value checkpoint = Json::Value::null;
+            int checkpointSequence = 0;
+            if (!checkpointRows.empty())
+            {
+                checkpointSequence = checkpointRows[0]["sequence"].as<int>();
+                checkpoint["sequence"] = checkpointSequence;
+                checkpoint["state"] = parseObjectText(
+                    checkpointRows[0]["state"].as<std::string>());
+                checkpoint["created_at"] =
+                    checkpointRows[0]["created_at"].as<std::string>();
+            }
             auto actions = transaction.execSqlSync(
                 "SELECT a.sequence, a.turn_number, a.action, a.card_code, "
                 "a.target_id, a.note, m.username AS actor, " +
@@ -1212,6 +1230,7 @@ Json::Value BuildLabService::replay(const AuthContext& context,
                 sessionId,
                 context.member.organizationId);
             Json::Value items(Json::arrayValue);
+            Json::Value afterCheckpoint(Json::arrayValue);
             for (const auto& row : actions)
             {
                 Json::Value item;
@@ -1224,10 +1243,14 @@ Json::Value BuildLabService::replay(const AuthContext& context,
                 item["actor"] = row["actor"].as<std::string>();
                 item["created_at"] = row["created_at"].as<std::string>();
                 items.append(item);
+                if (row["sequence"].as<int>() > checkpointSequence)
+                    afterCheckpoint.append(item);
             }
             Json::Value result;
             result["session"] = sessionJson(session);
             result["actions"] = items;
+            result["checkpoint"] = checkpoint;
+            result["actions_after_checkpoint"] = afterCheckpoint;
             return result;
         });
 }
