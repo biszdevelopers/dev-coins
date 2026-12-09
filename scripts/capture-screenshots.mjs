@@ -54,9 +54,10 @@ function secrets() {
 
 async function login(page, username, password) {
   await page.goto(baseURL + "/login.html");
-  await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  const form = page.locator("#login-form");
+  await form.getByLabel("Username").fill(username);
+  await form.getByLabel("Password").fill(password);
+  await form.getByRole("button", { name: "Sign in" }).click();
   const mfa = page.locator("#mfa-row");
   await Promise.race([
     page.waitForURL(/index\.html/, { timeout: 8000 }).catch(() => null),
@@ -111,15 +112,17 @@ try {
   await page.waitForTimeout(800);
   await shot(page, "buildlab-session");
 
-  const reviewer = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const administrator = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+  });
   await login(
-    reviewer,
-    "evaluator1",
-    process.env.DCMS_EVALUATOR_PASSWORD || "ChangeMe!Eval1",
+    administrator,
+    "admin",
+    process.env.DCMS_ADMIN_PASSWORD || "ChangeMe!Admin1",
   );
-  await reviewer.getByRole("link", { name: "Admin" }).click();
-  await reviewer.waitForTimeout(700);
-  await shot(reviewer, "admin");
+  await administrator.getByRole("link", { name: "Admin" }).click();
+  await administrator.waitForTimeout(700);
+  await shot(administrator, "admin");
 } finally {
   await browser.close();
 }
