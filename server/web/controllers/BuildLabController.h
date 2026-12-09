@@ -38,6 +38,17 @@ class BuildLabController : public drogon::HttpController<BuildLabController>
                   "/api/v1/build-lab/sessions/{id}/abandon", drogon::Post);
     ADD_METHOD_TO(BuildLabController::replay,
                   "/api/v1/build-lab/sessions/{id}/replay", drogon::Get);
+    ADD_METHOD_TO(BuildLabController::authoringScenarios,
+                  "/api/v1/build-lab/admin/scenarios", drogon::Get);
+    ADD_METHOD_TO(BuildLabController::saveScenario,
+                  "/api/v1/build-lab/admin/scenarios", drogon::Post);
+    ADD_METHOD_TO(BuildLabController::updateScenario,
+                  "/api/v1/build-lab/admin/scenarios/{code}", drogon::Put);
+    ADD_METHOD_TO(BuildLabController::publishScenario,
+                  "/api/v1/build-lab/admin/scenarios/{code}/publish",
+                  drogon::Post);
+    ADD_METHOD_TO(BuildLabController::checkpoints,
+                  "/api/v1/build-lab/sessions/{id}/checkpoints", drogon::Get);
     METHOD_LIST_END
 
     void cards(const drogon::HttpRequestPtr& request,
@@ -79,6 +90,21 @@ class BuildLabController : public drogon::HttpController<BuildLabController>
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
     void replay(const drogon::HttpRequestPtr& request,
                 std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void authoringScenarios(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void saveScenario(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void updateScenario(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void publishScenario(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void checkpoints(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
 };
 
 }  // namespace dcms::web
