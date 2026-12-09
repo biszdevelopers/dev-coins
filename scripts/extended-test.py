@@ -376,8 +376,8 @@ def main():
                 "join request was not pending")
 
         alice.call(
-            "POST", f"/bounties/{bounty_id}/team/{pending[0]['member_id']}/approve",
-            None, expected=[200, 201],
+            "POST", f"/bounties/{bounty_id}/team/approve",
+            {"member_id": pending[0]['member_id']}, expected=[200, 201],
         )
         _, team = alice.call("GET", f"/bounties/{bounty_id}/team",
                              expected=200)
