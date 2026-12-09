@@ -579,7 +579,8 @@ Json::Value AiSubsidyService::createClaim(const AuthContext& context,
                 "s.bounty_id::text AS bounty_id, b.reward_max, "
                 "b.reward_min, b.status AS bounty_status, "
                 "(SELECT amount FROM reward_grants rg "
-                " WHERE rg.submission_id = s.id) AS grant_amount "
+                " WHERE rg.submission_id = s.id "
+                " AND rg.member_id = s.member_id) AS grant_amount "
                 "FROM submissions s JOIN bounties b ON b.id = s.bounty_id "
                 "WHERE s.id = $1 AND s.organization_id = $2 "
                 "AND s.member_id = $3",
