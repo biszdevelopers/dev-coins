@@ -115,6 +115,9 @@ that is understandable by beginners and rigorous enough for an auditor:
 - Join community objectives that count verified bounty, Atlas, or Build Lab
   records and reward each contributor once when the collective threshold is
   reached.
+- Publish a consent-controlled profile with verified level, selected mastery
+  tracks, contribution history, favorite cards, achievements, and an optional
+  reviewed profile picture.
 - Upload evidence in resumable chunks, keep it content-addressed and
   quarantined, associate it with submissions or claims, and release it through
   an audited review.
@@ -224,6 +227,8 @@ environment details.
 | Print edition and fulfillment suite | **7 passed** |
 | Sanctions suite | **5 passed** |
 | Community objectives suite | **4 passed** |
+| Profiles and mastery suite | **6 passed** |
+| Abuse review suite | **4 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -337,6 +342,8 @@ make treasury
 make printing
 make sanctions
 make community
+make profiles
+make abuse
 make e2e
 ```
 
@@ -399,6 +406,7 @@ infrastructure/       Docker and self-hosting assets
 - [Build Lab](docs/BUILD_LAB.md)
 - [Atlas](docs/ATLAS.md)
 - [Community objectives](docs/COMMUNITY.md)
+- [Profiles and mastery](docs/PROFILES.md)
 - [Evidence](docs/EVIDENCE.md)
 - [Treasury, procurement, and the shop](docs/TREASURY.md)
 - [Physical printing and fulfillment](docs/PRINTING.md)
