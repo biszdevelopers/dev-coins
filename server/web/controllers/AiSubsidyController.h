@@ -26,6 +26,12 @@ class AiSubsidyController : public drogon::HttpController<AiSubsidyController>
                   "/api/v1/ai/claims/{id}/review", drogon::Post);
     ADD_METHOD_TO(AiSubsidyController::cancelClaim,
                   "/api/v1/ai/claims/{id}/cancel", drogon::Post);
+    ADD_METHOD_TO(AiSubsidyController::appeals, "/api/v1/ai/appeals",
+                  drogon::Get);
+    ADD_METHOD_TO(AiSubsidyController::createAppeal,
+                  "/api/v1/ai/claims/{id}/appeals", drogon::Post);
+    ADD_METHOD_TO(AiSubsidyController::decideAppeal,
+                  "/api/v1/ai/appeals/{id}/decide", drogon::Post);
     METHOD_LIST_END
 
     void models(const drogon::HttpRequestPtr& request,
@@ -47,6 +53,14 @@ class AiSubsidyController : public drogon::HttpController<AiSubsidyController>
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
     void cancelClaim(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void appeals(const drogon::HttpRequestPtr& request,
+                 std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void createAppeal(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+    void decideAppeal(
         const drogon::HttpRequestPtr& request,
         std::function<void(const drogon::HttpResponsePtr&)>&& callback);
 };
