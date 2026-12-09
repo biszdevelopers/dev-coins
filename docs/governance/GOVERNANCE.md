@@ -137,12 +137,11 @@ Notes:
    two-thirds decision. Do not raise the stored value to `6667` without also
    changing the policy or accepting that exact 2-of-3 fails.
 3. The helper counts an evaluator only when the voter is also a DMC member. It
-   requires at least one evaluator to participate for quorum. When the "all
-   evaluators approve" rule is enabled, it excludes recused evaluators from
-   that check. The governance service currently disables the all-evaluators
-   rule and does not require that two evaluator seats exist. A constitutional
-   proposal must be blocked when either seat is vacant; that enforcement
-   remains a gap.
+   requires at least one evaluator to participate for quorum. For
+   `MONETARY_POLICY` and `EXTRAORDINARY` proposals, the service requires two
+   active evaluator seats and at least two approving evaluators. A proposal
+   does not execute until both approvals exist; vacant seats fail the vote. The
+   tally exposes `evaluator_approvals` and `evaluator_seats_sufficient`.
 4. A tie fails. The status quo prevails.
 5. There is no chair casting vote.
 6. There are no proxies. Each member votes personally.
@@ -150,15 +149,15 @@ Notes:
    implementation a member cannot vote twice: a second vote returns 409
    `ALREADY_VOTED`. After the decision, the record is final and a new proposal
    is required to change the outcome.
-8. The current implementation executes a proposal as soon as a recorded vote
-   meets quorum and the approval threshold. It does not wait for all eligible
-   members to vote, for a wall-clock deadline, for a notice period, or for a
-   future effective date. A proposal is marked rejected only when every
-   eligible non-recused member has participated and approval was not reached.
-   Because execution changes the status, a member who has not yet voted may be
-   unable to vote after early execution. The workflow must add deadline,
-   notice, and effective-date handling before the published-period rules can be
-   relied on.
+8. A proposal carries a notice start, a voting end, and an effective date.
+   Votes before the notice end return 409 `VOTING_NOT_OPEN`; votes after the
+   voting end return 409 `VOTING_CLOSED`. A proposal that reaches the threshold
+   executes as soon as the vote is recorded, unless a future effective date was
+   set. Issuance and retirement with a future effective date become `SCHEDULED`
+   and are executed by the governance worker when the date arrives. The worker
+   also rejects proposals whose voting window ends without approval. The
+   default voting window is seven days and the default effective date is
+   immediate, so an ordinary proposal may still execute on the approving vote.
 9. Threshold selection in the current service: `RETIREMENT` uses
    `retirement_threshold_bps`; category `EXTRAORDINARY` uses
    `extraordinary_threshold_bps`; every other kind uses
@@ -254,42 +253,57 @@ OPEN  (created, published, accepting votes)
   +--> CANCELLED  (withdrawn before close)
 ```
 
-Policy target, not yet implemented: a `DRAFT` state, a notice period before
-voting, and an `APPROVED` state whose execution waits for a future effective
-date.
+Implemented states:
+
+```
+OPEN  (created, published, accepting votes after any notice period)
+  |
+  +--> REJECTED   (all eligible non-recused members voted, or the voting window ended)
+  |
+  +--> SCHEDULED  (threshold met; waiting for a future effective date)
+  |      |
+  |      +--> EXECUTED
+  |
+  +--> APPROVED and EXECUTED in one transaction (threshold met, effective date reached)
+  |
+  +--> CANCELLED  (withdrawn before execution)
+```
 
 Rules:
 
-1. **OPEN** is created with the full text, rationale, and financial impact.
-   DMC members may vote. There is no draft or notice period in the current
-   implementation.
-2. **APPROVED** means the threshold and quorum were met on a recorded vote.
-   The implementation executes the ledger action in the same transaction
-   instead of waiting for a published period. An envelope proposal is marked
-   `APPROVED` and changes the envelope setting; issuance, retirement, and asset
-   acquisitions transition to `EXECUTED`.
-3. **EXECUTED** means the ledger transaction or configuration change was
+1. **OPEN** is created with the full text, rationale, financial impact, voting
+   window, and effective date. DMC members may vote after `voting_starts_at`
+   and before `voting_ends_at`. A future start is a notice period.
+2. **SCHEDULED** means issuance or retirement reached the threshold but its
+   effective date has not arrived. The governance worker executes it when the
+   date is reached. Envelope and asset-acquisition approvals take effect
+   immediately as `APPROVED` when their vote is recorded.
+3. **APPROVED** means the threshold and quorum were met on a recorded vote.
+   An envelope proposal is marked `APPROVED` and changes the envelope setting;
+   an asset acquisition waits for the separate acquisition command.
+4. **EXECUTED** means the ledger transaction or configuration change was
    applied and linked through `executed_transaction_id`. It cannot execute
    twice.
-4. **REJECTED** means the threshold or quorum was not met after every eligible
-   non-recused member had participated. The reason and counts are recorded.
-5. **CANCELLED** means an open proposal was withdrawn before approval or
+5. **REJECTED** means the threshold or quorum was not met after every eligible
+   non-recused member had participated, or the voting window ended without
+   approval. The reason and counts are recorded.
+6. **CANCELLED** means an open or scheduled proposal was withdrawn before
    execution. The cancellation and reason are recorded.
 
 Execution rules:
 
 - Execution is one database transaction.
-- The proposal row is locked and checked for `OPEN` status.
-- The effective date must be reached. This is policy; the current
-  implementation has no future effective date.
+- The proposal row is locked and checked for status and effective date.
+- The scheduler closes expired windows and executes due scheduled proposals.
 - The ledger transaction is balanced and linked through
   `executed_transaction_id`.
 - Duplicate execution is prevented by the proposal lock, status check, and
   one-vote-per-member constraint. A second vote returns 409 `ALREADY_VOTED`.
   There is no separate execution endpoint or execution idempotency key.
-- An audit event records the executor, time, and result.
-- If execution fails, the vote and execution roll back together; no partial
-  ledger state is kept.
+- An audit event records the executor, time, and result. Scheduler executions
+  are attributed to the treasury system member.
+- If execution fails, the transaction rolls back and the proposal remains
+  scheduled for the next worker tick; no partial ledger state is kept.
 
 Editing a proposal after voting starts is prohibited. The current API has no
 edit endpoint; a change requires a new proposal that references the old one.
@@ -314,6 +328,10 @@ Every monetary proposal records at least:
 | `envelope_consumed` | Amount charged to an envelope |
 | `recipient_wallet_id` | Destination wallet, when applicable |
 | `proposer_member_id` | Proposer |
+| `voting_starts_at` | Notice end and first voting timestamp |
+| `voting_ends_at` | Wall-clock voting deadline |
+| `effective_at` | Timestamp when the approved action may execute |
+| `decision_note` | Closure note for scheduling, expiry, or rejection |
 | `effective_date` | Date the decision takes effect |
 | `decided_at` | Decision timestamp |
 | `executed_transaction_id` | Linked ledger transaction |
