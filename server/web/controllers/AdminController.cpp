@@ -7,6 +7,7 @@
 #include <string>
 
 #include "application/admin/AdminService.h"
+#include "application/member/MemberLifecycleService.h"
 #include "web/HttpSupport.h"
 
 namespace dcms::web {
@@ -176,6 +177,65 @@ void AdminController::anonymizeMember(
             const Json::Value body = jsonBody(request);
             return jsonResponse(application::AdminService::updateMemberState(
                 context, pathParameter(request, "id"), "ANONYMIZE", body));
+        });
+    callback(response);
+}
+
+void AdminController::listInvitations(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, false, [&](const application::AuthContext& context) {
+            return jsonResponse(
+                application::MemberLifecycleService::listInvitations(context));
+        });
+    callback(response);
+}
+
+void AdminController::createInvitation(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            if (requestsPrivilegedRole(body))
+                requireVerifiedMfa(context);
+            return jsonResponse(
+                application::MemberLifecycleService::createInvitation(context,
+                                                                      body),
+                201);
+        });
+    callback(response);
+}
+
+void AdminController::revokeInvitation(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            return jsonResponse(
+                application::MemberLifecycleService::revokeInvitation(
+                    context, pathParameter(request, "id")));
+        });
+    callback(response);
+}
+
+void AdminController::createRecovery(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            requireJsonContentType(request);
+            const Json::Value body = jsonBody(request);
+            return jsonResponse(
+                application::MemberLifecycleService::createRecovery(
+                    context, pathParameter(request, "id"), body),
+                201);
         });
     callback(response);
 }
