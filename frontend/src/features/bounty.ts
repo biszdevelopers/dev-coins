@@ -20,12 +20,21 @@ import {
 } from "../core/dom";
 import { formatDc, formatUtc, humanize, truncate } from "../core/format";
 import { readItems } from "../core/json";
-import type { Bounty, BountyDetail, Submission } from "../core/models";
+import type {
+  Bounty,
+  BountyDetail,
+  BountyMilestone,
+  BountyTeam,
+  BountyTeamMember,
+  RubricCriterion,
+  Submission,
+} from "../core/models";
 import {
   parseDc,
   parseDateTimeLocal,
   parseJsonObject,
   parseNonNegativeInteger,
+  parsePositiveInteger,
   readField,
   requireText,
 } from "../core/validation";
@@ -60,6 +69,18 @@ var decisionOptions = [
   { value: "REJECTED", label: "REJECTED" },
 ];
 
+interface MilestoneRowControls {
+  row: HTMLElement;
+  title: HTMLInputElement;
+  amount: HTMLInputElement;
+  deadline: HTMLInputElement;
+}
+
+interface ShareRowControls {
+  memberId: string;
+  input: HTMLInputElement;
+}
+
 function rewardRange(bounty: Bounty): string {
   if (typeof bounty.reward_min === "undefined" && typeof bounty.reward_max === "undefined") {
     return "\u2014";
@@ -70,6 +91,51 @@ function rewardRange(bounty: Bounty): string {
 function appendTextBlock(container: HTMLElement, title: string, text: string | undefined): void {
   container.appendChild(heading(title, 3));
   container.appendChild(paragraph(text ? text : "\u2014", "pre-wrap"));
+}
+
+function rubricCriteriaOf(bounty: Bounty | undefined): RubricCriterion[] {
+  if (!bounty || !bounty.rubric || !bounty.rubric.criteria) {
+    return [];
+  }
+  return bounty.rubric.criteria;
+}
+
+function memberLabel(member: BountyTeamMember): string {
+  if (member.display_name) {
+    return member.display_name;
+  }
+  if (member.username) {
+    return member.username;
+  }
+  return member.member_id;
+}
+
+function milestoneById(
+  milestones: BountyMilestone[],
+  id: string | null | undefined,
+): BountyMilestone | null {
+  if (!id) {
+    return null;
+  }
+  var index: number;
+  for (index = 0; index < milestones.length; index += 1) {
+    var milestone = milestones[index];
+    if (milestone && milestone.id === id) {
+      return milestone;
+    }
+  }
+  return null;
+}
+
+function submissionById(submissions: Submission[], id: string): Submission | null {
+  var index: number;
+  for (index = 0; index < submissions.length; index += 1) {
+    var submission = submissions[index];
+    if (submission && submission.id === id) {
+      return submission;
+    }
+  }
+  return null;
 }
 
 export function renderBounties(container: HTMLElement): void {
@@ -137,7 +203,11 @@ export function renderBounties(container: HTMLElement): void {
     loadDetail(id);
   }
 
-  function renderReviewForm(submissions: Submission[]): HTMLElement {
+  function renderReviewForm(
+    submissions: Submission[],
+    bounty: Bounty,
+    milestones: BountyMilestone[],
+  ): HTMLElement {
     var panel = el("div", "panel");
     panel.appendChild(heading("Review a submission", 3));
     var feedback = alertBox();
@@ -160,10 +230,6 @@ export function renderBounties(container: HTMLElement): void {
       });
     }
     var submissionSelect = selectEl("submission_id", submissionOptions);
-    var scores = textAreaEl("scores", 3);
-    scores.value = "{}";
-    var total = inputEl("total_score", "text");
-    total.setAttribute("inputmode", "numeric");
     var decision = selectEl("decision", decisionOptions);
     var comments = textAreaEl("comments", 4);
     var reward = inputEl("reward_amount", "text");
@@ -171,14 +237,120 @@ export function renderBounties(container: HTMLElement): void {
     var submit = buttonEl("Submit review", "submit", "button-primary");
 
     form.appendChild(formField("Submission", submissionSelect));
-    form.appendChild(formField("Scores", scores, 'JSON object, for example {"clarity": 8}.'));
-    form.appendChild(formField("Total score", total, "Whole number from 0 to 100."));
     form.appendChild(formField("Decision", decision));
+
+    var criteria = rubricCriteriaOf(bounty);
+    var rubricNames: string[] = [];
+    var rubricWeights: number[] = [];
+    var rubricInputs: HTMLInputElement[] = [];
+    var computedTotal: HTMLElement | null = null;
+    var legacyScores: HTMLTextAreaElement | null = null;
+    var legacyTotal: HTMLInputElement | null = null;
+
+    if (criteria.length > 0) {
+      var criterionIndex: number;
+      for (criterionIndex = 0; criterionIndex < criteria.length; criterionIndex += 1) {
+        var criterion = criteria[criterionIndex];
+        if (!criterion || !criterion.name) {
+          continue;
+        }
+        var weight = Number(criterion.weight ? criterion.weight : 0);
+        if (!isFinite(weight) || weight <= 0) {
+          weight = 1;
+        }
+        var score = inputEl("rubric_score_" + criterionIndex, "number");
+        score.setAttribute("min", "0");
+        score.setAttribute("max", "100");
+        score.setAttribute("inputmode", "numeric");
+        score.setAttribute("placeholder", "0");
+        rubricNames.push(criterion.name);
+        rubricWeights.push(weight);
+        rubricInputs.push(score);
+        form.appendChild(formField(criterion.name + " (weight " + weight + ")", score));
+      }
+      computedTotal = paragraph("Computed total: 0", "muted");
+      form.appendChild(computedTotal);
+    } else {
+      legacyScores = textAreaEl("scores", 3);
+      legacyScores.value = "{}";
+      legacyTotal = inputEl("total_score", "text");
+      legacyTotal.setAttribute("inputmode", "numeric");
+      form.appendChild(formField("Scores", legacyScores, 'JSON object, for example {"clarity": 8}.'));
+      form.appendChild(formField("Total score", legacyTotal, "Whole number from 0 to 100."));
+    }
+
     form.appendChild(formField("Comments", comments));
-    form.appendChild(formField("Reward amount", reward, "Optional DC amount."));
+    form.appendChild(formField("Reward amount", reward, "Required for a final acceptance."));
+    var payoutHint = paragraph("", "hint");
+    form.appendChild(payoutHint);
     form.appendChild(submit);
-    panel.appendChild(feedback);
-    panel.appendChild(form);
+
+    function computeRubricTotal(): number {
+      var weighted = 0;
+      var weightTotal = 0;
+      var itemIndex: number;
+      for (itemIndex = 0; itemIndex < rubricInputs.length; itemIndex += 1) {
+        var input = rubricInputs[itemIndex];
+        var weightValue = rubricWeights[itemIndex];
+        if (!input || !weightValue) {
+          continue;
+        }
+        if (!input.value.trim()) {
+          return -1;
+        }
+        var parsed = parseNonNegativeInteger(input.value);
+        if (!parsed.ok || parsed.value > 100) {
+          return -1;
+        }
+        weighted += parsed.value * weightValue;
+        weightTotal += weightValue;
+      }
+      if (weightTotal <= 0) {
+        return -1;
+      }
+      return Math.round(weighted / weightTotal);
+    }
+
+    function updateComputedTotal(): void {
+      if (!computedTotal) {
+        return;
+      }
+      var total = computeRubricTotal();
+      computedTotal.textContent = total < 0 ? "Computed total: complete every score." : "Computed total: " + total;
+    }
+
+    function updatePayoutHint(): void {
+      var selected = readField(form, "submission_id");
+      var submission = submissionById(submissions, selected);
+      var milestone =
+        submission && submission.milestone_id
+          ? milestoneById(milestones, submission.milestone_id)
+          : null;
+      if (milestone) {
+        payoutHint.textContent =
+          "Milestone payment: " +
+          formatDc(milestone.amount_minor) +
+          " split by the accepted team allocation. The final reward amount is not used.";
+        reward.disabled = true;
+        reward.value = "";
+      } else {
+        payoutHint.textContent =
+          "Final acceptance pays the reward amount, split by the accepted team allocation, and closes the bounty.";
+        reward.disabled = false;
+      }
+    }
+
+    if (rubricInputs.length > 0) {
+      var rubricListener: number;
+      for (rubricListener = 0; rubricListener < rubricInputs.length; rubricListener += 1) {
+        var rubricInput = rubricInputs[rubricListener];
+        if (rubricInput) {
+          rubricInput.addEventListener("input", updateComputedTotal);
+        }
+      }
+    }
+    submissionSelect.addEventListener("change", updatePayoutHint);
+    updatePayoutHint();
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
@@ -188,30 +360,75 @@ export function renderBounties(container: HTMLElement): void {
         setNotice(feedback, "Select a submission.", "error");
         return;
       }
-      var parsedScores = parseJsonObject(readField(form, "scores"));
-      if (!parsedScores.ok) {
-        setNotice(feedback, parsedScores.message, "error");
-        scores.focus();
-        return;
+
+      var body: { [key: string]: unknown } = {
+        comments: readField(form, "comments"),
+        decision: readField(form, "decision"),
+      };
+
+      if (rubricInputs.length > 0) {
+        var scores: { [key: string]: number } = {};
+        var scoreIndex: number;
+        for (scoreIndex = 0; scoreIndex < rubricInputs.length; scoreIndex += 1) {
+          var input = rubricInputs[scoreIndex];
+          var name = rubricNames[scoreIndex];
+          if (!input || !name) {
+            continue;
+          }
+          if (!input.value.trim()) {
+            setNotice(feedback, "Enter a score for every rubric criterion.", "error");
+            input.focus();
+            return;
+          }
+          var parsedScore = parseNonNegativeInteger(input.value);
+          if (!parsedScore.ok || parsedScore.value > 100) {
+            setNotice(feedback, "Rubric scores must be whole numbers from 0 to 100.", "error");
+            input.focus();
+            return;
+          }
+          scores[name] = parsedScore.value;
+        }
+        var total = computeRubricTotal();
+        if (total < 0) {
+          setNotice(feedback, "Enter a score for every rubric criterion.", "error");
+          return;
+        }
+        body["scores"] = scores;
+        body["total_score"] = total;
+      } else {
+        var parsedScores = parseJsonObject(readField(form, "scores"));
+        if (!parsedScores.ok) {
+          setNotice(feedback, parsedScores.message, "error");
+          if (legacyScores) {
+            legacyScores.focus();
+          }
+          return;
+        }
+        var totalText = legacyTotal ? legacyTotal.value : "";
+        if (!totalText.trim()) {
+          setNotice(feedback, "Enter a total score.", "error");
+          if (legacyTotal) {
+            legacyTotal.focus();
+          }
+          return;
+        }
+        var parsedTotal = parseNonNegativeInteger(totalText);
+        if (!parsedTotal.ok || parsedTotal.value > 100) {
+          setNotice(
+            feedback,
+            parsedTotal.ok ? "Total score must be between 0 and 100." : parsedTotal.message,
+            "error",
+          );
+          if (legacyTotal) {
+            legacyTotal.focus();
+          }
+          return;
+        }
+        body["scores"] = parsedScores.value;
+        body["total_score"] = parsedTotal.value;
       }
-      var totalText = readField(form, "total_score");
-      if (!totalText.trim()) {
-        setNotice(feedback, "Enter a total score.", "error");
-        total.focus();
-        return;
-      }
-      var parsedTotal = parseNonNegativeInteger(totalText);
-      if (!parsedTotal.ok || parsedTotal.value > 100) {
-        setNotice(
-          feedback,
-          parsedTotal.ok ? "Total score must be between 0 and 100." : parsedTotal.message,
-          "error",
-        );
-        total.focus();
-        return;
-      }
+
       var rewardText = readField(form, "reward_amount");
-      var parsedReward: { ok: true; value: number } | null = null;
       if (rewardText.trim()) {
         var rewardResult = parseDc(rewardText, false);
         if (!rewardResult.ok) {
@@ -219,17 +436,7 @@ export function renderBounties(container: HTMLElement): void {
           reward.focus();
           return;
         }
-        parsedReward = rewardResult;
-      }
-
-      var body: { [key: string]: unknown } = {
-        scores: parsedScores.value,
-        total_score: parsedTotal.value,
-        comments: readField(form, "comments"),
-        decision: readField(form, "decision"),
-      };
-      if (parsedReward) {
-        body["reward_amount"] = parsedReward.value;
+        body["reward_amount"] = rewardResult.value;
       }
 
       var originalLabel = submit.textContent;
@@ -255,6 +462,297 @@ export function renderBounties(container: HTMLElement): void {
     return panel;
   }
 
+  function renderTeamPanel(bounty: Bounty, team: BountyTeam | undefined): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Team", 3));
+    if (!team) {
+      panel.appendChild(paragraph("No team information.", "muted"));
+      return panel;
+    }
+    var seats = typeof team.seats_available === "undefined" ? 0 : Number(team.seats_available);
+    var maxSize = typeof team.max_team_size === "undefined" ? 1 : Number(team.max_team_size);
+    panel.appendChild(
+      paragraph(
+        "Seats: " + (maxSize - seats) + " of " + maxSize + " filled | Shares total: " +
+          (typeof team.total_share_bps === "undefined" ? 0 : team.total_share_bps) +
+          " bps | Allocation " +
+          (team.allocation_accepted ? "accepted" : "pending consent"),
+        "muted",
+      ),
+    );
+
+    var members = team.members ? team.members : [];
+    if (members.length === 0) {
+      panel.appendChild(paragraph("No team members yet.", "muted"));
+    } else {
+      var rows: Array<Array<string | HTMLElement>> = [];
+      var index: number;
+      for (index = 0; index < members.length; index += 1) {
+        var member = members[index];
+        if (!member) {
+          continue;
+        }
+        var actions = el("div", "toolbar");
+        if (member.status === "PENDING" && team.can_manage) {
+          var approve = buttonEl("Approve", "button");
+          approve.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var memberId = button.getAttribute("data-member-id");
+            if (!memberId) {
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/bounties/" + encodeURIComponent(bounty.id) + "/team/" +
+                encodeURIComponent(memberId) + "/approve",
+              null,
+              function (error) {
+                button.disabled = false;
+                if (error) {
+                  setNotice(detailNotice, error.message, "error");
+                  return;
+                }
+                setNotice(detailNotice, "Team member approved.", "success");
+                refreshAll();
+              },
+              { idempotencyKey: generateIdempotencyKey() },
+            );
+          });
+          approve.setAttribute("data-member-id", member.member_id);
+          actions.appendChild(approve);
+
+          var reject = buttonEl("Reject", "button");
+          reject.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var memberId = button.getAttribute("data-member-id");
+            if (!memberId) {
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/bounties/" + encodeURIComponent(bounty.id) + "/team/" +
+                encodeURIComponent(memberId) + "/reject",
+              null,
+              function (error) {
+                button.disabled = false;
+                if (error) {
+                  setNotice(detailNotice, error.message, "error");
+                  return;
+                }
+                setNotice(detailNotice, "Join request rejected.", "success");
+                refreshAll();
+              },
+              { idempotencyKey: generateIdempotencyKey() },
+            );
+          });
+          reject.setAttribute("data-member-id", member.member_id);
+          actions.appendChild(reject);
+        }
+        rows.push([
+          memberLabel(member),
+          member.is_leader ? "Leader" : "\u2014",
+          String(typeof member.share_bps === "undefined" ? 0 : member.share_bps) + " bps",
+          humanize(member.status ? member.status : ""),
+          member.allocation_accepted ? "Yes" : "No",
+          actions.childNodes.length > 0 ? actions : "\u2014",
+        ]);
+      }
+      panel.appendChild(
+        wrapTable(
+          tableEl(["Member", "Role", "Share", "Status", "Accepted", "Actions"], rows),
+        ),
+      );
+    }
+
+    var controls = el("div", "toolbar");
+    var canJoin =
+      bounty.status === "CLAIMED" ||
+      bounty.status === "REVISION_REQUESTED";
+    if (!team.viewer_joined && !team.viewer_pending && canJoin && seats > 0) {
+      var join = buttonEl("Request to join", "button", "button-primary");
+      join.addEventListener("click", function () {
+        join.disabled = true;
+        post<unknown>(
+          "/bounties/" + encodeURIComponent(bounty.id) + "/team/join",
+          null,
+          function (error) {
+            join.disabled = false;
+            if (error) {
+              setNotice(detailNotice, error.message, "error");
+              return;
+            }
+            setNotice(detailNotice, "Join request sent.", "success");
+            refreshAll();
+          },
+          { idempotencyKey: generateIdempotencyKey() },
+        );
+      });
+      controls.appendChild(join);
+    }
+    if (team.viewer_pending) {
+      controls.appendChild(paragraph("Your join request is pending leader approval.", "hint"));
+    }
+    if (team.viewer_joined) {
+      if (!team.viewer_allocation_accepted) {
+        var consent = buttonEl("Accept allocation", "button", "button-primary");
+        consent.addEventListener("click", function () {
+          consent.disabled = true;
+          post<unknown>(
+            "/bounties/" + encodeURIComponent(bounty.id) + "/team/consent",
+            null,
+            function (error) {
+              consent.disabled = false;
+              if (error) {
+                setNotice(detailNotice, error.message, "error");
+                return;
+              }
+              setNotice(detailNotice, "Allocation accepted.", "success");
+              refreshAll();
+            },
+            { idempotencyKey: generateIdempotencyKey() },
+          );
+        });
+        controls.appendChild(consent);
+      }
+      var leave = buttonEl("Leave team", "button");
+      leave.addEventListener("click", function () {
+        leave.disabled = true;
+        post<unknown>(
+          "/bounties/" + encodeURIComponent(bounty.id) + "/team/leave",
+          null,
+          function (error) {
+            leave.disabled = false;
+            if (error) {
+              setNotice(detailNotice, error.message, "error");
+              return;
+            }
+            setNotice(detailNotice, "You left the team.", "success");
+            refreshAll();
+          },
+          { idempotencyKey: generateIdempotencyKey() },
+        );
+      });
+      controls.appendChild(leave);
+    }
+    if (controls.childNodes.length > 0) {
+      panel.appendChild(controls);
+    }
+
+    if (team.can_manage && members.length > 0) {
+      var shareForm = document.createElement("form");
+      shareForm.setAttribute("novalidate", "novalidate");
+      shareForm.appendChild(heading("Set exact shares", 4));
+      var shareRows: ShareRowControls[] = [];
+      var memberIndex: number;
+      for (memberIndex = 0; memberIndex < members.length; memberIndex += 1) {
+        var shareMember = members[memberIndex];
+        if (!shareMember || shareMember.status !== "ACTIVE") {
+          continue;
+        }
+        var shareInput = inputEl("share_member_" + memberIndex, "text");
+        shareInput.setAttribute("inputmode", "numeric");
+        shareInput.value = String(
+          typeof shareMember.share_bps === "undefined" ? 0 : shareMember.share_bps,
+        );
+        shareRows.push({ memberId: shareMember.member_id, input: shareInput });
+        shareForm.appendChild(
+          formField(memberLabel(shareMember) + " share (bps)", shareInput, "0 to 10000."),
+        );
+      }
+      var shareFeedback = alertBox();
+      var saveShares = buttonEl("Save shares", "submit");
+      shareForm.appendChild(shareFeedback);
+      shareForm.appendChild(saveShares);
+      shareForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        setNotice(shareFeedback, "", "error");
+        var shares: Array<{ member_id: string; share_bps: number }> = [];
+        var shareIndex: number;
+        var shareTotal = 0;
+        for (shareIndex = 0; shareIndex < shareRows.length; shareIndex += 1) {
+          var shareRow = shareRows[shareIndex];
+          if (!shareRow) {
+            continue;
+          }
+          var parsed = parseNonNegativeInteger(shareRow.input.value);
+          if (!parsed.ok || parsed.value > 10000) {
+            setNotice(shareFeedback, "Shares must be whole numbers from 0 to 10000.", "error");
+            shareRow.input.focus();
+            return;
+          }
+          shares.push({ member_id: shareRow.memberId, share_bps: parsed.value });
+          shareTotal += parsed.value;
+        }
+        if (shareTotal !== 10000) {
+          setNotice(shareFeedback, "Shares must total exactly 10000 basis points.", "error");
+          return;
+        }
+        saveShares.disabled = true;
+        post<unknown>(
+          "/bounties/" + encodeURIComponent(bounty.id) + "/team/shares",
+          { shares: shares },
+          function (error) {
+            saveShares.disabled = false;
+            if (error) {
+              setNotice(shareFeedback, error.message, "error");
+              return;
+            }
+            setNotice(detailNotice, "Shares updated. Changed members must consent again.", "success");
+            refreshAll();
+          },
+          { idempotencyKey: generateIdempotencyKey() },
+        );
+      });
+      panel.appendChild(shareForm);
+    }
+    return panel;
+  }
+
+  function renderMilestonesPanel(
+    milestones: BountyMilestone[],
+    bounty: Bounty,
+  ): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Milestones", 3));
+    if (milestones.length === 0) {
+      panel.appendChild(paragraph("No milestones defined.", "muted"));
+      return panel;
+    }
+    var rows: Array<Array<string | HTMLElement>> = [];
+    var accepted = 0;
+    var index: number;
+    for (index = 0; index < milestones.length; index += 1) {
+      var milestone = milestones[index];
+      if (!milestone) {
+        continue;
+      }
+      if (milestone.status === "ACCEPTED") {
+        accepted += 1;
+      }
+      rows.push([
+        String(typeof milestone.ordinal === "undefined" ? index + 1 : milestone.ordinal),
+        milestone.title,
+        formatDc(milestone.amount_minor),
+        humanize(milestone.status ? milestone.status : ""),
+        formatUtc(milestone.deadline),
+        milestone.settled_at ? formatUtc(milestone.settled_at) : "\u2014",
+      ]);
+    }
+    panel.appendChild(
+      paragraph(
+        accepted + " of " + milestones.length + " milestones accepted for " +
+          bounty.title + ".",
+        "muted",
+      ),
+    );
+    panel.appendChild(
+      wrapTable(
+        tableEl(["#", "Title", "Amount", "Status", "Deadline", "Settled"], rows),
+      ),
+    );
+    return panel;
+  }
+
   function renderDetail(data: BountyDetail): void {
     var bounty = data.bounty;
     if (!bounty) {
@@ -262,6 +760,7 @@ export function renderBounties(container: HTMLElement): void {
       return;
     }
     var submissions = data.submissions ? data.submissions : [];
+    var milestones = data.milestones ? data.milestones : [];
     var bountyId = bounty.id;
 
     var meta: string[] = [];
@@ -273,8 +772,12 @@ export function renderBounties(container: HTMLElement): void {
       meta.push("Difficulty: " + humanize(bounty.difficulty));
     }
     meta.push("Reward: " + rewardRange(bounty));
+    meta.push("Max team size: " + (bounty.max_team_size ? bounty.max_team_size : 1));
     if (bounty.deadline) {
       meta.push("Deadline: " + formatUtc(bounty.deadline));
+    }
+    if (bounty.registration_deadline) {
+      meta.push("Registration deadline: " + formatUtc(bounty.registration_deadline));
     }
     if (bounty.reviewer_username) {
       meta.push("Reviewer: " + bounty.reviewer_username);
@@ -322,8 +825,33 @@ export function renderBounties(container: HTMLElement): void {
       submitForm.setAttribute("novalidate", "novalidate");
       var submitFeedback = alertBox();
       var content = textAreaEl("content", 5);
+      var milestoneOptions: Array<{ value: string; label: string }> = [
+        { value: "", label: "Final submission (no milestone)" },
+      ];
+      var milestoneIndex: number;
+      for (milestoneIndex = 0; milestoneIndex < milestones.length; milestoneIndex += 1) {
+        var milestone = milestones[milestoneIndex];
+        if (!milestone) {
+          continue;
+        }
+        if (milestone.status === "PENDING" || milestone.status === "SUBMITTED") {
+          milestoneOptions.push({
+            value: milestone.id,
+            label:
+              "#" +
+              (typeof milestone.ordinal === "undefined" ? milestoneIndex + 1 : milestone.ordinal) +
+              " " +
+              milestone.title +
+              " (" +
+              formatDc(milestone.amount_minor) +
+              ")",
+          });
+        }
+      }
+      var milestoneSelect = selectEl("milestone_id", milestoneOptions);
       var submitButton = buttonEl("Submit work", "submit");
       submitForm.appendChild(formField("Submission", content, "Describe the delivered work."));
+      submitForm.appendChild(formField("Milestone", milestoneSelect, "Optional milestone this work completes."));
       submitForm.appendChild(submitButton);
       actionsPanel.appendChild(submitFeedback);
       actionsPanel.appendChild(submitForm);
@@ -338,12 +866,17 @@ export function renderBounties(container: HTMLElement): void {
           content.focus();
           return;
         }
+        var body: { [key: string]: unknown } = { content: contentText };
+        var milestoneId = readField(submitForm, "milestone_id");
+        if (milestoneId) {
+          body["milestone_id"] = milestoneId;
+        }
         var originalLabel = submitButton.textContent;
         submitButton.disabled = true;
         submitButton.textContent = "Submitting...";
         post<unknown>(
           "/bounties/" + encodeURIComponent(bountyId) + "/submissions",
-          { content: contentText },
+          body,
           function (error) {
             submitButton.disabled = false;
             submitButton.textContent = originalLabel;
@@ -363,6 +896,9 @@ export function renderBounties(container: HTMLElement): void {
       detail.appendChild(actionsPanel);
     }
 
+    detail.appendChild(renderTeamPanel(bounty, data.team));
+    detail.appendChild(renderMilestonesPanel(milestones, bounty));
+
     var submissionsPanel = el("div", "panel");
     submissionsPanel.appendChild(heading("Submissions", 3));
     if (submissions.length === 0) {
@@ -375,15 +911,21 @@ export function renderBounties(container: HTMLElement): void {
         if (!submission) {
           continue;
         }
+        var milestoneLabel = "\u2014";
+        var submissionMilestone = milestoneById(milestones, submission.milestone_id);
+        if (submissionMilestone) {
+          milestoneLabel = "#" + submissionMilestone.ordinal + " " + submissionMilestone.title;
+        }
         rows.push([
           submission.member_username ? submission.member_username : "\u2014",
           submission.status ? humanize(submission.status) : "\u2014",
+          milestoneLabel,
           formatUtc(submission.created_at),
           truncate(submission.content ? submission.content : "\u2014", 240),
         ]);
       }
       submissionsPanel.appendChild(
-        wrapTable(tableEl(["Member", "Status", "Created", "Content"], rows)),
+        wrapTable(tableEl(["Member", "Status", "Milestone", "Created", "Content"], rows)),
       );
       var session = getSession();
       if (
@@ -391,7 +933,7 @@ export function renderBounties(container: HTMLElement): void {
         bounty.reviewer_username &&
         bounty.reviewer_username === session.member.username
       ) {
-        submissionsPanel.appendChild(renderReviewForm(submissions));
+        submissionsPanel.appendChild(renderReviewForm(submissions, bounty, milestones));
       }
     }
     detail.appendChild(submissionsPanel);
@@ -447,6 +989,7 @@ export function renderBounties(container: HTMLElement): void {
         bounty.difficulty ? humanize(bounty.difficulty) : "\u2014",
         humanize(bounty.status),
         rewardRange(bounty),
+        bounty.max_team_size ? String(bounty.max_team_size) : "1",
         formatUtc(bounty.deadline),
         select,
       ]);
@@ -454,7 +997,7 @@ export function renderBounties(container: HTMLElement): void {
     listBody.appendChild(
       wrapTable(
         tableEl(
-          ["Title", "Category", "Difficulty", "Status", "Reward", "Deadline", "Action"],
+          ["Title", "Category", "Difficulty", "Status", "Reward", "Team", "Deadline", "Action"],
           rows,
         ),
       ),
@@ -514,6 +1057,10 @@ export function renderBounties(container: HTMLElement): void {
     var rewardMax = inputEl("reward_max", "text");
     rewardMax.setAttribute("inputmode", "decimal");
     var deadline = inputEl("deadline", "datetime-local");
+    var registrationDeadline = inputEl("registration_deadline", "datetime-local");
+    var maxTeamSize = inputEl("max_team_size", "text");
+    maxTeamSize.setAttribute("inputmode", "numeric");
+    maxTeamSize.value = "1";
     var description = textAreaEl("description", 4);
     var objective = textAreaEl("objective", 3);
     var deliverables = textAreaEl("deliverables", 3);
@@ -527,13 +1074,75 @@ export function renderBounties(container: HTMLElement): void {
     form.appendChild(formField("Difficulty", difficulty));
     form.appendChild(formField("Minimum reward", rewardMin, "DC amount."));
     form.appendChild(formField("Maximum reward", rewardMax, "DC amount, at least the minimum."));
+    form.appendChild(formField("Max team size", maxTeamSize, "Whole number from 1 to 8."));
     form.appendChild(formField("Deadline", deadline, "Optional. Local date and time."));
+    form.appendChild(
+      formField("Registration deadline", registrationDeadline, "Optional. Local date and time."),
+    );
     form.appendChild(formField("Description", description));
     form.appendChild(formField("Objective", objective));
     form.appendChild(formField("Deliverables", deliverables));
     form.appendChild(formField("Acceptance criteria", criteria));
     form.appendChild(formField("Reviewer username", reviewer, "Optional."));
     form.appendChild(formField("Envelope proposal ID", envelope, "Optional issuance envelope."));
+
+    var milestoneRows: MilestoneRowControls[] = [];
+    var milestoneContainer = el("div");
+    form.appendChild(heading("Milestones", 3));
+    form.appendChild(
+      paragraph(
+        "Optional individually assessable milestones. Their amounts must stay within the maximum reward.",
+        "muted small",
+      ),
+    );
+    form.appendChild(milestoneContainer);
+    var addMilestone = buttonEl("Add milestone", "button");
+    form.appendChild(addMilestone);
+
+    function addMilestoneRow(): void {
+      var row = el("div", "form-row");
+      var ordinal = milestoneRows.length + 1;
+      var milestoneTitle = inputEl("milestone_title_" + ordinal, "text");
+      var milestoneAmount = inputEl("milestone_amount_" + ordinal, "text");
+      milestoneAmount.setAttribute("inputmode", "decimal");
+      var milestoneDeadline = inputEl("milestone_deadline_" + ordinal, "datetime-local");
+      row.appendChild(formField("Milestone " + ordinal + " title", milestoneTitle));
+      row.appendChild(
+        formField("Milestone " + ordinal + " amount", milestoneAmount, "DC amount."),
+      );
+      row.appendChild(
+        formField("Milestone " + ordinal + " deadline", milestoneDeadline, "Optional."),
+      );
+      var remove = buttonEl("Remove", "button");
+      row.appendChild(remove);
+      milestoneContainer.appendChild(row);
+      var controls: MilestoneRowControls = {
+        row: row,
+        title: milestoneTitle,
+        amount: milestoneAmount,
+        deadline: milestoneDeadline,
+      };
+      milestoneRows.push(controls);
+      remove.addEventListener("click", function () {
+        milestoneContainer.removeChild(row);
+        var index: number;
+        for (index = 0; index < milestoneRows.length; index += 1) {
+          if (milestoneRows[index] === controls) {
+            milestoneRows.splice(index, 1);
+            break;
+          }
+        }
+      });
+    }
+
+    addMilestoneRow();
+    addMilestone.addEventListener("click", function () {
+      if (milestoneRows.length >= 20) {
+        setNotice(feedback, "A bounty may define at most 20 milestones.", "error");
+        return;
+      }
+      addMilestoneRow();
+    });
     form.appendChild(submit);
 
     panel.appendChild(feedback);
@@ -580,10 +1189,80 @@ export function renderBounties(container: HTMLElement): void {
         rewardMax.focus();
         return;
       }
+      var teamResult = parsePositiveInteger(readField(form, "max_team_size"));
+      if (!teamResult.ok || teamResult.value > 8) {
+        setNotice(feedback, "Max team size must be a whole number from 1 to 8.", "error");
+        maxTeamSize.focus();
+        return;
+      }
       var deadlineResult = parseDateTimeLocal(readField(form, "deadline"), false);
       if (!deadlineResult.ok) {
         setNotice(feedback, deadlineResult.message, "error");
         deadline.focus();
+        return;
+      }
+      var registrationResult = parseDateTimeLocal(
+        readField(form, "registration_deadline"),
+        false,
+      );
+      if (!registrationResult.ok) {
+        setNotice(feedback, registrationResult.message, "error");
+        registrationDeadline.focus();
+        return;
+      }
+
+      var milestones: Array<{ [key: string]: unknown }> = [];
+      var milestoneTotal = 0;
+      var rowIndex: number;
+      for (rowIndex = 0; rowIndex < milestoneRows.length; rowIndex += 1) {
+        var row = milestoneRows[rowIndex];
+        if (!row) {
+          continue;
+        }
+        var milestoneTitle = row.title.value.trim();
+        var milestoneAmountText = row.amount.value.trim();
+        if (!milestoneTitle && !milestoneAmountText) {
+          continue;
+        }
+        if (!milestoneTitle) {
+          setNotice(feedback, "Enter a title for milestone " + (rowIndex + 1) + ".", "error");
+          row.title.focus();
+          return;
+        }
+        if (!milestoneAmountText) {
+          setNotice(feedback, "Enter an amount for milestone " + (rowIndex + 1) + ".", "error");
+          row.amount.focus();
+          return;
+        }
+        var amountResult = parseDc(milestoneAmountText, false);
+        if (!amountResult.ok) {
+          setNotice(feedback, amountResult.message, "error");
+          row.amount.focus();
+          return;
+        }
+        var milestoneDeadlineResult = parseDateTimeLocal(row.deadline.value, false);
+        if (!milestoneDeadlineResult.ok) {
+          setNotice(feedback, milestoneDeadlineResult.message, "error");
+          row.deadline.focus();
+          return;
+        }
+        milestoneTotal += amountResult.value;
+        var milestone: { [key: string]: unknown } = {
+          ordinal: milestones.length + 1,
+          title: milestoneTitle,
+          amount_minor: amountResult.value,
+        };
+        if (milestoneDeadlineResult.value) {
+          milestone["deadline"] = milestoneDeadlineResult.value;
+        }
+        milestones.push(milestone);
+      }
+      if (milestoneTotal > maxResult.value) {
+        setNotice(
+          feedback,
+          "Milestone amounts may not exceed the maximum reward.",
+          "error",
+        );
         return;
       }
 
@@ -597,9 +1276,16 @@ export function renderBounties(container: HTMLElement): void {
         difficulty: readField(form, "difficulty"),
         reward_min: minResult.value,
         reward_max: maxResult.value,
+        max_team_size: teamResult.value,
       };
       if (deadlineResult.value) {
         body["deadline"] = deadlineResult.value;
+      }
+      if (registrationResult.value) {
+        body["registration_deadline"] = registrationResult.value;
+      }
+      if (milestones.length > 0) {
+        body["milestones"] = milestones;
       }
       var reviewerText = readField(form, "reviewer_username").trim();
       if (reviewerText) {
