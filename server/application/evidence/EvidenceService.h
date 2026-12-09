@@ -44,6 +44,14 @@ class EvidenceService
     static Json::Value review(const AuthContext& context,
                               const std::string& evidenceId,
                               const Json::Value& body);
+
+    static Json::Value setRetention(const AuthContext& context,
+                                    const std::string& evidenceId,
+                                    const Json::Value& body);
+
+    static int scanPending(const std::string& command, int limit = 20);
+
+    static Json::Value collectGarbage();
 };
 
 }  // namespace dcms::application
