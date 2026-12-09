@@ -61,12 +61,13 @@ function storedSecret(username) {
 
 async function login(page, username, password, organization = "") {
   await page.goto("/login.html");
-  await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password").fill(password);
+  const form = page.locator("#login-form");
+  await form.getByLabel("Username").fill(username);
+  await form.getByLabel("Password").fill(password);
   if (organization) {
-    await page.getByLabel("Organization").fill(organization);
+    await form.getByLabel("Organization").fill(organization);
   }
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await form.getByRole("button", { name: "Sign in" }).click();
 
   const mfaRow = page.locator("#mfa-row");
   await Promise.race([
@@ -150,6 +151,23 @@ test.describe("DCMS member browser flow", () => {
     await page.waitForURL(/login\.html/);
     await page.goto("/index.html");
     await page.waitForURL(/login\.html/);
+  });
+
+  test("login page offers invitation and recovery forms", async ({ page }) => {
+    await page.goto("/login.html");
+    await expect(
+      page.getByRole("group", { name: "Redeem an invitation" }),
+    ).toBeVisible();
+    await page.getByLabel("Invitation code").fill("not-a-code");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.locator("#register-alert")).toContainText("64-character");
+
+    await expect(
+      page.getByRole("group", { name: "Recover an account" }),
+    ).toBeVisible();
+    await page.getByLabel("Recovery code").fill("not-a-code");
+    await page.getByRole("button", { name: "Reset password" }).click();
+    await expect(page.locator("#recover-alert")).toContainText("64-character");
   });
 });
 
