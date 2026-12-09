@@ -25,6 +25,12 @@ class AuthController : public drogon::HttpController<AuthController>
     ADD_METHOD_TO(AuthController::disableMfa,
                   "/api/v1/auth/mfa/disable",
                   drogon::Post);
+    ADD_METHOD_TO(AuthController::registerMember,
+                  "/api/v1/auth/register",
+                  drogon::Post);
+    ADD_METHOD_TO(AuthController::recoverAccount,
+                  "/api/v1/auth/recover",
+                  drogon::Post);
     METHOD_LIST_END
 
     void login(const drogon::HttpRequestPtr& request,
@@ -48,6 +54,14 @@ class AuthController : public drogon::HttpController<AuthController>
 
     void disableMfa(const drogon::HttpRequestPtr& request,
                     std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void registerMember(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void recoverAccount(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
 };
 
 }  // namespace dcms::web
