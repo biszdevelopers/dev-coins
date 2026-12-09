@@ -44,6 +44,8 @@ Status labels:
 | 22 | Print editions, production authorization, batches, delivery, reprints | Tested | Printing suite 7/7; browser traversal |
 | 23 | Sanctions, suspensions, appeals, expiry | Tested | Sanctions suite 5/5; browser traversal |
 | 24 | Community objectives from verified records | Tested | Community objectives suite 4/4 |
+| 25 | Consent-controlled profiles, mastery stages, leaderboard | Tested | Profiles suite 6/6; browser traversal |
+| 26 | Reviewable abuse signals | Tested | Abuse review suite 4/4 |
 
 ## 2. Implemented
 
@@ -114,6 +116,15 @@ itself mean every endpoint, role, or failure mode was exercised.
 - Community objectives: collective goals over accepted bounty contributions,
   accepted Atlas challenges, or completed Build Lab sessions, with live progress,
   window expiry, cancellation, and one XP reward per contributor.
+- Profiles: private-by-default publication, consent flags for contributions,
+  collection, and achievements, verified profile pictures, selected mastery
+  tracks, contribution portfolios, favorite cards, achievements, and an opt-in
+  verified-contribution leaderboard.
+- Mastery: eleven evidence-backed tracks with five stages, administrator awards
+  under MFA, audit records, and member notifications.
+- Abuse review: duplicate evidence hashes, circular transfers, and rapid card
+  resales create reviewable flags; scans are deduplicated and decisions are
+  immutable and audited.
 - Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
   coverage, stale detection, snapshots.
 - Audit: append-only events, per-organization hash chain, genesis anchor,
@@ -184,6 +195,9 @@ itself mean every endpoint, role, or failure mode was exercised.
   history, defect reports, and the treasury production workspace.
 - Plain 2000s-style light interface with square corners, bevel buttons,
   compact Arial text, square rarity tags, and reduced-motion behavior.
+- Profile page with editable details, consent-controlled sections, verified
+  picture selection, selected mastery tracks, public profile lookup, and the
+  opt-in leaderboard.
 - Simulation banner for `GAME_SIMULATION` organizations.
 - Exchange and member views poll every 10 seconds.
 - Playwright covers desktop and 375px layouts, logout, invitation and recovery
@@ -192,8 +206,10 @@ itself mean every endpoint, role, or failure mode was exercised.
 ### 2.3 Operations and test assets
 
 - GNU Make task runner and portable CMake presets for build, test, run,\n  database, documentation, and packaging workflows.
-- Migration runner for 001 through 006, plus a present but not-yet-recorded 007
-  security-hardening migration.
+- Migration runner for `001` through `032`, including the security-hardening,
+  Archive, Build Lab, AI subsidy, identity, Atlas, evidence, governance,
+  treasury, printing, sanctions, community objective, profile, mastery, and
+  abuse-review migrations.
 - Smoke and extended Python suites.
 - GoogleTest unit and security suites.
 - Deterministic simulator with 10 scenarios.
@@ -206,21 +222,21 @@ itself mean every endpoint, role, or failure mode was exercised.
 | Item | Status | Why it matters | Next step |
 |---|---|---|---|
 | Proposal deadlines, notice periods, future effective dates | Tested | `voting_starts_at`, `voting_ends_at`, `effective_at`, `SCHEDULED`, and the governance worker are implemented; five timer checks pass | Keep the worker in the deployment heartbeat |
-| All-evaluators rule and two filled evaluator seats | Partially tested | Policy requires both evaluator seats to approve constitutional changes | Enable the rule and enforce seat count; add tests |
+| All-evaluators rule and two filled evaluator seats | Tested | Two active evaluator seats and two approvals are enforced for constitutional categories | Keep the seats filled in the deployment |
 | Signed periodic audit snapshots | Deferred | The chain is tamper-evident but the head is not externally anchored | Add signed snapshots or an external sink |
 | Full-chain audit verification | Partially tested | The verifier scans at most 10000 events per call | Add pagination or an offline full-chain run |
 | Global request rate limiting | Not implemented | Only login is throttled; other endpoints have no quota | Add a global limiter and per-endpoint limits |
 | Durable or shared login throttle | Not implemented | The in-process limiter resets on restart and is not shared | Move to a shared store if required |
 | WebSocket live updates | Implemented | The outbox worker pushes audited events; polling remains the fallback | Keep authorization-scoped events covered as new domains are added |
 | Automatic auction close | Implemented | The scheduler closes expired auctions; the extended suite checks it | Monitor scheduler lag |
-| File uploads | Deferred | Evidence must be handled out of band | Design a reviewed, content-addressed upload path |
-| Build Lab gameplay | Deferred | The plan requires a server-authoritative simulation game | Build the scenario engine, functional cards, and multiplayer |
-| Atlas campaigns and educational challenges | Deferred | Campaign progression, community objectives, and challenge verification are absent | Build on the Archive and XP foundations |
-| AI model-cost registry and subsidies | Deferred | Model pricing, usage claims, and quality-dependent subsidies are absent | Implement the registry, evidence review, and settlement |
-| Physical card printing and fulfillment | Deferred | Print definitions and production workflows are absent | Implement with production disabled until authorized |
-| Evidence retention and garbage collection | Deferred | Depends on file uploads | Add reference counting and retention holds |
+| Evidence uploads | Tested | Chunked uploads, quarantine, authorization, and review pass 11 checks | Keep the scanner decision documented |
+| Build Lab gameplay | Tested | Scenario engine, cards, multiplayer, authoring, and checkpoints pass 10 + 8 checks | Keep content versions intact |
+| Atlas campaigns and educational challenges | Tested | Campaign, challenges, authoring, and seasonal history pass 10 + 7 checks | Community-authored Atlas forms remain future work |
+| AI model-cost registry and subsidies | Tested | Registry, claims, review, settlement, and appeals pass 10 checks | Keep model prices administered |
+| Physical card printing and fulfillment | Tested | Editions, authorization, payment, batches, delivery, and refunds pass 7 checks | Production stays disabled until authorized |
+| Evidence retention and garbage collection | Deferred | Uploads exist, but no automated retention sweep or physical deletion runs | Add reference counting and retention holds |
 | Database row-level security | Deferred | Organization scope is application-enforced | Add RLS as defense in depth or record the residual |
-| Outbox producer and consumer | Deferred | The table exists but no asynchronous work runs | Add only when external effects are needed |
+| Outbox producer and consumer | Implemented | Audited events are pushed to authorized WebSocket clients | Add new event types as domains grow |
 | Integration test directory | Deferred | Integration evidence is black-box HTTP, not database-level tests | Add `tests/integration` |
 | Sanitizers, TSan, static analysis, dependency scans | Partially tested | ASan/UBSan and clang-tidy pass in CI; TSan and C++ advisory scanning are absent | Add TSan and a C++ dependency scanner |
 | Load and soak test | Not tested | Synchronous ORM calls limit throughput | Measure at expected club size |
@@ -256,6 +272,8 @@ The 2026-12-09 record covers:
 - 7 of 7 printing checks.
 - 5 of 5 sanction checks.
 - 4 of 4 community objective checks.
+- 6 of 6 profile and mastery checks.
+- 4 of 4 abuse review checks.
 - 5 of 5 Playwright browser checks at desktop and 375px, including
   invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
   AI subsidy, and Notifications.
