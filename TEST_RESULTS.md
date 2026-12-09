@@ -1,6 +1,6 @@
 # Test Results
 
-Verification date: 2026-12-08. The results were recorded against the current working tree after the security hardening in migration 007, the session-bound MFA changes, and the XP/Archive implementation in migrations 010-012.
+Verification date: 2026-12-09. The results were recorded against the current working tree after the security hardening in migration 007, the session-bound MFA changes, the XP/Archive implementation in migrations 010-012, the Build Lab tables, and the AI subsidy tables in migration 015.
 
 Migration 007 and the session-bound MFA, proposal-backed acquisition, and separation-of-duties changes are included in this run.
 
@@ -33,13 +33,14 @@ the API suites.
 |---|---|---|
 | C++ build | Passed | `cmake --build --preset dev` |
 | Release build | Passed | `cmake --preset release && cmake --build --preset release` |
-| GoogleTest via CTest | 329 of 329 registrations passed | `ctest --preset dev --output-on-failure` |
-| GoogleTest, `dcms-tests` | 167 cases passed | `.build\dev\dcms-tests.exe` |
-| GoogleTest, `dcms-domain-tests` | 161 cases passed | `.build\dev\dcms-domain-tests.exe` |
+| GoogleTest via CTest | 347 of 347 registrations passed | `ctest --preset dev --output-on-failure` |
+| GoogleTest, `dcms-tests` | 176 cases passed | `.build\dev\dcms-tests.exe` |
+| GoogleTest, `dcms-domain-tests` | 170 cases passed | `.build\dev\dcms-domain-tests.exe` |
 | API smoke and security | 23 of 23 passed | `python scripts/smoke-test.py` |
 | Extended integration | 11 of 11 passed | `python scripts/extended-test.py` |
 | XP, Archive, and card market | 8 of 8 passed | `python scripts/archive-test.py` |
 | Build Lab engine and API | 8 of 8 passed | `python scripts/buildlab-test.py` |
+| AI subsidy | 9 of 9 passed | `python scripts/ai-subsidy-test.py` |
 | Browser | 4 of 4 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -49,9 +50,9 @@ the API suites.
 | GitHub Actions | All jobs passed | Runs [46663221242](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221242), [46663221293](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221293), [46663257419](https://github.com/biszdevelopers/dev-coins/actions/runs/46663257419) |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
-The 329 CTest registrations are not 329 unique test definitions.
-`dcms-domain-tests` recompiles 161 domain cases that are also present in
-`dcms-tests`; `dcms-tests` adds the security cases. The 329th registration is
+The 347 CTest registrations are not 347 unique test definitions.
+`dcms-domain-tests` recompiles 170 domain cases that are also present in
+`dcms-tests`; `dcms-tests` adds the security cases. The 347th registration is
 the money fuzz driver.
 
 ## 3. Build
@@ -75,7 +76,7 @@ workflow on Linux with GCC and Clang; ThreadSanitizer is not run.
 ctest --preset dev --output-on-failure
 ```
 
-Result: 329 of 329 CTest registrations passed. CTest discovered cases from both
+Result: 347 of 347 CTest registrations passed. CTest discovered cases from both
 GoogleTest executables.
 
 Direct executable runs:
@@ -116,7 +117,7 @@ In another terminal:
 python scripts/smoke-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 23 of 23 checks passed on 2026-12-08.
+Result: 23 of 23 checks passed on 2026-12-09.
 
 Covered checks:
 
@@ -156,7 +157,7 @@ helpers and uses a fresh seeded database.
 python scripts/extended-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 11 of 11 checks passed on 2026-12-08.
+Result: 11 of 11 checks passed on 2026-12-09.
 
 Covered checks:
 
@@ -181,7 +182,7 @@ Prerequisites are the same as the smoke suite.
 python scripts/archive-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 8 of 8 checks passed on 2026-12-08.
+Result: 8 of 8 checks passed on 2026-12-09.
 
 Covered checks:
 
@@ -203,7 +204,7 @@ Prerequisites are the same as the smoke suite, plus loaded scenarios.
 python scripts/buildlab-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 8 of 8 checks passed on 2026-12-08.
+Result: 8 of 8 checks passed on 2026-12-09.
 
 Covered checks:
 
@@ -215,6 +216,28 @@ Covered checks:
 - Scenario completion, scoring, and ordered replay.
 - Authoritative server state after completion.
 - Rejection of actions after the session finishes.
+
+## 6.3 AI subsidy suite
+
+Prerequisites are the same as the smoke suite.
+
+```powershell
+python scripts/ai-subsidy-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 9 of 9 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Test model price registration.
+- Funding envelope discovery.
+- Funded test bounty creation with an assigned reviewer.
+- Bounty claim, submission, and reviewer acceptance.
+- Claim submission and idempotent replay.
+- Duplicate usage rejection.
+- Self-review rejection.
+- Review approval and settlement.
+- XP issuance, ledger transaction creation, and read-back of the settled claim.
 
 ## 7. Browser and frontend checks
 
@@ -239,7 +262,7 @@ Result: passed. TypeScript compiles to ES5, Rollup emits an IIFE bundle, CSS is
 copied to `frontend/public/css`, and the ES5 check parses the bundle and rejects
 forbidden runtime APIs.
 
-Playwright result: 4 of 4 passed in headless Chromium on 2026-12-08.
+Playwright result: 4 of 4 passed in headless Chromium on 2026-12-09.
 
 Covered tests:
 
