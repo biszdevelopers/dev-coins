@@ -118,6 +118,12 @@ that is understandable by beginners and rigorous enough for an auditor:
 - Publish a consent-controlled profile with verified level, selected mastery
   tracks, contribution history, favorite cards, achievements, and an optional
   reviewed profile picture.
+- Propose original content with a license and attribution; an accepted proposal
+  opens a content bounty in the marketplace.
+- Configure an external evidence scanner, place retention holds, and let the
+  garbage collector expire partial uploads and purge tombstones.
+- Export a production batch as CSV and record carrier, tracking number, external
+  reference, and shipment timestamp.
 - Upload evidence in resumable chunks, keep it content-addressed and
   quarantined, associate it with submissions or claims, and release it through
   an audited review.
@@ -229,6 +235,12 @@ environment details.
 | Community objectives suite | **4 passed** |
 | Profiles and mastery suite | **6 passed** |
 | Abuse review suite | **4 passed** |
+| Content proposals suite | **4 passed** |
+| Evidence retention and scanner suite | **4 passed** |
+| Database integrity suite | **7 passed** |
+| Accessibility scans (axe-core, login and member sections) | **passed** |
+| Authenticated load test (200 requests, concurrency 8) | **0 errors, p95 25.68 ms** |
+| Live restore drill (scratch database plus second server) | **passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -344,6 +356,11 @@ make sanctions
 make community
 make profiles
 make abuse
+make content
+make evidence-retention
+make db-integrity
+make load
+make restore-drill
 make e2e
 ```
 
@@ -406,7 +423,9 @@ infrastructure/       Docker and self-hosting assets
 - [Build Lab](docs/BUILD_LAB.md)
 - [Atlas](docs/ATLAS.md)
 - [Community objectives](docs/COMMUNITY.md)
+- [Content proposals](docs/CONTENT_PROPOSALS.md)
 - [Profiles and mastery](docs/PROFILES.md)
+- [Deployment readiness](docs/operations/DEPLOYMENT_READINESS.md)
 - [Evidence](docs/EVIDENCE.md)
 - [Treasury, procurement, and the shop](docs/TREASURY.md)
 - [Physical printing and fulfillment](docs/PRINTING.md)
