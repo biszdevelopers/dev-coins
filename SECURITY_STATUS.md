@@ -78,8 +78,8 @@ proven for every path, role, or deployment.
 | No independent security audit or penetration test | Not performed | Unknown exploitable defects | Commission an external review |
 | No TLS or production deployment exercised | Loopback HTTP in tests | Credential and session exposure if deployed plainly | Terminate TLS at a reviewed reverse proxy; verify cookies and headers |
 | In-process rate limiting only | 600 API requests/minute/IP plus 5 login/MFA failures per 5 minutes per IP+username | Restart clears limits; not shared across processes; proxy IP aggregation | Add a shared limiter at the proxy or in PostgreSQL/Redis for multi-instance deployments |
-| Synchronous Drogon ORM calls | Each request holds a thread while waiting on PostgreSQL | Throughput and DoS resilience are limited | Add a load test; keep transactions short; scale vertically |
-| No database row-level security | Organization scope is application-enforced | A missing filter would not be blocked by the database | Add RLS as defense in depth or record the accepted residual |
+| Synchronous Drogon ORM calls | Each request holds a thread while waiting on PostgreSQL | Throughput and DoS resilience are limited | Keep transactions short; scale vertically; a local load baseline is recorded |
+| No database row-level security | Organization scope is application-enforced | A missing filter would not be blocked by the database | Accepted residual; add RLS if the deployment becomes multi-tenant with untrusted database clients |
 | Signed snapshots are not notarised | Ed25519-signed snapshots with an optional append-only anchor file | A host operator controlling DB and anchor can still hide a rewrite | Export anchors to an independent sink or notary |
 | Backup and restore drill | Passed against a scratch database | `pg_dump` + `pg_restore`; counts matched | Encrypt dumps and re-verify the audit head after a restore |
 | No high availability | Single PostgreSQL primary | Outage stops the service | Decide and document; use backups and maintenance windows |
@@ -91,7 +91,7 @@ proven for every path, role, or deployment.
 | Evidence malware scanning is manual | Uploads are quarantined, allowlisted, size-bound, and reviewed by an administrator or auditor; no scanner is configured | A malicious file could be verified by mistake | Connect an approved scanner and keep quarantine review independent |
 | Recovery codes are out-of-band | Administrators issue codes after identity verification; codes are single-use, expiring, hashed, and audited | A compromised administrator can take over an account | Protect administrator accounts, review recovery audit events, rotate duties |
 | IE11 is retired | ES5 bundle parse verified; runtime not tested | Old browser has no security updates | Isolate old machines; plan a modern baseline |
-| Sanitizers only in CI | ASan/UBSan (GCC and Clang) and clang-tidy pass on Linux in CI; TSan is not run | Windows-local builds and concurrent paths remain unmeasured | Add a TSan job; keep the sanitizer matrix green |
+| Sanitizers | ASan/UBSan (GCC and Clang) and clang-tidy pass on Linux in CI; a TSan job is defined but has no local Windows result | Windows-local concurrent paths remain unmeasured | Run the TSan job and keep the sanitizer matrix green |
 | C++ dependency scanning incomplete | JavaScript audit, license inventory, and partial SBOM run in CI; C++ dependencies are fetched by tag | Supply-chain risk is partially unmeasured | Pin fetched artifacts by hash and add a C++ advisory scan |
 | No privacy, legal, or tax review | Not performed | Compliance obligations are unresolved | Obtain review before real student or financial data |
 | No accessibility audit | Playwright checks layout only | WCAG conformance is unknown | Audit before claiming conformance |

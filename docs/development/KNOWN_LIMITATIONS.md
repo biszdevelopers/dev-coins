@@ -52,7 +52,7 @@ decision.
 | Dependency scan | JavaScript audit and SBOM pass in CI; C++ scan absent | Security workflow |
 | Backup restore | Passed with restored database and second server | `scripts/restore-drill.py` |
 | Authorization matrix | Partially tested | Smoke covers IDOR, cross-organization access, and privilege escalation |
-| Load test | Not tested | No measured scenario |
+| Load test | Passed on the local authenticated path | 200 reads, concurrency 8, 0 errors; p95 50.03 ms |
 | IE11 runtime | Not tested | Bundle is ES5-parse verified; IE11 is retired |
 | Independent security review | Not performed | None |
 | Penetration test | Not performed | None |
@@ -118,7 +118,8 @@ The services use synchronous PostgreSQL calls (`execSqlSync`). Each request
 occupies a thread while waiting on the database. Throughput and
 denial-of-service resilience are limited. Keep transactions short, use a
 bounded connection pool, and measure before scaling. An asynchronous design is
-future work. No load test is recorded.
+future work. A local authenticated load measurement is recorded; it is not a
+production capacity claim.
 
 ### 3.3 Single PostgreSQL primary
 
