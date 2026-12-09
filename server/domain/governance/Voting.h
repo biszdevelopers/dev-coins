@@ -32,6 +32,7 @@ struct VotingRules
     int approvalBps{5001};
     bool requireEvaluatorForQuorum{true};
     bool requireAllEvaluatorsApproval{false};
+    int minimumEvaluatorApprovals{0};
 };
 
 struct VotingResult
@@ -44,10 +45,12 @@ struct VotingResult
     int abstentions{0};
     int participatingEvaluators{0};
     int evaluatorCount{0};
+    int evaluatorApprovals{0};
     int approvalRatioBps{0};
     bool participationQuorumMet{false};
     bool quorumMet{false};
     bool evaluatorRequirementMet{false};
+    bool evaluatorSeatsSufficient{false};
     bool approved{false};
     bool rejected{false};
 };
