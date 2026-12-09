@@ -86,18 +86,32 @@ VotingResult evaluateVotes(const std::vector<EligibleVoter>& voters,
 
     result.evaluatorRequirementMet =
         !rules.requireEvaluatorForQuorum || result.participatingEvaluators > 0;
+    int approvingEvaluators = 0;
+    for (const auto& entry : cast)
+    {
+        if (entry.second == VoteChoice::Approve &&
+            eligible.at(entry.first).isEvaluator)
+            ++approvingEvaluators;
+    }
+    result.evaluatorApprovals = approvingEvaluators;
     if (rules.requireAllEvaluatorsApproval)
     {
-        int approvingEvaluators = 0;
-        for (const auto& entry : cast)
-        {
-            if (entry.second == VoteChoice::Approve &&
-                eligible.at(entry.first).isEvaluator)
-                ++approvingEvaluators;
-        }
         result.evaluatorRequirementMet =
             result.evaluatorRequirementMet &&
             approvingEvaluators == result.evaluatorCount - recusedEvaluators;
+    }
+    if (rules.minimumEvaluatorApprovals > 0)
+    {
+        result.evaluatorSeatsSufficient =
+            result.evaluatorCount - recusedEvaluators >=
+            rules.minimumEvaluatorApprovals;
+        result.evaluatorRequirementMet =
+            result.evaluatorRequirementMet && result.evaluatorSeatsSufficient &&
+            approvingEvaluators >= rules.minimumEvaluatorApprovals;
+    }
+    else
+    {
+        result.evaluatorSeatsSufficient = true;
     }
 
     result.quorumMet =
