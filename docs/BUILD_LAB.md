@@ -107,16 +107,43 @@ dcms-server --load-content
 modes, difficulties, component references, defect references, objectives, and a
 twelve-card deck before writing a scenario.
 
+## Asynchronous turns
+
+A session records a turn timeout (default seven days) and a deadline. The Build
+Lab worker advances a stalled turn when the deadline passes, recording an
+`END_TURN` action with a timeout note. Hosts can shorten the timeout per session;
+the minimum is five seconds and the maximum is thirty days. Lobby sessions set
+the deadline when the host starts the game. This supports school schedules
+without requiring everyone to be online at once.
+
+## Authoring and versioning
+
+Administrators have an Author tab that writes validated draft scenarios.
+`POST /build-lab/admin/scenarios` creates a draft; `PUT
+/build-lab/admin/scenarios/{code}` creates a new content version and
+unpublishes the scenario until `POST .../publish` is called. Every save records
+a row in `game_scenario_versions`, and existing sessions keep the scenario
+snapshot they started with. A draft can be previewed in a sandbox session
+without paying XP.
+
+## Competitive scoring
+
+Competitive sessions keep the shared scenario result and also compute an
+independent score for each participant from their own recorded actions.
+Investigations, patches, verification, and optimization carry different
+weights. Player scores and result details appear in the session response.
+
 ## API
 
 The implemented routes are listed in [API.md](API.md). The main resources are
 `/build-lab/cards`, `/build-lab/scenarios`, `/build-lab/decks`,
-`/build-lab/sessions`, session actions, end-turn, join, start, abandon, and
-replay.
+`/build-lab/sessions`, session actions, end-turn, join, start, abandon, replay,
+checkpoints, and the administrator authoring routes.
 
 ## Storage
 
-Sessions store a compact JSON state and an ordered action log. The engine does
-not store a complete duplicate state after every action. Checkpoints and
-long-session snapshots are not implemented yet; see
-[Known Limitations](development/KNOWN_LIMITATIONS.md).
+Sessions keep the authoritative JSON state as a working cache and an ordered
+action log for replay. `game_checkpoints` records a state snapshot every 25
+actions, and `game_scenario_versions` preserves published and draft definitions.
+Replay still rebuilds from the ordered actions; checkpoint-assisted replay is
+not implemented. See [Known Limitations](development/KNOWN_LIMITATIONS.md).
