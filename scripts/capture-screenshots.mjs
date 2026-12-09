@@ -90,6 +90,7 @@ try {
   await login(page, "alice", process.env.DCMS_SMOKE_PASSWORD || "ChangeMe!Alice1");
   await shot(page, "dashboard");
   for (const [label, name] of [
+    ["Profile", "profile"],
     ["Wallet", "wallet"],
     ["Archive", "archive"],
     ["Build Lab", "buildlab"],
