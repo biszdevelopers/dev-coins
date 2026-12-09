@@ -45,6 +45,7 @@ Config Config::loadFromEnvironment()
     config.listenPort = envInt("DCMS_LISTEN_PORT", 8080);
     config.mfaKeyHex = envOr("DCMS_MFA_KEY", "");
     config.auditSigningKeyHex = envOr("DCMS_AUDIT_SIGNING_KEY", "");
+    config.evidenceScannerCommand = envOr("DCMS_EVIDENCE_SCANNER", "");
     config.sessionTtlHours = envInt("DCMS_SESSION_TTL_HOURS", 12);
     config.environment = envOr("DCMS_ENV", "development");
     config.cookieSecure = envBool("DCMS_COOKIE_SECURE", false);
