@@ -52,6 +52,12 @@ the API suites.
 | Community objectives | 4 of 4 passed | `python scripts/community-objectives-test.py` |
 | Profiles and mastery | 6 of 6 passed | `python scripts/profiles-test.py` |
 | Abuse review | 4 of 4 passed | `python scripts/abuse-flags-test.py` |
+| Content proposals | 4 of 4 passed | `python scripts/content-proposals-test.py` |
+| Evidence retention and scanner | 4 of 4 passed | `python scripts/evidence-retention-test.py` |
+| Database integrity | 7 of 7 passed | `python tests/integration/db_integrity_test.py` |
+| Accessibility | Passed | `pnpm exec playwright test tests/browser/accessibility.spec.mjs` |
+| Authenticated load | 0 errors, p95 25.68 ms | `python scripts/load-test.py --requests 200 --concurrency 8` |
+| Restore drill | Passed | `python scripts/restore-drill.py` |
 | Browser | 5 of 5 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -496,6 +502,50 @@ Covered checks:
 - Duplicate evidence hash detection.
 - Repeated scan deduplication.
 - Review-note validation, immutable decisions, and actor recording.
+
+## 6.14 Content proposals suite
+
+Result: 4 of 4 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Member proposal creation with license and attribution.
+- Acceptance opening a `MEMBER_CONTENT` bounty.
+- Rejection without a bounty.
+- Self-review prevention.
+
+## 6.15 Evidence retention and scanner suite
+
+Result: 4 of 4 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Retention changes are administrator-only.
+- Legal holds survive garbage collection.
+- Expired evidence is tombstoned and no longer downloadable.
+- The configured scanner adapter records a pass.
+
+## 6.16 Database integrity suite
+
+Result: 7 of 7 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Committed ledger transactions are balanced.
+- Unbalanced transactions and negative wallets are rejected.
+- XP events and evidence hashes are immutable.
+- Case-insensitive usernames are unique.
+- Wallet caches reconcile with ledger entries.
+
+## 6.17 Accessibility, load, and restore
+
+- axe-core WCAG 2.0/2.1 A and AA scans pass on the login page and the member
+  sections.
+- The authenticated load test (`/wallets`, 200 requests, concurrency 8) recorded
+  0 errors, 877 req/s, p50 4.32 ms, p95 25.68 ms, and max 52.18 ms.
+- The restore drill restored a dump into a scratch database, started a second
+  server against it on port 18081, and matched rows for members, ledger entries,
+  evidence items, and audit events.
 
 ## 7. Browser and frontend checks
 
