@@ -22,8 +22,8 @@ Status labels:
 | 0 | Repository, CMake, migrations, helper, docs, CI definitions | Tested for build and local setup | Dev build and migrations applied 2026-12-01 |
 | 1 | Identity, sessions, CSRF, MFA, roles, login throttling | Tested | Smoke and extended suites; 176 unit/security cases |
 | 2 | Wallets, transfers, double-entry ledger, escrow, idempotency | Tested | Smoke and extended suites; 0/0 reconciliation |
-| 3 | Governance proposals, votes, thresholds, issuance, retirement, envelopes | Tested | Smoke and extended suites; governance unit tests |
-| 4 | Bounties, teams, allocations, milestones, rubric judging, submissions, reviews, revisions, reward grants | Implemented; core paths tested | Smoke and extended suites cover single-member and team milestone flows |
+| 3 | Governance proposals, votes, thresholds, notice periods, deadlines, effective dates, issuance, retirement, envelopes | Tested | Smoke, extended, and governance timer suites; governance unit tests |
+| 4 | Bounties, teams, allocations, milestones, rubric judging, submissions, reviews, revisions, reward grants | Tested for core flows | Smoke and extended suites cover single-member and team milestone flows |
 | 5 | Assets, acquisitions, valuations, inventory | Tested | Smoke and extended suites; valuation unit tests |
 | 6 | Exchange, orders, matching, holdings, reserved escrow | Tested | Smoke and extended suites, including double-spend race |
 | 7 | Auctions, bids, escrow, settlement, disputes, receipt confirmation | Tested | Smoke and extended suites; close is manual |
@@ -35,11 +35,13 @@ Status labels:
 | 13 | Operations, backup, restore, deployment | Partially tested | Local database and scripts; no restore drill or TLS |
 | 14 | Security assurance | Partially tested | Functional security tests; no independent review |
 | 15 | XP provenance, Archive, card market, achievements, notifications | Tested for core flows | 319 CTest registrations; archive suite 8/8; browser 5/5 |
-| 16 | Build Lab scenarios, engine, decks, sessions, replay, rewards | Partially tested | 329 CTest registrations; Build Lab suite 8/8; browser traversal |
-| 17 | AI model pricing, usage claims, review, subsidy settlement | Tested for core flow | 347 CTest registrations; AI subsidy suite 9/9 |
+| 16 | Build Lab scenarios, engine, decks, sessions, replay, rewards, authoring, checkpoints, competitive scores, async turns | Tested | Build Lab suite 10/10; authoring suite 8/8; browser traversal |
+| 17 | AI model pricing, usage claims, review, subsidy settlement, appeals | Tested | 357 CTest registrations; AI subsidy suite 10/10 |
 | 18 | Invitation registration, opening allocation, recovery codes | Tested | Member lifecycle suite 8/8; browser 5/5 |
-| 19 | Atlas regions, chapters, prerequisites, challenges, progress | Tested | Atlas suite 10/10; browser traversal |
+| 19 | Atlas regions, chapters, prerequisites, challenges, progress, authoring | Tested | Atlas suite 10/10; authoring 6/6; browser traversal |
 | 20 | Evidence uploads, content addressing, quarantine, review | Tested | Evidence suite 11/11; browser traversal |
+| 21 | Procurement budget, suppliers, receipts, inventory, Treasury Shop | Tested | Treasury suite 11/11; browser traversal |
+| 22 | Print editions, production authorization, batches, delivery, reprints | Tested | Printing suite 7/7; browser traversal |
 
 ## 2. Implemented
 
@@ -84,13 +86,27 @@ itself mean every endpoint, role, or failure mode was exercised.
 - Ledger: balanced double-entry transactions, control accounts, non-negative
   wallet trigger, append-only entries, deferred balance constraint, escrow,
   idempotency for retryable commands.
-- Governance: proposal creation, voting, quorum, evaluator participation,
+- Governance: proposal creation, notice periods, voting windows, quorum,
+  evaluator participation, two-seat enforcement for constitutional categories,
   recusal-aware quorum, exact 2-of-3 at 6666 bps, atomic issuance and
-  retirement, envelope consumption, cancellation, audit records.
+  retirement, future effective dates, scheduled execution, worker closure of
+  expired proposals, envelope consumption, cancellation, audit records.
+- Bounty teams: leader/join/approval/leave, basis-point allocation with member
+  consent, milestone definitions and settlements, per-member reward grants,
+  criterion-level rubric scores.
 - Exchange: limit orders, price-time priority, partial fills, resting-price
   execution, self-trade prevention, reserved holds, per-market locking.
 - Treasury: asset acquisition, valuation, inventory, auction bids and escrow,
   manual close, settlement, dispute and refund, receipt confirmation.
+- Treasury procurement: a separate USD planning budget, suppliers, proposal
+  approval, ordering, receipt reconciliation, inventory creation, member
+  demand, and cancellation.
+- Treasury Shop: listings from real in-inventory assets, DC payment and
+  reservation, delivery, ownership transfer, cancellation, disputes, and
+  refunds.
+- Printing: print-eligible card editions with validated production specs,
+  explicit activation authorization, DC payment, treasury approval, batch and
+  delivery states, reprints, and defect refunds.
 - Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
   coverage, stale detection, snapshots.
 - Audit: append-only events, per-organization hash chain, genesis anchor,
@@ -112,10 +128,13 @@ itself mean every endpoint, role, or failure mode was exercised.
 - Build Lab: twenty scenarios, a pure C++ engine with deterministic state and
   objective evaluation, fifteen functional cards, deck validation, solo and
   lobby-based multiplayer sessions, ordered actions, replay, hidden-defect
-  filtering, and weekly-capped rewards.
+  filtering, validated administrator authoring, version history, draft sandbox
+  previews, checkpoints, independent competitive scores, and weekly-capped
+  rewards.
 - AI subsidy: model registry, accepted-submission eligibility, claim quotes,
-  comparator recognition, quality and cost ceilings, envelope settlement, and
-  automatic earned XP.
+  comparator recognition, quality and cost ceilings, envelope settlement,
+  automatic earned XP, and independent appeals with optional monetary
+  corrections.
 - Atlas: three regions, six chapters, prerequisite unlocking, scenario and
   challenge gating, exactly-once chapter XP, and reviewed educational
   challenges with weighted rubrics.
@@ -139,15 +158,22 @@ itself mean every endpoint, role, or failure mode was exercised.
   purchases, dismantling, crafting, customization, vouchers, wishlists, card
   market, scratch cards, and achievements.
 - Build Lab page with scenario discovery, deck builder, session play, target
-  selection, resources, objectives, replay, and multiplayer lobby controls.
+  selection, resources, objectives, replay, multiplayer lobby controls,
+  competitive scores, and the administrator authoring workspace.
 - AI subsidy page with model pricing, claim submission, quality scoring,
-  comparator selection, eligibility, reviewer queue, and settlement records.
+  comparator selection, eligibility, reviewer queue, settlement records, and
+  the independent appeal workspace.
 - Atlas page with campaign progress, chapter actions, knowledge entries,
-  challenge evidence forms, rubrics, and the reviewer queue.
+  challenge evidence forms, rubrics, the reviewer queue, and administrator
+  authoring for regions, chapters, and challenges.
 - Evidence page with chunked upload progress, association and visibility
   controls, download links, quarantine status, and the admin/auditor review
   queue.
 - Notifications page with unread filtering and mark-read actions.
+- Treasury page with the club shop, order history, member requests, budget,
+  procurement, suppliers, and shop-listing administration.
+- Printing page with active editions, delivery-address order entry, order
+  history, defect reports, and the treasury production workspace.
 - Plain 2000s-style light interface with square corners, bevel buttons,
   compact Arial text, square rarity tags, and reduced-motion behavior.
 - Simulation banner for `GAME_SIMULATION` organizations.
@@ -171,7 +197,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 | Item | Status | Why it matters | Next step |
 |---|---|---|---|
-| Proposal deadlines, notice periods, future effective dates | Not tested / not implemented | Policy requires a voting period; implementation executes as soon as quorum and threshold are met and does not wait for the period | Add scheduling, deadlines, and effective-date handling |
+| Proposal deadlines, notice periods, future effective dates | Tested | `voting_starts_at`, `voting_ends_at`, `effective_at`, `SCHEDULED`, and the governance worker are implemented; five timer checks pass | Keep the worker in the deployment heartbeat |
 | All-evaluators rule and two filled evaluator seats | Partially tested | Policy requires both evaluator seats to approve constitutional changes | Enable the rule and enforce seat count; add tests |
 | Signed periodic audit snapshots | Deferred | The chain is tamper-evident but the head is not externally anchored | Add signed snapshots or an external sink |
 | Full-chain audit verification | Partially tested | The verifier scans at most 10000 events per call | Add pagination or an offline full-chain run |
@@ -204,17 +230,22 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 The 2026-12-09 record covers:
 
-- 347 CTest registrations, including money, ledger, market, index, governance,
+- 357 CTest registrations, including money, ledger, market, index, governance,
   XP policy, pull engine, Archive economy, Build Lab rules, AI subsidy math,
-  and the security suite.
+  bounty team allocation, and the security suite.
 - 23 of 23 API smoke and security checks.
-- 11 of 11 extended integration checks.
+- 12 of 12 extended integration checks.
+- 5 of 5 governance timer checks.
 - 8 of 8 XP, Archive, and card-market checks.
-- 8 of 8 Build Lab engine and API checks.
-- 9 of 9 AI subsidy checks.
+- 10 of 10 Build Lab engine, competitive scoring, async turns, and replay checks.
+- 8 of 8 Build Lab authoring checks.
+- 10 of 10 AI subsidy checks.
 - 8 of 8 member lifecycle checks.
 - 10 of 10 Atlas checks.
+- 6 of 6 Atlas authoring checks.
 - 11 of 11 evidence checks.
+- 11 of 11 treasury procurement and shop checks.
+- 7 of 7 printing checks.
 - 5 of 5 Playwright browser checks at desktop and 375px, including
   invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
   AI subsidy, and Notifications.
