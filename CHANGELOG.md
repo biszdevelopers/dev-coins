@@ -52,6 +52,13 @@ Versioning when it begins publishing releases.
   clearing, password reset, session revocation, audit records, and notices.
 - Web administration for invitations and recovery, plus redeeming either code
   from the sign-in page.
+- Atlas campaign with three regions, six chapters, prerequisite unlocking,
+  scenario- and challenge-gated completion, and exactly-once chapter XP.
+- Atlas educational challenges with weighted rubrics, evidence submission,
+  reviewer decisions, self-review prevention, and accepted-submission limits.
+- Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
+  content types, quarantine, visibility, associations, authorized downloads,
+  and audited review decisions.
 - `content/scenarios` loader with `--load-content` and `make content`.
 - Black-box `scripts/buildlab-test.py` covering scenario start, investigation,
   repair, verification, idempotent replay, completion, replay, and state hiding.
@@ -61,6 +68,13 @@ Versioning when it begins publishing releases.
 - Black-box `scripts/member-lifecycle-test.py` covering invitation
   registration, opening allocation, single-use codes, failed-registration
   rollback, revocation, token secrecy, authorization, and account recovery.
+- Black-box `scripts/atlas-test.py` covering campaign overview, prerequisites,
+  reading completion, scenario gating, challenge submission, self-review
+  rejection, reviewer acceptance, chapter auto-completion, and duplicate
+  submission rejection.
+- Black-box `scripts/evidence-test.py` covering chunked upload, hashing,
+  quarantine, downloads, visibility, rejection reasons, deduplication,
+  content-type checks, traversal rejection, and cancellation.
 
 ### Changed
 
