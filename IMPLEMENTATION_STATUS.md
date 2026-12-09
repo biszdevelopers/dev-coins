@@ -1,6 +1,6 @@
 # Implementation Status
 
-As of 2026-12-08. This file maps the implemented phases to evidence and to the
+As of 2026-12-09. This file maps the implemented phases to evidence and to the
 work that remains. It is not a certification or a release approval. Exact test
 commands and environment details are in [TEST_RESULTS.md](TEST_RESULTS.md);
 security posture is in [SECURITY_STATUS.md](SECURITY_STATUS.md); remaining
@@ -20,7 +20,7 @@ Status labels:
 | Phase | Scope | Status | Evidence or next step |
 |---|---|---|---|
 | 0 | Repository, CMake, migrations, helper, docs, CI definitions | Tested for build and local setup | Dev build and migrations applied 2026-12-01 |
-| 1 | Identity, sessions, CSRF, MFA, roles, login throttling | Tested | Smoke and extended suites; 130 unit/security cases |
+| 1 | Identity, sessions, CSRF, MFA, roles, login throttling | Tested | Smoke and extended suites; 176 unit/security cases |
 | 2 | Wallets, transfers, double-entry ledger, escrow, idempotency | Tested | Smoke and extended suites; 0/0 reconciliation |
 | 3 | Governance proposals, votes, thresholds, issuance, retirement, envelopes | Tested | Smoke and extended suites; governance unit tests |
 | 4 | Bounties, submissions, reviews, revisions, reward grants | Tested | Smoke and extended suites |
@@ -30,13 +30,14 @@ Status labels:
 | 8 | Index observations, DCPI, Fisher, VWAP, TWAP, Gini, HHI, coverage | Tested for unit math and verified path | Index unit tests and extended suite; no external calibration |
 | 9 | Reports, supply reconciliation, public stats, audit verification | Tested | Smoke and extended suites; bounded scan |
 | 10 | Privacy export, deletion request, disclosures, complaints | Tested | Smoke suite |
-| 11 | Frontend login, MFA, password, privacy, disclosures, complaints, auctions, allocations | Tested | Playwright 4/4, desktop and 375px |
+| 11 | Frontend login, invitations, recovery, MFA, password, privacy, disclosures, complaints, auctions, allocations | Tested | Playwright 5/5, desktop and 375px |
 | 12 | Classroom mode and simulation isolation | Implemented; partially tested | CLI and seeded workflow; API organization scoping tested |
 | 13 | Operations, backup, restore, deployment | Partially tested | Local database and scripts; no restore drill or TLS |
 | 14 | Security assurance | Partially tested | Functional security tests; no independent review |
-| 15 | XP provenance, Archive, card market, achievements, notifications | Tested for core flows | 319 CTest registrations; archive suite 8/8; browser 4/4 |
+| 15 | XP provenance, Archive, card market, achievements, notifications | Tested for core flows | 319 CTest registrations; archive suite 8/8; browser 5/5 |
 | 16 | Build Lab scenarios, engine, decks, sessions, replay, rewards | Partially tested | 329 CTest registrations; Build Lab suite 8/8; browser traversal |
 | 17 | AI model pricing, usage claims, review, subsidy settlement | Tested for core flow | 347 CTest registrations; AI subsidy suite 9/9 |
+| 18 | Invitation registration, opening allocation, recovery codes | Tested | Member lifecycle suite 8/8; browser 5/5 |
 
 ## 2. Implemented
 
@@ -49,7 +50,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 - C++17, Drogon, PostgreSQL, CMake, Ninja, GCC 16.2.0, MSYS2 UCRT64.
 - Drogon controllers auto-registered for:
   - auth: login, logout, current member, password change, MFA enroll, confirm,
-    disable;
+    disable, invitation registration, account recovery;
   - accounts and ledger: wallets, wallet transactions, transfers, transaction
     detail;
   - governance: proposals, proposal detail, votes, cancel, thresholds;
@@ -61,7 +62,8 @@ itself mean every endpoint, role, or failure mode was exercised.
   - index: current, history, baskets, snapshots;
   - reports: supply, analytics, audit verification, public stats;
   - privacy: export, deletion request;
-  - admin: members, disclosures, complaints, complaint resolution;
+  - admin: members, invitations, recovery codes, disclosures, complaints,
+    complaint resolution;
   - XP: balances, provenance history, conversion quote and execution, rate
     adjustment;
   - Archive: overview, collections, catalog, binder, pulls, direct purchase,
@@ -116,9 +118,11 @@ itself mean every endpoint, role, or failure mode was exercised.
 - TypeScript 5.9.3 compiled to ES5, Rollup IIFE bundle, no framework, XHR.
 - `textContent` for untrusted text; no untrusted HTML.
 - CSS is generated into `frontend/public/css` by the build.
-- Login with optional multi-organization slug, MFA, password change, privacy
-  export, deletion request, disclosures, complaints, auctions, and
-  allocations.
+- Login with optional multi-organization slug, MFA, invitation redemption,
+  account recovery, password change, privacy export, deletion request,
+  disclosures, complaints, auctions, and allocations.
+- Administration page with member creation, invitation listing, invitation
+  issuance and revocation, recovery-code issuance, disclosures, and complaints.
 - Wallet page with XP provenance, verified level, conversion quote and
   confirmation, and XP history.
 - Archive page with pulls, pity progress, binder, catalog filters, direct
@@ -133,8 +137,8 @@ itself mean every endpoint, role, or failure mode was exercised.
   compact Arial text, square rarity tags, and reduced-motion behavior.
 - Simulation banner for `GAME_SIMULATION` organizations.
 - Exchange and member views poll every 10 seconds.
-- Playwright covers desktop and 375px layouts, logout, and the evaluator
-  workspace.
+- Playwright covers desktop and 375px layouts, logout, invitation and recovery
+  form validation, and the evaluator workspace.
 
 ### 2.3 Operations and test assets
 
@@ -183,7 +187,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 ## 4. Verification summary
 
-The 2026-12-08 record covers:
+The 2026-12-09 record covers:
 
 - 347 CTest registrations, including money, ledger, market, index, governance,
   XP policy, pull engine, Archive economy, Build Lab rules, AI subsidy math,
@@ -193,8 +197,10 @@ The 2026-12-08 record covers:
 - 8 of 8 XP, Archive, and card-market checks.
 - 8 of 8 Build Lab engine and API checks.
 - 9 of 9 AI subsidy checks.
-- 4 of 4 Playwright browser checks at desktop and 375px, including Wallet,
-  Archive, Build Lab, AI subsidy, and Notifications.
+- 8 of 8 member lifecycle checks.
+- 5 of 5 Playwright browser checks at desktop and 375px, including
+  invitations, recovery, Wallet, Archive, Build Lab, AI subsidy, and
+  Notifications.
 - ES5 parse and forbidden-API scan.
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.
