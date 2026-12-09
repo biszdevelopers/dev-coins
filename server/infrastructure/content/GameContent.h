@@ -10,4 +10,8 @@ namespace dcms::infrastructure {
 // The database must already be initialized.
 Json::Value loadGameContent(const std::string& directory);
 
+// Validates a single scenario document or definition using the same rules as
+// the content loader. Throws std::runtime_error with a readable message.
+void validateGameScenario(const Json::Value& item);
+
 }  // namespace dcms::infrastructure
