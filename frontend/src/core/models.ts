@@ -200,6 +200,10 @@ export interface Proposal {
   amount?: Numeric | null;
   recipient_username?: string;
   proposer_username?: string;
+  voting_starts_at?: string;
+  voting_ends_at?: string;
+  effective_at?: string;
+  decision_note?: string;
   created_at?: string;
 }
 
