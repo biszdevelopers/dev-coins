@@ -505,11 +505,17 @@ button:disabled {
 }
 
 .login-box {
-  max-width: 400px;
+  max-width: 460px;
   margin: 40px auto;
   padding: 16px;
   border: 1px solid #999999;
   background: #ffffff;
+}
+
+.login-box form + form {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #999999;
 }
 
 .login-box h1 {
