@@ -458,10 +458,46 @@ Notifications are written inside the same transaction as the event that caused
 them. They are informational and never a prerequisite for a financial
 operation.
 
+### Evidence
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/evidence/uploads` | Declare a chunked upload with metadata and association |
+| PUT | `/evidence/uploads/{id}/chunks` | Send a chunk; index in `X-DCMS-Chunk-Index` |
+| POST | `/evidence/uploads/{id}/complete` | Assemble, hash, store, and create the record |
+| DELETE | `/evidence/uploads/{id}` | Cancel an in-progress upload |
+| GET | `/evidence` | List visible records; filter by `association_type` and `association_id` |
+| GET | `/evidence/{id}/download` | Authorized file download |
+| POST | `/evidence/{id}/review` | Admin or auditor decision with a reason where required |
+
+Uploads are limited to 20 MB per file by default, 500 MB per member, and 5 GB
+per organization. Content is stored outside PostgreSQL, addressed by SHA-256,
+and starts `QUARANTINED` with `scan_status = NOT_SCANNED`. A private record is
+visible to its uploader, administrators, auditors, and attached reviewers.
+Verification is an explicit audited decision; it is not inferred from an
+upload. See [EVIDENCE.md](EVIDENCE.md).
+
+### Atlas
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/atlas` | Regions, chapters, prerequisites, and own progress |
+| POST | `/atlas/chapters/{code}/complete` | Record a verified chapter completion |
+| GET | `/atlas/challenges` | Challenge definitions and own latest submission |
+| POST | `/atlas/challenges/{code}/submissions` | Submit `{content}` as challenge evidence |
+| GET | `/atlas/submissions` | Own submissions; reviewers see the organization queue |
+| POST | `/atlas/submissions/{id}/review` | Record `{decision,score,feedback}` as a reviewer |
+
+Chapter completion checks the prerequisite, the linked completed Build Lab
+scenario (not a sandbox), or the linked accepted challenge in the same
+transaction. Each chapter pays XP once. A member cannot review their own
+challenge, and only one submission per member and challenge can be accepted.
+
 ### Build Lab
 
 | Method | Path | Description |
-|---|---|---|| GET | `/build-lab/cards` | Functional card library, costs, and descriptions |
+|---|---|---|
+| GET | `/build-lab/cards` | Functional card library, costs, and descriptions |
 | GET | `/build-lab/scenarios` | Published scenarios |
 | GET | `/build-lab/scenarios/{code}` | Scenario rules, components, objectives, hidden counts |
 | GET | `/build-lab/decks` | Own saved decks |
