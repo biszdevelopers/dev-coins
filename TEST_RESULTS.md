@@ -33,17 +33,21 @@ the API suites.
 |---|---|---|
 | C++ build | Passed | `cmake --build --preset dev` |
 | Release build | Passed | `cmake --preset release && cmake --build --preset release` |
-| GoogleTest via CTest | 347 of 347 registrations passed | `ctest --preset dev --output-on-failure` |
-| GoogleTest, `dcms-tests` | 176 cases passed | `.build\dev\dcms-tests.exe` |
-| GoogleTest, `dcms-domain-tests` | 170 cases passed | `.build\dev\dcms-domain-tests.exe` |
+| GoogleTest via CTest | 357 of 357 registrations passed | `ctest --preset dev --output-on-failure` |
+| GoogleTest, `dcms-tests` | 181 cases passed | `.build\dev\dcms-tests.exe` |
+| GoogleTest, `dcms-domain-tests` | 175 cases passed | `.build\dev\dcms-domain-tests.exe` |
 | API smoke and security | 23 of 23 passed | `python scripts/smoke-test.py` |
-| Extended integration | 11 of 11 passed | `python scripts/extended-test.py` |
+| Extended integration | 12 of 12 passed | `python scripts/extended-test.py` |
 | XP, Archive, and card market | 8 of 8 passed | `python scripts/archive-test.py` |
-| Build Lab engine and API | 8 of 8 passed | `python scripts/buildlab-test.py` |
-| AI subsidy | 9 of 9 passed | `python scripts/ai-subsidy-test.py` |
+| Build Lab engine and API | 10 of 10 passed | `python scripts/buildlab-test.py` |
+| Build Lab authoring | 8 of 8 passed | `python scripts/buildlab-authoring-test.py` |
+| AI subsidy | 10 of 10 passed | `python scripts/ai-subsidy-test.py` |
 | Member lifecycle | 8 of 8 passed | `python scripts/member-lifecycle-test.py` |
 | Atlas campaign and challenges | 10 of 10 passed | `python scripts/atlas-test.py` |
+| Atlas authoring | 6 of 6 passed | `python scripts/atlas-authoring-test.py` |
 | Evidence uploads and review | 11 of 11 passed | `python scripts/evidence-test.py` |
+| Treasury procurement and shop | 11 of 11 passed | `python scripts/treasury-test.py` |
+| Print editions and fulfillment | 7 of 7 passed | `python scripts/printing-test.py` |
 | Browser | 5 of 5 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -53,9 +57,9 @@ the API suites.
 | GitHub Actions | All jobs passed | Runs [46663221242](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221242), [46663221293](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221293), [46663257419](https://github.com/biszdevelopers/dev-coins/actions/runs/46663257419) |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
-The 347 CTest registrations are not 347 unique test definitions.
+The 357 CTest registrations are not 357 unique test definitions.
 `dcms-domain-tests` recompiles 170 domain cases that are also present in
-`dcms-tests`; `dcms-tests` adds the security cases. The 347th registration is
+`dcms-tests`; `dcms-tests` adds the security cases. The 357th registration is
 the money fuzz driver.
 
 ## 3. Build
@@ -160,13 +164,14 @@ helpers and uses a fresh seeded database.
 python scripts/extended-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 11 of 11 checks passed on 2026-12-09.
+Result: 12 of 12 checks passed on 2026-12-09.
 
 Covered checks:
 
 - Password change, session-bound MFA lifecycle, suspension, session revocation,
   and pseudonymization.
 - Bounty revision and reward.
+- Team join, approval, share change, consent gating, milestone split settlement, final settlement, and duplicate-payment rejection.
 - Retirement with unanimous rejection.
 - Exchange cancel and self-trade prevention.
 - Treasury sell-order price floor, idempotency, and holdings allocation controls.
@@ -207,7 +212,7 @@ Prerequisites are the same as the smoke suite, plus loaded scenarios.
 python scripts/buildlab-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 8 of 8 checks passed on 2026-12-09.
+Result: 10 of 10 checks passed on 2026-12-09.
 
 Covered checks:
 
@@ -219,6 +224,27 @@ Covered checks:
 - Scenario completion, scoring, and ordered replay.
 - Authoritative server state after completion.
 - Rejection of actions after the session finishes.
+- Independent competitive scores for both players.
+- A stalled asynchronous turn advancing at its deadline.
+
+## 6.2.1 Build Lab authoring suite
+
+```powershell
+python scripts/buildlab-authoring-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 8 of 8 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Administrator-only authoring catalogue access.
+- Invalid definition refusal.
+- Draft creation without public visibility.
+- Administrator sandbox preview of an unpublished draft.
+- Publication and public visibility.
+- Revision versioning and the return to draft state.
+- Republication of the revised version.
+- Version history and authorship in the catalogue.
 
 ## 6.3 AI subsidy suite
 
@@ -228,7 +254,7 @@ Prerequisites are the same as the smoke suite.
 python scripts/ai-subsidy-test.py --base-url http://127.0.0.1:8080
 ```
 
-Result: 9 of 9 checks passed on 2026-12-09.
+Result: 10 of 10 checks passed on 2026-12-09.
 
 Covered checks:
 
@@ -241,6 +267,8 @@ Covered checks:
 - Self-review rejection.
 - Review approval and settlement.
 - XP issuance, ledger transaction creation, and read-back of the settled claim.
+- Appeal opening, duplicate refusal, self-decision refusal, independent
+  overturn, and positive envelope-funded correction.
 
 ## 6.4 Member lifecycle suite
 
@@ -288,6 +316,23 @@ Covered checks:
 - Refusal of a second submission after acceptance.
 - Reviewer queue visibility.
 
+## 6.5.1 Atlas authoring suite
+
+```powershell
+python scripts/atlas-authoring-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 6 of 6 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Administrator-only authoring access.
+- Private draft regions.
+- Region publication required before chapter publication.
+- Publication of the region, challenge, and chapter.
+- Version history and state in the authoring catalogue.
+- Prerequisite cycle refusal.
+
 ## 6.6 Evidence suite
 
 Prerequisites are the same as the smoke suite.
@@ -311,6 +356,69 @@ Covered checks:
 - Unsupported content-type refusal.
 - Path traversal filename refusal.
 - Upload cancellation.
+
+## 6.7 Governance timer suite
+
+Prerequisites are the same as the smoke suite.
+
+```powershell
+python scripts/governance-timers-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 5 of 5 checks passed on 2026-12-09.
+
+Covered checks:
+
+- A future notice period blocks early votes.
+- A vote after the deadline is refused.
+- The scheduler rejects an expired proposal with a recorded note.
+- A future effective date delays issuance until the worker executes it.
+- A scheduled proposal can be cancelled before execution.
+- Inconsistent voting windows are refused.
+
+## 6.8 Treasury procurement and shop suite
+
+Prerequisites are the same as the smoke suite.
+
+```powershell
+python scripts/treasury-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 11 of 11 checks passed on 2026-12-09.
+
+Covered checks:
+
+- The $500 category budget and its initial availability.
+- Supplier recording.
+- Procurement proposal creation.
+- Category budget enforcement at approval.
+- Approval, ordering, and receipt with actual-cost reconciliation.
+- Member demand requests and treasury decisions.
+- Shop listings restricted to real in-inventory assets.
+- DC payment and stock reservation.
+- Delivery confirmation and inventory release.
+- Cancellation with refund.
+- Dispute resolution with refund.
+
+## 6.9 Printing suite
+
+Prerequisites are the same as the smoke suite.
+
+```powershell
+python scripts/printing-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 7 of 7 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Print-eligible card lookup.
+- Administrator-only draft edition creation.
+- Activation with a recorded authorization reference.
+- DC payment, treasury approval, batch, ready, and delivery.
+- Defect report and authorized reprint.
+- Buyer cancellation and refund.
+- Paused editions refusing new orders.
 
 ## 7. Browser and frontend checks
 
@@ -340,7 +448,7 @@ Playwright result: 5 of 5 passed in headless Chromium on 2026-12-09.
 Covered tests:
 
 - Member signs in and traverses every member section, including Wallet,
-  Archive, Build Lab, Atlas, Evidence, and Notifications.
+  Archive, Build Lab, Atlas, Evidence, Treasury, and Notifications.
 - Member screens remain usable at a 375px viewport, including the Archive.
 - Logout clears the browser session.
 - Sign-in page invitation and recovery forms validate their codes.
