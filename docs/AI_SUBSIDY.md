@@ -12,7 +12,16 @@ per-unit reasoning and tool charges. The registry also stores discounts,
 credits, the official reference, and an effective timestamp.
 
 No prices are seeded. An administrator adds the official prices that apply to a
-model. A price that cannot be referenced should not be entered.
+model. A price that cannot be referenced should not be entered. A JSON array of
+models can also be imported with:
+
+```powershell
+.\build\dev\dcms-server.exe --import-ai-prices prices.json
+```
+
+The file is either an array or `{ "models": [...] }`. Each entry uses the same
+fields as `POST /ai/models`; the administrator is resolved from the database and
+recorded as the import actor.
 
 ## Claim
 
@@ -86,15 +95,44 @@ account to the member wallet, consumes the selected envelope, and records three
 earned XP per whole DC. The claim stores the ledger transaction and XP event so
 it can be reconciled. A claim cannot settle twice.
 
+## Appeals
+
+A claimant may appeal a settled or rejected claim. The appeal records the
+reason and optional text evidence; one open appeal is allowed per claim and
+member. It cannot be decided by the claimant or by the original claim reviewer.
+
+The outcome is `UPHELD`, `OVERTURNED`, or `DISMISSED`. An overturned appeal may
+include a monetary correction:
+
+- a positive adjustment is paid from an approved issuance envelope and consumes
+  the envelope;
+- a negative adjustment is clawed back from the member wallet to the issuance
+  control account, if the member has enough DC;
+- a zero adjustment records the finding without moving DC.
+
+Every adjustment stores a ledger transaction and audit event. The original
+claim is not silently re-settled; the appeal is the correction path.
+
 ## Evidence limits
 
-This version stores claim evidence as restricted text metadata. File uploads and
-document previews are not implemented yet, so a claim that depends on a private
-invoice must attach the relevant redacted reference in the evidence field. Do
-not store passwords, API keys, authentication tokens, or unrelated personal
-billing data.
+Claim evidence can be stored as restricted text metadata or as an uploaded
+evidence record associated with the claim. AI evidence is forced private and is
+limited to the uploader, administrators, auditors, and evaluators. File uploads
+are quarantined until reviewed. Do not store passwords, API keys,
+authentication tokens, or unrelated personal billing data.
 
 ## API
 
-See [API.md](API.md) for the implemented model, eligibility, claim, review, and
-cancel routes.
+| Method | Path | Purpose |
+|---|---|---|
+| GET/POST | `/ai/models` | Priced model registry |
+| GET | `/ai/eligibility` | Accepted rewarded submissions, models, envelopes, reviewer flag |
+| GET/POST | `/ai/claims` | Own claims or all claims for reviewers |
+| GET | `/ai/claims/{id}` | Claim detail and calculation |
+| POST | `/ai/claims/{id}/review` | Approve or reject |
+| POST | `/ai/claims/{id}/cancel` | Cancel a pending claim |
+| GET | `/ai/appeals` | Own appeals, or all appeals for reviewers |
+| POST | `/ai/claims/{id}/appeals` | Open an appeal |
+| POST | `/ai/appeals/{id}/decide` | Record an appeal decision and adjustment |
+
+See [API.md](API.md) for the full endpoint reference.
