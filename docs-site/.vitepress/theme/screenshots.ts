@@ -6,6 +6,8 @@ import buildlab from '../../../docs/screenshots/buildlab.png'
 import buildlabSession from '../../../docs/screenshots/buildlab-session.png'
 import atlas from '../../../docs/screenshots/atlas.png'
 import evidence from '../../../docs/screenshots/evidence.png'
+import treasury from '../../../docs/screenshots/treasury.png'
+import printing from '../../../docs/screenshots/printing.png'
 import subsidy from '../../../docs/screenshots/subsidy.png'
 import markets from '../../../docs/screenshots/markets.png'
 import governance from '../../../docs/screenshots/governance.png'
@@ -94,6 +96,24 @@ export const screenshots = {
     alt: 'Evidence page with chunked upload form, association and visibility controls, and a review queue',
     caption:
       'Chunked uploads are content-addressed and quarantined. Visibility, associations, and review are explicit.',
+    width: 1440,
+    height: 1000,
+  },
+  treasury: {
+    src: treasury,
+    title: 'Treasury and shop',
+    alt: 'Treasury page with club shop, orders, member requests, budget and procurement tabs',
+    caption:
+      'Real inventory, a separate USD procurement budget, supplier records, member demand, and DC shop orders.',
+    width: 1440,
+    height: 1000,
+  },
+  printing: {
+    src: printing,
+    title: 'Physical printing',
+    alt: 'Printing page with print editions, delivery order form, order history and production controls',
+    caption:
+      'Print editions use a defined physical specification, DC payment, treasury approval, batch production, and delivery.',
     width: 1440,
     height: 1000,
   },
