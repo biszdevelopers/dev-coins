@@ -423,6 +423,60 @@ def run(base_url):
 
     check("read back the settled claim", read_back)
 
+    def appeal_flow():
+        nonlocal appeal_id
+        _, before_wallet = alice.call("GET", "/wallets")
+        before = int(before_wallet["items"][0]["balance"])
+        _, created = alice.call(
+            "POST",
+            f"/ai/claims/{claim_id}/appeals",
+            {
+                "reason": "The comparator price used in the determination was out of date.",
+                "evidence": "Official price page captured on the correct date.",
+            },
+            expected=201,
+        )
+        appeal_id = created["id"]
+        status, _ = alice.call(
+            "POST",
+            f"/ai/claims/{claim_id}/appeals",
+            {
+                "reason": "The comparator price used in the determination was out of date.",
+            },
+            expected=409,
+        )
+        require(status == 409, "a duplicate open appeal was accepted")
+        status, _ = alice.call(
+            "POST",
+            f"/ai/appeals/{appeal_id}/decide",
+            {"decision": "UPHELD", "note": "self"},
+            expected=403,
+        )
+        require(status == 403, "a claimant decided their own appeal")
+        _, decided = reviewer.call(
+            "POST",
+            f"/ai/appeals/{appeal_id}/decide",
+            {
+                "decision": "OVERTURNED",
+                "note": "The comparator source was stale; a correction is due.",
+                "adjustment_minor": 100,
+                "envelope_id": envelope_id,
+            },
+        )
+        require(decided["status"] == "OVERTURNED", "appeal was not overturned")
+        require(decided["adjustment_transaction_id"], "no adjustment transaction")
+        _, after_wallet = alice.call("GET", "/wallets")
+        require(
+            int(after_wallet["items"][0]["balance"]) == before + 100,
+            "appeal adjustment did not reach the member",
+        )
+        _, appeals = alice.call("GET", "/ai/appeals?limit=50")
+        require(any(item["id"] == appeal_id for item in appeals["items"]),
+                "appeal missing from the list")
+
+    appeal_id = ""
+    check("appeals support an independent correction", appeal_flow)
+
     print()
     print(f"{passes} passed, {failures} failed")
     return 1 if failures else 0
