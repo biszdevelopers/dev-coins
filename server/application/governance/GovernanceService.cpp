@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <regex>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -33,7 +34,14 @@ const std::set<std::string> kProposalCategories = {
     "ASSET_ACQUISITION", "MONETARY_POLICY",    "RETIREMENT",
     "EXTRAORDINARY"};
 const std::set<std::string> kProposalStatuses = {
-    "OPEN", "APPROVED", "REJECTED", "EXECUTED", "CANCELLED"};
+    "OPEN", "SCHEDULED", "APPROVED", "REJECTED", "EXECUTED", "CANCELLED"};
+
+bool needsEvaluatorSeats(const std::string& category)
+{
+    return category == "MONETARY_POLICY" || category == "EXTRAORDINARY";
+}
+const std::regex kIsoTimestampPattern(
+    R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 
 struct ProposalSettings
 {
@@ -51,7 +59,11 @@ struct LockedProposal
     std::string status;
     std::string title;
     std::string recipientWalletId;
+    std::string proposerMemberId;
     std::int64_t amount{0};
+    bool votingStarted{true};
+    bool votingClosed{false};
+    bool effectiveReached{true};
 };
 
 struct LoadedVotes
@@ -125,6 +137,14 @@ std::string proposalSelect()
         "proposer.username AS proposer_username, "
         "p.executed_transaction_id::text AS executed_transaction_id, "
         "to_char(p.effective_date, 'YYYY-MM-DD') AS effective_date, ";
+    sql += web::sqlUtc("p.voting_starts_at");
+    sql += " AS voting_starts_at, ";
+    sql += web::sqlUtc("p.voting_ends_at");
+    sql += " AS voting_ends_at, ";
+    sql += web::sqlUtc("p.effective_at");
+    sql += " AS effective_at, p.decision_note, "
+           "(p.voting_starts_at <= now()) AS voting_started, "
+           "(p.voting_ends_at > now()) AS voting_open, ";
     sql += web::sqlUtc("p.created_at");
     sql += " AS created_at, ";
     sql += web::sqlUtc("p.decided_at");
@@ -188,6 +208,10 @@ Json::Value proposalJson(const Row& row)
     item["executed_transaction_id"] =
         nullableText(row["executed_transaction_id"]);
     item["effective_date"] = nullableText(row["effective_date"]);
+    item["voting_starts_at"] = nullableText(row["voting_starts_at"]);
+    item["voting_ends_at"] = nullableText(row["voting_ends_at"]);
+    item["effective_at"] = nullableText(row["effective_at"]);
+    item["decision_note"] = row["decision_note"].as<std::string>();
     item["created_at"] = nullableText(row["created_at"]);
     item["decided_at"] = nullableText(row["decided_at"]);
     return item;
@@ -320,6 +344,8 @@ Json::Value tallyJson(const domain::VotingResult& result,
     tally["abstentions"] = result.abstentions;
     tally["participating_evaluators"] = result.participatingEvaluators;
     tally["evaluator_count"] = result.evaluatorCount;
+    tally["evaluator_approvals"] = result.evaluatorApprovals;
+    tally["evaluator_seats_sufficient"] = result.evaluatorSeatsSufficient;
     tally["approval_ratio_bps"] = result.approvalRatioBps;
     tally["quorum_bps"] = settings.quorumBps;
     tally["approval_threshold_bps"] = thresholdBps;
@@ -352,7 +378,11 @@ LockedProposal lockProposal(Transaction& transaction,
 {
     auto rows = transaction.execSqlSync(
         "SELECT id::text AS id, kind, category, status, title, amount, "
-        "recipient_wallet_id::text AS recipient_wallet_id "
+        "recipient_wallet_id::text AS recipient_wallet_id, "
+        "proposer_member_id::text AS proposer_member_id, "
+        "(voting_starts_at <= now()) AS voting_started, "
+        "(voting_ends_at <= now()) AS voting_closed, "
+        "(effective_at <= now()) AS effective_reached "
         "FROM monetary_proposals "
         "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
         proposalId,
@@ -373,6 +403,11 @@ LockedProposal lockProposal(Transaction& transaction,
     proposal.amount = rows[0]["amount"].isNull()
                           ? 0
                           : rows[0]["amount"].as<std::int64_t>();
+    proposal.proposerMemberId =
+        rows[0]["proposer_member_id"].as<std::string>();
+    proposal.votingStarted = rows[0]["voting_started"].as<bool>();
+    proposal.votingClosed = rows[0]["voting_closed"].as<bool>();
+    proposal.effectiveReached = rows[0]["effective_reached"].as<bool>();
     return proposal;
 }
 
@@ -564,6 +599,8 @@ Json::Value loadProposalDetail(Transaction& transaction,
     rules.approvalBps = thresholdBps;
     rules.requireEvaluatorForQuorum = true;
     rules.requireAllEvaluatorsApproval = false;
+    rules.minimumEvaluatorApprovals =
+        needsEvaluatorSeats(category) ? 2 : 0;
     const domain::VotingResult result =
         domain::evaluateVotes(voters, votes.casts, rules);
 
@@ -575,6 +612,8 @@ Json::Value loadProposalDetail(Transaction& transaction,
     detail["thresholds"] = thresholdsJson(settings, thresholdBps);
     detail["has_voted"] = hasVoted;
     detail["can_vote"] = status == "OPEN" &&
+                         rows[0]["voting_started"].as<bool>() &&
+                         rows[0]["voting_open"].as<bool>() &&
                          context.member.hasRole("DMC_MEMBER") &&
                          context.hasVerifiedMfa() && !hasVoted;
     return detail;
@@ -674,6 +713,20 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
         web::optionalString(body, "purchasing_power_impact");
 
     return infrastructure::inTransaction([&](Transaction& transaction) {
+        if (needsEvaluatorSeats(category))
+        {
+            auto evaluators = transaction.execSqlSync(
+                "SELECT COUNT(*) AS seats FROM members m "
+                "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' "
+                "AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
+                "            AND r.role_code = 'EVALUATOR')",
+                context.member.organizationId);
+            if (evaluators.empty() || evaluators[0]["seats"].as<int>() < 2)
+                throw web::ApiError(
+                    422,
+                    "EVALUATOR_SEATS_REQUIRED",
+                    "Constitutional proposals require two active evaluator seats");
+        }
         if (category == "GENESIS")
         {
             auto existingGenesis = transaction.execSqlSync(
@@ -747,13 +800,46 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
                                     "treasury balance");
         }
 
+        const std::string votingStarts =
+            web::optionalString(body, "voting_starts_at");
+        const std::string votingEnds =
+            web::optionalString(body, "voting_ends_at");
+        const std::string effectiveAt =
+            web::optionalString(body, "effective_at");
+        for (const auto* value : {&votingStarts, &votingEnds, &effectiveAt})
+        {
+            if (!value->empty() &&
+                !std::regex_match(*value, kIsoTimestampPattern))
+                throw web::ApiError(422,
+                                    "INVALID_FIELD",
+                                    "date-time fields must use ISO 8601");
+        }
+        auto window = transaction.execSqlSync(
+            "SELECT (COALESCE(NULLIF($1, '')::timestamptz, now() + interval '7 days') > now()) AS ends_future, "
+            "       (COALESCE(NULLIF($2, '')::timestamptz, now()) >= COALESCE(NULLIF($3, '')::timestamptz, now())) AS effective_ok, "
+            "       (COALESCE(NULLIF($3, '')::timestamptz, now()) <= COALESCE(NULLIF($1, '')::timestamptz, now() + interval '7 days')) AS starts_before_ends",
+            votingEnds,
+            effectiveAt,
+            votingStarts);
+        if (window.empty() || !window[0]["ends_future"].as<bool>() ||
+            !window[0]["effective_ok"].as<bool>() ||
+            !window[0]["starts_before_ends"].as<bool>())
+            throw web::ApiError(422,
+                                "INVALID_FIELD",
+                                "voting and effective dates are inconsistent");
+
         auto inserted = transaction.execSqlSync(
             "INSERT INTO monetary_proposals "
             "(organization_id, kind, category, status, title, rationale, "
             " financial_impact, supply_change, purchasing_power_impact, "
-            " amount, recipient_wallet_id, proposer_member_id) "
+            " amount, recipient_wallet_id, proposer_member_id, "
+            " voting_starts_at, voting_ends_at, effective_at) "
             "VALUES ($1, $2, $3, 'OPEN', $4, $5, $6, $7, $8, $9, "
-            "        NULLIF($10, '')::uuid, $11) RETURNING id::text",
+            "        NULLIF($10, '')::uuid, $11, "
+            "        COALESCE(NULLIF($12, '')::timestamptz, now()), "
+            "        COALESCE(NULLIF($13, '')::timestamptz, now() + interval '7 days'), "
+            "        COALESCE(NULLIF($14, '')::timestamptz, now())) "
+            "RETURNING id::text",
             context.member.organizationId,
             kind,
             category,
@@ -764,7 +850,10 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
             purchasingPowerImpact,
             amount,
             recipientWalletId,
-            context.member.id);
+            context.member.id,
+            votingStarts,
+            votingEnds,
+            effectiveAt);
         if (inserted.empty())
             throw std::runtime_error("proposal insert failed");
         const std::string proposalId =
@@ -819,6 +908,14 @@ Json::Value GovernanceService::castVote(const AuthContext& context,
             throw web::ApiError(409,
                                 "PROPOSAL_NOT_OPEN",
                                 "Only open proposals accept votes");
+        if (!proposal.votingStarted)
+            throw web::ApiError(409,
+                                "VOTING_NOT_OPEN",
+                                "The notice period has not ended");
+        if (proposal.votingClosed)
+            throw web::ApiError(409,
+                                "VOTING_CLOSED",
+                                "The voting period has ended");
 
         if (!proposal.recipientWalletId.empty())
         {
@@ -887,18 +984,47 @@ Json::Value GovernanceService::castVote(const AuthContext& context,
         rules.approvalBps = thresholdBps;
         rules.requireEvaluatorForQuorum = true;
         rules.requireAllEvaluatorsApproval = false;
+        rules.minimumEvaluatorApprovals =
+            needsEvaluatorSeats(proposal.category) ? 2 : 0;
         const domain::VotingResult result =
             domain::evaluateVotes(voters, votes.casts, rules);
 
         if (result.approved)
         {
-            executeApprovedProposal(transaction, context, proposal);
+            const bool executable = proposal.kind == "ISSUANCE" ||
+                                    proposal.kind == "RETIREMENT";
+            if (executable && !proposal.effectiveReached)
+            {
+                auto updated = transaction.execSqlSync(
+                    "UPDATE monetary_proposals SET status = 'SCHEDULED', "
+                    "decided_at = now(), "
+                    "decision_note = 'Approved; waiting for the effective date' "
+                    "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
+                    proposalId,
+                    context.member.organizationId);
+                if (updated.empty())
+                    throw std::runtime_error("proposal scheduling failed");
+                Json::Value payload;
+                payload["approvals"] = result.approvals;
+                payload["rejections"] = result.rejections;
+                payload["abstentions"] = result.abstentions;
+                auditProposalEvent(transaction,
+                                   context,
+                                   "PROPOSAL_SCHEDULED",
+                                   proposal,
+                                   payload);
+            }
+            else
+            {
+                executeApprovedProposal(transaction, context, proposal);
+            }
         }
         else if (result.rejected)
         {
             auto updated = transaction.execSqlSync(
                 "UPDATE monetary_proposals "
-                "SET status = 'REJECTED', decided_at = now() "
+                "SET status = 'REJECTED', decided_at = now(), "
+                "decision_note = 'Rejected by the recorded vote' "
                 "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
                 proposalId,
                 context.member.organizationId);
@@ -942,10 +1068,10 @@ Json::Value GovernanceService::cancelProposal(const AuthContext& context,
                 404, "PROPOSAL_NOT_FOUND", "Proposal not found");
 
         const std::string status = rows[0]["status"].as<std::string>();
-        if (status != "OPEN")
+        if (status != "OPEN" && status != "SCHEDULED")
             throw web::ApiError(409,
-                                "PROPOSAL_NOT_OPEN",
-                                "Only open proposals can be cancelled");
+                                "PROPOSAL_NOT_CANCELLABLE",
+                                "Only open or scheduled proposals can be cancelled");
         const std::string proposerId =
             rows[0]["proposer_member_id"].as<std::string>();
         if (proposerId != context.member.id &&
@@ -1022,6 +1148,136 @@ Json::Value GovernanceService::thresholds(const AuthContext& context)
     result["evaluator_count"] =
         counts[0]["evaluator_count"].as<int>();
     return result;
+}
+
+int GovernanceService::settleDueProposals()
+{
+    auto due = infrastructure::Database::client()->execSqlSync(
+        "SELECT id::text AS id, organization_id::text AS organization_id, status "
+        "FROM monetary_proposals "
+        "WHERE (status = 'OPEN' AND voting_ends_at <= now()) "
+        "   OR (status = 'SCHEDULED' AND effective_at <= now()) "
+        "ORDER BY voting_ends_at LIMIT 50");
+    int processed = 0;
+    for (const auto& row : due)
+    {
+        const std::string proposalId = row["id"].as<std::string>();
+        const std::string organizationId =
+            row["organization_id"].as<std::string>();
+        try
+        {
+            infrastructure::inTransaction([&](Transaction& transaction) {
+                const LockedProposal proposal =
+                    lockProposal(transaction, organizationId, proposalId);
+
+                AuthContext actor;
+                actor.member.id = proposal.proposerMemberId;
+                actor.member.organizationId = organizationId;
+                auto treasury = transaction.execSqlSync(
+                    "SELECT id::text AS id FROM members "
+                    "WHERE organization_id = $1 AND username = '__treasury__'",
+                    organizationId);
+                if (!treasury.empty())
+                    actor.member.id = treasury[0]["id"].as<std::string>();
+
+                if (proposal.status == "OPEN")
+                {
+                    if (!proposal.votingClosed)
+                        return;
+                    const ProposalSettings settings =
+                        loadSettings(transaction, organizationId);
+                    const int thresholdBps = approvalThresholdBps(
+                        proposal.kind, proposal.category, settings);
+                    const auto voters =
+                        loadEligibleVoters(transaction, organizationId);
+                    const LoadedVotes votes =
+                        loadVotes(transaction, organizationId, proposalId);
+
+                    domain::VotingRules rules;
+                    rules.quorumBps = settings.quorumBps;
+                    rules.approvalBps = thresholdBps;
+                    rules.requireEvaluatorForQuorum = true;
+                    rules.requireAllEvaluatorsApproval = false;
+                    rules.minimumEvaluatorApprovals =
+                        needsEvaluatorSeats(proposal.category) ? 2 : 0;
+                    const domain::VotingResult result =
+                        domain::evaluateVotes(voters, votes.casts, rules);
+
+                    if (result.approved)
+                    {
+                        const bool executable =
+                            proposal.kind == "ISSUANCE" ||
+                            proposal.kind == "RETIREMENT";
+                        if (executable && !proposal.effectiveReached)
+                        {
+                            auto updated = transaction.execSqlSync(
+                                "UPDATE monetary_proposals "
+                                "SET status = 'SCHEDULED', decided_at = now(), "
+                                "decision_note = 'Approved; waiting for the effective date' "
+                                "WHERE id = $1 AND organization_id = $2 "
+                                "RETURNING id::text",
+                                proposalId,
+                                organizationId);
+                            if (updated.empty())
+                                throw std::runtime_error(
+                                    "proposal scheduling failed");
+                            Json::Value payload;
+                            payload["approvals"] = result.approvals;
+                            payload["rejections"] = result.rejections;
+                            payload["abstentions"] = result.abstentions;
+                            auditProposalEvent(transaction,
+                                               actor,
+                                               "PROPOSAL_SCHEDULED",
+                                               proposal,
+                                               payload);
+                        }
+                        else
+                        {
+                            executeApprovedProposal(
+                                transaction, actor, proposal);
+                        }
+                    }
+                    else
+                    {
+                        auto updated = transaction.execSqlSync(
+                            "UPDATE monetary_proposals "
+                            "SET status = 'REJECTED', decided_at = now(), "
+                            "decision_note = 'Voting period ended without approval' "
+                            "WHERE id = $1 AND organization_id = $2 "
+                            "RETURNING id::text",
+                            proposalId,
+                            organizationId);
+                        if (updated.empty())
+                            throw std::runtime_error(
+                                "proposal expiry update failed");
+                        Json::Value payload;
+                        payload["approvals"] = result.approvals;
+                        payload["rejections"] = result.rejections;
+                        payload["abstentions"] = result.abstentions;
+                        payload["approval_ratio_bps"] =
+                            result.approvalRatioBps;
+                        auditProposalEvent(transaction,
+                                           actor,
+                                           "PROPOSAL_EXPIRED",
+                                           proposal,
+                                           payload);
+                    }
+                }
+                else if (proposal.status == "SCHEDULED")
+                {
+                    if (!proposal.effectiveReached)
+                        return;
+                    executeApprovedProposal(transaction, actor, proposal);
+                }
+            });
+            ++processed;
+        }
+        catch (const std::exception&)
+        {
+            // The next worker tick retries; a failed execution rolls back.
+        }
+    }
+    return processed;
 }
 
 }  // namespace dcms::application
