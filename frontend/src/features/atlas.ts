@@ -1,9 +1,11 @@
 import { get, post } from "../core/api-client";
+import { hasRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
   clearChildren,
   el,
+  formField,
   heading,
   inputEl,
   paragraph,
@@ -416,4 +418,362 @@ export function renderAtlas(container: HTMLElement): void {
   loadOverview();
   loadChallenges();
   loadReviewQueue();
+  renderAtlasAuthoring(container);
+}
+
+function renderAtlasAuthoring(container: HTMLElement): void {
+  if (!hasRole("ADMIN")) {
+    return;
+  }
+  var panel = el("div", "panel");
+  panel.appendChild(heading("Atlas authoring", 2));
+  panel.appendChild(
+    paragraph(
+      "Saving content creates a new version and unpublishes it until you publish. Chapters require their region to be published first.",
+      "muted small",
+    ),
+  );
+  var notice = alertBox();
+  var listBody = el("div");
+  panel.appendChild(notice);
+  panel.appendChild(listBody);
+  container.appendChild(panel);
+
+  var regions: unknown[] = [];
+  var chapters: unknown[] = [];
+  var challenges: unknown[] = [];
+  var scenarios: unknown[] = [];
+
+  var regionForm = document.createElement("form");
+  regionForm.setAttribute("novalidate", "novalidate");
+  var regionCode = inputEl("code", "text");
+  var regionName = inputEl("name", "text");
+  var regionDescription = textAreaEl("description", 2);
+  var regionSort = inputEl("sort_order", "integer", "0");
+  var regionSave = buttonEl("Save region draft", "submit", "button-primary");
+  regionForm.appendChild(formField("Region code", regionCode));
+  regionForm.appendChild(formField("Name", regionName));
+  regionForm.appendChild(formField("Description", regionDescription));
+  regionForm.appendChild(formField("Sort order", regionSort));
+  regionForm.appendChild(regionSave);
+  panel.appendChild(regionForm);
+
+  var challengeForm = document.createElement("form");
+  challengeForm.setAttribute("novalidate", "novalidate");
+  var challengeCode = inputEl("code", "text");
+  var challengeTitle = inputEl("title", "text");
+  var challengePrompt = textAreaEl("prompt", 3);
+  var challengeKind = selectEl(
+    "kind",
+    [
+      { value: "CODING", label: "Coding" },
+      { value: "WRITING", label: "Writing" },
+      { value: "RESEARCH", label: "Research" },
+      { value: "DESIGN", label: "Design" },
+      { value: "OTHER", label: "Other" },
+    ],
+    false,
+  );
+  var challengeDifficulty = selectEl(
+    "difficulty",
+    [
+      { value: "INTRO", label: "Intro" },
+      { value: "STANDARD", label: "Standard" },
+      { value: "ADVANCED", label: "Advanced" },
+      { value: "EXPERT", label: "Expert" },
+    ],
+    false,
+  );
+  var challengeXp = inputEl("xp_reward", "integer", "50");
+  var challengeEvidence = inputEl("evidence_required", "text");
+  var challengeRubric = textAreaEl("rubric", 5);
+  challengeRubric.value = '{"criteria":[{"name":"Evidence","weight":100,"description":"What is checked."}]}';
+  var challengeSave = buttonEl("Save challenge draft", "submit", "button-primary");
+  challengeForm.appendChild(formField("Challenge code", challengeCode));
+  challengeForm.appendChild(formField("Title", challengeTitle));
+  challengeForm.appendChild(formField("Prompt", challengePrompt));
+  challengeForm.appendChild(formField("Kind", challengeKind));
+  challengeForm.appendChild(formField("Difficulty", challengeDifficulty));
+  challengeForm.appendChild(formField("XP reward", challengeXp));
+  challengeForm.appendChild(formField("Evidence required", challengeEvidence));
+  challengeForm.appendChild(formField("Rubric JSON", challengeRubric));
+  challengeForm.appendChild(challengeSave);
+  panel.appendChild(challengeForm);
+
+  var chapterForm = document.createElement("form");
+  chapterForm.setAttribute("novalidate", "novalidate");
+  var chapterCode = inputEl("code", "text");
+  var chapterRegion = selectEl("region_code", [], false);
+  var chapterTitle = inputEl("title", "text");
+  var chapterDescription = textAreaEl("description", 2);
+  var chapterKnowledge = textAreaEl("knowledge_entry", 3);
+  var chapterSort = inputEl("sort_order", "integer", "0");
+  var chapterPrerequisite = selectEl("prerequisite_code", [{ value: "", label: "None" }], false);
+  var chapterScenario = selectEl("scenario_code", [{ value: "", label: "None" }], false);
+  var chapterChallenge = selectEl("challenge_code", [{ value: "", label: "None" }], false);
+  var chapterXp = inputEl("xp_reward", "integer", "100");
+  var chapterSave = buttonEl("Save chapter draft", "submit", "button-primary");
+  chapterForm.appendChild(formField("Chapter code", chapterCode));
+  chapterForm.appendChild(formField("Region", chapterRegion));
+  chapterForm.appendChild(formField("Title", chapterTitle));
+  chapterForm.appendChild(formField("Description", chapterDescription));
+  chapterForm.appendChild(formField("Knowledge entry", chapterKnowledge));
+  chapterForm.appendChild(formField("Sort order", chapterSort));
+  chapterForm.appendChild(formField("Prerequisite", chapterPrerequisite));
+  chapterForm.appendChild(formField("Scenario", chapterScenario));
+  chapterForm.appendChild(formField("Challenge", chapterChallenge));
+  chapterForm.appendChild(formField("XP reward", chapterXp));
+  chapterForm.appendChild(chapterSave);
+  panel.appendChild(chapterForm);
+
+  var publishForm = document.createElement("form");
+  publishForm.setAttribute("novalidate", "novalidate");
+  var publishType = selectEl(
+    "type",
+    [
+      { value: "regions", label: "Region" },
+      { value: "challenges", label: "Challenge" },
+      { value: "chapters", label: "Chapter" },
+    ],
+    false,
+  );
+  var publishCode = selectEl("code", [], false);
+  var publishButton = buttonEl("Publish", "submit", "button-primary");
+  publishForm.appendChild(formField("Content type", publishType));
+  publishForm.appendChild(formField("Code", publishCode));
+  publishForm.appendChild(publishButton);
+  panel.appendChild(publishForm);
+
+  function optionsFrom(records: unknown[], valueKey: string): Array<{ value: string; label: string }> {
+    var options: Array<{ value: string; label: string }> = [];
+    var index: number;
+    for (index = 0; index < records.length; index += 1) {
+      var record = records[index];
+      if (!isRecord(record)) {
+        continue;
+      }
+      var value = readString(record, valueKey);
+      if (value) {
+        options.push({ value: value, label: value + " - " + readString(record, "title") });
+      }
+    }
+    return options;
+  }
+
+  function refill(select: HTMLSelectElement, options: Array<{ value: string; label: string }>, blank: boolean): void {
+    clearChildren(select);
+    if (blank) {
+      var empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = "None";
+      select.appendChild(empty);
+    }
+    var index: number;
+    for (index = 0; index < options.length; index += 1) {
+      var option = document.createElement("option");
+      var choice = options[index];
+      if (!choice) {
+        continue;
+      }
+      option.value = choice.value;
+      option.textContent = choice.label;
+      select.appendChild(option);
+    }
+  }
+
+  function refillPublishCodes(): void {
+    var source = publishType.value === "regions"
+      ? regions
+      : publishType.value === "challenges"
+        ? challenges
+        : chapters;
+    refill(publishCode, optionsFrom(source, "code"), false);
+  }
+
+  function loadAuthoring(): void {
+    showLoading(listBody, "Loading Atlas authoring...");
+    get<unknown>("/atlas/admin", function (error, data) {
+      if (error) {
+        setNotice(notice, error.message, "error");
+        showEmpty(listBody, "Could not load Atlas authoring.");
+        return;
+      }
+      if (!isRecord(data)) {
+        return;
+      }
+      regions = Array.isArray(data["regions"]) ? data["regions"] : [];
+      chapters = Array.isArray(data["chapters"]) ? data["chapters"] : [];
+      challenges = Array.isArray(data["challenges"]) ? data["challenges"] : [];
+      refill(chapterRegion, optionsFrom(regions, "code"), false);
+      refill(chapterPrerequisite, optionsFrom(chapters, "code"), true);
+      refill(chapterChallenge, optionsFrom(challenges, "code"), true);
+      refillPublishCodes();
+      clearChildren(listBody);
+      var rows: string[][] = [];
+      var index: number;
+      for (index = 0; index < regions.length; index += 1) {
+        var region = regions[index];
+        if (!isRecord(region)) {
+          continue;
+        }
+        rows.push([
+          "Region",
+          readString(region, "code"),
+          readString(region, "name"),
+          region["published"] === true ? "Published" : "Draft",
+          String(region["version_count"] || 0),
+        ]);
+      }
+      for (index = 0; index < chapters.length; index += 1) {
+        var chapter = chapters[index];
+        if (!isRecord(chapter)) {
+          continue;
+        }
+        rows.push([
+          "Chapter",
+          readString(chapter, "code"),
+          readString(chapter, "title"),
+          chapter["published"] === true ? "Published" : "Draft",
+          String(chapter["version_count"] || 0),
+        ]);
+      }
+      for (index = 0; index < challenges.length; index += 1) {
+        var challenge = challenges[index];
+        if (!isRecord(challenge)) {
+          continue;
+        }
+        rows.push([
+          "Challenge",
+          readString(challenge, "code"),
+          readString(challenge, "title"),
+          challenge["published"] === true ? "Published" : "Draft",
+          String(challenge["version_count"] || 0),
+        ]);
+      }
+      listBody.appendChild(
+        wrapTable(tableEl(["Type", "Code", "Title", "State", "Versions"], rows)),
+      );
+      get<unknown>("/build-lab/scenarios", function (scenarioError, scenarioData) {
+        if (scenarioError) {
+          return;
+        }
+        scenarios = readItems(scenarioData);
+        refill(chapterScenario, optionsFrom(scenarios, "code"), true);
+      });
+    });
+  }
+
+  regionForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    regionSave.disabled = true;
+    post<unknown>(
+      "/atlas/admin/regions",
+      {
+        code: regionCode.value.trim(),
+        name: regionName.value.trim(),
+        description: regionDescription.value.trim(),
+        sort_order: parseInt(regionSort.value, 10) || 0,
+      },
+      function (error) {
+        regionSave.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Region draft saved.", "success");
+        loadAuthoring();
+      },
+    );
+  });
+
+  challengeForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var rubric: unknown;
+    try {
+      rubric = JSON.parse(challengeRubric.value);
+    } catch (error) {
+      void error;
+      setNotice(notice, "The challenge rubric is not valid JSON.", "error");
+      return;
+    }
+    challengeSave.disabled = true;
+    post<unknown>(
+      "/atlas/admin/challenges",
+      {
+        code: challengeCode.value.trim(),
+        title: challengeTitle.value.trim(),
+        prompt: challengePrompt.value.trim(),
+        kind: challengeKind.value,
+        difficulty: challengeDifficulty.value,
+        xp_reward: parseInt(challengeXp.value, 10) || 0,
+        evidence_required: challengeEvidence.value.trim(),
+        rubric: rubric,
+      },
+      function (error) {
+        challengeSave.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Challenge draft saved.", "success");
+        loadAuthoring();
+      },
+    );
+  });
+
+  chapterForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    chapterSave.disabled = true;
+    post<unknown>(
+      "/atlas/admin/chapters",
+      {
+        code: chapterCode.value.trim(),
+        region_code: chapterRegion.value,
+        title: chapterTitle.value.trim(),
+        description: chapterDescription.value.trim(),
+        knowledge_entry: chapterKnowledge.value.trim(),
+        sort_order: parseInt(chapterSort.value, 10) || 0,
+        prerequisite_code: chapterPrerequisite.value,
+        scenario_code: chapterScenario.value,
+        challenge_code: chapterChallenge.value,
+        xp_reward: parseInt(chapterXp.value, 10) || 0,
+      },
+      function (error) {
+        chapterSave.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Chapter draft saved.", "success");
+        loadAuthoring();
+      },
+    );
+  });
+
+  publishType.addEventListener("change", refillPublishCodes);
+
+  publishForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!publishCode.value) {
+      setNotice(notice, "Select content to publish.", "error");
+      return;
+    }
+    publishButton.disabled = true;
+    post<unknown>(
+      "/atlas/admin/" + publishType.value + "/" +
+        encodeURIComponent(publishCode.value) + "/publish",
+      {},
+      function (error) {
+        publishButton.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Atlas content published.", "success");
+        loadAuthoring();
+      },
+    );
+  });
+
+  loadAuthoring();
 }
