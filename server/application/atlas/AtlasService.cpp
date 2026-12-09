@@ -150,6 +150,8 @@ Json::Value AtlasService::overview(const AuthContext& context)
                 "       c.title, c.description, c.knowledge_entry, "
                 "       c.sort_order, c.prerequisite_code, c.scenario_code, "
                 "       c.challenge_code, c.xp_reward, r.sort_order AS region_order, "
+                "       r.season_code, r.ends_at::text AS region_ends_at, "
+                "       (r.ends_at IS NOT NULL AND r.ends_at <= now()) AS ended, "
                 "       (p.completed_at IS NOT NULL) AS completed, "
                 "       p.completed_at, p.xp_awarded, "
                 "       (c.prerequisite_code IS NULL OR EXISTS ("
@@ -176,7 +178,6 @@ Json::Value AtlasService::overview(const AuthContext& context)
                 "  AND p.member_id = $2 AND p.chapter_code = c.code "
                 "WHERE c.published AND r.published "
                 "AND (r.starts_at IS NULL OR r.starts_at <= now()) "
-                "AND (r.ends_at IS NULL OR r.ends_at > now()) "
                 "ORDER BY r.sort_order, c.sort_order",
                 context.member.organizationId,
                 context.member.id);
@@ -207,14 +208,20 @@ Json::Value AtlasService::overview(const AuthContext& context)
                     currentRegion = region;
                     current["code"] = region;
                     current["name"] = row["region_name"].as<std::string>();
+                    current["season_code"] = row["season_code"].as<std::string>();
+                    current["ends_at"] = row["region_ends_at"].isNull()
+                                             ? Json::Value::null
+                                             : Json::Value(row["region_ends_at"].as<std::string>());
+                    current["ended"] = row["ended"].as<bool>();
                 }
 
                 const bool completed = row["completed"].as<bool>();
+                const bool ended = row["ended"].as<bool>();
                 const bool prerequisiteMet =
                     row["prerequisite_met"].as<bool>();
                 const bool scenarioMet = row["scenario_met"].as<bool>();
                 const bool challengeMet = row["challenge_met"].as<bool>();
-                const bool available = prerequisiteMet && !completed;
+                const bool available = prerequisiteMet && !completed && !ended;
 
                 Json::Value chapter;
                 chapter["code"] = row["code"].as<std::string>();
@@ -237,7 +244,8 @@ Json::Value AtlasService::overview(const AuthContext& context)
                         : Json::Value(row["challenge_code"].as<std::string>());
                 chapter["xp_reward"] = row["xp_reward"].as<int>();
                 chapter["status"] = completed ? "COMPLETED"
-                                             : (available ? "AVAILABLE" : "LOCKED");
+                                             : (ended ? "ARCHIVED"
+                                                      : (available ? "AVAILABLE" : "LOCKED"));
                 chapter["prerequisite_met"] = prerequisiteMet;
                 chapter["scenario_met"] = scenarioMet;
                 chapter["challenge_met"] = challengeMet;
@@ -272,12 +280,22 @@ Json::Value AtlasService::completeChapter(const AuthContext& context,
         [&](drogon::orm::Transaction& transaction) -> Json::Value {
             auto chapters = transaction.execSqlSync(
                 "SELECT c.code, c.title, c.prerequisite_code, c.scenario_code, "
-                "       c.challenge_code, c.xp_reward, c.published "
-                "FROM atlas_chapters c WHERE c.code = $1 FOR UPDATE",
+                "       c.challenge_code, c.xp_reward, c.published, "
+                "       r.published AS region_published, "
+                "       (r.starts_at IS NOT NULL AND r.starts_at > now()) AS not_started, "
+                "       (r.ends_at IS NOT NULL AND r.ends_at <= now()) AS ended "
+                "FROM atlas_chapters c "
+                "JOIN atlas_regions r ON r.code = c.region_code "
+                "WHERE c.code = $1 FOR UPDATE",
                 chapterCode);
-            if (chapters.empty() || !chapters[0]["published"].as<bool>())
+            if (chapters.empty() || !chapters[0]["published"].as<bool>() ||
+                !chapters[0]["region_published"].as<bool>())
                 throw web::ApiError(404, "CHAPTER_NOT_FOUND",
                                     "Atlas chapter not found");
+            if (chapters[0]["not_started"].as<bool>() ||
+                chapters[0]["ended"].as<bool>())
+                throw web::ApiError(409, "REGION_UNAVAILABLE",
+                                    "The campaign region is outside its active window");
             const auto& chapter = chapters[0];
 
             auto existing = transaction.execSqlSync(
