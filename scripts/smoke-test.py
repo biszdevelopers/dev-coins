@@ -353,7 +353,11 @@ def main():
             bob_before = bob_before_payload["items"][0]["balance"]
             admin.call("POST", f"/governance/proposals/{proposal_id}/votes",
                        {"vote": "APPROVE", "reason": "smoke"}, expected=200)
-            _, result = evaluator1.call(
+            evaluator1.call(
+                "POST", f"/governance/proposals/{proposal_id}/votes",
+                {"vote": "APPROVE", "reason": "smoke"}, expected=200
+            )
+            evaluator2.call(
                 "POST", f"/governance/proposals/{proposal_id}/votes",
                 {"vote": "APPROVE", "reason": "smoke"}, expected=200
             )
