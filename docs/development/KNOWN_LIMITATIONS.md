@@ -32,6 +32,7 @@ decision.
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
 | Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
 | Print editions and fulfillment | Passed 7/7 | `scripts/printing-test.py` |
+| Sanctions | Passed 5/5 | `scripts/sanctions-test.py` |
 | Browser tests | Passed 5/5 | Playwright, headless Chromium, desktop and 375px |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
