@@ -375,6 +375,7 @@ export function renderBuildLab(container: HTMLElement): void {
   var feedback = alertBox();
   var body = el("div");
   var tabBar = el("div", "tab-bar");
+  tabBar.setAttribute("role", "tablist");
   var cardLibrary: Card[] = [];
   var decks: Deck[] = [];
 
@@ -402,6 +403,7 @@ export function renderBuildLab(container: HTMLElement): void {
     }
     names.forEach(function (pair) {
       var button = buttonEl(pair[1], "button", "tab");
+      button.setAttribute("role", "tab");
       button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
       button.addEventListener("click", function () {
         setTab(pair[0]);
