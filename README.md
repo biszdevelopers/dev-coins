@@ -108,6 +108,12 @@ that is understandable by beginners and rigorous enough for an auditor:
   reveal committed outcomes with accessible alternatives.
 - Play Build Lab scenarios solo, cooperatively, competitively, or in a sandbox;
   investigate components, repair defects, verify fixes, and view the replay.
+- Follow the Atlas campaign through regions and chapters, complete verified
+  scenarios and readings, submit educational challenges for review, and earn
+  first-completion XP.
+- Upload evidence in resumable chunks, keep it content-addressed and
+  quarantined, associate it with submissions or claims, and release it through
+  an audited review.
 - Register official AI model prices, submit a usage claim against an accepted
   submission, and have a reviewer verify the cost, quality, comparator, and
   funding before settlement.
@@ -193,6 +199,8 @@ environment details.
 | Build Lab engine and API suite | **8 passed** |
 | AI subsidy suite | **9 passed** |
 | Member lifecycle suite | **8 passed** |
+| Atlas suite | **10 passed** |
+| Evidence suite | **11 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -298,6 +306,8 @@ make archive
 make buildlab
 make aisubsidy
 make lifecycle
+make atlas
+make evidence
 make e2e
 ```
 
@@ -358,6 +368,8 @@ infrastructure/       Docker and self-hosting assets
 - [Governance and voting rules](docs/governance/GOVERNANCE.md)
 - [Archive and XP economy](docs/ARCHIVE.md)
 - [Build Lab](docs/BUILD_LAB.md)
+- [Atlas](docs/ATLAS.md)
+- [Evidence](docs/EVIDENCE.md)
 - [AI subsidy](docs/AI_SUBSIDY.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [HTTP API](docs/API.md) and [OpenAPI](docs/api/openapi.yaml)
