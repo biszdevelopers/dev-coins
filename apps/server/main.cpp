@@ -28,6 +28,7 @@
 #include "application/game/BuildLabService.h"
 #include "application/governance/GovernanceService.h"
 #include "application/report/AuditSnapshotService.h"
+#include "application/abuse/AbuseFlagService.h"
 #include "application/community/CommunityObjectiveService.h"
 #include "application/sanction/SanctionService.h"
 #include "web/HttpSupport.h"
@@ -278,6 +279,14 @@ int runServer()
             catch (const std::exception& error)
             {
                 LOG_WARN << "community objective scheduler: " << error.what();
+            }
+            try
+            {
+                dcms::application::AbuseFlagService::scanDue();
+            }
+            catch (const std::exception& error)
+            {
+                LOG_WARN << "abuse scan scheduler: " << error.what();
             }
         }
     }).detach();
