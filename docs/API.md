@@ -93,8 +93,30 @@ Other authentication rules:
 - Responses from the guarded API handlers are `Cache-Control: no-store` and
   include the usual security headers.
 
-Public endpoints are `POST /auth/login`, `GET /index`, `GET /index/history`,
-`GET /public/stats`, `GET /disclosures`, and `GET /health`.
+### Registration and recovery
+
+Membership is invitation-based. An administrator issues a single-use invitation
+code; the code is returned once and stored only as a SHA-256 hash.
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/auth/register` | Public. `{token, username, display_name, password}`; creates the member and the opening position |
+| POST | `/auth/recover` | Public. `{token, new_password}`; resets the password, clears MFA when authorized, and revokes sessions |
+
+Registration validates the invitation inside a transaction, creates the member,
+adds the requested assignable roles, creates the `MEMBER` wallet, and grants the
+exactly-once opening position (200 DC and 300 earned XP). A failed attempt, such
+as a duplicate username, does not consume the invitation. Used, revoked, and
+expired codes return `410 INVITATION_UNAVAILABLE`.
+
+Administrators issue recovery codes after verifying the member's identity.
+Codes expire after 5-1440 minutes, are single use, and can optionally clear MFA.
+Sessions are deleted in the same transaction. Registration and recovery are
+rate-limited by client IP.
+
+Public endpoints are `POST /auth/login`, `POST /auth/register`,
+`POST /auth/recover`, `GET /index`, `GET /index/history`, `GET /public/stats`,
+`GET /disclosures`, and `GET /health`.
 
 ## Idempotency
 
@@ -136,6 +158,8 @@ require MFA.
 | POST | `/auth/mfa/enroll` | `{current_password}`; create an unconfirmed TOTP secret |
 | POST | `/auth/mfa/confirm` | `{code}`; confirm TOTP and mark this session MFA-verified |
 | POST | `/auth/mfa/disable` | `{current_password, code}`; disable TOTP |
+| POST | `/auth/register` | Public. `{token, username, display_name, password}`; redeem an invitation |
+| POST | `/auth/recover` | Public. `{token, new_password}`; redeem a recovery code |
 
 ### Members and wallets
 
@@ -143,10 +167,18 @@ require MFA.
 |---|---|---|
 | GET | `/members` | Member directory (`ADMIN`/`DMC_MEMBER`/`EVALUATOR`/`AUDITOR`) |
 | POST | `/members` | Create member (`ADMIN`); username, display name, password, roles |
+| GET | `/members/invitations` | List the last 100 invitations (`ADMIN`) |
+| POST | `/members/invitations` | Issue `{roles?, expires_in_hours?}`; returns the code once (`ADMIN`) |
+| POST | `/members/invitations/{id}/revoke` | Revoke an unused invitation (`ADMIN`) |
+| POST | `/members/{id}/recovery` | Issue `{expires_in_minutes?, reset_mfa?}`; returns the code once (`ADMIN` + MFA) |
 | GET | `/wallets` | Own wallet, or `?member_username=` for privileged roles |
 | GET | `/wallets/{id}/transactions` | Wallet statement, `limit` and `offset` |
 | GET | `/transactions/{id}` | Transaction and entries (parties/privileged) |
 | POST | `/transfers` | Member-to-member DC transfer |
+
+Invitation roles use the same assignable set as member creation: `MEMBER`,
+`MARKET_ADMIN`, `BOUNTY_REVIEWER`, and `AUDITOR`. Issuing a code with any
+non-member role requires a session MFA proof. Listing never returns the code.
 
 The wallet list returns the caller's `MEMBER` wallet as a one-item list. The
 legacy `total` and `total_balance` fields both carry the wallet balance.
