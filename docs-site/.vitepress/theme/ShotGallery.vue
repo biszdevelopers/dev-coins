@@ -8,6 +8,7 @@ const names = [
   'archive',
   'buildlab',
   'buildlabSession',
+  'subsidy',
   'markets',
   'governance',
   'assets',
