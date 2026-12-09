@@ -22,6 +22,8 @@ namespace
 
 const std::regex kUuidPattern(
     R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIsoTimestampPattern(
+    R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 
 std::string lowerCopy(std::string value)
 {
@@ -173,6 +175,8 @@ Json::Value AtlasService::overview(const AuthContext& context)
                 "LEFT JOIN atlas_progress p ON p.organization_id = $1 "
                 "  AND p.member_id = $2 AND p.chapter_code = c.code "
                 "WHERE c.published AND r.published "
+                "AND (r.starts_at IS NULL OR r.starts_at <= now()) "
+                "AND (r.ends_at IS NULL OR r.ends_at > now()) "
                 "ORDER BY r.sort_order, c.sort_order",
                 context.member.organizationId,
                 context.member.id);
@@ -721,6 +725,8 @@ Json::Value AtlasService::authoring(const AuthContext& context)
     requireAtlasAuthor(context);
     auto regions = infrastructure::Database::client()->execSqlSync(
         "SELECT r.code, r.name, r.description, r.sort_order, r.published, "
+        "r.season_code, r.starts_at::text AS starts_at, "
+        "r.ends_at::text AS ends_at, "
         "r.updated_at::text AS updated_at, "
         "(SELECT COUNT(*) FROM atlas_chapters c WHERE c.region_code = r.code) "
         "AS chapter_count, "
@@ -751,6 +757,13 @@ Json::Value AtlasService::authoring(const AuthContext& context)
         item["description"] = row["description"].as<std::string>();
         item["sort_order"] = row["sort_order"].as<int>();
         item["published"] = row["published"].as<bool>();
+        item["season_code"] = row["season_code"].as<std::string>();
+        item["starts_at"] = row["starts_at"].isNull()
+                                ? Json::Value::null
+                                : Json::Value(row["starts_at"].as<std::string>());
+        item["ends_at"] = row["ends_at"].isNull()
+                              ? Json::Value::null
+                              : Json::Value(row["ends_at"].as<std::string>());
         item["updated_at"] = row["updated_at"].as<std::string>();
         item["chapter_count"] = row["chapter_count"].as<int>();
         item["version_count"] = row["version_count"].as<int>();
@@ -816,6 +829,16 @@ Json::Value AtlasService::saveRegion(const AuthContext& context,
     const std::string name = web::requireString(body, "name", 200);
     const std::string description = web::optionalString(body, "description");
     const std::int64_t sortOrder = web::optionalInt64(body, "sort_order", 0);
+    const std::string season = web::optionalString(body, "season_code", "");
+    const std::string startsAt = web::optionalString(body, "starts_at");
+    const std::string endsAt = web::optionalString(body, "ends_at");
+    for (const auto* value : {&startsAt, &endsAt})
+    {
+        if (!value->empty() &&
+            !std::regex_match(*value, kIsoTimestampPattern))
+            throw web::ApiError(422, "INVALID_FIELD",
+                                "season dates must use ISO 8601");
+    }
     return infrastructure::inTransaction(
         [&](drogon::orm::Transaction& transaction) -> Json::Value {
             auto existing = transaction.execSqlSync(
@@ -825,30 +848,46 @@ Json::Value AtlasService::saveRegion(const AuthContext& context,
             {
                 transaction.execSqlSync(
                     "INSERT INTO atlas_regions "
-                    "(code, name, description, sort_order, published, created_by) "
-                    "VALUES ($1, $2, $3, $4, false, $5)",
+                    "(code, name, description, sort_order, published, created_by, "
+                    " season_code, starts_at, ends_at) "
+                    "VALUES ($1, $2, $3, $4, false, $5, $6, "
+                    "        NULLIF($7, '')::timestamptz, "
+                    "        NULLIF($8, '')::timestamptz)",
                     code,
                     name,
                     description,
                     static_cast<int>(sortOrder),
-                    context.member.id);
+                    context.member.id,
+                    season,
+                    startsAt,
+                    endsAt);
             }
             else
             {
                 transaction.execSqlSync(
                     "UPDATE atlas_regions SET name = $2, description = $3, "
-                    "sort_order = $4, published = false, updated_at = now() "
+                    "sort_order = $4, published = false, season_code = $5, "
+                    "starts_at = NULLIF($6, '')::timestamptz, "
+                    "ends_at = NULLIF($7, '')::timestamptz, updated_at = now() "
                     "WHERE code = $1",
                     code,
                     name,
                     description,
-                    static_cast<int>(sortOrder));
+                    static_cast<int>(sortOrder),
+                    season,
+                    startsAt,
+                    endsAt);
             }
             Json::Value payload;
             payload["code"] = code;
             payload["name"] = name;
             payload["description"] = description;
             payload["sort_order"] = static_cast<Json::Int64>(sortOrder);
+            payload["season_code"] = season;
+            payload["starts_at"] = startsAt.empty() ? Json::Value::null
+                                                    : Json::Value(startsAt);
+            payload["ends_at"] = endsAt.empty() ? Json::Value::null
+                                                : Json::Value(endsAt);
             versionSnapshot(transaction,
                             context.member.organizationId,
                             "REGION",
