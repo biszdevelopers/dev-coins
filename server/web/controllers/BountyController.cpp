@@ -64,6 +64,105 @@ void BountyController::claimBounty(
                      }));
 }
 
+void BountyController::bountyTeam(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     false,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::BountyService::bountyTeam(
+                                 context, pathParameter(request, "id")));
+                     }));
+}
+
+void BountyController::joinTeam(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::BountyService::joinBountyTeam(
+                                 context, pathParameter(request, "id")));
+                     }));
+}
+
+void BountyController::approveTeamMember(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::BountyService::approveTeamMember(
+                                 context,
+                                 pathParameter(request, "id"),
+                                 pathParameter(request, "memberId")));
+                     }));
+}
+
+void BountyController::rejectTeamMember(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::BountyService::rejectTeamMember(
+                                 context,
+                                 pathParameter(request, "id"),
+                                 pathParameter(request, "memberId")));
+                     }));
+}
+
+void BountyController::setTeamShares(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         requireJsonContentType(request);
+                         const Json::Value body = jsonBody(request);
+                         return jsonResponse(
+                             application::BountyService::setTeamShares(
+                                 context,
+                                 pathParameter(request, "id"),
+                                 body));
+                     }));
+}
+
+void BountyController::consentTeamAllocation(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::BountyService::consentTeamAllocation(
+                                 context, pathParameter(request, "id")));
+                     }));
+}
+
+void BountyController::leaveTeam(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::BountyService::leaveBountyTeam(
+                                 context, pathParameter(request, "id")));
+                     }));
+}
+
 void BountyController::createSubmission(
     const drogon::HttpRequestPtr& request,
     std::function<void(const drogon::HttpResponsePtr&)>&& callback)
