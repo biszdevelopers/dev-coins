@@ -87,14 +87,27 @@ server checks that the uploader may attach evidence to the chosen record.
 | POST | `/evidence/uploads/{id}/complete` | Assemble and create the record |
 | DELETE | `/evidence/uploads/{id}` | Cancel an upload |
 | GET | `/evidence` | List visible records, optionally by association |
-| GET | `/evidence/{id}/download` | Authorized download |
+| GET | `/evidence/{id}/download` | Authorized download; `?inline=1` for approved images |
 | POST | `/evidence/{id}/review` | Admin/auditor decision |
+| POST | `/evidence/{id}/retention` | Set a legal hold or retention date |
+
+## Scanning and retention
+
+Set `DCMS_EVIDENCE_SCANNER` to a command that accepts the stored object path and
+exits non-zero on a detection. The scheduler scans a bounded batch; the manual
+form is `dcms-server --scan-evidence <command>`. Results are recorded as
+`PASSED` or `FAILED`, but the file remains quarantined until human review.
+Without a configured scanner it stays `NOT_SCANNED`, and the UI must not claim
+otherwise.
+
+Evidence has a default 365-day retention date and a legal-hold flag. The
+collector (`dcms-server --collect-evidence-garbage` or the scheduler) expires
+partial uploads, marks expired items `DELETED`, clears profile-picture
+references, and purges the content-addressed object after a 30-day tombstone.
 
 ## Limitations
 
-There is no automatic malware scanner, document conversion, video transcoding,
-or preview generator. Quarantine plus human review is the current control. The
-global request limit and chunking keep individual requests small, but the
-assembled final hash step reads the completed file into memory; the 20 MB
-default is sized for that. An approved scanning integration and a streaming
-hash pipeline are future work.
+There is no document conversion, video transcoding, or preview generator.
+Quarantine plus human review remains the control. The assembled final hash step
+reads the completed file into memory; the 20 MB default is sized for that. A
+streaming hash pipeline is future work.
