@@ -195,4 +195,74 @@ void BuildLabController::replay(
                      }));
 }
 
+void BuildLabController::authoringScenarios(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     false,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::BuildLabService::authoringScenarios(
+                                 context));
+                     }));
+}
+
+void BuildLabController::saveScenario(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         requireJsonContentType(request);
+                         return jsonResponse(
+                             application::BuildLabService::saveScenario(
+                                 context, jsonBody(request), ""),
+                             201);
+                     }));
+}
+
+void BuildLabController::updateScenario(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         requireJsonContentType(request);
+                         return jsonResponse(
+                             application::BuildLabService::saveScenario(
+                                 context,
+                                 jsonBody(request),
+                                 pathParameter(request, "code")));
+                     }));
+}
+
+void BuildLabController::publishScenario(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     true,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::BuildLabService::publishScenario(
+                                 context, pathParameter(request, "code")));
+                     }));
+}
+
+void BuildLabController::checkpoints(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    callback(guarded(request,
+                     false,
+                     [&](const application::AuthContext& context) {
+                         return jsonResponse(
+                             application::BuildLabService::checkpoints(
+                                 context, pathParameter(request, "id")));
+                     }));
+}
+
 }  // namespace dcms::web
