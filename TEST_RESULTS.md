@@ -42,6 +42,8 @@ the API suites.
 | Build Lab engine and API | 8 of 8 passed | `python scripts/buildlab-test.py` |
 | AI subsidy | 9 of 9 passed | `python scripts/ai-subsidy-test.py` |
 | Member lifecycle | 8 of 8 passed | `python scripts/member-lifecycle-test.py` |
+| Atlas campaign and challenges | 10 of 10 passed | `python scripts/atlas-test.py` |
+| Evidence uploads and review | 11 of 11 passed | `python scripts/evidence-test.py` |
 | Browser | 5 of 5 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -263,6 +265,53 @@ Covered checks:
 - Recovery resetting the password, clearing MFA, and revoking sessions.
 - Single use of a recovery code.
 
+## 6.5 Atlas campaign and challenge suite
+
+Prerequisites are the same as the smoke suite, plus loaded scenarios.
+
+```powershell
+python scripts/atlas-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 10 of 10 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Region, chapter, and prerequisite overview.
+- Reading chapter completion and exactly-once XP.
+- Scenario-gated chapter refusal before a verified Build Lab result.
+- Linked scenario completion unlocking the chapter.
+- Challenge evidence submission.
+- Self-review rejection.
+- Reviewer acceptance, rubric score, and challenge XP.
+- Automatic challenge chapter completion and next-chapter unlock.
+- Refusal of a second submission after acceptance.
+- Reviewer queue visibility.
+
+## 6.6 Evidence suite
+
+Prerequisites are the same as the smoke suite.
+
+```powershell
+python scripts/evidence-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 11 of 11 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Chunked upload, SHA-256, size recording, and quarantine.
+- Owner download and byte preservation.
+- Private evidence refusal for unrelated members and anonymous clients.
+- Admin-only verification.
+- Continued private restriction after verification.
+- Reviewer visibility for verified reviewer-only evidence.
+- Rejection reason requirement and storage.
+- Duplicate-content deduplication with independent metadata.
+- Unsupported content-type refusal.
+- Path traversal filename refusal.
+- Upload cancellation.
+
 ## 7. Browser and frontend checks
 
 Build the frontend and run the browser suite:
@@ -291,7 +340,7 @@ Playwright result: 5 of 5 passed in headless Chromium on 2026-12-09.
 Covered tests:
 
 - Member signs in and traverses every member section, including Wallet,
-  Archive, Build Lab, and Notifications.
+  Archive, Build Lab, Atlas, Evidence, and Notifications.
 - Member screens remain usable at a 375px viewport, including the Archive.
 - Logout clears the browser session.
 - Sign-in page invitation and recovery forms validate their codes.
