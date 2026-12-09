@@ -38,7 +38,7 @@ Status labels:
 | 16 | Build Lab scenarios, engine, decks, sessions, replay, rewards, authoring, checkpoints, competitive scores, async turns | Tested | Build Lab suite 10/10; authoring suite 8/8; browser traversal |
 | 17 | AI model pricing, usage claims, review, subsidy settlement, appeals | Tested | 357 CTest registrations; AI subsidy suite 10/10 |
 | 18 | Invitation registration, opening allocation, recovery codes | Tested | Member lifecycle suite 8/8; browser 5/5 |
-| 19 | Atlas regions, chapters, prerequisites, challenges, progress, authoring | Tested | Atlas suite 10/10; authoring 6/6; browser traversal |
+| 19 | Atlas regions, chapters, prerequisites, challenges, progress, authoring, seasons | Tested | Atlas suite 10/10; authoring 7/7; browser traversal |
 | 20 | Evidence uploads, content addressing, quarantine, review | Tested | Evidence suite 11/11; browser traversal |
 | 21 | Procurement budget, suppliers, receipts, inventory, Treasury Shop | Tested | Treasury suite 11/11; browser traversal |
 | 22 | Print editions, production authorization, batches, delivery, reprints | Tested | Printing suite 7/7; browser traversal |
@@ -245,7 +245,7 @@ The 2026-12-09 record covers:
 - 10 of 10 AI subsidy checks.
 - 8 of 8 member lifecycle checks.
 - 10 of 10 Atlas checks.
-- 6 of 6 Atlas authoring checks.
+- 7 of 7 Atlas authoring checks.
 - 11 of 11 evidence checks.
 - 11 of 11 treasury procurement and shop checks.
 - 7 of 7 printing checks.
