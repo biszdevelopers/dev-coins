@@ -503,9 +503,8 @@ export function renderBounties(container: HTMLElement): void {
             }
             button.disabled = true;
             post<unknown>(
-              "/bounties/" + encodeURIComponent(bounty.id) + "/team/" +
-                encodeURIComponent(memberId) + "/approve",
-              null,
+              "/bounties/" + encodeURIComponent(bounty.id) + "/team/approve",
+              { member_id: memberId },
               function (error) {
                 button.disabled = false;
                 if (error) {
@@ -530,9 +529,8 @@ export function renderBounties(container: HTMLElement): void {
             }
             button.disabled = true;
             post<unknown>(
-              "/bounties/" + encodeURIComponent(bounty.id) + "/team/" +
-                encodeURIComponent(memberId) + "/reject",
-              null,
+              "/bounties/" + encodeURIComponent(bounty.id) + "/team/reject",
+              { member_id: memberId },
               function (error) {
                 button.disabled = false;
                 if (error) {
