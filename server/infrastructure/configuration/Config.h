@@ -11,6 +11,7 @@ struct Config
     int listenPort{8080};
     std::string mfaKeyHex;
     std::string auditSigningKeyHex;
+    std::string evidenceScannerCommand;
     int sessionTtlHours{12};
     std::string environment{"development"};
     bool cookieSecure{false};
