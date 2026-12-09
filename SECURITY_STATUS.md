@@ -52,6 +52,7 @@ proven for every path, role, or deployment.
 | XP and Archive settlement | Unique award indexes, CSPRNG pulls, idempotent commands, archive suite | Tested for core flows |
 | Build Lab state and rewards | Server-authoritative JSON state, hidden defect filtering, unique first-completion rewards, Build Lab suite | Tested for core flows |
 | AI subsidy settlement | Priced registry, unique usage periods, quality and cost ceilings, envelope funding, AI suite | Tested for core flow |
+| Invitation registration and recovery | Hashed single-use tokens, expiry, transactional consumption, opening-allocation uniqueness, session revocation, lifecycle suite | Tested |
 
 ## 2. Open risks
 
@@ -70,6 +71,7 @@ proven for every path, role, or deployment.
 | Auction close scheduler | Automatic scheduler runs every 15 seconds | A crash or long lag can delay settlement | Monitor scheduler lag; close manually through the authorized route |
 | WebSocket push | Session-checked org-wide events with redacted payloads; clients refetch scoped data | Event metadata is still visible to connected members | Keep payloads redacted and revalidate sessions |
 | No file uploads | Do not add without review | Evidence handling is out of band | Keep the surface closed or design a reviewed upload path |
+| Recovery codes are out-of-band | Administrators issue codes after identity verification; codes are single-use, expiring, hashed, and audited | A compromised administrator can take over an account | Protect administrator accounts, review recovery audit events, rotate duties |
 | IE11 is retired | ES5 bundle parse verified; runtime not tested | Old browser has no security updates | Isolate old machines; plan a modern baseline |
 | Sanitizers only in CI | ASan/UBSan (GCC and Clang) and clang-tidy pass on Linux in CI; TSan is not run | Windows-local builds and concurrent paths remain unmeasured | Add a TSan job; keep the sanitizer matrix green |
 | C++ dependency scanning incomplete | JavaScript audit, license inventory, and partial SBOM run in CI; C++ dependencies are fetched by tag | Supply-chain risk is partially unmeasured | Pin fetched artifacts by hash and add a C++ advisory scan |
@@ -105,7 +107,8 @@ deployment owner:
 
 - [x] Re-run the full suites after `007_security_hardening.sql` and the auth/MFA
       hardening land; record the result (23 smoke, 11 extended, 8 XP/Archive,
-      8 Build Lab, 9 AI subsidy, 4 browser, 176 unit tests on 2026-12-09).
+      8 Build Lab, 9 AI subsidy, 8 lifecycle, 5 browser, 176 unit tests on
+      2026-12-09).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
