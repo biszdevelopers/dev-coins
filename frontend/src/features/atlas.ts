@@ -274,7 +274,7 @@ export function renderAtlas(container: HTMLElement): void {
             "submit",
             "button-primary",
           );
-          form.appendChild(evidence);
+          form.appendChild(formField("Evidence", evidence));
           form.appendChild(submit);
           panel.appendChild(form);
           var code = readString(challenge, "code");
@@ -380,7 +380,7 @@ export function renderAtlas(container: HTMLElement): void {
       form.appendChild(submissionSelect);
       form.appendChild(decisionSelect);
       form.appendChild(score);
-      form.appendChild(feedback);
+      form.appendChild(formField("Feedback", feedback));
       form.appendChild(submit);
       panel.appendChild(form);
       reviewBody.appendChild(panel);
