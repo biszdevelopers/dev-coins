@@ -28,6 +28,10 @@ class GovernanceService
                                       const std::string& proposalId,
                                       const Json::Value& body);
     static Json::Value thresholds(const AuthContext& context);
+
+    // Closes expired voting windows and executes proposals whose effective
+    // date has arrived. Safe to call repeatedly; each proposal is locked.
+    static int settleDueProposals();
 };
 
 }  // namespace dcms::application
