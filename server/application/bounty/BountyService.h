@@ -8,8 +8,8 @@ namespace dcms::application {
 
 struct AuthContext;
 
-// Educational bounty lifecycle: listing, claiming, submissions, reviews and
-// envelope-backed reward grants.
+// Educational bounty lifecycle: listing, claiming, team membership, milestone
+// settlement, submissions, reviews and envelope-backed reward grants.
 class BountyService
 {
   public:
@@ -23,6 +23,23 @@ class BountyService
                                     const Json::Value& body);
     static Json::Value claimBounty(const AuthContext& context,
                                    const std::string& bountyId);
+    static Json::Value bountyTeam(const AuthContext& context,
+                                  const std::string& bountyId);
+    static Json::Value joinBountyTeam(const AuthContext& context,
+                                      const std::string& bountyId);
+    static Json::Value approveTeamMember(const AuthContext& context,
+                                         const std::string& bountyId,
+                                         const std::string& memberId);
+    static Json::Value rejectTeamMember(const AuthContext& context,
+                                        const std::string& bountyId,
+                                        const std::string& memberId);
+    static Json::Value setTeamShares(const AuthContext& context,
+                                     const std::string& bountyId,
+                                     const Json::Value& body);
+    static Json::Value consentTeamAllocation(const AuthContext& context,
+                                             const std::string& bountyId);
+    static Json::Value leaveBountyTeam(const AuthContext& context,
+                                       const std::string& bountyId);
     static Json::Value createSubmission(const AuthContext& context,
                                         const std::string& bountyId,
                                         const Json::Value& body);
