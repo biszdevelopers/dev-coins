@@ -214,7 +214,7 @@ environment details.
 | AI subsidy suite | **10 passed** |
 | Member lifecycle suite | **8 passed** |
 | Atlas suite | **10 passed** |
-| Atlas authoring suite | **6 passed** |
+| Atlas authoring suite | **7 passed** |
 | Evidence suite | **11 passed** |
 | Governance timer suite | **5 passed** |
 | Treasury procurement and shop suite | **11 passed** |
