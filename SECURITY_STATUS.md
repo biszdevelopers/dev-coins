@@ -119,7 +119,7 @@ deployment owner:
 - [x] Re-run the full suites after `007_security_hardening.sql` and the auth/MFA
       hardening land; record the result (23 smoke, 12 extended, 8 XP/Archive,
       10 Build Lab, 8 Build Lab authoring, 10 AI subsidy, 8 lifecycle, 10 Atlas,
-      6 Atlas authoring, 11 evidence, 5 governance timers, 11 treasury,
+      7 Atlas authoring, 11 evidence, 5 governance timers, 11 treasury,
       7 printing, 5 sanctions, 5 browser, 181 unit tests on 2026-12-09).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
