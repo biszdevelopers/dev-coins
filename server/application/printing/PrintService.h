@@ -33,6 +33,19 @@ class PrintService
     static Json::Value markDelivered(const AuthContext& context,
                                      const std::string& orderId,
                                      const Json::Value& body);
+
+    static Json::Value setShipment(const AuthContext& context,
+                                   const std::string& orderId,
+                                   const Json::Value& body);
+
+    struct BatchExport
+    {
+        std::string filename;
+        std::string csv;
+    };
+
+    static BatchExport exportBatch(const AuthContext& context,
+                                   const std::string& batchCode);
     static Json::Value cancelOrder(const AuthContext& context,
                                    const std::string& orderId);
     static Json::Value requestReprint(const AuthContext& context,
