@@ -105,6 +105,8 @@ Versioning when it begins publishing releases.
 - Physical print editions with the 63x88 mm / 3 mm bleed / 300 DPI specification,
   explicit production activation, DC payment, treasury approval, batches,
   delivery, reprints, and defect refunds.
+- Sanctions with warnings, restrictions, and suspensions, independent approval,
+  appeals, automatic expiry, and session revocation for suspensions.
 - `content/scenarios` loader with `--load-content` and `make content`.
 - Black-box `scripts/buildlab-test.py` covering scenario start, investigation,
   repair, verification, idempotent replay, completion, replay, and state hiding.
@@ -134,6 +136,8 @@ Versioning when it begins publishing releases.
   inventory, shop orders, delivery, cancellation, and dispute refunds.
 - Black-box `scripts/printing-test.py` covering print editions, authorization,
   DC payment, production, delivery, reprint, cancellation, and pausing.
+- Black-box `scripts/sanctions-test.py` covering authorization, proposal,
+  approval, subject visibility, appeals, overturning, and expiry reactivation.
 
 ### Changed
 
