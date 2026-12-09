@@ -106,6 +106,7 @@ export default defineConfig({
     nav: [
       { text: 'Overview', link: '/' },
       { text: 'First Run', link: '/FIRST_RUN' },
+      { text: 'Membership', link: '/MEMBER_LIFECYCLE' },
       { text: 'Architecture', link: '/architecture/ARCHITECTURE' },
       {
         text: 'Economics',
@@ -141,6 +142,7 @@ export default defineConfig({
     sidebar: [
       { text: 'Overview', link: '/' },
       { text: 'First Run', link: '/FIRST_RUN' },
+      { text: 'Membership', link: '/MEMBER_LIFECYCLE' },
       { text: 'Architecture', link: '/architecture/ARCHITECTURE' },
       {
         text: 'Economics',
