@@ -961,5 +961,147 @@ export function renderAdmin(container: HTMLElement): void {
     container.appendChild(buildDisclosureForm());
     loadMembers();
   }
+  container.appendChild(buildAbusePanel());
   loadComplaints();
+}
+
+function buildAbusePanel(): HTMLElement {
+  var panel = el("div", "panel");
+  panel.appendChild(heading("Abuse review", 2));
+  panel.appendChild(
+    paragraph(
+      "Automated signals are review leads, not findings of guilt. Duplicate evidence hashes, circular transfers, and rapid card resales are checked by the worker.",
+      "muted small",
+    ),
+  );
+  var notice = alertBox();
+  var listBody = el("div");
+  panel.appendChild(notice);
+  if (hasRole("ADMIN")) {
+    var scan = buttonEl("Run scan now", "button");
+    scan.addEventListener("click", function () {
+      scan.disabled = true;
+      post<unknown>("/abuse/scan", {}, function (error, data) {
+        scan.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        var created = isRecord(data) && typeof data["flags_created"] === "number"
+          ? (data["flags_created"] as number)
+          : 0;
+        setNotice(notice, "Scan complete: " + String(created) + " new flags.", "success");
+        loadFlags();
+      });
+    });
+    panel.appendChild(scan);
+    panel.appendChild(paragraph("", "small"));
+  }
+  panel.appendChild(listBody);
+
+  function loadFlags(): void {
+    showLoading(listBody, "Loading review flags...");
+    get<unknown>("/abuse/flags", function (error, data) {
+      if (error) {
+        showEmpty(listBody, "Could not load review flags.");
+        setNotice(notice, error.message, "error");
+        return;
+      }
+      var items = readItems(data);
+      clearChildren(listBody);
+      if (items.length === 0) {
+        listBody.appendChild(paragraph("No review flags are recorded.", "muted"));
+        return;
+      }
+      var rows: Array<Array<string | HTMLElement>> = [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item)) {
+          continue;
+        }
+        var status = readString(item, "status");
+        var actions = el("div");
+        if (status === "OPEN") {
+          var reviewed = buttonEl("Mark reviewed", "button");
+          reviewed.setAttribute("data-flag-id", readString(item, "id"));
+          reviewed.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var id = button.getAttribute("data-flag-id");
+            if (!id) {
+              return;
+            }
+            var note = window.prompt("Review note (at least 10 characters):");
+            if (!note || note.trim().length < 10) {
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/abuse/flags/" + encodeURIComponent(id) + "/review",
+              { status: "REVIEWED", note: note.trim() },
+              function (reviewError) {
+                button.disabled = false;
+                if (reviewError) {
+                  setNotice(notice, reviewError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Flag marked reviewed.", "success");
+                loadFlags();
+              },
+            );
+          });
+          actions.appendChild(reviewed);
+
+          var dismissed = buttonEl("Dismiss", "button", "button-danger");
+          dismissed.setAttribute("data-flag-id", readString(item, "id"));
+          dismissed.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var id = button.getAttribute("data-flag-id");
+            if (!id) {
+              return;
+            }
+            var note = window.prompt("Reason for dismissing the flag:");
+            if (!note || note.trim().length < 10) {
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/abuse/flags/" + encodeURIComponent(id) + "/review",
+              { status: "DISMISSED", note: note.trim() },
+              function (dismissError) {
+                button.disabled = false;
+                if (dismissError) {
+                  setNotice(notice, dismissError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Flag dismissed.", "success");
+                loadFlags();
+              },
+            );
+          });
+          actions.appendChild(dismissed);
+        }
+        rows.push([
+          humanize(readString(item, "kind")),
+          humanize(readString(item, "severity")),
+          readString(item, "subject_username") || "Pair or file set",
+          readString(item, "details"),
+          humanize(status),
+          formatUtc(readString(item, "created_at")),
+          actions,
+        ]);
+      }
+      listBody.appendChild(
+        wrapTable(
+          tableEl(
+            ["Kind", "Severity", "Subject", "Details", "Status", "Created", "Actions"],
+            rows,
+          ),
+        ),
+      );
+    });
+  }
+
+  loadFlags();
+  return panel;
 }
