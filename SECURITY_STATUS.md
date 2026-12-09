@@ -51,6 +51,7 @@ proven for every path, role, or deployment.
 | Backup and restore drill | Scratch database restore with row counts compared | Tested |
 | XP and Archive settlement | Unique award indexes, CSPRNG pulls, idempotent commands, archive suite | Tested for core flows |
 | Build Lab state and rewards | Server-authoritative JSON state, hidden defect filtering, unique first-completion rewards, Build Lab suite | Tested for core flows |
+| AI subsidy settlement | Priced registry, unique usage periods, quality and cost ceilings, envelope funding, AI suite | Tested for core flow |
 
 ## 2. Open risks
 
@@ -104,7 +105,7 @@ deployment owner:
 
 - [x] Re-run the full suites after `007_security_hardening.sql` and the auth/MFA
       hardening land; record the result (23 smoke, 11 extended, 8 XP/Archive,
-      8 Build Lab, 4 browser, 167 unit tests on 2026-12-08).
+      8 Build Lab, 9 AI subsidy, 4 browser, 176 unit tests on 2026-12-09).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
