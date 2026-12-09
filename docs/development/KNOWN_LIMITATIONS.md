@@ -35,7 +35,7 @@ decision.
 | Evidence retention and scanner | Passed 4/4 | `scripts/evidence-retention-test.py` |
 | Database integrity | Passed 7/7 | `tests/integration/db_integrity_test.py` |
 | Accessibility scans | Passed | axe-core via Playwright |
-| Authenticated load | 0 errors; p95 25.68 ms | 200 reads at concurrency 8 |
+| Authenticated load | 0 errors; p95 50.03 ms | 200 reads at concurrency 8 |
 | Live restore drill | Passed | restored database plus second server |
 | Governance timer suite | Passed 5/5 | `scripts/governance-timers-test.py` |
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
