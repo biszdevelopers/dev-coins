@@ -29,6 +29,8 @@ decision.
 | Atlas campaign and challenges | Passed 10/10 | `scripts/atlas-test.py` |
 | Atlas authoring | Passed 7/7 | `scripts/atlas-authoring-test.py` |
 | Community objectives | Passed 4/4 | `scripts/community-objectives-test.py` |
+| Profiles and mastery | Passed 6/6 | `scripts/profiles-test.py` |
+| Abuse review | Passed 4/4 | `scripts/abuse-flags-test.py` |
 | Governance timer suite | Passed 5/5 | `scripts/governance-timers-test.py` |
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
 | Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
@@ -69,6 +71,9 @@ The recorded suites do not cover:
   integration evidence is the black-box Python suites;
 - automated seasonal rotation and community-run events outside the verified
   objective sources;
+- external moderation of profile pictures beyond the evidence review process;
+- detection coverage beyond duplicate evidence, circular member transfers, and
+  rapid card resales; the remaining categories rely on audit review;
 - Atlas community-authored chapters or challenges through a dedicated Atlas
   submission form; creators currently propose content through bounty listings;
 - external print-vendor and carrier integration;
