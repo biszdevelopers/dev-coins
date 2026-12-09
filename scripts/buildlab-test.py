@@ -201,6 +201,10 @@ def run(base_url):
             "GET", f"/build-lab/sessions/{session['session']['id']}/replay"
         )
         require(len(replay_payload["actions"]) >= 7, "replay is incomplete")
+        require("checkpoint" in replay_payload,
+                "replay is missing checkpoint data")
+        require("actions_after_checkpoint" in replay_payload,
+                "replay is missing the post-checkpoint action list")
 
     check("complete a scenario and record the replay", complete)
 
