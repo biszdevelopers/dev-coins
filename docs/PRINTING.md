@@ -66,13 +66,24 @@ personal data and apply the retention policy.
 | POST | `/print/orders/{id}/approve` | Treasury approval with MFA |
 | POST | `/print/orders/{id}/batch` | Start a production batch |
 | POST | `/print/orders/{id}/ready` | Mark ready for delivery |
+| POST | `/print/orders/{id}/shipment` | Record carrier, tracking number, and external reference |
+| GET | `/print/batches/{batch}/export` | Download the production-batch CSV |
 | POST | `/print/orders/{id}/deliver` | Record delivery |
 | POST | `/print/orders/{id}/cancel` | Cancel and refund |
 | POST | `/print/orders/{id}/reprint` | Buyer reports a defect |
 | POST | `/print/orders/{id}/resolve` | Treasury reprints or refunds |
 
+## Vendor and carrier handoff
+
+A batch can be exported as CSV with order, edition, card, quantity, recipient,
+address, carrier, tracking number, external reference, and status. Shipment
+details are recorded per order after it is ready. The export is the handoff to a
+selected vendor; a vendor-specific API adapter is not included because no vendor
+or contract has been selected.
+
 ## Limitations
 
-There is no integration with a print vendor, postal carrier, tax service, or
-payment provider. No production order is placed externally. The service records
-the workflow and DC settlement; physical execution remains an operational task.
+There is no automatic integration with a print vendor, postal carrier, tax
+service, or payment provider. No production order is placed externally. The
+service records the workflow and DC settlement; physical execution remains an
+operational task.
