@@ -43,6 +43,7 @@ Status labels:
 | 21 | Procurement budget, suppliers, receipts, inventory, Treasury Shop | Tested | Treasury suite 11/11; browser traversal |
 | 22 | Print editions, production authorization, batches, delivery, reprints | Tested | Printing suite 7/7; browser traversal |
 | 23 | Sanctions, suspensions, appeals, expiry | Tested | Sanctions suite 5/5; browser traversal |
+| 24 | Community objectives from verified records | Tested | Community objectives suite 4/4 |
 
 ## 2. Implemented
 
@@ -110,6 +111,9 @@ itself mean every endpoint, role, or failure mode was exercised.
   delivery states, reprints, and defect refunds.
 - Sanctions: warning, restriction, and suspension records, independent approval,
   subject appeals, expiry, and automatic reactivation.
+- Community objectives: collective goals over accepted bounty contributions,
+  accepted Atlas challenges, or completed Build Lab sessions, with live progress,
+  window expiry, cancellation, and one XP reward per contributor.
 - Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
   coverage, stale detection, snapshots.
 - Audit: append-only events, per-organization hash chain, genesis anchor,
@@ -167,8 +171,9 @@ itself mean every endpoint, role, or failure mode was exercised.
   comparator selection, eligibility, reviewer queue, settlement records, and
   the independent appeal workspace.
 - Atlas page with campaign progress, chapter actions, knowledge entries,
-  challenge evidence forms, rubrics, the reviewer queue, and administrator
-  authoring for regions, chapters, and challenges.
+  challenge evidence forms, rubrics, the reviewer queue, community objectives,
+  seasonal history, and administrator authoring for regions, chapters, and
+  challenges.
 - Evidence page with chunked upload progress, association and visibility
   controls, download links, quarantine status, and the admin/auditor review
   queue.
@@ -250,6 +255,7 @@ The 2026-12-09 record covers:
 - 11 of 11 treasury procurement and shop checks.
 - 7 of 7 printing checks.
 - 5 of 5 sanction checks.
+- 4 of 4 community objective checks.
 - 5 of 5 Playwright browser checks at desktop and 375px, including
   invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
   AI subsidy, and Notifications.
