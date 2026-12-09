@@ -19,7 +19,7 @@ import {
   wrapTable,
 } from "../core/dom";
 import { formatDc, formatUtc, humanize, truncate } from "../core/format";
-import { readItems } from "../core/json";
+import { readItems, isRecord, readString } from "../core/json";
 import type {
   Bounty,
   BountyDetail,
@@ -1329,6 +1329,210 @@ export function renderBounties(container: HTMLElement): void {
     container.appendChild(renderCreateForm());
   }
 
+  container.appendChild(renderContentProposals(loadBounties));
   loadBounties();
   loadRewards();
+}
+
+function renderContentProposals(reloadBounties: () => void): HTMLElement {
+  var panel = el("div", "panel");
+  panel.appendChild(heading("Content proposals", 2));
+  panel.appendChild(
+    paragraph(
+      "Propose original cards, artwork, educational entries, campaign chapters, scenarios, mechanics, cosmetics, challenges, or balance changes. An accepted proposal becomes an open content bounty.",
+      "muted small",
+    ),
+  );
+  var notice = alertBox();
+  var form = document.createElement("form");
+  form.setAttribute("novalidate", "novalidate");
+  var kind = selectEl(
+    "kind",
+    [
+      { value: "CARD_ART", label: "Card art" },
+      { value: "ARTWORK", label: "Artwork" },
+      { value: "EDUCATIONAL_ENTRY", label: "Educational entry" },
+      { value: "CAMPAIGN_CHAPTER", label: "Campaign chapter" },
+      { value: "GAME_SCENARIO", label: "Game scenario" },
+      { value: "MECHANIC", label: "Mechanic" },
+      { value: "COSMETIC", label: "Cosmetic" },
+      { value: "CHALLENGE", label: "Challenge" },
+      { value: "BALANCE_CHANGE", label: "Balance change" },
+    ],
+    false,
+  );
+  var title = inputEl("title", "text");
+  var description = textAreaEl("description", 4);
+  var license = inputEl("license", "text");
+  var attribution = inputEl("attribution", "text");
+  var submit = buttonEl("Submit proposal", "submit", "button-primary");
+  form.appendChild(formField("Kind", kind));
+  form.appendChild(formField("Title", title));
+  form.appendChild(formField("Description", description));
+  form.appendChild(formField("License", license, "Optional. State the license for accepted work."));
+  form.appendChild(formField("Attribution", attribution, "Optional. Name the original creator."));
+  form.appendChild(submit);
+  panel.appendChild(notice);
+  panel.appendChild(form);
+  var listBody = el("div");
+  panel.appendChild(listBody);
+
+  var canReview = hasAnyRole(["ADMIN", "BOUNTY_REVIEWER"]);
+
+  function loadProposals(): void {
+    showLoading(listBody, "Loading proposals...");
+    get<unknown>("/content/proposals", function (error, data) {
+      if (error) {
+        showEmpty(listBody, "Could not load content proposals.");
+        setNotice(notice, error.message, "error");
+        return;
+      }
+      var items = readItems(data);
+      clearChildren(listBody);
+      if (items.length === 0) {
+        listBody.appendChild(paragraph("No content proposals are recorded.", "muted"));
+        return;
+      }
+      var rows: Array<Array<string | HTMLElement>> = [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item)) {
+          continue;
+        }
+        var actions = el("div");
+        if (canReview && readString(item, "status") === "PROPOSED") {
+          var accept = buttonEl("Accept", "button");
+          accept.setAttribute("data-proposal-id", readString(item, "id"));
+          accept.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var id = button.getAttribute("data-proposal-id");
+            if (!id) {
+              return;
+            }
+            var minimumText = window.prompt("Minimum reward in DC (whole number):", "30");
+            var maximumText = window.prompt("Maximum reward in DC (whole number):", "100");
+            var minimum = parseInt(minimumText || "", 10);
+            var maximum = parseInt(maximumText || "", 10);
+            if (
+              isNaN(minimum) ||
+              isNaN(maximum) ||
+              minimum < 1 ||
+              maximum < minimum
+            ) {
+              setNotice(notice, "Enter a valid reward range.", "error");
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/content/proposals/" + encodeURIComponent(id) + "/review",
+              {
+                decision: "ACCEPTED",
+                note: "Accepted as a content bounty.",
+                reward_min: minimum,
+                reward_max: maximum,
+                difficulty: "STANDARD",
+              },
+              function (reviewError) {
+                button.disabled = false;
+                if (reviewError) {
+                  setNotice(notice, reviewError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Proposal accepted and bounty opened.", "success");
+                loadProposals();
+                reloadBounties();
+              },
+            );
+          });
+          actions.appendChild(accept);
+
+          var reject = buttonEl("Reject", "button", "button-danger");
+          reject.setAttribute("data-proposal-id", readString(item, "id"));
+          reject.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var id = button.getAttribute("data-proposal-id");
+            if (!id) {
+              return;
+            }
+            var note = window.prompt("Reason for rejecting the proposal:");
+            if (!note || note.trim().length < 10) {
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/content/proposals/" + encodeURIComponent(id) + "/review",
+              { decision: "REJECTED", note: note.trim() },
+              function (reviewError) {
+                button.disabled = false;
+                if (reviewError) {
+                  setNotice(notice, reviewError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Proposal rejected.", "success");
+                loadProposals();
+              },
+            );
+          });
+          actions.appendChild(reject);
+        }
+        var bounty = readString(item, "bounty_id");
+        rows.push([
+          readString(item, "title"),
+          humanize(readString(item, "kind")),
+          readString(item, "author"),
+          readString(item, "license") || "Not stated",
+          humanize(readString(item, "status")),
+          bounty ? humanize(readString(item, "bounty_status")) : "None",
+          actions,
+        ]);
+      }
+      listBody.appendChild(
+        wrapTable(
+          tableEl(
+            ["Proposal", "Kind", "Author", "License", "Status", "Bounty", "Actions"],
+            rows,
+          ),
+        ),
+      );
+    });
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var titleText = title.value.trim();
+    var descriptionText = description.value.trim();
+    if (!titleText) {
+      setNotice(notice, "Enter a title.", "error");
+      return;
+    }
+    if (descriptionText.length < 20) {
+      setNotice(notice, "Describe the proposal in at least 20 characters.", "error");
+      return;
+    }
+    submit.disabled = true;
+    post<unknown>(
+      "/content/proposals",
+      {
+        kind: kind.value,
+        title: titleText,
+        description: descriptionText,
+        license: license.value.trim(),
+        attribution: attribution.value.trim(),
+      },
+      function (error) {
+        submit.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Proposal submitted for review.", "success");
+        form.reset();
+        loadProposals();
+      },
+    );
+  });
+
+  loadProposals();
+  return panel;
 }
