@@ -708,10 +708,256 @@ export function renderAdmin(container: HTMLElement): void {
     });
   }
 
+  function buildSanctionPanel(): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Sanctions", 2));
+    panel.appendChild(
+      paragraph(
+        "Propose a warning, restriction, or suspension with evidence. An administrator with MFA approves it; the subject may appeal within seven days.",
+        "muted small",
+      ),
+    );
+    var feedback = alertBox();
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var username = inputEl("username", "text");
+    username.setAttribute("autocomplete", "off");
+    var kind = selectEl(
+      "kind",
+      [
+        { value: "WARNING", label: "Warning" },
+        { value: "RESTRICTION", label: "Restriction" },
+        { value: "SUSPENSION", label: "Suspension" },
+      ],
+      false,
+    );
+    var reason = textAreaEl("reason", 3);
+    var evidence = textAreaEl("evidence", 2);
+    var minutes = inputEl("duration_minutes", "integer", "10080");
+    var submit = buttonEl("Propose sanction", "submit", "button-primary");
+    form.appendChild(formField("Username", username));
+    form.appendChild(formField("Kind", kind));
+    form.appendChild(formField("Reason", reason, "At least 20 characters."));
+    form.appendChild(formField("Evidence", evidence));
+    form.appendChild(formField("Duration in minutes", minutes));
+    form.appendChild(submit);
+    var list = el("div");
+    panel.appendChild(feedback);
+    panel.appendChild(form);
+    panel.appendChild(list);
+
+    function loadSanctions(): void {
+      showLoading(list, "Loading sanctions...");
+      get<unknown>("/sanctions", function (error, data) {
+        if (error) {
+          showEmpty(list, "Could not load sanctions.");
+          setNotice(feedback, error.message, "error");
+          return;
+        }
+        var records = readItems(data);
+        clearChildren(list);
+        var rows: Array<Array<string | HTMLElement>> = [];
+        var index: number;
+        for (index = 0; index < records.length; index += 1) {
+          var record = records[index];
+          if (!isRecord(record)) {
+            continue;
+          }
+          var actions = el("div");
+          var id = readString(record, "id");
+          var status = readString(record, "status");
+          if (status === "PROPOSED") {
+            var approve = buttonEl("Approve", "button");
+            approve.setAttribute("data-sanction-id", id);
+            approve.addEventListener("click", function (event) {
+              var button = event.currentTarget as HTMLButtonElement;
+              var sanctionId = button.getAttribute("data-sanction-id");
+              if (!sanctionId) {
+                return;
+              }
+              button.disabled = true;
+              post<unknown>(
+                "/sanctions/" + encodeURIComponent(sanctionId) + "/approve",
+                { note: "Approved after reviewing the evidence." },
+                function (error) {
+                  button.disabled = false;
+                  if (error) {
+                    setNotice(feedback, error.message, "error");
+                    return;
+                  }
+                  setNotice(feedback, "Sanction activated.", "success");
+                  loadSanctions();
+                },
+              );
+            });
+            actions.appendChild(approve);
+
+            var reject = buttonEl("Reject", "button", "button-danger");
+            reject.setAttribute("data-sanction-id", id);
+            reject.addEventListener("click", function (event) {
+              var button = event.currentTarget as HTMLButtonElement;
+              var sanctionId = button.getAttribute("data-sanction-id");
+              if (!sanctionId) {
+                return;
+              }
+              var note = window.prompt("Reason for rejecting the proposal:");
+              if (!note || note.trim().length < 3) {
+                return;
+              }
+              button.disabled = true;
+              post<unknown>(
+                "/sanctions/" + encodeURIComponent(sanctionId) + "/reject",
+                { note: note.trim() },
+                function (error) {
+                  button.disabled = false;
+                  if (error) {
+                    setNotice(feedback, error.message, "error");
+                    return;
+                  }
+                  setNotice(feedback, "Sanction proposal rejected.", "success");
+                  loadSanctions();
+                },
+              );
+            });
+            actions.appendChild(reject);
+          }
+          if (status === "APPEALED") {
+            var uphold = buttonEl("Uphold", "button");
+            uphold.setAttribute("data-sanction-id", id);
+            uphold.addEventListener("click", function (event) {
+              var button = event.currentTarget as HTMLButtonElement;
+              var sanctionId = button.getAttribute("data-sanction-id");
+              if (!sanctionId) {
+                return;
+              }
+              var note = window.prompt("Note for upholding the sanction:");
+              if (!note || note.trim().length < 3) {
+                return;
+              }
+              button.disabled = true;
+              post<unknown>(
+                "/sanctions/" + encodeURIComponent(sanctionId) + "/appeal-decide",
+                { decision: "UPHELD", note: note.trim() },
+                function (error) {
+                  button.disabled = false;
+                  if (error) {
+                    setNotice(feedback, error.message, "error");
+                    return;
+                  }
+                  setNotice(feedback, "Appeal upheld.", "success");
+                  loadSanctions();
+                },
+              );
+            });
+            actions.appendChild(uphold);
+
+            var overturn = buttonEl("Overturn", "button", "button-danger");
+            overturn.setAttribute("data-sanction-id", id);
+            overturn.addEventListener("click", function (event) {
+              var button = event.currentTarget as HTMLButtonElement;
+              var sanctionId = button.getAttribute("data-sanction-id");
+              if (!sanctionId) {
+                return;
+              }
+              var note = window.prompt("Note for overturning the sanction:");
+              if (!note || note.trim().length < 3) {
+                return;
+              }
+              button.disabled = true;
+              post<unknown>(
+                "/sanctions/" + encodeURIComponent(sanctionId) + "/appeal-decide",
+                { decision: "OVERTURNED", note: note.trim() },
+                function (error) {
+                  button.disabled = false;
+                  if (error) {
+                    setNotice(feedback, error.message, "error");
+                    return;
+                  }
+                  setNotice(feedback, "Appeal overturned.", "success");
+                  loadSanctions();
+                },
+              );
+            });
+            actions.appendChild(overturn);
+          }
+          rows.push([
+            readString(record, "username"),
+            humanize(readString(record, "kind")),
+            humanize(readString(record, "status")),
+            readString(record, "reason"),
+            formatUtc(readString(record, "ends_at")),
+            actions,
+          ]);
+        }
+        list.appendChild(
+          wrapTable(
+            tableEl(
+              ["Member", "Kind", "Status", "Reason", "Ends", "Actions"],
+              rows,
+            ),
+          ),
+        );
+      });
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var usernameText = username.value.trim().toLowerCase();
+      if (!usernameText) {
+        setNotice(feedback, "Enter a username.", "error");
+        return;
+      }
+      var reasonText = reason.value.trim();
+      if (reasonText.length < 20) {
+        setNotice(feedback, "Enter at least 20 characters of reason.", "error");
+        return;
+      }
+      var memberId = "";
+      var index: number;
+      for (index = 0; index < memberCache.length; index += 1) {
+        var record = memberCache[index];
+        if (readString(record, "username").toLowerCase() === usernameText) {
+          memberId = readString(record, "id");
+          break;
+        }
+      }
+      if (!memberId) {
+        setNotice(feedback, "No member with that username is loaded.", "error");
+        return;
+      }
+      submit.disabled = true;
+      post<unknown>(
+        "/sanctions",
+        {
+          member_id: memberId,
+          kind: kind.value,
+          reason: reasonText,
+          evidence: evidence.value.trim(),
+          duration_minutes: parseInt(minutes.value, 10) || 10080,
+        },
+        function (error) {
+          submit.disabled = false;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          setNotice(feedback, "Sanction proposed.", "success");
+          form.reset();
+          minutes.value = "10080";
+          loadSanctions();
+        },
+      );
+    });
+
+    loadSanctions();
+    return panel;
+  }
+
   if (isAdmin) {
     memberPanel.appendChild(buildMemberForm());
     container.appendChild(buildInvitationPanel());
     container.appendChild(buildRecoveryForm());
+    container.appendChild(buildSanctionPanel());
     container.appendChild(buildDisclosureForm());
     loadMembers();
   }
