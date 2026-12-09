@@ -106,6 +106,9 @@ that is understandable by beginners and rigorous enough for an auditor:
   reveal committed outcomes with accessible alternatives.
 - Play Build Lab scenarios solo, cooperatively, competitively, or in a sandbox;
   investigate components, repair defects, verify fixes, and view the replay.
+- Register official AI model prices, submit a usage claim against an accepted
+  submission, and have a reviewer verify the cost, quality, comparator, and
+  funding before settlement.
 - Send DC to another member atomically, with idempotency protection.
 - Propose issuance, retirement, or a term reward envelope; vote as a DMC member;
   require evaluator participation; execute approved policy automatically.
@@ -180,12 +183,13 @@ environment details.
 
 | Check | Result |
 |---|---|
-| CTest registrations (unit, domain, security, fuzz) | **329 passed** |
-| Domain/security unit tests (GoogleTest) | **167 passed (includes XP, Archive, and Build Lab rules)** |
+| CTest registrations (unit, domain, security, fuzz) | **347 passed** |
+| Domain/security unit tests (GoogleTest) | **176 passed (includes XP, Archive, Build Lab, and AI subsidy rules)** |
 | Black-box API and security smoke suite | **23 passed** |
 | Extended integration suite (MFA, revisions, retirement, rejection, races, auction settlement/dispute, automatic auction close, verified index) | **11 passed** |
 | XP, Archive, and card-market suite | **8 passed** |
 | Build Lab engine and API suite | **8 passed** |
+| AI subsidy suite | **9 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **4 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -289,6 +293,7 @@ make smoke
 make extended
 make archive
 make buildlab
+make aisubsidy
 make e2e
 ```
 
@@ -348,6 +353,7 @@ infrastructure/       Docker and self-hosting assets
 - [Governance and voting rules](docs/governance/GOVERNANCE.md)
 - [Archive and XP economy](docs/ARCHIVE.md)
 - [Build Lab](docs/BUILD_LAB.md)
+- [AI subsidy](docs/AI_SUBSIDY.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [HTTP API](docs/API.md) and [OpenAPI](docs/api/openapi.yaml)
 - [Deployment](docs/DEPLOYMENT.md)
