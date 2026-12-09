@@ -25,6 +25,8 @@ decision.
 | Build Lab engine and API | Passed 8/8 | `scripts/buildlab-test.py` |
 | AI subsidy | Passed 9/9 | `scripts/ai-subsidy-test.py` |
 | Member lifecycle | Passed 8/8 | `scripts/member-lifecycle-test.py` |
+| Atlas campaign and challenges | Passed 10/10 | `scripts/atlas-test.py` |
+| Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
 | Browser tests | Passed 5/5 | Playwright, headless Chromium, desktop and 375px |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
@@ -52,7 +54,7 @@ reviewer.
 The recorded suites do not cover:
 
 - database row-level security;
-- file uploads and evidence quarantine;
+- automatic malware scanning, preview generation, and video transcoding;
 - backup restore against a live restored instance;
 - high availability or multi-region deployment;
 - external calibration of the index against market data;
@@ -62,7 +64,9 @@ The recorded suites do not cover:
 - enforcement of two filled evaluator seats for constitutional changes;
 - Build Lab scenario authoring workspace, checkpoint compression, asynchronous
   multiplayer scheduling, and independent competitive scoring;
-- Atlas campaigns, educational challenges, and community objectives;
+- Atlas authoring and publication workspace, seasonal campaign administration,
+  and community-submitted chapters or challenges;
+- community objectives and seasonal events;
 - AI subsidy evidence attachments, appeals, and automated price ingestion;
 - physical card print definitions and fulfillment workflows;
 - IE11 runtime behavior;
@@ -170,12 +174,14 @@ contains parsers, money arithmetic, SQL access, and cryptography helpers, so
 the risk is present, not theoretical. ASan/UBSan and clang-tidy pass on Linux
 in CI; ThreadSanitizer and Windows-local sanitizer runs are not recorded.
 
-### 3.13 No file uploads
+### 3.13 Evidence storage and scanning
 
-The first version does not accept uploads. Evidence for asset valuation,
-bounty submissions with attachments, and dispute documents must be handled
-through a separate, reviewed process. Do not add uploads without a security
-review.
+Evidence is accepted through chunked uploads, stored outside PostgreSQL by
+SHA-256, and held in quarantine until an administrator or auditor reviews it.
+There is no automatic malware scanner, preview generator, or transcoding
+pipeline. The default per-file limit is 20 MB and the final hash step reads the
+assembled file into memory. Do not treat verification as a malware guarantee.
+Connect an approved scanner before accepting untrusted files at scale.
 
 ### 3.14 Migration runner limitations
 
