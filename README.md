@@ -239,7 +239,7 @@ environment details.
 | Evidence retention and scanner suite | **4 passed** |
 | Database integrity suite | **7 passed** |
 | Accessibility scans (axe-core, login and member sections) | **passed** |
-| Authenticated load test (200 requests, concurrency 8) | **0 errors, p95 25.68 ms** |
+| Authenticated load test (200 requests, concurrency 8) | **0 errors, p95 50.03 ms** |
 | Live restore drill (scratch database plus second server) | **passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
