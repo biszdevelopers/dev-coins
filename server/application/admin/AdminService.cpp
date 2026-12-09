@@ -15,6 +15,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
+#include "application/xp/XpService.h"
 #include "web/HttpSupport.h"
 
 namespace dcms::application {
@@ -261,6 +262,10 @@ Json::Value AdminService::createMember(const AuthContext& context,
                 "VALUES ($1, $2, 'MEMBER')",
                 context.member.organizationId,
                 memberId);
+            XpService::grantGenesisIfNeeded(transaction,
+                                            context.member.organizationId,
+                                            memberId,
+                                            context.member.id);
 
             Json::Value payload;
             payload["username"] = username;
