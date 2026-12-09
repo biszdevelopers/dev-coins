@@ -49,6 +49,7 @@ the API suites.
 | Treasury procurement and shop | 11 of 11 passed | `python scripts/treasury-test.py` |
 | Print editions and fulfillment | 7 of 7 passed | `python scripts/printing-test.py` |
 | Sanctions | 5 of 5 passed | `python scripts/sanctions-test.py` |
+| Community objectives | 4 of 4 passed | `python scripts/community-objectives-test.py` |
 | Browser | 5 of 5 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -439,6 +440,24 @@ Covered checks:
 - Administrator approval with MFA.
 - Subject visibility and independent appeal.
 - Suspension session revocation, expiry, and reactivation.
+
+## 6.11 Community objectives suite
+
+Prerequisites are the same as the smoke suite, and the Build Lab content must
+be loaded.
+
+```powershell
+python scripts/community-objectives-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 4 of 4 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Administrator-only creation and XP-schedule validation.
+- Verified Build Lab completion driving collective progress.
+- One-time settlement and participant XP award.
+- Unreached objective cancellation without payment.
 
 ## 7. Browser and frontend checks
 
