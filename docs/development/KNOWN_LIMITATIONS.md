@@ -17,16 +17,21 @@ decision.
 |---|---|---|
 | Debug build | Passed 2026-12-09 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
 | Release build | Not tested in this run | No dated result for this tree |
-| Unit and security tests | Passed 176 cases | `dcms-tests`; see TEST_RESULTS.md |
-| Domain test harness | Passed 170 cases | `dcms-domain-tests`; subset of the domain tests |
+| Unit and security tests | Passed 181 cases | `dcms-tests`; see TEST_RESULTS.md |
+| Domain test harness | Passed 175 cases | `dcms-domain-tests`; subset of the domain tests |
 | API smoke suite | Passed 23/23 | `scripts/smoke-test.py` |
-| Extended integration suite | Passed 11/11 | `scripts/extended-test.py` |
+| Extended integration suite | Passed 12/12 | `scripts/extended-test.py` |
 | XP, Archive, and card market | Passed 8/8 | `scripts/archive-test.py` |
-| Build Lab engine and API | Passed 8/8 | `scripts/buildlab-test.py` |
-| AI subsidy | Passed 9/9 | `scripts/ai-subsidy-test.py` |
+| Build Lab engine and API | Passed 9/9 | `scripts/buildlab-test.py` |
+| Build Lab authoring | Passed 8/8 | `scripts/buildlab-authoring-test.py` |
+| AI subsidy | Passed 10/10 | `scripts/ai-subsidy-test.py` |
 | Member lifecycle | Passed 8/8 | `scripts/member-lifecycle-test.py` |
 | Atlas campaign and challenges | Passed 10/10 | `scripts/atlas-test.py` |
+| Atlas authoring | Passed 6/6 | `scripts/atlas-authoring-test.py` |
+| Governance timer suite | Passed 5/5 | `scripts/governance-timers-test.py` |
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
+| Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
+| Print editions and fulfillment | Passed 7/7 | `scripts/printing-test.py` |
 | Browser tests | Passed 5/5 | Playwright, headless Chromium, desktop and 375px |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
@@ -60,15 +65,11 @@ The recorded suites do not cover:
 - external calibration of the index against market data;
 - a `tests/integration` directory with database-level tests; the current
   integration evidence is the black-box Python suites;
-- proposal deadlines, notice periods, or future effective dates;
-- enforcement of two filled evaluator seats for constitutional changes;
-- Build Lab scenario authoring workspace, checkpoint compression, asynchronous
-  multiplayer scheduling, and independent competitive scoring;
-- Atlas authoring and publication workspace, seasonal campaign administration,
-  and community-submitted chapters or challenges;
+- Build Lab checkpoint-assisted replay optimization;
+- Atlas seasonal campaign administration and community-submitted chapters or
+  challenges;
 - community objectives and seasonal events;
-- AI subsidy evidence attachments, appeals, and automated price ingestion;
-- physical card print definitions and fulfillment workflows;
+- external print-vendor and carrier integration;
 - IE11 runtime behavior;
 - an accessibility audit or WCAG conformance;
 - independent security, privacy, legal, or tax review.
@@ -244,25 +245,22 @@ server restart and is not shared across multiple processes. There is no
 per-account lockout or order-spam quota beyond the global window. Proxy-level
 limits are an operational control and are not part of this tree.
 
-### 3.22 Governance execution timing
+### 3.22 Governance worker cadence
 
-The implemented workflow creates a proposal in `OPEN` status and executes it as
-soon as a recorded vote meets quorum and the approval threshold. It does not
-wait for all eligible members to vote, a wall-clock voting deadline, a draft or
-notice period, or a future effective date. A proposal is marked rejected only
-when every eligible non-recused member has participated and approval was not
-reached. Early execution can leave a member unable to vote. The policy in
-[GOVERNANCE.md](../governance/GOVERNANCE.md) requires a published period; add
-scheduling and deadline handling before relying on it.
+The governance worker checks due proposals every 15 seconds. It closes expired
+voting windows and executes scheduled issuance or retirement. A stopped worker
+delays those actions until the next tick; execution failures roll back and are
+retried without a visible failure counter. The default effective date remains
+immediate, so a proposal that reaches the threshold can still execute before a
+member who has not voted has a chance to participate. Use a notice period for
+decisions that need one. Monitor worker ticks and repeated execution failures.
 
 ### 3.23 Evaluator seat enforcement
 
-The vote evaluator excludes recused members from the quorum base and, when the
-"all evaluators approve" rule is enabled, excludes recused evaluators from that
-check. The governance service currently disables that rule and does not require
-that two evaluator seats exist and approve. A constitutional proposal could
-pass with vacant evaluator seats if the quorum configuration permits it. Policy
-requires both seats to be filled and approve. This remains a gap.
+Constitutional categories (`MONETARY_POLICY` and `EXTRAORDINARY`) require two
+active evaluator seats and at least two evaluator approvals. A proposal fails
+if those seats are vacant, and it does not execute on DMC approval alone. The
+vote tally exposes `evaluator_approvals` and `evaluator_seats_sufficient`.
 
 ### 3.24 Signed audit snapshots are not notarised
 
@@ -297,6 +295,22 @@ The Markdown files under `docs/` remain the source of truth. The site is not
 versioned with a release.
 
 ### 3.28 Invitations and recovery are administrator-mediated
+
+There is no email or SMS delivery. Invitation and recovery codes are returned
+once to the administrator and must be handed to the member out of band. Member
+verification depends on the administrator confirming identity before issuing a
+code. Recovery clears MFA only when the administrator selects that option; it
+does not restore a lost authenticator secret. Database and audit access must be
+restricted because an administrator who can issue codes can take over an
+account.
+
+### 3.29 Large bundle serving on Windows
+
+The Drogon static file handler crashed with a stack overflow when serving a
+bundle larger than 200 KiB on this Windows build. The application now serves
+`/assets/app.js` through `FrontendController`, which reads the file and returns
+it as a normal response. Other static files remain on the Drogon handler. Recheck
+this workaround when upgrading Drogon or changing the bundle layout.
 
 There is no email or SMS delivery. Invitation and recovery codes are returned
 once to the administrator and must be handed to the member out of band. Member
