@@ -45,6 +45,7 @@
     "test:treasury": "python scripts/treasury-test.py",
     "test:printing": "python scripts/printing-test.py",
     "test:sanctions": "python scripts/sanctions-test.py",
+    "test:community": "python scripts/community-objectives-test.py",
     "db:tui": "node scripts/db-tui.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs"
   },
