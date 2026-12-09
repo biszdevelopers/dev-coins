@@ -1,5 +1,6 @@
 import login from '../../../docs/screenshots/login.png'
 import dashboard from '../../../docs/screenshots/dashboard.png'
+import profile from '../../../docs/screenshots/profile.png'
 import wallet from '../../../docs/screenshots/wallet.png'
 import archive from '../../../docs/screenshots/archive.png'
 import buildlab from '../../../docs/screenshots/buildlab.png'
@@ -44,6 +45,15 @@ export const screenshots = {
       'Member dashboard: wallet balance, direct transfers, recent ledger entries, disclosures and complaints.',
     width: 1440,
     height: 1629,
+  },
+  profile: {
+    src: profile,
+    title: 'Profile and mastery',
+    alt: 'DCMS profile page showing privacy settings, biography, selected mastery tracks and the verified-contribution leaderboard',
+    caption:
+      'Profiles are private by default; members choose which verified sections to publish and which mastery tracks to display.',
+    width: 1440,
+    height: 1000,
   },
   wallet: {
     src: wallet,
