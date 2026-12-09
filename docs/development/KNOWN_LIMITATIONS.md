@@ -28,6 +28,7 @@ decision.
 | Member lifecycle | Passed 8/8 | `scripts/member-lifecycle-test.py` |
 | Atlas campaign and challenges | Passed 10/10 | `scripts/atlas-test.py` |
 | Atlas authoring | Passed 7/7 | `scripts/atlas-authoring-test.py` |
+| Community objectives | Passed 4/4 | `scripts/community-objectives-test.py` |
 | Governance timer suite | Passed 5/5 | `scripts/governance-timers-test.py` |
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
 | Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
@@ -66,10 +67,10 @@ The recorded suites do not cover:
 - external calibration of the index against market data;
 - a `tests/integration` directory with database-level tests; the current
   integration evidence is the black-box Python suites;
-- Build Lab checkpoint-assisted replay optimization;
-- Atlas community-submitted chapters or challenges and automated seasonal
-  content rotation;
-- community objectives and seasonal events;
+- automated seasonal rotation and community-run events outside the verified
+  objective sources;
+- Atlas community-authored chapters or challenges through a dedicated Atlas
+  submission form; creators currently propose content through bounty listings;
 - external print-vendor and carrier integration;
 - IE11 runtime behavior;
 - an accessibility audit or WCAG conformance;
