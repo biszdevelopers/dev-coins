@@ -2,6 +2,7 @@ import { initApplication } from "./core/application";
 import { refreshActiveSection, registerSection, startNavigation } from "./core/navigation";
 import { onRealtime, startRealtime } from "./core/realtime";
 import { renderDashboard } from "./features/account";
+import { renderProfile } from "./features/profile";
 import { leaveMarkets, renderMarkets } from "./features/exchange";
 import { renderBounties } from "./features/bounty";
 import { renderGovernance } from "./features/governance";
@@ -24,6 +25,11 @@ initApplication(function () {
     id: "dashboard",
     label: "Dashboard",
     load: renderDashboard,
+  });
+  registerSection({
+    id: "profile",
+    label: "Profile",
+    load: renderProfile,
   });
   registerSection({
     id: "bounties",
