@@ -56,6 +56,9 @@ def run(base_url):
     passes = 0
     failures = 0
     state = {}
+    tag = uuid.uuid4().hex[:8]
+    state["edition_code"] = "test-print-" + tag
+    state["batch"] = "BATCH-" + tag
 
     def check(name, function):
         nonlocal passes, failures
@@ -82,7 +85,7 @@ def run(base_url):
             "/print/editions",
             {
                 "card_definition_id": state["card_id"],
-                "code": "test-print",
+                "code": state["edition_code"],
                 "name": "Test print edition",
                 "price_minor": 1000,
                 "quantity_limit": 2,
@@ -95,7 +98,7 @@ def run(base_url):
             "/print/editions",
             {
                 "card_definition_id": state["card_id"],
-                "code": "test-print",
+                "code": state["edition_code"],
                 "name": "Test print edition",
                 "price_minor": 1000,
                 "quantity_limit": 2,
@@ -159,11 +162,41 @@ def run(base_url):
         admin.call(
             "POST",
             f"/print/orders/{state['order_id']}/batch",
-            {"batch_code": "BATCH-1"},
+            {"batch_code": state["batch"]},
         )
         admin.call(
             "POST", f"/print/orders/{state['order_id']}/ready", {}
         )
+        status, _ = alice.call(
+            "POST",
+            f"/print/orders/{state['order_id']}/shipment",
+            {"carrier": "Test Carrier", "tracking_number": "TRACK-1"},
+            expected=403,
+        )
+        require(status == 403, "a member set shipment details")
+        status, _ = alice.call(
+            "GET", f"/print/batches/{state['batch']}/export", expected=403
+        )
+        require(status == 403, "a member exported a production batch")
+        _, shipped = admin.call(
+            "POST",
+            f"/print/orders/{state['order_id']}/shipment",
+            {
+                "carrier": "Test Carrier",
+                "tracking_number": "TRACK-1",
+                "external_order_reference": "VENDOR-1",
+            },
+        )
+        require(shipped["carrier"] == "Test Carrier", "carrier was not recorded")
+        require(shipped["tracking_number"] == "TRACK-1",
+                "tracking number was not recorded")
+        status, csv_text = admin.call(
+            "GET", f"/print/batches/{state['batch']}/export"
+        )
+        require(status == 200, "batch export failed")
+        require("order_id" in csv_text, "batch export is missing a header")
+        require("TRACK-1" in csv_text, "batch export is missing the tracking number")
+        require("Club room" in csv_text, "batch export is missing the address")
         _, delivered = admin.call(
             "POST",
             f"/print/orders/{state['order_id']}/deliver",
