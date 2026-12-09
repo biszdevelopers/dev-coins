@@ -110,20 +110,31 @@ that is understandable by beginners and rigorous enough for an auditor:
   investigate components, repair defects, verify fixes, and view the replay.
 - Follow the Atlas campaign through regions and chapters, complete verified
   scenarios and readings, submit educational challenges for review, and earn
-  first-completion XP.
+  first-completion XP. Administrators can author new regions, chapters, and
+  challenges with version history and explicit publication.
 - Upload evidence in resumable chunks, keep it content-addressed and
   quarantined, associate it with submissions or claims, and release it through
   an audited review.
 - Register official AI model prices, submit a usage claim against an accepted
   submission, and have a reviewer verify the cost, quality, comparator, and
-  funding before settlement.
+  funding before settlement. A decided claim can be appealed, with an optional
+  envelope-funded or clawback correction.
 - Send DC to another member atomically, with idempotency protection.
-- Propose issuance, retirement, or a term reward envelope; vote as a DMC member;
-  require evaluator participation; execute approved policy automatically.
-- Claim an educational bounty, submit work, receive revision feedback, and get
-  an authorized reward paid from an approved envelope.
+- Claim educational bounties individually or as a team, agree allocation
+  shares, submit milestone or final work, and receive an authorized split
+  payment from an approved envelope.
+- Propose issuance, retirement, or a term reward envelope with optional notice
+  periods and future effective dates; vote as a DMC member; require evaluator
+  participation; and let the governance worker close expired votes and execute
+  due decisions.
 - Trade standardized goods through a limit-order book with escrow and partial
   fills; inspect the book, trades, holdings, and your order history.
+- Record a separate USD procurement budget, suppliers, approvals, receipts,
+  and real inventory; accept member requests and sell actual club goods in the
+  DC shop with reservations, delivery, cancellation, and disputes.
+- Define physical print editions with the 63x88 mm, 3 mm bleed, portrait,
+  300 DPI specification; pay in DC, authorize production, record batches and
+  delivery, and handle reprints or refunds.
 - Acquire member assets for the club only through an approved
   `ASSET_ACQUISITION` proposal, with comparables, a haircut, and a physical
   inventory record.
@@ -191,16 +202,21 @@ environment details.
 
 | Check | Result |
 |---|---|
-| CTest registrations (unit, domain, security, fuzz) | **347 passed** |
-| Domain/security unit tests (GoogleTest) | **176 passed (includes XP, Archive, Build Lab, and AI subsidy rules)** |
+| CTest registrations (unit, domain, security, fuzz) | **357 passed** |
+| Domain/security unit tests (GoogleTest) | **181 passed (includes XP, Archive, Build Lab, AI subsidy, and bounty allocation rules)** |
 | Black-box API and security smoke suite | **23 passed** |
-| Extended integration suite (MFA, revisions, retirement, rejection, races, auction settlement/dispute, automatic auction close, verified index) | **11 passed** |
+| Extended integration suite (MFA, revisions, teams, milestones, retirement, rejection, races, auction settlement/dispute, automatic auction close, verified index) | **12 passed** |
 | XP, Archive, and card-market suite | **8 passed** |
-| Build Lab engine and API suite | **8 passed** |
-| AI subsidy suite | **9 passed** |
+| Build Lab engine and API suite | **10 passed** |
+| Build Lab authoring suite | **8 passed** |
+| AI subsidy suite | **10 passed** |
 | Member lifecycle suite | **8 passed** |
 | Atlas suite | **10 passed** |
+| Atlas authoring suite | **6 passed** |
 | Evidence suite | **11 passed** |
+| Governance timer suite | **5 passed** |
+| Treasury procurement and shop suite | **11 passed** |
+| Print edition and fulfillment suite | **7 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -307,7 +323,11 @@ make buildlab
 make aisubsidy
 make lifecycle
 make atlas
+make atlas-authoring
 make evidence
+make governance
+make treasury
+make printing
 make e2e
 ```
 
@@ -370,6 +390,8 @@ infrastructure/       Docker and self-hosting assets
 - [Build Lab](docs/BUILD_LAB.md)
 - [Atlas](docs/ATLAS.md)
 - [Evidence](docs/EVIDENCE.md)
+- [Treasury, procurement, and the shop](docs/TREASURY.md)
+- [Physical printing and fulfillment](docs/PRINTING.md)
 - [AI subsidy](docs/AI_SUBSIDY.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [HTTP API](docs/API.md) and [OpenAPI](docs/api/openapi.yaml)
