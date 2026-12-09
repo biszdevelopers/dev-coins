@@ -98,6 +98,15 @@ export interface Trade {
   created_at?: string;
 }
 
+export interface RubricCriterion {
+  name: string;
+  weight?: Numeric;
+}
+
+export interface BountyRubric {
+  criteria?: RubricCriterion[];
+}
+
 export interface Bounty {
   id: string;
   title: string;
@@ -110,22 +119,72 @@ export interface Bounty {
   reward_min?: Numeric;
   reward_max?: Numeric;
   deadline?: string | null;
+  registration_deadline?: string | null;
+  max_team_size?: Numeric;
   status: string;
   reviewer_username?: string;
+  rubric?: BountyRubric;
   created_at?: string;
 }
 
 export interface Submission {
   id: string;
+  milestone_id?: string | null;
   content?: string;
   status?: string;
   member_username?: string;
   created_at?: string;
 }
 
+export interface BountyMilestone {
+  id: string;
+  bounty_id?: string;
+  ordinal?: Numeric;
+  title: string;
+  deliverables?: string;
+  acceptance_criteria?: string;
+  deadline?: string | null;
+  amount_minor?: Numeric;
+  status?: string;
+  submission_id?: string | null;
+  settled_at?: string | null;
+}
+
+export interface BountyTeamMember {
+  member_id: string;
+  username?: string;
+  display_name?: string;
+  is_leader?: boolean;
+  share_bps?: Numeric;
+  status?: string;
+  allocation_accepted?: boolean;
+  allocation_accepted_at?: string | null;
+  requested_at?: string | null;
+  joined_at?: string | null;
+}
+
+export interface BountyTeam {
+  bounty_id?: string;
+  max_team_size?: Numeric;
+  registration_deadline?: string | null;
+  members?: BountyTeamMember[];
+  active_count?: Numeric;
+  seats_available?: Numeric;
+  total_share_bps?: Numeric;
+  allocation_accepted?: boolean;
+  can_manage?: boolean;
+  viewer_joined?: boolean;
+  viewer_pending?: boolean;
+  viewer_is_leader?: boolean;
+  viewer_share_bps?: Numeric;
+  viewer_allocation_accepted?: boolean;
+}
+
 export interface BountyDetail {
   bounty?: Bounty;
   submissions?: Submission[];
+  milestones?: BountyMilestone[];
+  team?: BountyTeam;
 }
 
 export interface Proposal {
