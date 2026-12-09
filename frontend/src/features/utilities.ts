@@ -104,7 +104,10 @@ export function renderAdmin(container: HTMLElement): void {
 
   var selectedComplaintId = "";
 
+  var memberCache: unknown[] = [];
+
   function renderMembers(records: unknown[]): void {
+    memberCache = records;
     clearChildren(memberBody);
     if (records.length === 0) {
       memberBody.appendChild(paragraph("No members found.", "muted"));
@@ -225,6 +228,257 @@ export function renderAdmin(container: HTMLElement): void {
     });
 
     return wrapper;
+  }
+
+  function buildInvitationPanel(): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Member invitations", 2));
+    panel.appendChild(
+      paragraph(
+        "Invitation codes let a verified person create their own account. Each code works once and grants the opening allocation.",
+        "muted small",
+      ),
+    );
+    var feedback = alertBox();
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var roles = selectEl("roles", roleOptions, true);
+    var hours = inputEl("expires_in_hours", "number", "168");
+    hours.setAttribute("min", "1");
+    hours.setAttribute("max", "720");
+    var submit = buttonEl("Create invitation", "submit", "button-primary");
+
+    form.appendChild(formField("Roles", roles, "Defaults to MEMBER when none is selected."));
+    form.appendChild(formField("Valid for hours", hours, "Between 1 and 720 hours."));
+    form.appendChild(submit);
+
+    var issued = el("div", "notice notice-success");
+    issued.hidden = true;
+    var issuedLabel = paragraph("Give this code to the new member. It is shown once.", "small");
+    var issuedCode = inputEl("invitation_token", "text");
+    issuedCode.readOnly = true;
+    issued.appendChild(issuedLabel);
+    issued.appendChild(issuedCode);
+    issuedCode.addEventListener("click", function () {
+      issuedCode.select();
+    });
+
+    var listNotice = alertBox();
+    var listBody = el("div");
+    panel.appendChild(feedback);
+    panel.appendChild(form);
+    panel.appendChild(issued);
+    panel.appendChild(listNotice);
+    panel.appendChild(listBody);
+
+    function loadInvitations(): void {
+      showLoading(listBody, "Loading invitations...");
+      get<unknown>("/members/invitations", function (error, data) {
+        if (error) {
+          setNotice(listNotice, error.message, "error");
+          showEmpty(listBody, "Could not load invitations.");
+          return;
+        }
+        var records = readItems(data);
+        clearChildren(listBody);
+        var rows: Array<Array<string | HTMLElement>> = [];
+        var index: number;
+        for (index = 0; index < records.length; index += 1) {
+          var record = records[index];
+          var id = readString(record, "id");
+          var action: string | HTMLElement = "\u2014";
+          if (id && readString(record, "status") === "ACTIVE") {
+            var revoke = buttonEl("Revoke", "button");
+            revoke.setAttribute("data-invitation-id", id);
+            revoke.addEventListener("click", function (event) {
+              var target = event.currentTarget as HTMLButtonElement;
+              var invitationId = target.getAttribute("data-invitation-id");
+              if (!invitationId) {
+                return;
+              }
+              target.disabled = true;
+              post<unknown>(
+                "/members/invitations/" + encodeURIComponent(invitationId) + "/revoke",
+                {},
+                function (revokeError) {
+                  target.disabled = false;
+                  if (revokeError) {
+                    setNotice(listNotice, revokeError.message, "error");
+                    return;
+                  }
+                  setNotice(listNotice, "Invitation revoked.", "success");
+                  loadInvitations();
+                },
+              );
+            });
+            action = revoke;
+          }
+          rows.push([
+            id,
+            rolesText(isRecord(record) ? record["roles"] : null),
+            humanize(readString(record, "status")),
+            formatUtc(readString(record, "created_at")),
+            formatUtc(readString(record, "expires_at")),
+            action,
+          ]);
+        }
+        listBody.appendChild(
+          wrapTable(
+            tableEl(
+              ["Code ID", "Roles", "Status", "Created", "Expires", "Action"],
+              rows,
+            ),
+          ),
+        );
+      });
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      setNotice(feedback, "", "error");
+      var selected = selectedValues(roles);
+      if (selected.length === 0) {
+        selected = ["MEMBER"];
+      }
+      var hoursText = readField(form, "expires_in_hours").trim();
+      var hoursValue = parseInt(hoursText, 10);
+      if (!hoursValue || hoursValue < 1 || hoursValue > 720) {
+        setNotice(feedback, "Enter a duration between 1 and 720 hours.", "error");
+        hours.focus();
+        return;
+      }
+
+      var originalLabel = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = "Creating...";
+      post<unknown>(
+        "/members/invitations",
+        { roles: selected, expires_in_hours: hoursValue },
+        function (error, data) {
+          submit.disabled = false;
+          submit.textContent = originalLabel;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          var token = isRecord(data) ? readString(data, "token") : "";
+          if (token) {
+            issuedCode.value = token;
+            issued.hidden = false;
+            issuedCode.focus();
+          }
+          setNotice(feedback, "Invitation created.", "success");
+          form.reset();
+          hours.value = "168";
+          loadInvitations();
+        },
+      );
+    });
+
+    loadInvitations();
+    return panel;
+  }
+
+  function buildRecoveryForm(): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Issue a recovery code", 2));
+    panel.appendChild(
+      paragraph(
+        "Recovery codes reset a password, revoke existing sessions, and can clear MFA. Confirm the member's identity before issuing one.",
+        "muted small",
+      ),
+    );
+    var feedback = alertBox();
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var username = inputEl("username", "text");
+    username.setAttribute("autocomplete", "off");
+    var minutes = inputEl("expires_in_minutes", "number", "60");
+    minutes.setAttribute("min", "5");
+    minutes.setAttribute("max", "1440");
+    var resetMfa = inputEl("reset_mfa", "checkbox", "true");
+    resetMfa.checked = true;
+    var submit = buttonEl("Issue recovery code", "submit", "button-primary");
+
+    form.appendChild(formField("Username", username));
+    form.appendChild(formField("Valid for minutes", minutes, "Between 5 and 1440 minutes."));
+    form.appendChild(formField("Clear MFA", resetMfa, "Use when the member lost the authenticator."));
+    form.appendChild(submit);
+
+    var issued = el("div", "notice notice-success");
+    issued.hidden = true;
+    issued.appendChild(paragraph("Give this code to the member. It is shown once.", "small"));
+    var issuedCode = inputEl("recovery_token", "text");
+    issuedCode.readOnly = true;
+    issued.appendChild(issuedCode);
+    issuedCode.addEventListener("click", function () {
+      issuedCode.select();
+    });
+
+    panel.appendChild(feedback);
+    panel.appendChild(form);
+    panel.appendChild(issued);
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      setNotice(feedback, "", "error");
+      var usernameText = readField(form, "username").trim().toLowerCase();
+      var usernameError = requireText(usernameText, "a username", 40);
+      if (usernameError) {
+        setNotice(feedback, usernameError, "error");
+        username.focus();
+        return;
+      }
+      var minutesValue = parseInt(readField(form, "expires_in_minutes").trim(), 10);
+      if (!minutesValue || minutesValue < 5 || minutesValue > 1440) {
+        setNotice(feedback, "Enter a duration between 5 and 1440 minutes.", "error");
+        minutes.focus();
+        return;
+      }
+      var memberId = "";
+      var index: number;
+      for (index = 0; index < memberCache.length; index += 1) {
+        var record = memberCache[index];
+        if (readString(record, "username").toLowerCase() === usernameText) {
+          memberId = readString(record, "id");
+          break;
+        }
+      }
+      if (!memberId) {
+        setNotice(feedback, "No member with that username was found.", "error");
+        username.focus();
+        return;
+      }
+
+      var originalLabel = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = "Issuing...";
+      post<unknown>(
+        "/members/" + encodeURIComponent(memberId) + "/recovery",
+        { expires_in_minutes: minutesValue, reset_mfa: resetMfa.checked },
+        function (error, data) {
+          submit.disabled = false;
+          submit.textContent = originalLabel;
+          if (error) {
+            setNotice(feedback, error.message, "error");
+            return;
+          }
+          var token = isRecord(data) ? readString(data, "token") : "";
+          if (token) {
+            issuedCode.value = token;
+            issued.hidden = false;
+            issuedCode.focus();
+          }
+          setNotice(feedback, "Recovery code issued.", "success");
+          form.reset();
+          minutes.value = "60";
+          resetMfa.checked = true;
+          username.value = "";
+        },
+      );
+    });
+
+    return panel;
   }
 
   function buildDisclosureForm(): HTMLElement {
@@ -456,6 +710,8 @@ export function renderAdmin(container: HTMLElement): void {
 
   if (isAdmin) {
     memberPanel.appendChild(buildMemberForm());
+    container.appendChild(buildInvitationPanel());
+    container.appendChild(buildRecoveryForm());
     container.appendChild(buildDisclosureForm());
     loadMembers();
   }
