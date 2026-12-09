@@ -30,6 +30,9 @@ class EvidenceController : public drogon::HttpController<EvidenceController>
     ADD_METHOD_TO(EvidenceController::review,
                   "/api/v1/evidence/{id}/review",
                   drogon::Post);
+    ADD_METHOD_TO(EvidenceController::setRetention,
+                  "/api/v1/evidence/{id}/retention",
+                  drogon::Post);
     METHOD_LIST_END
 
     void createUpload(
@@ -56,6 +59,10 @@ class EvidenceController : public drogon::HttpController<EvidenceController>
 
     void review(const drogon::HttpRequestPtr& request,
                 std::function<void(const drogon::HttpResponsePtr&)>&& callback);
+
+    void setRetention(
+        const drogon::HttpRequestPtr& request,
+        std::function<void(const drogon::HttpResponsePtr&)>&& callback);
 };
 
 }  // namespace dcms::web
