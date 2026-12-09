@@ -109,15 +109,26 @@ not issue SQL directly. Domain code does not depend on Drogon types.
 | Identity and sessions | Accounts, password hashes, roles, sessions, CSRF tokens, MFA | `members`, `roles`, `member_roles`, `sessions` | Implemented; Tested (login, logout, MFA lifecycle, throttle) |
 | Organizations | Tenant boundary, deployment profile, settings | `organizations`, `organization_settings` | Implemented; Tested for login scoping and cross-organization denial; classroom CLI implemented, not in the recorded suites |
 | Ledger | Wallets, transactions, entries, control accounts, escrow holds | `wallets`, `ledger_transactions`, `ledger_entries` | Implemented; Tested |
-| Governance | Proposals, votes, thresholds, execution, envelopes | `monetary_proposals`, `governance_votes` | Implemented; Tested for issuance, retirement, and envelopes; deadline and notice periods deferred |
-| Bounties | Listings, submissions, reviews, reward grants | `bounties`, `submissions`, `reviews`, `reward_grants` | Implemented; Tested (revision and reward) |
+| Governance | Proposals, votes, thresholds, execution, envelopes, deadlines, evaluator seats | `monetary_proposals`, `governance_votes` | Implemented; Tested |
+| Bounties | Listings, teams, milestones, submissions, reviews, reward grants | `bounties`, `submissions`, `reviews`, `reward_grants` | Implemented; Tested |
 | Assets | Inventory, valuations, acquisitions, movements | `assets`, `asset_valuations`, `asset_acquisitions`, `inventory_movements` | Implemented; Tested |
-| Markets | Markets, holdings, orders, trades, escrow | `markets`, `market_holdings`, `orders`, `trades`, `escrows` | Implemented; Tested (matching, cancel, self-trade, double-spend) |
-| Auctions | Asset auctions and bid escrow | `auctions`, `auction_bids`, `escrows` | Implemented; Tested (bids, escrow, settlement, dispute); close is manual |
-| Index and analytics | Basket versions, observations, snapshots, indicators | `index_baskets`, `index_basket_items`, `index_observations`, `index_snapshots` | Implemented; Tested for unit math and the verified index path; no external market calibration |
-| Audit | Audit events, chain head, verification | `audit_events`, `audit_heads` | Implemented; Tested (genesis anchor, sequence continuity, head hash) |
+| Markets | Markets, holdings, orders, trades, escrow | `markets`, `market_holdings`, `orders`, `trades`, `escrows` | Implemented; Tested |
+| Auctions | Asset auctions and bid escrow | `auctions`, `auction_bids`, `escrows` | Implemented; Tested, including scheduler close |
+| Index and analytics | Basket versions, observations, snapshots, indicators | `index_baskets`, `index_basket_items`, `index_observations`, `index_snapshots` | Implemented; Tested; no external market calibration |
+| Audit | Audit events, chain head, verification | `audit_events`, `audit_heads` | Implemented; Tested |
 | Disclosures and disputes | Published disclosures, complaints, escrow disputes | `disclosures`, `complaints`, `dispute_cases` | Implemented; Tested |
-| Reliability | Idempotency records, outbox events | `idempotency_keys`, `outbox_events` | Idempotency implemented and tested for transfers and orders; outbox table exists with no producer or consumer |
+| XP and Archive | Provenance, conversion, cards, pulls, market, achievements | `xp_events`, `card_definitions`, `card_instances`, `achievements` | Implemented; Tested |
+| Build Lab | Scenarios, decks, sessions, actions, checkpoints, rewards | `game_scenarios`, `game_sessions`, `game_actions`, `game_checkpoints` | Implemented; Tested |
+| Atlas | Regions, chapters, challenges, progress, versions, seasons | `atlas_regions`, `atlas_chapters`, `atlas_challenges`, `atlas_progress` | Implemented; Tested |
+| AI subsidy | Model prices, usage claims, review, settlement, appeals | `ai_models`, `ai_claims`, `ai_claim_appeals` | Implemented; Tested |
+| Evidence | Chunked uploads, object storage, quarantine, review | `evidence_uploads`, `evidence_items` | Implemented; Tested; scanner remains human review |
+| Treasury commerce | Procurement, inventory-backed shop, orders, disputes | `procurement_categories`, `procurement_suppliers`, `procurement_proposals`, `procurement_requests`, `treasury_shop_items`, `treasury_shop_orders` | Implemented; Tested |
+| Printing | Editions, production, batches, delivery, reprints | `print_editions`, `print_orders` | Implemented; Tested; production stays disabled until authorized |
+| Sanctions | Warnings, restrictions, suspensions, appeals, expiry | `member_sanctions` | Implemented; Tested |
+| Community objectives | Verified collective goals and one-time rewards | `community_objectives`, `community_objective_rewards` | Implemented; Tested |
+| Profiles and mastery | Consent-controlled profiles, stages, leaderboard | `members` profile columns, `mastery_tracks`, `member_mastery` | Implemented; Tested |
+| Abuse review | Reviewable duplicate, circular, and resale signals | `abuse_flags` | Implemented; Tested for duplicate evidence |
+| Reliability | Idempotency records, outbox events, schedulers | `idempotency_keys`, `outbox_events` | Implemented; Tested for transfers, orders, and WebSocket delivery |
 | Simulation | Isolated classroom economies | Organization profile plus `simulated` flags | Implemented CLI and seeded workflow; organization isolation tested, classroom flow not in the recorded suites |
 
 ## 6. Request flow
