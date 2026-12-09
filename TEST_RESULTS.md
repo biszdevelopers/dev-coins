@@ -48,6 +48,7 @@ the API suites.
 | Evidence uploads and review | 11 of 11 passed | `python scripts/evidence-test.py` |
 | Treasury procurement and shop | 11 of 11 passed | `python scripts/treasury-test.py` |
 | Print editions and fulfillment | 7 of 7 passed | `python scripts/printing-test.py` |
+| Sanctions | 5 of 5 passed | `python scripts/sanctions-test.py` |
 | Browser | 5 of 5 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -419,6 +420,24 @@ Covered checks:
 - Defect report and authorized reprint.
 - Buyer cancellation and refund.
 - Paused editions refusing new orders.
+
+## 6.10 Sanctions suite
+
+Prerequisites are the same as the smoke suite.
+
+```powershell
+python scripts/sanctions-test.py --base-url http://127.0.0.1:8080
+```
+
+Result: 5 of 5 checks passed on 2026-12-09.
+
+Covered checks:
+
+- Reviewer-only proposal authorization.
+- Proposal with evidence and duplicate-active refusal.
+- Administrator approval with MFA.
+- Subject visibility and independent appeal.
+- Suspension session revocation, expiry, and reactivation.
 
 ## 7. Browser and frontend checks
 
