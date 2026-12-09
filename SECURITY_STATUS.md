@@ -53,6 +53,8 @@ proven for every path, role, or deployment.
 | Build Lab state and rewards | Server-authoritative JSON state, hidden defect filtering, unique first-completion rewards, Build Lab suite | Tested for core flows |
 | AI subsidy settlement | Priced registry, unique usage periods, quality and cost ceilings, envelope funding, AI suite | Tested for core flow |
 | Invitation registration and recovery | Hashed single-use tokens, expiry, transactional consumption, opening-allocation uniqueness, session revocation, lifecycle suite | Tested |
+| Atlas progress and challenges | Per-member chapter keys, verified scenario/challenge gates, exactly-once XP, accepted-submission uniqueness, self-review prevention, Atlas suite | Tested |
+| Evidence uploads | Chunked size-bound writes, SHA-256 addressing, quotas, allowlisted types, path rejection, quarantine, visibility tiers, audited review | Tested |
 
 ## 2. Open risks
 
@@ -71,6 +73,7 @@ proven for every path, role, or deployment.
 | Auction close scheduler | Automatic scheduler runs every 15 seconds | A crash or long lag can delay settlement | Monitor scheduler lag; close manually through the authorized route |
 | WebSocket push | Session-checked org-wide events with redacted payloads; clients refetch scoped data | Event metadata is still visible to connected members | Keep payloads redacted and revalidate sessions |
 | No file uploads | Do not add without review | Evidence handling is out of band | Keep the surface closed or design a reviewed upload path |
+| Evidence malware scanning is manual | Uploads are quarantined, allowlisted, size-bound, and reviewed by an administrator or auditor; no scanner is configured | A malicious file could be verified by mistake | Connect an approved scanner and keep quarantine review independent |
 | Recovery codes are out-of-band | Administrators issue codes after identity verification; codes are single-use, expiring, hashed, and audited | A compromised administrator can take over an account | Protect administrator accounts, review recovery audit events, rotate duties |
 | IE11 is retired | ES5 bundle parse verified; runtime not tested | Old browser has no security updates | Isolate old machines; plan a modern baseline |
 | Sanitizers only in CI | ASan/UBSan (GCC and Clang) and clang-tidy pass on Linux in CI; TSan is not run | Windows-local builds and concurrent paths remain unmeasured | Add a TSan job; keep the sanitizer matrix green |
@@ -107,8 +110,8 @@ deployment owner:
 
 - [x] Re-run the full suites after `007_security_hardening.sql` and the auth/MFA
       hardening land; record the result (23 smoke, 11 extended, 8 XP/Archive,
-      8 Build Lab, 9 AI subsidy, 8 lifecycle, 5 browser, 176 unit tests on
-      2026-12-09).
+      8 Build Lab, 9 AI subsidy, 8 lifecycle, 10 Atlas, 11 evidence,
+      5 browser, 176 unit tests on 2026-12-09).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
