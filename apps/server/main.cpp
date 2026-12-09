@@ -28,6 +28,7 @@
 #include "application/game/BuildLabService.h"
 #include "application/governance/GovernanceService.h"
 #include "application/report/AuditSnapshotService.h"
+#include "application/sanction/SanctionService.h"
 #include "web/HttpSupport.h"
 
 namespace {
@@ -260,6 +261,14 @@ int runServer()
             catch (const std::exception& error)
             {
                 LOG_WARN << "build lab scheduler: " << error.what();
+            }
+            try
+            {
+                dcms::application::SanctionService::expireSanctions();
+            }
+            catch (const std::exception& error)
+            {
+                LOG_WARN << "sanction scheduler: " << error.what();
             }
         }
     }).detach();
