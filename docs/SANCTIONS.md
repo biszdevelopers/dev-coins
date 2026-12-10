@@ -44,6 +44,19 @@ separate audited operations. A restriction that requires blocking a specific
 feature must be enforced by the feature's authorization policy, not by this
 record alone.
 
+## Penalties
+
+Approval accepts an optional `penalty_minor`. The ordinary schedule caps it by
+the member's prior established violation count: 0 for the first two, 30 for the
+third, 60 for the fourth, and 100 from the fifth onward. A sixth violation
+triggers review, not an automatic reset.
+
+A penalty is a `ADJUSTMENT` ledger transaction from the member wallet to the
+treasury. Insufficient available DC rejects the approval; the system never
+creates a negative balance or indefinite debt. If the appeal is overturned, the
+same amount is refunded from treasury to the member exactly once and both
+ledger transactions remain in the audit trail.
+
 ## API
 
 | Method | Path | Purpose |
