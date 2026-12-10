@@ -40,6 +40,7 @@ test("member sections meet WCAG A and AA checks", async ({ page }) => {
     "Atlas",
     "Evidence",
     "Services",
+    "Assets",
     "Security",
   ]) {
     await page.getByRole("link", { name: label }).click();
