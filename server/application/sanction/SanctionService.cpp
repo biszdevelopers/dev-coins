@@ -252,11 +252,14 @@ Json::Value SanctionService::approve(const AuthContext& context,
                 "UPDATE member_sanctions SET status = 'ACTIVE', approved_by = $2, "
                 "decision_note = $3, decided_at = now(), starts_at = now(), "
                 "ends_at = now() + make_interval(mins => $4), "
-                "appeal_deadline = now() + interval '7 days' WHERE id = $1",
+                "appeal_deadline = CASE WHEN $5 = 'SUSPENSION' "
+                "  THEN now() + make_interval(mins => $4) + interval '7 days' "
+                "  ELSE now() + interval '7 days' END WHERE id = $1",
                 id,
                 context.member.id,
                 note,
-                duration);
+                duration,
+                kind);
             std::string penaltyLedger;
             if (requestedPenalty > 0)
             {
@@ -363,7 +366,7 @@ Json::Value SanctionService::appeal(const AuthContext& context,
                 "UPDATE member_sanctions SET status = 'APPEALED', "
                 "appeal_reason = $2, appeal_evidence = $3 WHERE id = $1 "
                 "AND organization_id = $4 AND member_id = $5 "
-                "AND status = 'ACTIVE' "
+                "AND status IN ('ACTIVE','EXPIRED') "
                 "AND (appeal_deadline IS NULL OR appeal_deadline >= now()) "
                 "RETURNING id::text",
                 id,
