@@ -38,6 +38,8 @@ claimed as completed.
 | TSan result | Closed | 181 unit + 175 domain tests passed under WSL on 2026-12-10 |
 | Service marketplace | Closed | Service suite 4/4; escrow and dispute resolution |
 | Asset lifecycle | Closed | Asset lifecycle suite 5/5; custody and independent disposal |
+| Sanction penalties | Closed | Penalty suite 3/3; schedule cap and refund |
+| Deadline suspensions | Closed | Suspension suite 2/2; original and revised dates recorded |
 | TLS and production deployment | External deployment gate | Configuration documented, not deployed here |
 | Independent security, privacy, legal, tax review | External | Required before a live deployment (ADR-017) |
 
