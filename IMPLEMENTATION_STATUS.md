@@ -266,7 +266,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 | Outbox producer and consumer | Implemented | Audited events are pushed to authorized WebSocket clients | Add new event types as domains grow |
 | Integration test directory | Tested | `tests/integration/db_integrity_test.py` covers ledger, wallet, XP, evidence, and username constraints | Add more constraints as schemas change |
 | Sanitizers, TSan, static analysis, dependency scans | Tested | ASan/UBSan and clang-tidy pass in CI; TSan passed 181 unit + 175 domain tests under WSL | Add a C++ advisory scanner |
-| Load and soak test | Tested | 200 authenticated reads at concurrency 8: 424 req/s, p95 50.03 ms, 0 errors | Repeat at production topology |
+| Load and soak test | Tested | 200 authenticated reads at concurrency 8: 744 req/s, p95 24.92 ms, 0 errors | Repeat at production topology |
 | Backup restore drill | Passed | A scratch database was restored and a second server started against it with matching counts | Repeat against the production host |
 | TLS and production deployment | Not tested | Documented nginx/TLS configuration; tests used loopback HTTP | Deploy and verify headers, cookies, redirects, and upload limits |
 | High availability | Deferred | Single primary, no failover | Decide and document |
@@ -309,7 +309,7 @@ The 2026-12-09 record covers:
 - 4 of 4 evidence retention and scanner checks.
 - 7 of 7 database integrity checks.
 - axe-core accessibility scans of the login page and member sections.
-- 200 authenticated reads at concurrency 8 with 0 errors and p95 50.03 ms.
+- 200 authenticated reads at concurrency 8 with 0 errors and p95 24.92 ms.
 - A restore drill that started a second server against the restored database.
 - 5 of 5 Playwright browser checks at desktop and 375px, including
   invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
