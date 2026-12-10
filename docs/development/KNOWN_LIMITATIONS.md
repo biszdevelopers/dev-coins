@@ -38,6 +38,7 @@ decision.
 | Authenticated load | 0 errors; p95 50.03 ms | 200 reads at concurrency 8 |
 | Live restore drill | Passed | restored database plus second server |
 | Service marketplace | Passed 4/4 | `scripts/services-test.py` |
+| Asset lifecycle | Passed 5/5 | `scripts/asset-lifecycle-test.py` |
 | Governance timer suite | Passed 5/5 | `scripts/governance-timers-test.py` |
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
 | Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
