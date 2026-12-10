@@ -1,4 +1,4 @@
-import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
+import { generateIdempotencyKey, get, post, put, withQuery } from "../core/api-client";
 import { getSession, hasAnyRole } from "../core/application";
 import { renderRewards } from "../core/data-view";
 import {
@@ -1398,6 +1398,63 @@ function renderDefences(): HTMLElement {
           setNotice(notice, "Defence scheduled.", "success");
           form.reset();
           loadDefences();
+        },
+      );
+    });
+
+    var verificationForm = document.createElement("form");
+    verificationForm.setAttribute("novalidate", "novalidate");
+    var verificationSubmission = inputEl("submission_id", "text");
+    var manualRecord = textAreaEl("manual_test_record", 2);
+    var checklist = textAreaEl("acceptance_checklist", 2);
+    var sourceInspection = textAreaEl("source_inspection", 2);
+    var benchmark = textAreaEl("benchmark_evidence", 2);
+    var reproducibility = textAreaEl("reproducibility_record", 2);
+    var isolated = textAreaEl("isolated_execution", 2);
+    var saveVerification = buttonEl("Save verification", "submit", "button-primary");
+    verificationForm.appendChild(formField("Submission id", verificationSubmission));
+    verificationForm.appendChild(formField("Manual test record", manualRecord));
+    verificationForm.appendChild(formField("Acceptance checklist", checklist));
+    verificationForm.appendChild(formField("Source inspection", sourceInspection));
+    verificationForm.appendChild(formField("Benchmark evidence", benchmark));
+    verificationForm.appendChild(formField("Reproducibility record", reproducibility));
+    verificationForm.appendChild(
+      formField(
+        "Isolated execution",
+        isolated,
+        "State manual-only when no isolated runner is available.",
+      ),
+    );
+    verificationForm.appendChild(saveVerification);
+    panel.appendChild(verificationForm);
+    verificationForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var submissionId = verificationSubmission.value.trim();
+      if (!submissionId) {
+        setNotice(notice, "Enter a submission id.", "error");
+        return;
+      }
+      saveVerification.disabled = true;
+      put<unknown>(
+        "/bounties/submissions/" +
+          encodeURIComponent(submissionId) +
+          "/verification",
+        {
+          manual_test_record: manualRecord.value.trim(),
+          acceptance_checklist: checklist.value.trim(),
+          source_inspection: sourceInspection.value.trim(),
+          benchmark_evidence: benchmark.value.trim(),
+          reproducibility_record: reproducibility.value.trim(),
+          isolated_execution: isolated.value.trim(),
+        },
+        function (error) {
+          saveVerification.disabled = false;
+          if (error) {
+            setNotice(notice, error.message, "error");
+            return;
+          }
+          setNotice(notice, "Verification record saved.", "success");
+          verificationForm.reset();
         },
       );
     });
