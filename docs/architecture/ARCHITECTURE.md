@@ -123,6 +123,7 @@ not issue SQL directly. Domain code does not depend on Drogon types.
 | AI subsidy | Model prices, usage claims, review, settlement, appeals | `ai_models`, `ai_claims`, `ai_claim_appeals` | Implemented; Tested |
 | Evidence | Chunked uploads, object storage, quarantine, review | `evidence_uploads`, `evidence_items` | Implemented; Tested; scanner remains human review |
 | Treasury commerce | Procurement, inventory-backed shop, orders, disputes | `procurement_categories`, `procurement_suppliers`, `procurement_proposals`, `procurement_requests`, `treasury_shop_items`, `treasury_shop_orders` | Implemented; Tested |
+| Service marketplace | Attested listings, DC escrow, delivery, completion, disputes | `service_listings`, `service_orders`, `escrows` | Implemented; Tested |
 | Printing | Editions, production, batches, delivery, reprints | `print_editions`, `print_orders` | Implemented; Tested; production stays disabled until authorized |
 | Sanctions | Warnings, restrictions, suspensions, appeals, expiry | `member_sanctions` | Implemented; Tested |
 | Community objectives | Verified collective goals and one-time rewards | `community_objectives`, `community_objective_rewards` | Implemented; Tested |
