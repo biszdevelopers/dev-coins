@@ -35,7 +35,7 @@ decision.
 | Evidence retention and scanner | Passed 4/4 | `scripts/evidence-retention-test.py` |
 | Database integrity | Passed 7/7 | `tests/integration/db_integrity_test.py` |
 | Accessibility scans | Passed | axe-core via Playwright |
-| Authenticated load | 0 errors; p95 50.03 ms | 200 reads at concurrency 8 |
+| Authenticated load | 0 errors; p95 24.92 ms | 200 reads at concurrency 8 |
 | Live restore drill | Passed | restored database plus second server |
 | Service marketplace | Passed 4/4 | `scripts/services-test.py` |
 | Asset lifecycle | Passed 5/5 | `scripts/asset-lifecycle-test.py` |
@@ -56,7 +56,7 @@ decision.
 | Dependency scan | JavaScript audit and SBOM pass in CI; C++ scan absent | Security workflow |
 | Backup restore | Passed with restored database and second server | `scripts/restore-drill.py` |
 | Authorization matrix | Partially tested | Smoke covers IDOR, cross-organization access, and privilege escalation |
-| Load test | Passed on the local authenticated path | 200 reads, concurrency 8, 0 errors; p95 50.03 ms |
+| Load test | Passed on the local authenticated path | 200 reads, concurrency 8, 0 errors; p95 24.92 ms |
 | IE11 runtime | Not tested | Bundle is ES5-parse verified; IE11 is retired |
 | Independent security review | Not performed | None |
 | Penetration test | Not performed | None |
