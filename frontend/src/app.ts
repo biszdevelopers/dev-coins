@@ -18,6 +18,7 @@ import { renderAtlas } from "./features/atlas";
 import { renderEvidence } from "./features/evidence";
 import { renderTreasury } from "./features/treasury";
 import { renderPrinting } from "./features/printing";
+import { renderServices } from "./features/services";
 import { renderSubsidy } from "./features/subsidy";
 
 initApplication(function () {
@@ -81,6 +82,11 @@ initApplication(function () {
     id: "printing",
     label: "Printing",
     load: renderPrinting,
+  });
+  registerSection({
+    id: "services",
+    label: "Services",
+    load: renderServices,
   });
   registerSection({
     id: "governance",
