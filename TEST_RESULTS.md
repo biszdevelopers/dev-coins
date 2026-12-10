@@ -61,6 +61,8 @@ the API suites.
 | TSan (WSL) | 181 unit + 175 domain passed | `build/tsan-linux` binaries, 2026-12-10 |
 | Service marketplace | 4 of 4 passed | `python scripts/services-test.py` |
 | Asset lifecycle | 5 of 5 passed | `python scripts/asset-lifecycle-test.py` |
+| Sanction penalties | 3 of 3 passed | `python scripts/penalties-test.py` |
+| Deadline suspensions | 2 of 2 passed | `python scripts/deadline-suspensions-test.py` |
 | Browser | 7 of 7 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -572,6 +574,25 @@ Covered checks:
 - Inspection, custody, condition, depreciation, loss, and reconciliation events.
 - Independent approval marks the asset disposed.
 - Rejection leaves the asset in inventory.
+
+## 6.20 Sanction penalty suite
+
+Result: 3 of 3 checks passed on 2026-12-10.
+
+Covered checks:
+
+- Prior established violations are counted.
+- A third violation rejects a penalty above 30 DC and accepts 30 DC.
+- An overturned appeal refunds the penalty exactly once.
+
+## 6.21 Deadline suspension suite
+
+Result: 2 of 2 checks passed on 2026-12-10.
+
+Covered checks:
+
+- Administrator-only organization-wide suspension and inverted-date rejection.
+- Individual extension with the affected member recorded and visible.
 
 ## 7. Browser and frontend checks
 
