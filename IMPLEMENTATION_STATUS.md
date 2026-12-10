@@ -54,6 +54,7 @@ Status labels:
 | 32 | Asset lifecycle, custody, depreciation, and disposal | Tested | Asset lifecycle suite 5/5 |
 | 33 | Sanction penalties and appeal refunds | Tested | Penalty suite 3/3 |
 | 34 | Deadline suspensions and extensions | Tested | Suspension suite 2/2 |
+| 35 | Demonstration and defence records | Tested | Defence suite 4/4 |
 
 ## 2. Implemented
 
@@ -152,6 +153,8 @@ itself mean every endpoint, role, or failure mode was exercised.
   appeal refunds, and no negative balances.
 - Deadline suspensions: organization, project, and individual extensions with
   original and revised deadlines, reasons, authorization, and announcements.
+- Demonstrations and defences: scheduling within five days, reviewer questions,
+  participant responses, decline, and understanding scores.
 - Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
   coverage, stale detection, snapshots.
 - Audit: append-only events, per-organization hash chain, genesis anchor,
@@ -306,6 +309,7 @@ The 2026-12-09 record covers:
 - 5 of 5 asset lifecycle checks.
 - 3 of 3 sanction penalty checks.
 - 2 of 2 deadline suspension checks.
+- 4 of 4 defence checks.
 - 4 of 4 evidence retention and scanner checks.
 - 7 of 7 database integrity checks.
 - axe-core accessibility scans of the login page and member sections.
