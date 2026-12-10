@@ -630,5 +630,126 @@ export function renderGovernance(container: HTMLElement): void {
     container.appendChild(renderCreateForm());
   }
 
+  renderDeadlineSuspensions(container);
   loadProposals();
+}
+
+function renderDeadlineSuspensions(container: HTMLElement): void {
+  var panel = el("div", "panel");
+  panel.appendChild(heading("Deadline suspensions", 2));
+  panel.appendChild(
+    paragraph(
+      "Organization, project, or individual deadline extensions are recorded with the original and revised deadlines, reason, authorizer, and announcement time.",
+      "muted small",
+    ),
+  );
+  var notice = alertBox();
+  var body = el("div");
+  panel.appendChild(notice);
+  panel.appendChild(body);
+  if (hasRole("ADMIN")) {
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var scope = selectEl(
+      "scope",
+      [
+        { value: "ORGANIZATION", label: "Organization-wide" },
+        { value: "BOUNTY", label: "Bounty" },
+        { value: "MILESTONE", label: "Bounty milestone" },
+        { value: "INDIVIDUAL", label: "Individual member" },
+      ],
+      false,
+    );
+    var memberId = inputEl("member_id", "text");
+    var referenceId = inputEl("reference_id", "text");
+    var original = inputEl("original_deadline", "datetime-local");
+    var revised = inputEl("revised_deadline", "datetime-local");
+    var reason = textAreaEl("reason", 3);
+    var submit = buttonEl("Record suspension", "submit", "button-primary");
+    form.appendChild(formField("Scope", scope));
+    form.appendChild(formField("Member id", memberId, "Required for an individual extension."));
+    form.appendChild(formField("Bounty or milestone id", referenceId, "Required for a project-specific extension."));
+    form.appendChild(formField("Original deadline", original));
+    form.appendChild(formField("Revised deadline", revised));
+    form.appendChild(formField("Reason", reason, "At least 20 characters."));
+    form.appendChild(submit);
+    panel.appendChild(form);
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (reason.value.trim().length < 20) {
+        setNotice(notice, "Enter a reason of at least 20 characters.", "error");
+        return;
+      }
+      var payload: Record<string, unknown> = {
+        scope: scope.value,
+        original_deadline: original.value
+          ? new Date(original.value).toISOString()
+          : "",
+        revised_deadline: revised.value
+          ? new Date(revised.value).toISOString()
+          : "",
+        reason: reason.value.trim(),
+      };
+      if (scope.value === "INDIVIDUAL") {
+        payload["member_id"] = memberId.value.trim();
+      }
+      if (scope.value === "BOUNTY" || scope.value === "MILESTONE") {
+        payload["reference_id"] = referenceId.value.trim();
+      }
+      submit.disabled = true;
+      post<unknown>("/deadlines/suspensions", payload, function (error) {
+        submit.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Deadline suspension recorded.", "success");
+        form.reset();
+        loadSuspensions();
+      });
+    });
+  }
+  container.appendChild(panel);
+
+  function loadSuspensions(): void {
+    showLoading(body, "Loading deadline suspensions...");
+    get<unknown>("/deadlines/suspensions", function (error, data) {
+      if (error) {
+        showEmpty(body, "Could not load deadline suspensions.");
+        return;
+      }
+      var items = isRecord(data) && Array.isArray(data["items"]) ? data["items"] : [];
+      clearChildren(body);
+      if (items.length === 0) {
+        body.appendChild(paragraph("No deadline suspensions are recorded.", "muted"));
+        return;
+      }
+      var rows: string[][] = [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item)) {
+          continue;
+        }
+        rows.push([
+          humanize(readString(item, "scope")),
+          readString(item, "member") || "All members",
+          formatUtc(readString(item, "original_deadline")),
+          formatUtc(readString(item, "revised_deadline")),
+          readString(item, "reason"),
+          readString(item, "authorized_by"),
+        ]);
+      }
+      body.appendChild(
+        wrapTable(
+          tableEl(
+            ["Scope", "Member", "Original", "Revised", "Reason", "Authorized by"],
+            rows,
+          ),
+        ),
+      );
+    });
+  }
+
+  loadSuspensions();
 }
