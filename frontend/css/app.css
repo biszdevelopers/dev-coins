@@ -974,6 +974,200 @@ button:disabled {
   }
 }
 
+@media (prefers-color-scheme: dark) {
+  html,
+  body {
+    background: #1e1e1e;
+    color: #e8e8e8;
+  }
+
+  a {
+    color: #8ab4f8;
+  }
+
+  a:visited {
+    color: #c58af9;
+  }
+
+  a:hover {
+    color: #ff8a80;
+  }
+
+  a:focus,
+  button:focus,
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline-color: #b8c7e0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: #a8c7fa;
+  }
+
+  .site-header {
+    background: #152238;
+    border-bottom-color: #0b1220;
+  }
+
+  .main-nav {
+    background: #2a2a2a;
+    border-top-color: #444444;
+    border-bottom-color: #111111;
+  }
+
+  .nav-links a {
+    color: #c8d6f0;
+    border-right-color: #444444;
+  }
+
+  .nav-links a:hover {
+    background: #3a3a3a;
+    color: #ff8a80;
+  }
+
+  .nav-links a.active {
+    background: #3a3a3a;
+    border-bottom-color: #3a3a3a;
+    color: #ffffff;
+  }
+
+  .banner {
+    background: #3a331f;
+    color: #ffe08a;
+    border-bottom-color: #aa8800;
+  }
+
+  .panel,
+  table,
+  .profile-picture {
+    background: #262626;
+    border-color: #555555;
+  }
+
+  th {
+    background: #333333;
+    border-color: #555555;
+  }
+
+  td {
+    border-color: #444444;
+  }
+
+  .alert,
+  .notice {
+    background: #2b2b2b;
+    color: #e8e8e8;
+    border-color: #666666;
+  }
+
+  .alert-error {
+    background: #3a1f1f;
+    color: #ffb4b4;
+    border-color: #aa3333;
+  }
+
+  .alert-success {
+    background: #1f3a24;
+    color: #b8f0c0;
+    border-color: #2e7d32;
+  }
+
+  .alert-info {
+    background: #1f2a3a;
+    color: #b8d4ff;
+    border-color: #3366cc;
+  }
+
+  .alert-warning {
+    background: #3a331f;
+    color: #ffe08a;
+    border-color: #aa8800;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  input[type="email"],
+  input[type="datetime-local"],
+  input[type="search"],
+  select,
+  textarea {
+    background: #1f1f1f;
+    color: #e8e8e8;
+    border-color: #666666;
+  }
+
+  button {
+    background: #333333;
+    color: #e8e8e8;
+    border-color: #555555;
+    border-top-color: #777777;
+    border-left-color: #777777;
+  }
+
+  button:hover {
+    background: #444444;
+  }
+
+  button:disabled {
+    background: #2a2a2a;
+    color: #777777;
+  }
+
+  .button-primary {
+    background: #2a5599;
+    border-color: #1a3a6b;
+    border-top-color: #6a8fc9;
+    border-left-color: #6a8fc9;
+    color: #ffffff;
+  }
+
+  .button-primary:hover {
+    background: #3a6bbf;
+  }
+
+  .button-primary:disabled {
+    background: #3a4a66;
+  }
+
+  .button-danger {
+    background: #2a1a1a;
+    color: #ff8a80;
+    border-color: #aa3333;
+    border-top-color: #ff9999;
+    border-left-color: #ff9999;
+  }
+
+  .button-danger:hover {
+    background: #3a2020;
+  }
+
+  .tab {
+    background: #333333;
+    border-color: #555555;
+  }
+
+  .tab:hover {
+    background: #444444;
+  }
+
+  .tab[aria-selected="true"] {
+    background: #262626;
+    border-bottom-color: #262626;
+    color: #ffffff;
+  }
+
+  .muted,
+  .hint,
+  .app-footer {
+    color: #b8b8b8;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card-flip {
     animation: none;
