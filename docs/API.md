@@ -615,6 +615,23 @@ Kinds are `CARD_ART`, `ARTWORK`, `EDUCATIONAL_ENTRY`, `CAMPAIGN_CHAPTER`,
 Acceptance requires `reward_min`, optional `reward_max`, and an optional
 `difficulty`/`deadline`; the accepted proposal is linked to the new bounty.
 
+### Service marketplace
+
+| Method | Path | Description |
+|---|---|---|
+| GET/POST | `/services/listings` | Browse or publish a service listing |
+| POST | `/services/listings/{id}/cancel` | Cancel an open listing you own |
+| POST | `/services/listings/{id}/orders` | Order and hold DC in escrow |
+| GET | `/services/orders` | Own orders, or all for reviewers |
+| POST | `/services/orders/{id}/deliver` | Provider marks delivery |
+| POST | `/services/orders/{id}/complete` | Buyer releases escrow |
+| POST | `/services/orders/{id}/dispute` | Open a dispute with a reason |
+| POST | `/services/orders/{id}/resolve` | Reviewer releases or refunds escrow |
+
+Listings require a title, scope, deliverable, completion conditions, positive
+price, and a policy attestation. Self-ordering and resolution by a party are
+rejected. See [SERVICES.md](SERVICES.md).
+
 ### Atlas
 
 | Method | Path | Description |
