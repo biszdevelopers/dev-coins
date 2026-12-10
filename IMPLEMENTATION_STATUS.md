@@ -229,6 +229,8 @@ itself mean every endpoint, role, or failure mode was exercised.
   history, defect reports, and the treasury production workspace.
 - Plain 2000s-style light interface with square corners, bevel buttons,
   compact Arial text, square rarity tags, and reduced-motion behavior.
+- Automatic dark theme using the operating-system color preference with the
+  same square layout and checked contrast.
 - Profile page with editable details, consent-controlled sections, verified
   picture selection, selected mastery tracks, public profile lookup, and the
   opt-in leaderboard.
@@ -317,7 +319,8 @@ The 2026-12-09 record covers:
 - 2 of 2 verification record checks.
 - 4 of 4 evidence retention and scanner checks.
 - 7 of 7 database integrity checks.
-- axe-core accessibility scans of the login page and member sections.
+- axe-core accessibility scans of the login page and member sections in light
+  and dark themes.
 - 200 authenticated reads at concurrency 8 with 0 errors and p95 24.92 ms.
 - A restore drill that started a second server against the restored database.
 - 5 of 5 Playwright browser checks at desktop and 375px, including
