@@ -45,7 +45,8 @@ jobs:
           fi
           sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             build-essential cmake ninja-build pkg-config git ccache curl ca-certificates \
-            "libpq-dev=$libpq_dev_version" libsodium-dev libssl-dev libjsoncpp-dev \
+            "libpq-dev=$libpq_dev_version" "libpq5=$libpq_dev_version" \
+            libsodium-dev libssl-dev libjsoncpp-dev \
             uuid-dev zlib1g-dev libbrotli-dev libc-ares-dev \
             postgresql-18 postgresql-client-18 python3
 
