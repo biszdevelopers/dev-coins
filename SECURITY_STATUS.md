@@ -71,6 +71,7 @@ proven for every path, role, or deployment.
 | Evidence scanning and retention | Operator scanner adapter, legal holds, tombstone purge | Tested |
 | Print handoff | Batch CSV export, carrier/tracking fields, treasury authorization | Tested |
 | Service marketplace | Attested listings, escrow hold, delivery, completion, dispute resolution, self-order prevention | Tested |
+| Asset lifecycle | Inspections, custody, condition, damage, loss, depreciation, reconciliation, independent disposal | Tested |
 
 ## 2. Open risks
 
@@ -129,9 +130,9 @@ deployment owner:
       10 Build Lab, 8 Build Lab authoring, 10 AI subsidy, 8 lifecycle, 10 Atlas,
       7 Atlas authoring, 11 evidence, 5 governance timers, 11 treasury,
       7 printing, 5 sanctions, 4 community objectives, 6 profiles, 4 abuse,
-      4 content proposals, 4 services, 4 evidence retention, 7 database integrity,
-      2 accessibility, load and restore drills, 7 browser, 181 unit tests on
-      2026-12-10).
+      4 content proposals, 4 services, 5 asset lifecycle, 4 evidence retention,
+      7 database integrity, 2 accessibility, load and restore drills, 7 browser,
+      181 unit tests on 2026-12-10).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
