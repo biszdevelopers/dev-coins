@@ -138,6 +138,8 @@ that is understandable by beginners and rigorous enough for an auditor:
 - Record structured submission verification: manual tests, acceptance
   checklist, report evidence, source inspection, benchmarks, reproducibility,
   and isolated-execution status.
+- Automatic light and dark themes following the operating-system preference,
+  with the same square 2000s layout.
 - Upload evidence in resumable chunks, keep it content-addressed and
   quarantined, associate it with submissions or claims, and release it through
   an audited review.
@@ -252,7 +254,7 @@ environment details.
 | Content proposals suite | **4 passed** |
 | Evidence retention and scanner suite | **4 passed** |
 | Database integrity suite | **7 passed** |
-| Accessibility scans (axe-core, login and member sections) | **passed** |
+| Accessibility scans (axe-core, light and dark) | **passed** |
 | Authenticated load test (200 requests, concurrency 8) | **0 errors, p95 24.92 ms** |
 | Live restore drill (scratch database plus second server) | **passed** |
 | TSan (WSL, 181 unit and 175 domain tests) | **passed** |
