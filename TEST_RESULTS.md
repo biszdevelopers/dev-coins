@@ -60,6 +60,7 @@ the API suites.
 | Restore drill | Passed | `python scripts/restore-drill.py` |
 | TSan (WSL) | 181 unit + 175 domain passed | `build/tsan-linux` binaries, 2026-12-10 |
 | Service marketplace | 4 of 4 passed | `python scripts/services-test.py` |
+| Asset lifecycle | 5 of 5 passed | `python scripts/asset-lifecycle-test.py` |
 | Browser | 7 of 7 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -559,6 +560,18 @@ Covered checks:
 - Escrow hold, delivery, and buyer completion.
 - Dispute and independent refund.
 - Cancellation and self-order guardrails.
+
+## 6.19 Asset lifecycle suite
+
+Result: 5 of 5 checks passed on 2026-12-10.
+
+Covered checks:
+
+- Second administrator bootstrap for independent disposal approval.
+- Asset registration and detail values.
+- Inspection, custody, condition, depreciation, loss, and reconciliation events.
+- Independent approval marks the asset disposed.
+- Rejection leaves the asset in inventory.
 
 ## 7. Browser and frontend checks
 
