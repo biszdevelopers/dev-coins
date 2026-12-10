@@ -104,6 +104,8 @@ Versioning when it begins publishing releases.
   reference, and shipment timestamps.
 - Database-level integrity tests, axe-core accessibility scans, a measured
   authenticated load test, and a live restore drill.
+- Service marketplace with attested listings, DC escrow, delivery, buyer
+  completion, disputes, and independent release or refund.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
@@ -174,6 +176,9 @@ Versioning when it begins publishing releases.
   triggers, append-only records, and cache reconciliation.
 - Playwright axe-core scans, a measured load script, and a restore drill that
   starts a second server against a restored database.
+- Black-box `scripts/services-test.py` covering listing attestation, escrow,
+  delivery, completion, disputes, refunds, cancellation, and self-order
+  prevention.
 
 ### Changed
 
