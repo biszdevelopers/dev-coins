@@ -55,7 +55,7 @@ the API suites.
 | Content proposals | 4 of 4 passed | `python scripts/content-proposals-test.py` |
 | Evidence retention and scanner | 4 of 4 passed | `python scripts/evidence-retention-test.py` |
 | Database integrity | 7 of 7 passed | `python tests/integration/db_integrity_test.py` |
-| Accessibility | Passed | `pnpm exec playwright test tests/browser/accessibility.spec.mjs` |
+| Accessibility | Passed in light and dark themes | `pnpm exec playwright test tests/browser/accessibility.spec.mjs` |
 | Authenticated load | 0 errors, p95 24.92 ms | `python scripts/load-test.py --requests 200 --concurrency 8` |
 | Restore drill | Passed | `python scripts/restore-drill.py` |
 | TSan (WSL) | 181 unit + 175 domain passed | `build/tsan-linux` binaries, 2026-12-10 |
