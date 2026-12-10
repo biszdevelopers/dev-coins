@@ -127,6 +127,8 @@ that is understandable by beginners and rigorous enough for an auditor:
 - Offer or order an educational or technical service with scope, deliverable,
   completion conditions, an attestation, DC escrow, delivery, completion,
   disputes, and independent release or refund.
+- Record asset inspections, custody transfers, condition changes, damage, loss,
+  depreciation, and reconciliation, with independent disposal authorization.
 - Upload evidence in resumable chunks, keep it content-addressed and
   quarantined, associate it with submissions or claims, and release it through
   an audited review.
@@ -246,6 +248,7 @@ environment details.
 | Live restore drill (scratch database plus second server) | **passed** |
 | TSan (WSL, 181 unit and 175 domain tests) | **passed** |
 | Service marketplace suite | **4 passed** |
+| Asset lifecycle suite | **5 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -365,6 +368,7 @@ make content-proposals
 make evidence-retention
 make db-integrity
 make services
+make asset-lifecycle
 make load
 make restore-drill
 make e2e
