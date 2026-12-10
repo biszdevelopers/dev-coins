@@ -162,7 +162,7 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Verification records | `python scripts/verification-test.py` | 2/2 passed | 2026-12-10 | Automated |
 | Evidence retention and scanner | `python scripts/evidence-retention-test.py` | 4/4 passed | 2026-12-09 | Automated |
 | Database integrity | `python tests/integration/db_integrity_test.py` | 7/7 passed | 2026-12-09 | Automated |
-| Accessibility | axe-core via Playwright | Passed | 2026-12-09 | Automated |
+| Accessibility | axe-core via Playwright, light and dark | Passed | 2026-12-10 | Automated |
 | Load test | `python scripts/load-test.py --requests 200 --concurrency 8` | 0 errors; p95 24.92 ms | 2026-12-09 | Automated |
 | Restore drill | `python scripts/restore-drill.py` | Passed with second server | 2026-12-09 | Automated |
 | Browser tests | `pnpm test:browser` | 5/5 passed | 2026-12-09 | Automated |
