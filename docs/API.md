@@ -328,6 +328,10 @@ holdings to oneself is forbidden.
 | GET | `/assets/{id}` | Asset detail; privileged roles also see valuations/acquisitions |
 | POST | `/assets` | Register club-owned asset (`ADMIN`/`DMC_MEMBER`) |
 | POST | `/assets/{id}/valuations` | Record valuation evidence (`DMC_MEMBER`/`EVALUATOR`) |
+| GET/POST | `/assets/{id}/events` | Asset lifecycle history or a new inspection/custody/condition event |
+| GET | `/assets/disposals` | Disposal proposal queue |
+| POST | `/assets/{id}/disposals` | Propose disposal with a reason |
+| POST | `/assets/disposals/{id}/decide` | Approve or reject disposal (`ADMIN` + MFA, not the proposer) |
 | POST | `/assets/acquisitions` | Proposal-backed acquisition and issuance (`DMC_MEMBER` + session MFA) |
 | GET | `/inventory` | Inventory aggregates |
 | GET | `/auctions` | Auction list (`status`, `limit`, `offset`) |
