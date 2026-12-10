@@ -1,6 +1,6 @@
 # Implementation Status
 
-As of 2026-12-09. This file maps the implemented phases to evidence and to the
+As of 2026-12-10. This file maps the implemented phases to evidence and to the
 work that remains. It is not a certification or a release approval. Exact test
 commands and environment details are in [TEST_RESULTS.md](TEST_RESULTS.md);
 security posture is in [SECURITY_STATUS.md](SECURITY_STATUS.md); remaining
@@ -30,14 +30,14 @@ Status labels:
 | 8 | Index observations, DCPI, Fisher, VWAP, TWAP, Gini, HHI, coverage | Tested for unit math and verified path | Index unit tests and extended suite; no external calibration |
 | 9 | Reports, supply reconciliation, public stats, audit verification | Tested | Smoke and extended suites; bounded scan |
 | 10 | Privacy export, deletion request, disclosures, complaints | Tested | Smoke suite |
-| 11 | Frontend login, invitations, recovery, MFA, password, privacy, disclosures, complaints, auctions, allocations | Tested | Playwright 5/5, desktop and 375px |
+| 11 | Frontend login, invitations, recovery, MFA, password, privacy, disclosures, complaints, auctions, allocations | Tested | Playwright 7/7, desktop and 375px |
 | 12 | Classroom mode and simulation isolation | Implemented; partially tested | CLI and seeded workflow; API organization scoping tested |
-| 13 | Operations, backup, restore, deployment | Partially tested | Local database and scripts; no restore drill or TLS |
+| 13 | Operations, backup, restore, deployment | Partially tested | Release artifact, deployment runbook, backup/restore drill; live TLS deployment remains an operator gate |
 | 14 | Security assurance | Partially tested | Functional security tests; no independent review |
-| 15 | XP provenance, Archive, card market, achievements, notifications | Tested for core flows | 319 CTest registrations; archive suite 8/8; browser 5/5 |
+| 15 | XP provenance, Archive, card market, achievements, notifications | Tested for core flows | 357 CTest registrations; archive suite 8/8; browser 7/7 |
 | 16 | Build Lab scenarios, engine, decks, sessions, replay, rewards, authoring, checkpoints, competitive scores, async turns | Tested | Build Lab suite 10/10; authoring suite 8/8; browser traversal |
 | 17 | AI model pricing, usage claims, review, subsidy settlement, appeals | Tested | 357 CTest registrations; AI subsidy suite 10/10 |
-| 18 | Invitation registration, opening allocation, recovery codes | Tested | Member lifecycle suite 8/8; browser 5/5 |
+| 18 | Invitation registration, opening allocation, recovery codes | Tested | Member lifecycle suite 8/8; browser 7/7 |
 | 19 | Atlas regions, chapters, prerequisites, challenges, progress, authoring, seasons | Tested | Atlas suite 10/10; authoring 7/7; browser traversal |
 | 20 | Evidence uploads, content addressing, quarantine, review | Tested | Evidence suite 11/11; browser traversal |
 | 21 | Procurement budget, suppliers, receipts, inventory, Treasury Shop | Tested | Treasury suite 11/11; browser traversal |
@@ -277,10 +277,11 @@ itself mean every endpoint, role, or failure mode was exercised.
 | Sanitizers, TSan, static analysis, dependency scans | Tested | ASan/UBSan and clang-tidy pass in CI; TSan passed 181 unit + 175 domain tests under WSL | Add a C++ advisory scanner |
 | Load and soak test | Tested | 200 authenticated reads at concurrency 8: 744 req/s, p95 24.92 ms, 0 errors | Repeat at production topology |
 | Backup restore drill | Passed | A scratch database was restored and a second server started against it with matching counts | Repeat against the production host |
-| TLS and production deployment | Not tested | Documented nginx/TLS configuration; tests used loopback HTTP | Deploy and verify headers, cookies, redirects, and upload limits |
-| High availability | Deferred | Single primary, no failover | Decide and document |
+| Linux release artifact and GitHub Actions publication | Passed | `v0.2.0` Release build, CTest 357/357, native PostgreSQL smoke 23/23, checksum and artifacts published | Repeat for each release tag |
+| TLS and production deployment | External gate | Release artifact and [Server deployment](docs/DEPLOYMENT.md) runbook available; live TLS deployment not exercised | Deploy and verify headers, cookies, redirects, and upload limits |
+| High availability | Decided residual | Single primary for club scale (ADR-013); restore drill is the recovery path | Revisit if automatic failover becomes a requirement |
 | IE11 runtime | Not tested | ES5 bundle is parse verified; IE11 is retired | Decide whether IE11 remains a target |
-| Accessibility audit | Not tested | Playwright checks layout, not WCAG conformance | Audit and fix |
+| Accessibility audit | Partially tested | Automated axe scans pass in light and dark themes; manual assistive-technology review not performed | Complete a manual review before a public deployment |
 | Independent security review and penetration test | Not tested | Internal tests are not an adversarial assessment | Commission before live operation |
 | Privacy, legal, and tax review | Not tested | Software cannot establish compliance | Obtain before real data or live use |
 | External index calibration | Deferred | DCPI is model-based and thin-market sensitive | Compare against external data if available |
@@ -288,7 +289,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 ## 4. Verification summary
 
-The 2026-12-09 record covers:
+The 2026-12-10 record covers:
 
 - 357 CTest registrations, including money, ledger, market, index, governance,
   XP policy, pull engine, Archive economy, Build Lab rules, AI subsidy math,
@@ -331,9 +332,10 @@ The 2026-12-09 record covers:
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.
 
-It does not cover release builds on every platform, TSan on Windows, TLS
-deployment, IE11 runtime, a manual assistive-technology review, or independent
-review. See [TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
+It covers the Linux Release build and the published `v0.2.0` artifact. It does
+not cover release builds on other platforms, TSan on Windows, a live TLS
+production deployment, IE11 runtime, a manual assistive-technology review, or
+independent review. See [TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
 [docs/development/NEXT_STEPS.md](docs/development/NEXT_STEPS.md) for the
 remaining gates.
 

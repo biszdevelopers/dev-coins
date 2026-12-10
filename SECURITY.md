@@ -71,17 +71,36 @@ negotiated for complex issues.
 
 ## 3. Supported versions
 
-No public release is supported yet.
+Published Linux release artifacts are available for evaluation. They are not
+certified for live operation; the gates below still apply.
 
 | Version | Status | Support |
 |---|---|---|
 | Unreleased main branch | Development | Best effort, no stability promise |
 | Pre-release builds | Not supported | Use only for development and review |
+| Published releases (`v0.2.0` and later) | Pilot / evaluation | Use the exact GitHub Release artifact and checksum; follow the server runbook |
 | Live deployment | Not yet authorized | Requires a pinned release and the gates below |
 
-A live deployment must pin a commit or release, record its dependency versions,
-and have a patch procedure. "Latest main" is not a supported production
-version.
+A live deployment must pin a release tag and commit, verify the artifact
+checksum, record its dependency manifest, and have a patch procedure. "Latest
+main" and unverified mirrors are not supported production sources.
+
+### 3.1 Verify a release artifact
+
+1. Download `dcms-linux-x86_64.tar.gz` and its `.sha256` file from
+   <https://github.com/biszdevelopers/dev-coins/releases>.
+2. Run `sha256sum -c dcms-linux-x86_64.tar.gz.sha256`.
+3. Check `BUILD-INFO.txt` for the expected tag, commit, build host, and
+   compiler.
+4. Check `RUNTIME-DEPENDENCIES.txt` and install the listed runtime packages.
+5. Run `verify-runtime.sh` on the target host.
+6. Follow [Server deployment](docs/DEPLOYMENT.md) for PostgreSQL roles,
+   migrations, systemd, TLS, upgrades, rollback, and backups.
+
+The checksum detects corruption and a mismatch with the published checksum. It
+is not a digital signature; a compromised GitHub account could replace both
+files. Protect the publishing account and verify the release through a trusted
+channel. Signed tags or signed artifacts are not yet part of the pipeline.
 
 ## 4. Security gates before live operation
 
@@ -215,10 +234,13 @@ Do not describe the ledger or audit records as absolutely immutable.
 - Review transitive dependencies for licenses and known issues.
 - Do not fetch unpinned code at runtime.
 
-The CMake build currently fetches Drogon and GoogleTest at configure time when
-they are not installed. This is a development convenience, not a production
-supply-chain control. A release build should use pinned artifacts and record
-hashes.
+The CMake build fetches Drogon v1.9.9 and GoogleTest v1.14.0 at configure time
+when they are not installed. The GitHub Actions release workflow uses those
+pinned tags, records the Drogon version in `BUILD-INFO.txt`, and publishes a
+SHA-256 checksum with the archive. Tags are not content-addressed, so the build
+still trusts the upstream Git tags. A future release build should use
+content-addressed dependency artifacts with recorded hashes and a signed release
+artifact.
 
 ## 10. Incident response
 

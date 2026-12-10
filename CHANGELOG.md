@@ -3,12 +3,40 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic
-Versioning when it begins publishing releases.
+Versioning.
 
 ## [Unreleased]
 
 ### Added
 
+- Nothing yet.
+
+### Changed
+
+- Nothing yet.
+
+### Fixed
+
+- Nothing yet.
+
+### Security
+
+- Nothing yet.
+
+## [0.2.0] - 2026-12-10
+
+### Added
+
+- Native Linux release pipeline: GitHub Actions builds and tests a Release
+  binary on Ubuntu 24.04, packages the frontend, migrations, and content, writes
+  `BUILD-INFO.txt` and `RUNTIME-DEPENDENCIES.txt`, publishes SHA-256 checksums,
+  and creates a GitHub Release for `v*` tags. The `v0.2.0` assets are published.
+- Detailed server deployment runbook covering release verification, PostgreSQL
+  18 roles and migrations, systemd, TLS reverse proxies, upgrades, rollback,
+  backups, restore, monitoring, and troubleshooting.
+- Release verification helpers: `verify-runtime.sh` in the archive and
+  documented checks for `BUILD-INFO.txt`, the runtime manifest, and the
+  checksum.
 - Bounty teams: `max_team_size`, registration deadlines, leader/request/
   approval/withdrawal lifecycle, basis-point allocations with per-member
   consent, and equal-share defaults.
@@ -23,6 +51,8 @@ Versioning when it begins publishing releases.
 
 ### Changed
 
+- Drogon's unused SQLite backend is disabled in the CMake configuration, so the
+  Linux release does not link `libsqlite3` and the runtime manifest is smaller.
 - Reward grants are now unique per submission and member so each active team
   member receives one grant.
 - Any active team member may submit work; the claimant-only restriction is

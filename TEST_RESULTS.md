@@ -1,6 +1,6 @@
 # Test Results
 
-Verification date: 2026-12-09. The results were recorded against the current working tree after the security hardening in migration 007, the session-bound MFA changes, the XP/Archive implementation in migrations 010-012, the Build Lab tables, the AI subsidy tables in migration 015, and the member lifecycle tables in migration 016.
+Verification date: 2026-12-10. The results were recorded against the current working tree after the security hardening in migration 007, the session-bound MFA changes, the XP/Archive implementation in migrations 010-012, the Build Lab tables, the AI subsidy tables in migration 015, and the member lifecycle tables in migration 016.
 
 Migration 007 and the session-bound MFA, proposal-backed acquisition, and separation-of-duties changes are included in this run.
 
@@ -71,13 +71,35 @@ the API suites.
 | Backup and restore | Passed against a scratch database | `pg_dump` + `pg_restore`; organization/member/ledger/audit counts matched |
 | JavaScript dependency audit | No known vulnerabilities at high severity | `pnpm audit --audit-level high` |
 | License inventory | Generated; system entries need manual review | `scripts/license-inventory.ps1` |
-| GitHub Actions | All jobs passed | Runs [46663221242](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221242), [46663221293](https://github.com/biszdevelopers/dev-coins/actions/runs/46663221293), [46663257419](https://github.com/biszdevelopers/dev-coins/actions/runs/46663257419) |
+| GitHub Actions | All jobs passed | Runs [48535733144](https://github.com/biszdevelopers/dev-coins/actions/runs/48535733144), [48535732939](https://github.com/biszdevelopers/dev-coins/actions/runs/48535732939) |
+| GitHub Actions release publication | `v0.2.0` build, package, and publish passed | Run [48540384303](https://github.com/biszdevelopers/dev-coins/actions/runs/48540384303); release assets and SHA-256 verified |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
 The 357 CTest registrations are not 357 unique test definitions.
 `dcms-domain-tests` recompiles 170 domain cases that are also present in
 `dcms-tests`; `dcms-tests` adds the security cases. The 357th registration is
 the money fuzz driver.
+
+### 2.1 Published Linux release
+
+The GitHub Actions release workflow built and published `v0.2.0` from commit
+`48a4b92`:
+
+- Target: Ubuntu 24.04, x86-64, glibc 2.39.
+- Archive: `dcms-linux-x86_64.tar.gz` (3,803,546 bytes) and
+  `dcms-linux-x86_64.tar.gz.sha256`.
+- Contents: `bin/dcms-server`, 42 migrations, the built frontend, Build Lab
+  content, `BUILD-INFO.txt`, `RUNTIME-DEPENDENCIES.txt`, and
+  `verify-runtime.sh`.
+- The downloaded archive passed `sha256sum -c`.
+- The binary passed `--help` and `verify-runtime.sh` on a compatible Linux host.
+- Drogon and trantor are static; SQLite is not linked. The runtime manifest
+  lists the remaining system libraries.
+- The binary was built against libpq 19 but uses only symbols present in the
+  PostgreSQL 18 libpq 18.7 runtime.
+
+The release ended at the GitHub Release. It was not installed on a production
+server by the workflow; see [Server deployment](docs/DEPLOYMENT.md).
 
 ## 3. Build
 
@@ -89,10 +111,13 @@ cmake --build --preset dev
 Result: passed. The build produced `dcms-server`, `dcms-sim`, `dcms-tests`,
 and `dcms-domain-tests`.
 
-A release build (`cmake --preset release` and
-`cmake --build --preset release`) passed and served a healthy release binary.
-AddressSanitizer and UndefinedBehaviorSanitizer builds run in the Security
-workflow on Linux with GCC and Clang; ThreadSanitizer is not run.
+A release build passed locally. The GitHub Actions Linux Release job also built
+the `v0.2.0` artifact on Ubuntu 24.04 with GCC 13, ran CTest, started a temporary
+PostgreSQL 18 cluster, applied the migrations, seeded data, started the server,
+ran the smoke suite, packaged the archive, and published it. The release asset
+and checksum were downloaded and verified. AddressSanitizer,
+UndefinedBehaviorSanitizer, clang-tidy, and ThreadSanitizer run in the Security
+workflow; ThreadSanitizer also passed under WSL.
 
 ## 4. Unit and security tests
 
@@ -100,8 +125,8 @@ workflow on Linux with GCC and Clang; ThreadSanitizer is not run.
 ctest --preset dev --output-on-failure
 ```
 
-Result: 347 of 347 CTest registrations passed. CTest discovered cases from both
-GoogleTest executables.
+Result: 357 of 357 CTest registrations passed. CTest discovered cases from both
+GoogleTest executables plus the money fuzz driver.
 
 Direct executable runs:
 
@@ -691,8 +716,12 @@ The following were not run or not recorded:
 - Accessibility audit.
 - Independent security review or penetration test.
 - Privacy, legal, or tax review.
-- Production TLS deployment and reverse proxy behavior.
+- A live production TLS deployment and reverse proxy behavior on the operator
+  host. The `v0.2.0` release artifact and [Server deployment](docs/DEPLOYMENT.md)
+  runbook are available.
 - High availability or failover.
+- Digitally signed release artifacts. The release publishes SHA-256 checksums,
+  not signatures.
 
 Do not convert any of these into a pass claim without a dated record naming the
 command, environment, commit, and reviewer.

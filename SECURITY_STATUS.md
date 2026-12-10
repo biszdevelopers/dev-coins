@@ -1,17 +1,19 @@
 # Security Status
 
-As of 2026-12-01. This file records the security controls exercised by the
+As of 2026-12-10. This file records the security controls exercised by the
 dated tests, the risks that remain, and the gates before any live operation. It
 is not a certification, audit, penetration test, or attestation. The supporting
 evidence is in [TEST_RESULTS.md](TEST_RESULTS.md); the design analysis is in
 [docs/security/THREAT_MODEL.md](docs/security/THREAT_MODEL.md).
 
 Verification environment: Windows 11, GCC 16.2.0, CMake/Ninja (MSYS2 UCRT64),
-PostgreSQL 18, Node 24, pnpm 12.14.0, TypeScript 5.9.3, headless Chromium.
+PostgreSQL 18, Node 24, pnpm 12.14.0, TypeScript 5.9.3, headless Chromium; plus
+GitHub Actions Ubuntu 24.04 with GCC 13 for the Release build, security jobs,
+and release publication.
 
 ## 1. Verified controls
 
-"Verified" means exercised by a dated suite on 2026-12-01. It does not mean
+"Verified" means exercised by a dated suite on 2026-12-10. It does not mean
 proven for every path, role, or deployment.
 
 | Control | Evidence | Status |
@@ -82,7 +84,8 @@ proven for every path, role, or deployment.
 | Risk | Current state | Consequence | Mitigation before live operation |
 |---|---|---|---|
 | No independent security audit or penetration test | Not performed | Unknown exploitable defects | Commission an external review |
-| No TLS or production deployment exercised | Loopback HTTP in tests | Credential and session exposure if deployed plainly | Terminate TLS at a reviewed reverse proxy; verify cookies and headers |
+| No live TLS or production deployment exercised | Loopback HTTP in tests; release artifact and server runbook are available | Credential and session exposure if deployed plainly | Terminate TLS at a reviewed reverse proxy; verify cookies, headers, and the runbook checks |
+| Release artifacts are checksummed, not signed | SHA-256 file beside the archive; no signed tag or artifact | A compromised publishing account could replace both files | Verify from a trusted channel; protect the account; add signed artifacts later |
 | In-process rate limiting only | 600 API requests/minute/IP plus 5 login/MFA failures per 5 minutes per IP+username | Restart clears limits; not shared across processes; proxy IP aggregation | Add a shared limiter at the proxy or in PostgreSQL/Redis for multi-instance deployments |
 | Synchronous Drogon ORM calls | Each request holds a thread while waiting on PostgreSQL | Throughput and DoS resilience are limited | Keep transactions short; scale vertically; a local load baseline is recorded |
 | No database row-level security | Organization scope is application-enforced | A missing filter would not be blocked by the database | Accepted residual; add RLS if the deployment becomes multi-tenant with untrusted database clients |
@@ -93,7 +96,6 @@ proven for every path, role, or deployment.
 | Governance deadline gap | Notice, voting deadline, and effective date are implemented; the worker runs every 15 seconds | A stopped worker delays closure and execution; failed execution retries without a failure counter | Monitor worker ticks and add an alert on repeated execution failure |
 | Auction close scheduler | Automatic scheduler runs every 15 seconds | A crash or long lag can delay settlement | Monitor scheduler lag; close manually through the authorized route |
 | WebSocket push | Session-checked org-wide events with redacted payloads; clients refetch scoped data | Event metadata is still visible to connected members | Keep payloads redacted and revalidate sessions |
-| No file uploads | Do not add without review | Evidence handling is out of band | Keep the surface closed or design a reviewed upload path |
 | Evidence malware scanning is manual | Uploads are quarantined, allowlisted, size-bound, and reviewed by an administrator or auditor; no scanner is configured | A malicious file could be verified by mistake | Connect an approved scanner and keep quarantine review independent |
 | Recovery codes are out-of-band | Administrators issue codes after identity verification; codes are single-use, expiring, hashed, and audited | A compromised administrator can take over an account | Protect administrator accounts, review recovery audit events, rotate duties |
 | IE11 is retired | ES5 bundle parse verified; runtime not tested | Old browser has no security updates | Isolate old machines; plan a modern baseline |
@@ -145,22 +147,28 @@ deployment owner:
       verified.
 - [ ] Global request limiting and per-endpoint quotas in place.
 - [ ] Login throttling durability and multi-process behavior decided.
-- [x] ASan, UBSan, clang-tidy, JavaScript dependency audit, license inventory,
-      and SBOM executed in CI (run 46663221293).
-- [ ] ThreadSanitizer executed and reviewed.
+- [x] ASan, UBSan, clang-tidy, ThreadSanitizer, JavaScript dependency audit,
+      license inventory, and SBOM executed in CI (run 48535732939).
+- [x] ThreadSanitizer executed: 181 unit and 175 domain tests passed under WSL
+      on 2026-12-10; the Linux TSan CI job also passes.
 - [x] Backup and restore drill completed against a live restored instance,
       with audit chain verification.
 - [ ] Monitoring, alerting, log retention, and incident response runbook in
       place.
-- [ ] High availability and failover decision recorded.
-- [ ] Evaluator seat enforcement and governance deadline handling completed, or
-      the gaps accepted in writing.
-- [ ] Signed audit snapshots or external anchoring plan approved.
+- [x] High availability and failover decision recorded: single primary for club
+      scale (ADR-013).
+- [x] Evaluator seat enforcement and governance deadline handling completed.
+- [x] Signed audit snapshots implemented; external notarization remains an
+      optional future control.
 - [ ] Privacy, legal, and tax reviews completed for the intended use.
 - [ ] Student-data approvals, parent notice, and consent requirements confirmed
       for classroom use.
-- [ ] IE11 support decision recorded; modern browser baseline planned.
-- [ ] Accessibility audit completed.
+- [x] IE11 support decision recorded: not a runtime target (ADR-012); modern
+      browser baseline.
+- [x] Automated axe-core accessibility scans pass in light and dark themes;
+      manual assistive-technology review remains external.
+- [x] Native Linux release artifacts published with SHA-256 checksums and runtime
+      dependency manifests; verify them on the target host.
 - [ ] Deployment owner has accepted the remaining limitations in
       [docs/development/KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md).
 
