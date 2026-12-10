@@ -32,7 +32,7 @@ endif
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
 	docs-dev docs-preview e2e smoke extended archive buildlab buildlab-authoring \
 	aisubsidy lifecycle atlas atlas-authoring evidence governance treasury printing \
-	sanctions community profiles abuse content evidence-retention db-integrity load restore-drill screenshots lint format doctor content install package release clean \
+	sanctions community profiles abuse content-proposals evidence-retention db-integrity services load restore-drill screenshots lint format doctor content install package release clean \
 	distclean security db-tui
 
 help:
@@ -72,9 +72,9 @@ help:
 	  '  make community    Run community objective progress and settlement checks' \
 	  '  make profiles     Run profile privacy and mastery checks' \
 	  '  make abuse        Run abuse signal detection and review checks' \
-	  '  make content      Run member content proposal and bounty checks' \
+	  '  make content-proposals  Run member content proposal and bounty checks' \
 	  '  make evidence-retention  Run scanner adapter and retention collection checks' \
-	  '  make db-integrity Run database constraint and trigger tests' \
+	  '  make services     Run service listing, escrow, and dispute checks' \
 	  '  make load         Measure an authenticated read load' \
 	  '  make restore-drill  Restore a dump and start a second server' \
 	  '  make content      Load Build Lab scenarios from content/' \
@@ -301,7 +301,7 @@ profiles:
 abuse:
 	python scripts/abuse-flags-test.py
 
-content:
+content-proposals:
 	python scripts/content-proposals-test.py
 
 evidence-retention:
@@ -309,6 +309,9 @@ evidence-retention:
 
 db-integrity:
 	python tests/integration/db_integrity_test.py
+
+services:
+	python scripts/services-test.py
 
 load:
 	python scripts/load-test.py
