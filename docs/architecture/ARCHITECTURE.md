@@ -111,7 +111,7 @@ not issue SQL directly. Domain code does not depend on Drogon types.
 | Ledger | Wallets, transactions, entries, control accounts, escrow holds | `wallets`, `ledger_transactions`, `ledger_entries` | Implemented; Tested |
 | Governance | Proposals, votes, thresholds, execution, envelopes, deadlines, evaluator seats | `monetary_proposals`, `governance_votes` | Implemented; Tested |
 | Bounties | Listings, teams, milestones, submissions, reviews, reward grants | `bounties`, `submissions`, `reviews`, `reward_grants` | Implemented; Tested |
-| Assets | Inventory, valuations, acquisitions, movements | `assets`, `asset_valuations`, `asset_acquisitions`, `inventory_movements` | Implemented; Tested |
+| Assets | Inventory, valuations, acquisitions, custody, condition, depreciation, disposal | `assets`, `asset_valuations`, `asset_acquisitions`, `asset_events`, `asset_disposals` | Implemented; Tested |
 | Markets | Markets, holdings, orders, trades, escrow | `markets`, `market_holdings`, `orders`, `trades`, `escrows` | Implemented; Tested |
 | Auctions | Asset auctions and bid escrow | `auctions`, `auction_bids`, `escrows` | Implemented; Tested, including scheduler close |
 | Index and analytics | Basket versions, observations, snapshots, indicators | `index_baskets`, `index_basket_items`, `index_observations`, `index_snapshots` | Implemented; Tested; no external market calibration |
