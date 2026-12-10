@@ -70,6 +70,22 @@ reserved order refunds the DC from the treasury and releases the hold. A buyer
 may open a dispute on a reserved order; treasury can resolve it by refund or by
 completing delivery. Delivered orders cannot be automatically refunded.
 
+## Asset lifecycle
+
+Treasury administrators can record inspections, custody transfers, condition
+changes, damage, loss, depreciation, and physical reconciliation. Each event
+preserves the previous and new condition, custodian, location, quantity, and
+value; asset history is not erased.
+
+A loss decrements the recorded quantity and marks the asset `LOST` when nothing
+remains. Reconciliation replaces the quantity with the physical count.
+Depreciation applies a signed USD-cent delta to the fair-market value.
+
+Disposal requires a written reason of at least 20 characters and an independent
+administrator with MFA. The proposer cannot authorize their own proposal. An
+approved disposal marks the asset `DISPOSED`; a rejection leaves it in
+inventory. Historical records remain available.
+
 ## API
 
 | Method | Path | Purpose |
@@ -87,6 +103,10 @@ completing delivery. Delivered orders cannot be automatically refunded.
 | GET/POST | `/shop/items` | Browse listings or create one from an asset |
 | POST | `/shop/items/{id}/withdraw` | Withdraw an unreserved listing |
 | GET | `/shop/orders` | Own orders, or all orders for treasury |
+| GET/POST | `/assets/{id}/events` | Asset lifecycle history or a new event |
+| GET | `/assets/disposals` | Disposal proposal queue |
+| POST | `/assets/{id}/disposals` | Propose disposal |
+| POST | `/assets/disposals/{id}/decide` | Approve or reject disposal (`ADMIN` + MFA) |
 | POST | `/shop/items/{id}/orders` | Reserve stock and pay DC; requires `Idempotency-Key` |
 | POST | `/shop/orders/{id}/confirm` | Confirm delivery and release inventory |
 | POST | `/shop/orders/{id}/cancel` | Cancel and refund |
