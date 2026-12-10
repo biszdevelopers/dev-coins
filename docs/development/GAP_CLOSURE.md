@@ -40,6 +40,7 @@ claimed as completed.
 | Asset lifecycle | Closed | Asset lifecycle suite 5/5; custody and independent disposal |
 | Sanction penalties | Closed | Penalty suite 3/3; schedule cap and refund |
 | Deadline suspensions | Closed | Suspension suite 2/2; original and revised dates recorded |
+| Demonstration and defence | Closed | Defence suite 4/4; schedule, questions, responses, score |
 | TLS and production deployment | External deployment gate | Configuration documented, not deployed here |
 | Independent security, privacy, legal, tax review | External | Required before a live deployment (ADR-017) |
 
