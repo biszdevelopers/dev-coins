@@ -22,7 +22,7 @@ claimed as completed.
 | Member content proposals | Closed | Proposal suite 4/4; accepted proposals open bounties |
 | Print vendor handoff | Closed for the software surface | Batch CSV export, carrier, tracking, external reference |
 | Integration test directory | Closed | `tests/integration/db_integrity_test.py` 7/7 |
-| Load and soak baseline | Closed for the local baseline | 200 reads, concurrency 8, 0 errors, p95 50.03 ms |
+| Load and soak baseline | Closed for the local baseline | 200 reads, concurrency 8, 0 errors, p95 24.92 ms |
 | Backup restore drill | Closed | Restored database plus second server |
 | Accessibility audit | Closed for automated coverage | axe-core WCAG A/AA scans pass |
 | IE11 runtime | Decided | Not a supported target; ES5 output retained (ADR-012) |
@@ -43,7 +43,9 @@ claimed as completed.
 | Demonstration and defence | Closed | Defence suite 4/4; schedule, questions, responses, score |
 | Software verification records | Closed | Verification suite 2/2; manual and structured evidence |
 | Light and dark themes | Closed | Automatic OS preference; axe scans pass in both |
-| TLS and production deployment | External deployment gate | Configuration documented, not deployed here |
+| Native Linux release artifacts | Closed | GitHub Actions release workflow; `v0.2.0` asset and checksum verified |
+| Manual server deployment runbook | Closed | Release install, PostgreSQL roles, systemd, TLS, upgrades, rollback, and backups documented |
+| TLS and production deployment | External deployment gate | Release artifact and runbook available; no live production deployment exercised here |
 | Independent security, privacy, legal, tax review | External | Required before a live deployment (ADR-017) |
 
 The remaining items are operator, vendor, data, or third-party review gates.

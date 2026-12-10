@@ -66,8 +66,14 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 
 ### 2.2 Production deployment
 
+- [x] Publish a native Linux release artifact with a SHA-256 checksum and a
+      runtime dependency manifest.
+- [x] Document the server runbook: PostgreSQL 18, owner/runtime/backup roles,
+      migrations, systemd, TLS, upgrades, rollback, backups, and verification.
 - [ ] Deploy behind a TLS reverse proxy and verify headers, cookies, and
-      redirects; a sample configuration is in the deployment readiness document.
+      redirects; the runbook and a readiness sample are in
+      [Server deployment](../DEPLOYMENT.md) and
+      [deployment readiness](../operations/DEPLOYMENT_READINESS.md).
 - [ ] Decide whether login throttling must survive restart and scale across
       processes; if yes, move it to a shared store.
 - [x] Execute a backup and restore drill against a restored database and start a
@@ -133,7 +139,8 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Gate | Command or method | Result | Date | Reviewer |
 |---|---|---|---|---|
 | Debug build | `cmake --build --preset dev` | Passed | 2026-12-09 | Automated |
-| Release build | `cmake --build --preset release` | Not tested in this run | | |
+| Release build | `.github/workflows/release.yml` | Passed; `v0.2.0` published | 2026-12-10 | Automated |
+| GitHub Actions release | `.github/workflows/release.yml` | Artifact checksum verified; 42 migrations and frontend assets included | 2026-12-10 | Automated |
 | Unit tests | `ctest --preset dev` | 357 registrations passed | 2026-12-09 | Automated |
 | Domain harness | `dcms-domain-tests.exe` | 175 cases passed | 2026-12-09 | Automated |
 | API smoke | `python scripts/smoke-test.py` | 23/23 passed | 2026-12-09 | Automated |
@@ -229,12 +236,13 @@ These need a named owner and a recorded decision:
 
 ## 6. Release readiness
 
-A release is not ready until:
+A production-ready release is not ready until:
 
 - [x] Builds and unit, API, browser, and simulator tests pass on the supported
       toolchain, with results recorded.
-- [ ] Release build is recorded.
-- [ ] Sanitizer and static-analysis results are recorded and reviewed.
+- [x] Release build is recorded and a tagged native Linux artifact is published.
+- [x] Sanitizer and static-analysis results are recorded in the Security
+      workflow; independent review is still required.
 - [ ] Dependency vulnerabilities are triaged.
 - [x] Authorization and organization isolation tests pass for the covered
       paths.
@@ -249,7 +257,9 @@ A release is not ready until:
 - [ ] Placeholder contacts are replaced.
 - [ ] Known limitations are accepted in writing by the deployment owner.
 - [ ] An independent security review or penetration test is complete.
-- [ ] TLS and production deployment have been exercised.
+- [x] Server deployment runbook covers PostgreSQL, systemd, TLS, upgrades,
+      rollback, and backups.
+- [ ] TLS and production deployment have been exercised on the operator host.
 - [ ] No claim of certification or approval is made without evidence.
 
 ## Related documents

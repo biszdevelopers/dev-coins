@@ -1,9 +1,9 @@
 # Development
 
-This document describes the DCMS development workflow. The commands and
-results below were exercised on Windows 11 on 2026-12-01 unless marked
-otherwise. Items without a dated result are marked as not tested or deferred.
-The full record is in [TEST_RESULTS.md](../../TEST_RESULTS.md).
+This document describes the DCMS development workflow. The commands below were
+exercised on Windows 11; the current recorded results are dated 2026-12-10 and
+are in [TEST_RESULTS.md](../../TEST_RESULTS.md). Items without a dated result are
+marked as not tested or deferred.
 
 Related documents:
 
@@ -11,6 +11,8 @@ Related documents:
 - [Decisions](DECISIONS.md)
 - [Known limitations](KNOWN_LIMITATIONS.md)
 - [Implementation status](../../IMPLEMENTATION_STATUS.md)
+- [Build and release](../../BUILDING.md)
+- [Server deployment](../DEPLOYMENT.md)
 - [Contributing](../../CONTRIBUTING.md)
 
 ## 1. Toolchain
@@ -87,13 +89,20 @@ make assets       # frontend only
 make test         # build and CTest
 ```
 
-Release, install, and package:
+Release, install, and package for local inspection:
 
 ```bash
 make release
 sudo cmake --install build/release --prefix /usr/local
 make package      # dist/ plus a versioned tarball
 ```
+
+Production does not build from source on the server. The supported production
+artifact is produced by `.github/workflows/release.yml` and published on GitHub
+Releases after a `v*` tag passes the Release build and tests. See
+[BUILDING.md](../../BUILDING.md) for the pipeline and
+[Server deployment](../DEPLOYMENT.md) for the server runbook, PostgreSQL roles,
+systemd, TLS, upgrades, rollback, and backups.
 
 Equivalent raw CMake:
 
@@ -103,8 +112,10 @@ cmake --build --preset dev --parallel
 ctest --preset dev --output-on-failure
 ```
 
-The release build passed on 2026-12-01. The `dev` preset compiled the server,
-simulator, and test executables on 2026-12-01.
+The Release build passed locally and in the GitHub Actions Linux Release job on
+2026-12-10. The `dev` preset compiled the server, simulator, and test executables
+on the same toolchain; the published `v0.2.0` artifact is the production
+handoff.
 
 Run the development server:
 
@@ -184,15 +195,17 @@ cmake --build --preset dev
 ctest --preset dev --output-on-failure
 ```
 
-CTest registers GoogleTest cases from two executables:
+CTest registers GoogleTest cases from two executables plus the money fuzz
+driver:
 
-- `dcms-tests`: 130 cases covering money, ledger, matching, voting, weighted
+- `dcms-tests`: 181 cases covering money, ledger, matching, voting, weighted
   median and Fisher, valuation, canonical JSON, password hashing, TOTP, and
   encryption helpers.
-- `dcms-domain-tests`: 125 domain cases, a subset of the same domain tests
+- `dcms-domain-tests`: 175 domain cases, a subset of the same domain tests
   compiled without the server layer.
+- `dcms-fuzz-money`: one deterministic fuzz-driver registration.
 
-CTest therefore reports 255 registrations, which are not 255 unique test
+CTest therefore reports 357 registrations, which are not 357 unique test
 definitions. The recorded run passed. You can also run either executable
 directly:
 
@@ -209,7 +222,7 @@ With the server running against a freshly seeded development database:
 python scripts/smoke-test.py
 ```
 
-The suite passed 23 of 23 on 2026-12-01. It covers health, login, CSRF, SQL
+The suite passed 23 of 23 on 2026-12-10. It covers health, login, CSRF, SQL
 injection on login, wallet IDOR, transfer and idempotency, a DMC proposal with
 atomic issuance, bounty lifecycle and envelope, market matching, asset
 acquisition and issuance, auction bids and escrow, stale index behavior,
@@ -226,7 +239,7 @@ reseed before repeating them.
 python scripts/extended-test.py
 ```
 
-The suite passed 10 of 10 on 2026-12-01. It covers password change, session-bound
+The suite passed 12 of 12 on 2026-12-10. It covers password change, session-bound
 MFA lifecycle, suspension and pseudonymization, bounty revision and reward,
 retirement with unanimous rejection, exchange cancel and self-trade prevention,
 a concurrent double-spend race, auction settlement, auction dispute and refund,
@@ -241,10 +254,11 @@ pnpm test:browser
 
 `pnpm build` runs TypeScript type checking, compiles to ES5, bundles with
 Rollup as an IIFE, copies CSS into `frontend/public/css`, and scans the bundle
-for ES5 parse errors and forbidden runtime APIs. The browser suite passed 4 of
-4 in headless Chromium at desktop width and 375px on 2026-12-01. It signs in,
-traverses every member section, checks the narrow viewport, verifies logout,
-and opens the evaluator review workspace.
+for ES5 parse errors and forbidden runtime APIs. The browser suite passed 7 of
+7 in headless Chromium at desktop width and 375px on 2026-12-10. The axe-core
+accessibility scans pass in light and dark themes. The suite signs in, traverses
+every member section, checks the narrow viewport, verifies logout, and opens the
+evaluator review workspace.
 
 `pnpm check:es5` can be run separately after a build.
 
@@ -270,11 +284,14 @@ environment. The following are not covered by the recorded suites:
 
 - IE11 runtime. The bundle is ES5-parse checked; IE11 is retired and was not
   available.
-- Sanitizers, ThreadSanitizer, static analysis, dependency scans, and load
-  tests. CI definitions exist; results are not recorded.
-- Backup restore against a live restored instance.
+- A live production TLS deployment on the operator's server.
 - An exhaustive authorization matrix for every role and resource.
 - Independent security, privacy, legal, or tax review.
+
+Sanitizers, ThreadSanitizer, dependency scans, load testing, and the restore
+drill have recorded results in [TEST_RESULTS.md](../../TEST_RESULTS.md). The
+GitHub Actions release workflow repeats the Release build, CTest, the native
+PostgreSQL migration/integration test, and the smoke suite before packaging.
 
 ## 6. Local database
 
@@ -346,8 +363,9 @@ Configured checks:
   style.
 - `clang-tidy` in the security workflow.
 - Sanitizers: the security workflow builds with AddressSanitizer and
-  UndefinedBehaviorSanitizer on Linux with GCC and Clang. ThreadSanitizer is
-  not in the current workflow.
+  UndefinedBehaviorSanitizer on Linux with GCC and Clang. ThreadSanitizer runs
+  in the security workflow and was also run under WSL; the 181 unit and 175
+  domain results are recorded.
 - Frontend: `oxlint` and `oxfmt` through pnpm scripts. The TypeScript target is
   ES5 and the bundle is Rollup IIFE. `make e2e` runs Playwright.
 - ES5 guard: `pnpm check:es5` parses the bundle and rejects forbidden runtime
@@ -484,20 +502,23 @@ behavior is labeled.
 
 ## 13. Current status
 
-Implemented and tested on 2026-12-01:
+Implemented and tested on 2026-12-10:
 
 - CMake build, server, simulator, and test executables on the Windows UCRT64
   toolchain.
+- GitHub Actions Linux Release build, CTest, native PostgreSQL 18
+  migration/seed/smoke test, artifact packaging, checksum generation, and the
+  `v0.2.0` GitHub Release.
 - Full HTTP controller set for auth, members, wallets, transfers, governance,
   bounties, exchange, treasury and auctions, index, reports, audit, privacy,
   disclosures, and complaints.
-- Ledger, matching, voting, valuation, and index domain logic with 130
-  assertions across unit and security tests.
-- Audit writer and anchored verifier.
+- Ledger, matching, voting, valuation, and index domain logic with 181 unit and
+  security cases and 175 domain cases.
+- Audit writer, signed snapshots, and the anchored verifier.
 - Argon2id and TOTP helpers, sessions, CSRF guard, security headers, and login
   throttling.
-- Schema migrations 001 through 006 (tested) and 007 security hardening
-  (present, not covered by the recorded run).
+- Schema migrations 001 through 042, including the security hardening and
+  append-only integrity constraints, covered by the database integrity suite.
 - TypeScript frontend, ES5 bundle, and Playwright browser tests.
 - Smoke and extended API suites.
 - Deterministic simulator self-test.
@@ -507,12 +528,15 @@ Implemented, not covered by the recorded suites:
 
 - Classroom CLI and the seeded classroom workflow.
 
-Not tested or deferred:
+Not tested, deferred, or accepted residual:
 
 - IE11 runtime.
-- TLS and production deployment.
+- A live production TLS deployment on a specific operator server; the release
+  artifact and the [Server deployment](../DEPLOYMENT.md) runbook are available.
 - Independent security, privacy, legal, and tax review.
-- Signed audit snapshots and database row-level security.
+- Manual assistive-technology review.
+- Database row-level security is an accepted residual; organization scope is
+  application-enforced.
 
 See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md),
 [NEXT_STEPS.md](NEXT_STEPS.md), and

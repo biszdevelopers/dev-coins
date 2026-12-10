@@ -1,7 +1,7 @@
 # Known Limitations
 
 This document lists limitations that remain after the verified baseline of
-2026-12-09. Test results, commands, and environment details are in
+2026-12-10. Test results, commands, and environment details are in
 [TEST_RESULTS.md](../../TEST_RESULTS.md). Phase-level status is in
 [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md). Security posture is
 in [SECURITY_STATUS.md](../../SECURITY_STATUS.md).
@@ -16,13 +16,13 @@ decision.
 | Check | Result | Evidence |
 |---|---|---|
 | Debug build | Passed 2026-12-09 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
-| Release build | Not tested in this run | No dated result for this tree |
+| Release build | Passed 2026-12-10; published as `v0.2.0` | GitHub Actions Release run 48540384303; artifact checksum verified |
 | Unit and security tests | Passed 181 cases | `dcms-tests`; see TEST_RESULTS.md |
 | Domain test harness | Passed 175 cases | `dcms-domain-tests`; subset of the domain tests |
 | API smoke suite | Passed 23/23 | `scripts/smoke-test.py` |
 | Extended integration suite | Passed 12/12 | `scripts/extended-test.py` |
 | XP, Archive, and card market | Passed 8/8 | `scripts/archive-test.py` |
-| Build Lab engine and API | Passed 9/9 | `scripts/buildlab-test.py` |
+| Build Lab engine and API | Passed 10/10 | `scripts/buildlab-test.py` |
 | Build Lab authoring | Passed 8/8 | `scripts/buildlab-authoring-test.py` |
 | AI subsidy | Passed 10/10 | `scripts/ai-subsidy-test.py` |
 | Member lifecycle | Passed 8/8 | `scripts/member-lifecycle-test.py` |
@@ -93,10 +93,12 @@ The remaining items are operational or external:
   implemented (ADR-016);
 - IE11 runtime behavior; IE11 is not a supported runtime target (ADR-012);
 - a manual assistive-technology review beyond the automated axe-core scan;
-- TSan has a CI job definition but no local Windows result;
+- TSan has a Linux CI job and a WSL result (181 unit and 175 domain tests);
+  Windows TSan is not a target;
 - independent security, privacy, legal, or tax review (ADR-017);
-- TLS and production deployment are documented but not exercised in this
-  environment.
+- a live TLS and production deployment on a specific operator server. The
+  release artifact and the [Server deployment](../DEPLOYMENT.md) runbook are
+  available; this repository has not exercised a production deployment.
 
 Implemented workflows are listed in [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md).
 Presence of code is not evidence that every role or failure mode is covered.
@@ -233,15 +235,17 @@ recorded results.
 ### 3.16 Unpinned build-time fetch
 
 CMake can fetch Drogon v1.9.9 and GoogleTest v1.14.0 at configure time. Tags
-are pinned, but the fetch is a network and supply-chain dependency. A release
-build should use pinned artifacts with recorded hashes. The Drogon submodule
-fetch is a separate dependency.
+are pinned, but the fetch is a network and supply-chain dependency. The GitHub
+Actions release job records the Drogon version in `BUILD-INFO.txt`, but the
+dependency source is not checksum-locked. A future release build should use
+content-addressed dependency artifacts with recorded hashes. The Drogon
+submodule fetch is a separate dependency.
 
 ### 3.17 Schema is not a stable public API
 
-Migrations 001 through 006 are applied and tested, but table names and columns
-may still change before a public release. Do not treat the schema as a stable
-integration contract.
+Migrations 001 through 042 are applied and tested, but table names and columns
+may still change. Do not treat the schema as a stable integration contract for
+external tools; use the HTTP API.
 
 ### 3.18 No certification or independent review
 
@@ -254,9 +258,16 @@ completed. See [SECURITY.md](../../SECURITY.md),
 ### 3.19 Operational maturity
 
 Backups, restore drills, monitoring, alerting, incident response, and patching
-are design requirements, not proven operations. A restore has not been executed
-against a live restored instance. A deployment without these controls is not
-ready for real data.
+are design requirements, not proven operations. The restore drill has been
+exercised against a scratch database; a full production recovery on the
+operator's host is still a manual procedure. A deployment without these controls
+is not ready for real data.
+
+Release artifacts are checksummed but not digitally signed. The SHA-256 file is
+published beside the archive, so a compromised GitHub account could replace both.
+Verify the download from a trusted channel, review the tag and commit, and
+protect the account that publishes releases. Signed tags or signed artifacts are
+not yet part of the pipeline.
 
 ### 3.20 Frontend and accessibility
 

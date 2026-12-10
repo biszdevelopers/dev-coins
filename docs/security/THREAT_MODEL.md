@@ -120,7 +120,7 @@ suite, not proven for every path.
 |---|---|---|---|
 | T-1 | SQL injection | Parameterized SQL only; no string-built queries; least-privilege DB role; input validation | Implemented; tested for covered endpoints, including SQL injection on login; no static-analysis result |
 | T-2 | Ledger entry edit or delete | `ledger_entries` append-only trigger; no update/delete path; hash chain | Implemented; tested |
-| T-3 | Audit event rewrite | Append-only trigger, per-organization hash chain, `audit_heads`, anchored verifier | Implemented; tested for genesis anchor, sequence continuity, and head hash; bounded scan and no signed snapshots |
+| T-3 | Audit event rewrite | Append-only trigger, per-organization hash chain, `audit_heads`, anchored verifier | Implemented; tested for genesis anchor, sequence continuity, and head hash; bounded scan and Ed25519 snapshots; external notarization remains optional |
 | T-4 | Vote or proposal tampering | Server-side authorization, no edit endpoint after creation, one vote per member, audit event, integer threshold calculation | Implemented; tested |
 | T-5 | Order book manipulation | Server validation, price-time priority, per-market lock, self-trade prevention, audit | Implemented; tested |
 | T-6 | Duplicate execution | Idempotency key for transfers and orders, proposal row lock, status check, one-vote constraint | Implemented; partially tested |
@@ -229,39 +229,39 @@ suite, not proven for every path.
 
 | Residual risk | Why it remains | Mitigation or decision |
 |---|---|---|
-| Hash chain is not immutable | A database operator can rewrite events and recompute the chain | Treat as tamper-evident; signed snapshots and external anchoring are deferred |
+| Hash chain is not immutable | A database operator can rewrite events and recompute the chain | Treat as tamper-evident; Ed25519-signed snapshots are implemented, but external notarization is deferred |
 | Audit verifier is bounded | It scans at most 10000 events per call and reports `chain_complete = false` beyond that | Run a paginated or offline verification for larger chains |
-| Login-only rate limiting | The in-process limiter covers login failures only; it resets on restart and is not shared across processes | Add proxy limits and a global limiter before broad exposure |
+| In-process rate limiting | The global limiter is 600 requests/minute/IP and login failures have a separate throttle; both reset on restart and are not shared across processes | Add proxy limits and a shared store before multi-process scale-out |
 | No independent security review | Internal tests are not a penetration test | Commission an external review before live operation |
 | No penetration test | No adversarial assessment has been performed | Same gate as above |
-| No TLS or production deployment exercised | The recorded tests used loopback HTTP | Deploy behind TLS and verify cookies, headers, and proxy limits |
-| No sanitizer, TSan, static-analysis, or dependency-scan results | CI definitions exist, but no result is recorded | Run and record before release |
-| TSan is not in the CI matrix | Concurrency-sensitive ledger and matching code | Add a TSan job |
-| Synchronous database access | Every request waits on PostgreSQL; throughput and DoS resilience are limited | Keep transactions short; scale vertically; revisit if load requires; add a load test |
-| No global request limiter | Login is throttled, but other endpoints are not | Add a global limiter and per-endpoint quotas |
-| No WebSocket push | Exchange and member views poll every 10 seconds | Accept the lag or add a push channel |
-| Manual auction close | No scheduler or automatic expiry | Add a scheduled close or document the operator runbook |
-| No signed audit snapshots | The chain head is not periodically signed or exported | Add signed snapshots or external anchoring |
+| No live TLS or production deployment exercised | The recorded tests used loopback HTTP; the release artifact and server runbook are available | Deploy behind TLS and verify cookies, headers, proxy limits, and the runbook checklist |
+| Sanitizers and static analysis are automated, not independently reviewed | ASan/UBSan, clang-tidy, TSan, dependency audit, and SBOM run in CI; TSan also passed 181 unit + 175 domain tests under WSL | Repeat per release, triage findings, and add independent review |
+| TSan coverage is Linux-only | TSan runs in the Linux Security workflow and under WSL; Windows is not instrumented | Keep the Linux job green and rerun after concurrency changes |
+| Synchronous database access | Every request waits on PostgreSQL; throughput and DoS resilience are limited | Keep transactions short; scale vertically; a local load baseline is recorded |
+| Rate limiting is in-process | The global limiter is 600 requests/minute/IP, with separate login/MFA throttles; counters reset on restart | Keep proxy limits and consider a shared store for multiple processes |
+| Real-time clients may still poll | Exchange and member views may poll while the outbox/WebSocket channel carries authorized events | Keep payloads redacted and use polling as a fallback |
+| Auction close depends on the scheduler | The scheduler closes due auctions every 15 seconds; manual close remains available | Monitor scheduler lag and keep the manual route |
+| Audit snapshots are not externally notarized | Ed25519 snapshots and an optional append-only anchor are implemented | Export anchors to an independent sink for stronger assurance |
 | No database row-level security | Organization scope is enforced in application queries and constraints | Add RLS as defense in depth, or record the accepted residual |
-| Backup restore not exercised | Scripts exist, but no restore against a live restored instance | Run a restore drill and verify the audit chain |
+| Production restore is not exercised on every host | A scratch restore and second-server drill passed; production restore is a manual procedure | Run the runbook restore drill against the operator host |
 | Single PostgreSQL primary | No automatic failover | Backups, restore drills, maintenance windows; HA decision required |
 | Per-market lock | Matching throughput per market is limited | Accept for club scale; partition or redesign later |
 | Insider collusion | DMC members can coordinate | Evaluator requirement, public records, external audit, rotation |
-| Evaluator seat enforcement gap | The service disables the all-evaluators rule and does not require two filled seats | Enable the rule and enforce seats before relying on constitutional outcomes |
-| Governance deadline gap | Execution occurs as soon as quorum and threshold are met; no wall-clock deadline, draft, notice period, or future effective date | Add scheduling and deadline handling |
+| Evaluator seats must stay filled | Two active seats and two approvals are enforced for constitutional categories | Keep seats filled and monitor tallies |
+| Governance worker cadence | Notice, voting deadline, effective date, and a 15-second worker are implemented; a stopped worker delays execution | Monitor worker ticks and add an alert on repeated failures |
 | Thin market manipulation | A few trades can move DCPI | Minimums, median, stale flag, audits; not eliminated; no external calibration |
 | Asset valuation is subjective | Comparables and judgment vary | Haircut, evaluator, DMC approval; not a guarantee of sale value |
 | Physical custody | Records do not guarantee the asset exists | Counts, dual control, insurance |
 | IE11 is retired | The baseline browser no longer receives security updates | Isolate old machines; plan a modern baseline; IE11 runtime not tested |
-| No accessibility audit | Playwright checks layout, not WCAG conformance | Run an accessibility audit before claiming conformance |
-| No file uploads | Evidence is handled out of band | Document the external process |
-| C++ memory safety | Manual memory management | RAII, sanitizers, static analysis, review; results not recorded |
+| Automated accessibility coverage only | Axe scans pass in light and dark themes; a manual assistive-technology review has not been performed | Complete a manual review before claiming conformance |
+| Evidence scanning is operator-configured | Chunked, content-addressed, quarantined uploads; no scanner is configured by default | Configure a scanner and keep quarantine review independent |
+| C++ memory safety | Manual memory management | RAII, ASan/UBSan, clang-tidy, and TSan results recorded; independent review remains |
 | Legal and privacy risk | Software cannot establish compliance | Independent counsel and school approval |
 | No certification | No audit has been performed | Do not claim one |
 
 ## 8. Verification approach
 
-Performed on 2026-12-01 (see [TEST_RESULTS.md](../../TEST_RESULTS.md)):
+Performed on 2026-12-10 (see [TEST_RESULTS.md](../../TEST_RESULTS.md)):
 
 1. **Unit and security tests** for Money parse/format, ledger posting rules,
    thresholds, weighted median, Fisher, valuation, canonical JSON, matching,
