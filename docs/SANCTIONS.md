@@ -26,9 +26,11 @@ PROPOSED -> ACTIVE -> EXPIRED
   characters and an optional evidence note.
 - An `ADMIN` with a session MFA proof activates it. The duration is 1-525600
   minutes; the default is seven days.
-- A suspension is applied to the member row and sessions are deleted.
+- A suspension is applied to the member row and sessions are deleted. Its
+  appeal deadline is seven days after the suspension ends, so the member can
+  sign in after reactivation and still appeal.
 - The subject may appeal while the sanction is `ACTIVE` and the appeal deadline
-  (seven days after activation) has not passed.
+  has not passed.
 - An administrator or evaluator who is not the subject or proposer decides the
   appeal. Overturning a suspension reactivates the member when no other active
   suspension remains.
