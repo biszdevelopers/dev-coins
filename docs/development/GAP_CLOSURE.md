@@ -42,6 +42,7 @@ claimed as completed.
 | Deadline suspensions | Closed | Suspension suite 2/2; original and revised dates recorded |
 | Demonstration and defence | Closed | Defence suite 4/4; schedule, questions, responses, score |
 | Software verification records | Closed | Verification suite 2/2; manual and structured evidence |
+| Light and dark themes | Closed | Automatic OS preference; axe scans pass in both |
 | TLS and production deployment | External deployment gate | Configuration documented, not deployed here |
 | Independent security, privacy, legal, tax review | External | Required before a live deployment (ADR-017) |
 
