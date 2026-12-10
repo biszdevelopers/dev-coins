@@ -128,6 +128,7 @@ export default defineConfig({
       { text: 'Evidence', link: '/EVIDENCE' },
       { text: 'Treasury', link: '/TREASURY' },
       { text: 'Printing', link: '/PRINTING' },
+      { text: 'Services', link: '/SERVICES' },
       { text: 'Sanctions', link: '/SANCTIONS' },
       { text: 'AI subsidy', link: '/AI_SUBSIDY' },
       { text: 'Security', link: '/security/THREAT_MODEL' },
@@ -174,6 +175,7 @@ export default defineConfig({
       { text: 'Evidence', link: '/EVIDENCE' },
       { text: 'Treasury', link: '/TREASURY' },
       { text: 'Printing', link: '/PRINTING' },
+      { text: 'Services', link: '/SERVICES' },
       { text: 'Sanctions', link: '/SANCTIONS' },
       { text: 'AI subsidy', link: '/AI_SUBSIDY' },
       {
