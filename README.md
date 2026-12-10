@@ -133,6 +133,8 @@ that is understandable by beginners and rigorous enough for an auditor:
   ledger, and refund an overturned appeal exactly once.
 - Record organization, project, and individual deadline suspensions with the
   original and revised deadlines, reason, authorization, and announcement.
+- Schedule a demonstration or defence, ask reviewer questions, record
+  participant responses, decline, and record the understanding score.
 - Upload evidence in resumable chunks, keep it content-addressed and
   quarantined, associate it with submissions or claims, and release it through
   an audited review.
@@ -255,6 +257,7 @@ environment details.
 | Asset lifecycle suite | **5 passed** |
 | Sanction penalties suite | **3 passed** |
 | Deadline suspensions suite | **2 passed** |
+| Defence suite | **4 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -377,6 +380,7 @@ make services
 make asset-lifecycle
 make penalties
 make suspensions
+make defence
 make load
 make restore-drill
 make e2e
@@ -448,6 +452,7 @@ infrastructure/       Docker and self-hosting assets
 - [Treasury, procurement, and the shop](docs/TREASURY.md)
 - [Physical printing and fulfillment](docs/PRINTING.md)
 - [Service marketplace](docs/SERVICES.md)
+- [Demonstrations and defences](docs/DEFENCES.md)
 - [Sanctions](docs/SANCTIONS.md)
 - [AI subsidy](docs/AI_SUBSIDY.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
