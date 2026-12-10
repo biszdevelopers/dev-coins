@@ -37,6 +37,7 @@ decision.
 | Accessibility scans | Passed | axe-core via Playwright |
 | Authenticated load | 0 errors; p95 50.03 ms | 200 reads at concurrency 8 |
 | Live restore drill | Passed | restored database plus second server |
+| Service marketplace | Passed 4/4 | `scripts/services-test.py` |
 | Governance timer suite | Passed 5/5 | `scripts/governance-timers-test.py` |
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
 | Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
@@ -47,7 +48,7 @@ decision.
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
 | Ledger reconciliation | 0 unbalanced, 0 wallet-cache mismatches | Supply report after live flows |
 | ASan and UBSan | Passed in CI (GCC and Clang) | Linux GitHub Actions run 46663221293 |
-| TSan | CI job defined; no local Windows result | GitHub Actions security workflow |
+| TSan | Passed on WSL Ubuntu (181 unit + 175 domain tests) | `build/tsan-linux`; logs in `.local/tsan-*.log` |
 | Static analysis | Passed in CI | clang-tidy on the Linux build |
 | Dependency scan | JavaScript audit and SBOM pass in CI; C++ scan absent | Security workflow |
 | Backup restore | Passed with restored database and second server | `scripts/restore-drill.py` |
