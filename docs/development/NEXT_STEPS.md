@@ -161,7 +161,7 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Evidence retention and scanner | `python scripts/evidence-retention-test.py` | 4/4 passed | 2026-12-09 | Automated |
 | Database integrity | `python tests/integration/db_integrity_test.py` | 7/7 passed | 2026-12-09 | Automated |
 | Accessibility | axe-core via Playwright | Passed | 2026-12-09 | Automated |
-| Load test | `python scripts/load-test.py --requests 200 --concurrency 8` | 0 errors; p95 50.03 ms | 2026-12-09 | Automated |
+| Load test | `python scripts/load-test.py --requests 200 --concurrency 8` | 0 errors; p95 24.92 ms | 2026-12-09 | Automated |
 | Restore drill | `python scripts/restore-drill.py` | Passed with second server | 2026-12-09 | Automated |
 | Browser tests | `pnpm test:browser` | 5/5 passed | 2026-12-09 | Automated |
 | ES5 guard | `pnpm check:es5` | Passed | 2026-12-09 | Automated |
@@ -174,7 +174,7 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Dependency scan | CI audit, license, SBOM | Passed for JavaScript; C++ scan absent | 2026-12-09 | CI |
 | Authorization matrix | Test suite | Partial | 2026-12-09 | Automated |
 | Backup restore | Restore drill plus second server | Passed | 2026-12-09 | Automated |
-| Load test | 200 authenticated reads, concurrency 8 | 424 req/s; p95 50.03 ms; 0 errors | 2026-12-09 | Automated |
+| Load test | 200 authenticated reads, concurrency 8 | 744 req/s; p95 24.92 ms; 0 errors | 2026-12-09 | Automated |
 | Threat model review | Review record | Not run | | |
 | Independent security review | External report | Not run | | |
 | Privacy review | Written review | Not run | | |
