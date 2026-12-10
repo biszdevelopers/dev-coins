@@ -269,11 +269,13 @@ environment details.
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
 | Ledger reconciliation after live API flows | **0 unbalanced transactions, 0 wallet-cache mismatches** |
 | GitHub Actions (Linux, Windows, frontend, ASan/UBSan, clang-tidy, dependency audit, docs) | **all jobs passed** |
+| GitHub Actions Linux release (`v0.2.0`) | **built, tested, checksummed, and published** |
 
 Not yet verified: actual IE11 runtime (the bundle is ES5-parse checked, but IE11
 is retired and not available in this environment), independent penetration
-testing, legal/tax review, and a production TLS deployment. These are real
-limitations, not footnotes.
+testing, legal/tax review, and a production TLS deployment. A native Linux
+release artifact is published; this repository does not claim that it has been
+deployed to a production server. These are real limitations, not footnotes.
 
 ## Quick start
 
@@ -342,16 +344,19 @@ Open <http://127.0.0.1:8080/>. Development seed accounts are printed by
 `make seed`; change their passwords before any shared deployment. The seed data
 is for development only.
 
-For a real deployment, do not seed. Create the first administrator and council
-seats with the bootstrap commands or the interactive member TUI:
+For a real deployment, do not seed and do not build on the server. Download the
+native Linux release from GitHub, verify its checksum, and follow the server
+runbook:
 
-```bash
-make compile
-pnpm run db:tui
-```
+- [Server deployment](docs/DEPLOYMENT.md)
+- [Build and release pipeline](BUILDING.md)
+- [First Run](docs/FIRST_RUN.md) for the first administrator, council seats,
+  MFA, and member bootstrap
 
-See [First Run](docs/FIRST_RUN.md) for the complete bootstrap, first login,
-MFA, member creation, role management, and verification runbook.
+The release install uses `/opt/dcms/current/bin/dcms-server` and a separate
+schema-owner role for migrations. The development bootstrap commands in this
+section remain available for a local checkout; they are not the production
+installation path.
 
 ### Configure
 
@@ -458,6 +463,8 @@ infrastructure/       Docker and self-hosting assets
 - [Content proposals](docs/CONTENT_PROPOSALS.md)
 - [Profiles and mastery](docs/PROFILES.md)
 - [Deployment readiness](docs/operations/DEPLOYMENT_READINESS.md)
+- [Server deployment runbook](docs/DEPLOYMENT.md)
+- [Build and release pipeline](BUILDING.md)
 - [Evidence](docs/EVIDENCE.md)
 - [Treasury, procurement, and the shop](docs/TREASURY.md)
 - [Physical printing and fulfillment](docs/PRINTING.md)
@@ -468,7 +475,6 @@ infrastructure/       Docker and self-hosting assets
 - [AI subsidy](docs/AI_SUBSIDY.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [HTTP API](docs/API.md) and [OpenAPI](docs/api/openapi.yaml)
-- [Deployment](docs/DEPLOYMENT.md)
 - [Threat model](docs/security/THREAT_MODEL.md)
 - [Privacy and data protection](docs/privacy/DATA_PROTECTION.md)
 - [Legal safeguards](docs/compliance/LEGAL_SAFEGUARDS.md)
