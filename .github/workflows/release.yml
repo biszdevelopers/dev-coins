@@ -1,0 +1,216 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Linux release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Linux build dependencies
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get -o Acquire::Retries=5 update
+          # Keep the client headers on the same major version as the tested
+          # PostgreSQL server so the release does not pick up a newer libpq ABI.
+          libpq_dev_version="$(apt-cache madison libpq-dev | awk '$3 ~ /^18\./ {print $3; exit}')"
+          if [ -z "$libpq_dev_version" ]; then
+            echo "libpq-dev 18.x is not available from the PostgreSQL repository." >&2
+            exit 1
+          fi
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git ccache curl ca-certificates \
+            "libpq-dev=$libpq_dev_version" libsodium-dev libssl-dev libjsoncpp-dev \
+            uuid-dev zlib1g-dev libbrotli-dev libc-ares-dev \
+            postgresql-18 postgresql-client-18 python3
+
+      - name: Restore compiler cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ runner.os }}-gcc13-cxx17-Release-drogon1.9.9-gtest1.14.0-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'vcpkg.json') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-gcc13-cxx17-Release-drogon1.9.9-gtest1.14.0-
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.14.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontend assets
+        run: pnpm run build
+
+      - name: Configure Release with Ninja
+        run: |
+          cmake -S . -B build/release -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DDCMS_BUILD_TESTS=ON \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Drogon=ON \
+            -DCMAKE_C_COMPILER=gcc \
+            -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$PWD=/dcms" \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
+
+      - name: Build
+        run: cmake --build build/release --parallel "$(nproc)"
+
+      - name: Test
+        env:
+          DCMS_ENV: test
+          DCMS_LISTEN_ADDRESS: 127.0.0.1
+          DCMS_LISTEN_PORT: "8080"
+          DCMS_MFA_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        run: ctest --test-dir build/release --output-on-failure --parallel "$(nproc)"
+
+      - name: Integration test against a temporary PostgreSQL 18
+        env:
+          PGBIN: /usr/lib/postgresql/18/bin
+          PGDATA: ${{ runner.temp }}/dcms-pgdata
+          PGPORT: "55432"
+          PGPASSWORD: dcms_ci_only
+          DCMS_MFA_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        run: |
+          set -euo pipefail
+          rm -rf "$PGDATA"
+          printf '%s\n' "$PGPASSWORD" > "$RUNNER_TEMP/dcms-pg.pw"
+          "$PGBIN/initdb" -D "$PGDATA" -U postgres \
+            --auth-local=trust --auth-host=scram-sha-256 \
+            --pwfile="$RUNNER_TEMP/dcms-pg.pw" >/dev/null
+          rm -f "$RUNNER_TEMP/dcms-pg.pw"
+          "$PGBIN/pg_ctl" -D "$PGDATA" \
+            -o "-p $PGPORT -k $PGDATA -c listen_addresses=127.0.0.1" \
+            -l "$PGDATA/postgres.log" -w start
+
+          server_pid=""
+          cleanup() {
+            if [ -n "$server_pid" ]; then
+              kill "$server_pid" 2>/dev/null || true
+            fi
+            "$PGBIN/pg_ctl" -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          "$PGBIN/createdb" -h 127.0.0.1 -p "$PGPORT" -U postgres dcms
+          export DCMS_DATABASE_URL="postgresql://postgres:${PGPASSWORD}@127.0.0.1:${PGPORT}/dcms"
+          export DCMS_ENV=test
+          ./build/release/dcms-server --migrate
+          ./build/release/dcms-server --seed-dev >/dev/null
+          DCMS_LISTEN_ADDRESS=127.0.0.1 \
+          DCMS_LISTEN_PORT=8080 \
+          DCMS_PUBLIC_ORG_SLUG=developers-club \
+            ./build/release/dcms-server > "$PGDATA/dcms.log" 2>&1 &
+          server_pid=$!
+
+          ready=""
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ -z "$ready" ]; then
+            cat "$PGDATA/dcms.log"
+            exit 1
+          fi
+
+          python3 scripts/smoke-test.py --base-url http://127.0.0.1:8080
+
+      - name: Secret scan
+        run: bash scripts/secret-scan.sh
+
+      - name: Package release
+        env:
+          DCMS_RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          bash scripts/package-release.sh \
+            --build-dir build/release \
+            --output-dir dist \
+            --version "$DCMS_RELEASE_VERSION"
+
+      - name: Show release metadata
+        run: |
+          cat dist/dcms-linux-x86_64/BUILD-INFO.txt
+          cat dist/dcms-linux-x86_64/RUNTIME-DEPENDENCIES.txt
+          (cd dist && sha256sum -c dcms-linux-x86_64.tar.gz.sha256)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dcms-linux-x86_64
+          path: |
+            dist/dcms-linux-x86_64.tar.gz
+            dist/dcms-linux-x86_64.tar.gz.sha256
+            dist/RELEASE-NOTES.md
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dcms-linux-x86_64
+          path: dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" \
+              dist/dcms-linux-x86_64.tar.gz \
+              dist/dcms-linux-x86_64.tar.gz.sha256 \
+              --clobber
+            gh release edit "$tag" --notes-file dist/RELEASE-NOTES.md
+          else
+            gh release create "$tag" \
+              dist/dcms-linux-x86_64.tar.gz \
+              dist/dcms-linux-x86_64.tar.gz.sha256 \
+              --verify-tag \
+              --title "DCMS $tag" \
+              --notes-file dist/RELEASE-NOTES.md
+          fi
