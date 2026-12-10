@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,64 +15,63 @@ concurrency:
 
 jobs:
   linux:
-    name: Linux GCC
+    name: Linux GCC Release
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: dcms
-          POSTGRES_PASSWORD: dcms_ci_only
-          POSTGRES_DB: dcms
-        ports:
-          - "5432:5432"
-        options: >-
-          --health-cmd "pg_isready -U dcms -d dcms"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
+    timeout-minutes: 60
+    env:
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Install build dependencies
+      - name: Install Linux build dependencies
         run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get -o Acquire::Retries=5 update
-          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
-            build-essential cmake ninja-build pkg-config git \
-            libpq-dev libsodium-dev libssl-dev libjsoncpp-dev \
-            uuid-dev zlib1g-dev libbrotli-dev libc-ares-dev postgresql-client
-
-      - name: Apply migrations
-        env:
-          PGPASSWORD: dcms_ci_only
-        run: |
-          if psql -X -h 127.0.0.1 -p 5432 -U dcms -d dcms -tAc 'SELECT 1' >/dev/null 2>&1; then
-            for file in database/migrations/*.sql; do
-              psql -X -h 127.0.0.1 -p 5432 -U dcms -d dcms -v ON_ERROR_STOP=1 -f "$file"
-            done
-          else
-            echo "::warning::PostgreSQL is unavailable; migrations and integration environment are skipped."
+          # Keep the client headers on the same major version as the tested
+          # PostgreSQL server so the release does not pick up a newer libpq ABI.
+          libpq_dev_version="$(apt-cache madison libpq-dev | awk '$3 ~ /^18\./ {print $3; exit}')"
+          if [ -z "$libpq_dev_version" ]; then
+            echo "libpq-dev 18.x is not available from the PostgreSQL repository." >&2
+            exit 1
           fi
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git ccache curl ca-certificates \
+            "libpq-dev=$libpq_dev_version" libsodium-dev libssl-dev libjsoncpp-dev \
+            uuid-dev zlib1g-dev libbrotli-dev libc-ares-dev \
+            postgresql-18 postgresql-client-18 python3
 
-      - name: Configure
-        run: cmake --preset dev -DCMAKE_PREFIX_PATH=/usr -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+      - name: Restore compiler cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ runner.os }}-gcc13-cxx17-Release-drogon1.9.9-gtest1.14.0-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'vcpkg.json') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-gcc13-cxx17-Release-drogon1.9.9-gtest1.14.0-
+
+      - name: Configure Release with Ninja
+        run: |
+          cmake -S . -B build/release -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DDCMS_BUILD_TESTS=ON \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Drogon=ON \
+            -DCMAKE_C_COMPILER=gcc \
+            -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$PWD=/dcms" \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
 
       - name: Build
-        run: cmake --build --preset dev
-
-      - name: Detect database
-        id: database
-        env:
-          PGPASSWORD: dcms_ci_only
-        run: |
-          if psql -X -h 127.0.0.1 -p 5432 -U dcms -d dcms -tAc 'SELECT 1' >/dev/null 2>&1; then
-            echo "DCMS_DATABASE_URL=postgresql://dcms:dcms_ci_only@127.0.0.1:5432/dcms" >> "$GITHUB_ENV"
-            echo "DCMS_TEST_DATABASE_URL=postgresql://dcms:dcms_ci_only@127.0.0.1:5432/dcms" >> "$GITHUB_ENV"
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::PostgreSQL is unavailable; integration tests will be skipped by the suite."
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          fi
+        run: cmake --build build/release --parallel "$(nproc)"
 
       - name: Test
         env:
@@ -79,7 +79,61 @@ jobs:
           DCMS_LISTEN_ADDRESS: 127.0.0.1
           DCMS_LISTEN_PORT: "8080"
           DCMS_MFA_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-        run: ctest --preset dev --output-on-failure
+        run: ctest --test-dir build/release --output-on-failure --parallel "$(nproc)"
+
+      - name: Integration test against a temporary PostgreSQL 18
+        env:
+          PGBIN: /usr/lib/postgresql/18/bin
+          PGDATA: ${{ runner.temp }}/dcms-pgdata
+          PGPORT: "55432"
+          PGPASSWORD: dcms_ci_only
+          DCMS_MFA_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        run: |
+          set -euo pipefail
+          rm -rf "$PGDATA"
+          printf '%s\n' "$PGPASSWORD" > "$RUNNER_TEMP/dcms-pg.pw"
+          "$PGBIN/initdb" -D "$PGDATA" -U postgres \
+            --auth-local=trust --auth-host=scram-sha-256 \
+            --pwfile="$RUNNER_TEMP/dcms-pg.pw" >/dev/null
+          rm -f "$RUNNER_TEMP/dcms-pg.pw"
+          "$PGBIN/pg_ctl" -D "$PGDATA" \
+            -o "-p $PGPORT -k $PGDATA -c listen_addresses=127.0.0.1" \
+            -l "$PGDATA/postgres.log" -w start
+
+          server_pid=""
+          cleanup() {
+            if [ -n "$server_pid" ]; then
+              kill "$server_pid" 2>/dev/null || true
+            fi
+            "$PGBIN/pg_ctl" -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          "$PGBIN/createdb" -h 127.0.0.1 -p "$PGPORT" -U postgres dcms
+          export DCMS_DATABASE_URL="postgresql://postgres:${PGPASSWORD}@127.0.0.1:${PGPORT}/dcms"
+          export DCMS_ENV=test
+          ./build/release/dcms-server --migrate
+          ./build/release/dcms-server --seed-dev >/dev/null
+          DCMS_LISTEN_ADDRESS=127.0.0.1 \
+          DCMS_LISTEN_PORT=8080 \
+          DCMS_PUBLIC_ORG_SLUG=developers-club \
+            ./build/release/dcms-server > "$PGDATA/dcms.log" 2>&1 &
+          server_pid=$!
+
+          ready=""
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ -z "$ready" ]; then
+            cat "$PGDATA/dcms.log"
+            exit 1
+          fi
+
+          python3 scripts/smoke-test.py --base-url http://127.0.0.1:8080
 
       - name: Secret scan
         run: bash scripts/secret-scan.sh
@@ -142,43 +196,10 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
 
       - name: Install
-        run: |
-          if [ -f package.json ]; then
-            cd .
-          elif [ -f frontend/package.json ]; then
-            cd frontend
-          else
-            echo "::notice::No package.json found yet; skipping frontend install."
-            exit 0
-          fi
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            pnpm install --no-frozen-lockfile
-          fi
+        run: pnpm install --frozen-lockfile
 
       - name: Typecheck and build
-        run: |
-          node - <<'NODE'
-          const fs = require('fs');
-          const { execSync } = require('child_process');
-          const candidates = ['.', 'frontend'];
-          const dir = candidates.find((candidate) => fs.existsSync(`${candidate}/package.json`));
-          if (!dir) {
-            console.log('::notice::No package.json found yet; skipping frontend checks.');
-            process.exit(0);
-          }
-          const pkg = JSON.parse(fs.readFileSync(`${dir}/package.json`, 'utf8'));
-          const scripts = pkg.scripts || {};
-          for (const name of ['typecheck', 'build']) {
-            if (!scripts[name]) {
-              console.log(`::notice::No ${name} script in ${dir}/package.json; skipping.`);
-              continue;
-            }
-            console.log(`Running ${name} in ${dir}`);
-            execSync(`pnpm run ${name}`, { cwd: dir, stdio: 'inherit' });
-          }
-          NODE
+        run: pnpm run build
 
   docs:
     name: Documentation build
