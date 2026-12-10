@@ -100,6 +100,7 @@ try {
     ["Markets", "markets"],
     ["Treasury", "treasury"],
     ["Printing", "printing"],
+    ["Services", "services"],
     ["Bounties", "bounties"],
     ["Governance", "governance"],
     ["Assets", "assets"],
