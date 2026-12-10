@@ -65,17 +65,18 @@ only a `v*` tag publishes.
 The Linux jobs install these Ubuntu packages before configuring CMake:
 
 - `build-essential`, `cmake`, `ninja-build`, `pkg-config`, `git`, `ccache`;
-- `libpq-dev` 18.x, `libsodium-dev`, `libssl-dev`, `libjsoncpp-dev`;
+- `libpq-dev`, `libsodium-dev`, `libssl-dev`, `libjsoncpp-dev`;
 - `uuid-dev`, `zlib1g-dev`, `libbrotli-dev`, `libc-ares-dev`;
 - `postgresql-18`, `postgresql-client-18`, `python3`, `curl`.
 
 PostgreSQL 18 comes from the official `apt.postgresql.org` repository because
 Ubuntu 24.04 ships an older major version and the application is tested against
-18. The workflow selects the 18.x `libpq-dev` package rather than the newest
-PGDG client so the release is built against the same client major version as
-the tested server. The test cluster is created under `$RUNNER_TEMP` on port
-55432 and is destroyed with the job. It never uses an external database or
-production credentials.
+18. The workflow installs the PostgreSQL 18 server and client packages and uses
+the libpq development package from the same repository. The exact libpq version
+used for the release is recorded in `RUNTIME-DEPENDENCIES.txt`; the production
+host must provide a `libpq5` package compatible with PostgreSQL 18 or newer. The
+test cluster is created under `$RUNNER_TEMP` on port 55432 and is destroyed with
+the job. It never uses an external database or production credentials.
 
 CMake downloads Drogon and GoogleTest from their pinned Git tags. The build uses
 ccache with a key that includes the operating system, compiler, C++ standard,
