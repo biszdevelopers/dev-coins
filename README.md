@@ -439,7 +439,7 @@ infrastructure/       Docker and self-hosting assets
 - [Legal safeguards](docs/compliance/LEGAL_SAFEGUARDS.md)
 - [Classroom mode](docs/classroom/CLASSROOM_MODE.md)
 - [Development guide](docs/development/DEVELOPMENT.md)
-- [Decisions](docs/development/DECISIONS.md), [known limitations](docs/development/KNOWN_LIMITATIONS.md), [next steps](docs/development/NEXT_STEPS.md)
+- [Decisions](docs/development/DECISIONS.md), [known limitations](docs/development/KNOWN_LIMITATIONS.md), [gap closure](docs/development/GAP_CLOSURE.md), [next steps](docs/development/NEXT_STEPS.md)
 
 The VitePress site is built by GitHub Actions and published at
 <https://biszdevelopers.github.io/dev-coins/>. Build it locally with:
