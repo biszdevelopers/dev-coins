@@ -58,7 +58,9 @@ the API suites.
 | Accessibility | Passed | `pnpm exec playwright test tests/browser/accessibility.spec.mjs` |
 | Authenticated load | 0 errors, p95 50.03 ms | `python scripts/load-test.py --requests 200 --concurrency 8` |
 | Restore drill | Passed | `python scripts/restore-drill.py` |
-| Browser | 5 of 5 passed | `pnpm test:browser` |
+| TSan (WSL) | 181 unit + 175 domain passed | `build/tsan-linux` binaries, 2026-12-10 |
+| Service marketplace | 4 of 4 passed | `python scripts/services-test.py` |
+| Browser | 7 of 7 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
 | Backup and restore | Passed against a scratch database | `pg_dump` + `pg_restore`; organization/member/ledger/audit counts matched |
@@ -546,6 +548,17 @@ Covered checks:
 - The restore drill restored a dump into a scratch database, started a second
   server against it on port 18081, and matched rows for members, ledger entries,
   evidence items, and audit events.
+
+## 6.18 Service marketplace suite
+
+Result: 4 of 4 checks passed on 2026-12-10.
+
+Covered checks:
+
+- Attested listing creation.
+- Escrow hold, delivery, and buyer completion.
+- Dispute and independent refund.
+- Cancellation and self-order guardrails.
 
 ## 7. Browser and frontend checks
 
