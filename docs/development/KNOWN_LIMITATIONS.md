@@ -39,6 +39,8 @@ decision.
 | Live restore drill | Passed | restored database plus second server |
 | Service marketplace | Passed 4/4 | `scripts/services-test.py` |
 | Asset lifecycle | Passed 5/5 | `scripts/asset-lifecycle-test.py` |
+| Sanction penalties | Passed 3/3 | `scripts/penalties-test.py` |
+| Deadline suspensions | Passed 2/2 | `scripts/deadline-suspensions-test.py` |
 | Governance timer suite | Passed 5/5 | `scripts/governance-timers-test.py` |
 | Evidence uploads and review | Passed 11/11 | `scripts/evidence-test.py` |
 | Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
