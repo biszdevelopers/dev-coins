@@ -34,7 +34,7 @@ decision.
 | Content proposals | Passed 4/4 | `scripts/content-proposals-test.py` |
 | Evidence retention and scanner | Passed 4/4 | `scripts/evidence-retention-test.py` |
 | Database integrity | Passed 7/7 | `tests/integration/db_integrity_test.py` |
-| Accessibility scans | Passed | axe-core via Playwright |
+| Accessibility scans | Passed in light and dark themes | axe-core via Playwright |
 | Authenticated load | 0 errors; p95 24.92 ms | 200 reads at concurrency 8 |
 | Live restore drill | Passed | restored database plus second server |
 | Service marketplace | Passed 4/4 | `scripts/services-test.py` |
