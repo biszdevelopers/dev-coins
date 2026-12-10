@@ -575,7 +575,7 @@ See [TREASURY.md](TREASURY.md).
 |---|---|---|
 | GET | `/sanctions` | Own sanctions, or all sanctions for reviewers |
 | POST | `/sanctions` | Propose `{member_id,kind,reason,evidence?,duration_minutes?}` |
-| POST | `/sanctions/{id}/approve` | Activate with MFA (`ADMIN`) |
+| POST | `/sanctions/{id}/approve` | Activate with MFA (`ADMIN`); optional `penalty_minor` |
 | POST | `/sanctions/{id}/reject` | Reject a proposal with a note |
 | POST | `/sanctions/{id}/appeal` | Subject appeals an active sanction |
 | POST | `/sanctions/{id}/appeal-decide` | `{decision,note}` as an independent reviewer |
@@ -583,6 +583,17 @@ See [TREASURY.md](TREASURY.md).
 Kinds are `WARNING`, `RESTRICTION`, and `SUSPENSION`. A suspension sets the
 member status to `SUSPENDED` and revokes sessions; expiry restores `ACTIVE` when
 no other suspension remains. See [SANCTIONS.md](SANCTIONS.md).
+
+### Deadline suspensions
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/deadlines/suspensions` | Announced organization, project, and individual extensions |
+| POST | `/deadlines/suspensions` | Record an extension (`ADMIN` + MFA) |
+
+The original deadline, revised deadline, reason, affected member or obligation,
+authorizer, and announcement time are recorded. See
+[GOVERNANCE.md](governance/GOVERNANCE.md).
 
 ### Printing
 
