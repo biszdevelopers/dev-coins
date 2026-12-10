@@ -50,6 +50,7 @@ Status labels:
 | 28 | Evidence scanner adapter, retention holds, and garbage collection | Tested | Retention suite 4/4 |
 | 29 | Print batch export, carrier, and tracking fields | Tested | Printing suite 7/7 |
 | 30 | Database integrity tests, accessibility scan, load, and live restore drill | Tested | DB integrity 7/7; axe pages pass; load and restore results recorded |
+| 31 | Service marketplace with escrow and disputes | Tested | Service suite 4/4 |
 
 ## 2. Implemented
 
@@ -140,6 +141,8 @@ itself mean every endpoint, role, or failure mode was exercised.
 - Verification assets: database-level integrity tests, axe-core accessibility
   scans, a measured authenticated load test, and a restore drill that starts a
   second server against a restored database.
+- Service marketplace: attested educational and technical listings, DC escrow,
+  delivery, buyer completion, disputes, and independent release or refund.
 - Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
   coverage, stale detection, snapshots.
 - Audit: append-only events, per-organization hash chain, genesis anchor,
@@ -253,7 +256,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 | Database row-level security | Accepted residual | Organization scope is application-enforced and covered by cross-organization tests | Add RLS if the deployment becomes multi-tenant with untrusted database clients |
 | Outbox producer and consumer | Implemented | Audited events are pushed to authorized WebSocket clients | Add new event types as domains grow |
 | Integration test directory | Tested | `tests/integration/db_integrity_test.py` covers ledger, wallet, XP, evidence, and username constraints | Add more constraints as schemas change |
-| Sanitizers, TSan, static analysis, dependency scans | Partially tested | ASan/UBSan, clang-tidy, and JavaScript audit pass in CI; a TSan job is defined | Run TSan on Linux and add a C++ advisory scanner |
+| Sanitizers, TSan, static analysis, dependency scans | Tested | ASan/UBSan and clang-tidy pass in CI; TSan passed 181 unit + 175 domain tests under WSL | Add a C++ advisory scanner |
 | Load and soak test | Tested | 200 authenticated reads at concurrency 8: 424 req/s, p95 50.03 ms, 0 errors | Repeat at production topology |
 | Backup restore drill | Passed | A scratch database was restored and a second server started against it with matching counts | Repeat against the production host |
 | TLS and production deployment | Not tested | Documented nginx/TLS configuration; tests used loopback HTTP | Deploy and verify headers, cookies, redirects, and upload limits |
@@ -290,6 +293,7 @@ The 2026-12-09 record covers:
 - 6 of 6 profile and mastery checks.
 - 4 of 4 abuse review checks.
 - 4 of 4 content proposal checks.
+- 4 of 4 service marketplace checks.
 - 4 of 4 evidence retention and scanner checks.
 - 7 of 7 database integrity checks.
 - axe-core accessibility scans of the login page and member sections.
@@ -298,6 +302,7 @@ The 2026-12-09 record covers:
 - 5 of 5 Playwright browser checks at desktop and 375px, including
   invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
   AI subsidy, and Notifications.
+- 2 axe-core accessibility scans.
 - ES5 parse and forbidden-API scan.
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.
