@@ -35,7 +35,8 @@ claimed as completed.
 | Profile-picture moderation beyond evidence review | External policy decision | Verified, organization-visible evidence required |
 | Abuse detection beyond three detectors | Scope decision | Additional categories rely on audit review |
 | Manual assistive-technology review | External | Automated axe scan only |
-| TSan result | CI gate | Job defined; run it on Linux and record the result |
+| TSan result | Closed | 181 unit + 175 domain tests passed under WSL on 2026-12-10 |
+| Service marketplace | Closed | Service suite 4/4; escrow and dispute resolution |
 | TLS and production deployment | External deployment gate | Configuration documented, not deployed here |
 | Independent security, privacy, legal, tax review | External | Required before a live deployment (ADR-017) |
 
