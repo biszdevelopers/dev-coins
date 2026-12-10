@@ -292,6 +292,9 @@ limitations, not footnotes.
 
 ### Build and run
 
+For the GitHub Actions build and downloadable Linux release, see
+[BUILDING.md](BUILDING.md).
+
 ```bash
 make dev        # setup, local PostgreSQL, migrations, seed, build, and serve
 ```
