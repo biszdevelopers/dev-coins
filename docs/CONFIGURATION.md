@@ -29,7 +29,7 @@ and MFA key. It never overwrites an existing `.env`.
 | Variable | Meaning |
 |---|---|
 | `DCMS_DATABASE_URL` | PostgreSQL URI, for example `postgresql://dcms:secret@127.0.0.1:55433/dcms`. Percent-encode reserved characters in the password. |
-| `DCMS_MFA_KEY` | Exactly 64 hexadecimal characters (32 bytes). Encrypts TOTP secrets. Rotating it invalidates existing enrolments. |
+| `DCMS_MFA_KEY` | Exactly 64 hexadecimal characters (32 bytes). Encrypts TOTP secrets. Rotating it invalidates existing enrollments. |
 | `DCMS_AUDIT_SIGNING_KEY` | Optional, exactly 64 hexadecimal characters (32 bytes). Ed25519 seed for audit snapshot signatures. Defaults to a key derived from `DCMS_MFA_KEY`. |
 
 Generate the key with `openssl rand -hex 32`, `python -c "import secrets; print(secrets.token_hex(32))"`, or `make setup`.
@@ -51,9 +51,10 @@ Generate the key with `openssl rand -hex 32`, `python -c "import secrets; print(
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DCMS_MIGRATIONS_DIR` | `database/migrations` | Used by `dcms-server --migrate` and `make migrate`. |
-| `DCMS_STATIC_DIR` | `frontend/public` | Frontend document root. Installed packages normally use `/usr/local/share/dcms/frontend`. |
-| `DCMS_EVIDENCE_ROOT` | `runtime-data` | Evidence object store and temporary chunks. Must be writable and outside the static directory. |
+| `DCMS_MIGRATIONS_DIR` | `database/migrations` | Used by `dcms-server --migrate` and `make migrate`. A release install uses `/opt/dcms/current/share/dcms/migrations`. |
+| `DCMS_STATIC_DIR` | `frontend/public` | Frontend document root. A release install uses `/opt/dcms/current/share/dcms/frontend`. |
+| `DCMS_CONTENT_DIR` | `content` | Build Lab and Atlas content. A release install uses `/opt/dcms/current/share/dcms/content`. |
+| `DCMS_EVIDENCE_ROOT` | `runtime-data` | Evidence object store, quarantine, and temporary chunks. Must be writable and outside the static directory. A service install uses `/var/lib/dcms/runtime-data`. |
 | `DCMS_EVIDENCE_MAX_BYTES` | `20971520` | Per-file upload limit, capped at 100 MB. Chunk bodies stay under the 1 MB request limit. |
 
 Relative paths are resolved from the working directory the server starts in.
@@ -63,8 +64,8 @@ Use absolute paths for services and containers.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DCMS_PUBLIC_ORG_SLUG` | first organisation | Organisation used by unauthenticated stats, index, and disclosure routes. Set it when more than one organisation exists. It also selects the organisation for the CLI and TUI when several exist. |
-| `DCMS_ORGANIZATION_NAME` | the slug | Optional human-readable name used only when the first administrator bootstrap creates the organisation. For a name with spaces, export it in the shell; `make db-init` sources `.env`, so `.env` values must stay free of spaces. |
+| `DCMS_PUBLIC_ORG_SLUG` | first organization | Organization used by unauthenticated stats, index, and disclosure routes. Set it when more than one organization exists. It also selects the organization for the CLI and TUI when several exist. |
+| `DCMS_ORGANIZATION_NAME` | the slug | Optional human-readable name used only when the first administrator bootstrap creates the organization. In a development `.env`, a name with spaces can break `make db-init`, so export it in the shell. The systemd `EnvironmentFile` in a release install accepts spaces in the value. |
 
 ## Local PostgreSQL with no Docker
 
@@ -116,17 +117,21 @@ Either use the service and point `DCMS_DATABASE_URL` at it, or run
 `make db-init` for an isolated cluster. If `pg_config` points at a different
 PostgreSQL, set `DCMS_PG_BIN="$(brew --prefix postgresql@18)/bin"`.
 
-**Ubuntu / Debian.**
+**Ubuntu / Debian.** The supported production target is PostgreSQL 18. On
+Ubuntu 24.04, install PostgreSQL 18 from the official PostgreSQL repository;
+the repository setup is in [Server deployment](DEPLOYMENT.md).
 
 ```bash
-sudo apt update
-sudo apt install -y postgresql postgresql-client libpq-dev
+# After adding the PGDG repository and running apt-get update:
+sudo apt-get install -y postgresql-18 postgresql-client-18
 sudo systemctl enable --now postgresql
 ```
 
 Create the role and database with `sudo -u postgres psql`, or run
-`make db-init` to create an isolated cluster on port 55433. The `libpq-dev`
-package is required to build the server.
+`make db-init` to create an isolated cluster on port 55433. `libpq-dev` is
+needed only on a build host, not on the release server. The release server needs
+`postgresql-client-18` for `psql`, `pg_dump`, and `pg_restore`, plus the runtime
+packages listed in the artifact's `RUNTIME-DEPENDENCIES.txt`.
 
 **Fedora / RHEL.**
 
@@ -165,6 +170,10 @@ Port 5432 is the usual service port; `make db-init` uses 55433 to avoid
 conflicts with an installed service.
 
 ## Docker Compose
+
+Docker Compose is a local development convenience. It is not the supported
+production release path; the production install is the GitHub Release artifact
+and the native systemd service described in [Server deployment](DEPLOYMENT.md).
 
 These variables are consumed by `docker-compose.yml`, not by the server process
 inside the container. Compose builds `DCMS_DATABASE_URL` for the app service.
@@ -232,28 +241,56 @@ make run
 
 ### Production with systemd
 
-`/etc/dcms/env` (owned by root, mode 0600):
+The supported production installation is the published Linux release. Do not
+install a compiler toolchain or run CMake on the production host. Download the
+release from GitHub, verify its checksum, and extract it under
+`/opt/dcms/releases/<version>`; `/opt/dcms/current` is a symlink to the active
+release. The complete runbook, including PostgreSQL setup, database roles,
+migrations, upgrades, rollback, backups, TLS, and verification, is
+[Server deployment](DEPLOYMENT.md).
+
+Create the service account and directories:
+
+```bash
+sudo useradd --system --home-dir /var/lib/dcms \
+  --shell /usr/sbin/nologin --user-group dcms
+sudo install -d -o root -g root -m 0755 /opt/dcms /opt/dcms/releases
+sudo install -d -o dcms -g dcms -m 0750 /var/lib/dcms /var/lib/dcms/runtime-data
+sudo install -d -o root -g dcms -m 0750 /etc/dcms
+```
+
+`/etc/dcms/env` (owned by root, mode 0640, group `dcms`):
 
 ```dotenv
 DCMS_ENV=production
 DCMS_COOKIE_SECURE=true
 DCMS_LISTEN_ADDRESS=127.0.0.1
 DCMS_LISTEN_PORT=8080
-DCMS_DATABASE_URL=postgresql://dcms:secret@127.0.0.1:5432/dcms
+DCMS_DATABASE_URL=postgresql://dcms_runtime:secret@127.0.0.1:5432/dcms
 DCMS_MFA_KEY=<64 hex characters>
-DCMS_STATIC_DIR=/usr/local/share/dcms/frontend
-DCMS_MIGRATIONS_DIR=/usr/local/share/dcms/migrations
+DCMS_AUDIT_SIGNING_KEY=<64 hex characters>
+DCMS_STATIC_DIR=/opt/dcms/current/share/dcms/frontend
+DCMS_CONTENT_DIR=/opt/dcms/current/share/dcms/content
+DCMS_EVIDENCE_ROOT=/var/lib/dcms/runtime-data
 DCMS_PUBLIC_ORG_SLUG=developers-club
-DCMS_ORGANIZATION_NAME=Developers-Club
+DCMS_ORGANIZATION_NAME=Developers Club
+DCMS_TRUST_PROXY=true
 ```
+
+Keep the migration and backup credentials in separate files:
+`/etc/dcms/migrate.env` uses the schema-owner role and
+`/etc/dcms/backup.env` uses the read-only backup role. Do not use the schema
+owner or a PostgreSQL superuser for the server process. See
+[Server deployment](DEPLOYMENT.md) for the role grants and the exact migration
+and backup commands.
 
 `/etc/systemd/system/dcms.service`:
 
 ```ini
 [Unit]
-Description=DCMS server
+Description=DevCoin Monetary System
 After=network-online.target postgresql.service
-Wants=network-online.target
+Wants=network-online.target postgresql.service
 
 [Service]
 Type=simple
@@ -261,18 +298,45 @@ User=dcms
 Group=dcms
 WorkingDirectory=/var/lib/dcms
 EnvironmentFile=/etc/dcms/env
-ExecStart=/usr/local/bin/dcms-server
+ExecStart=/opt/dcms/current/bin/dcms-server
 Restart=on-failure
-RestartSec=3
+RestartSec=3s
+TimeoutStopSec=30s
+UMask=0027
+LimitNOFILE=65536
+StateDirectory=dcms
+StateDirectoryMode=0750
+ReadWritePaths=/var/lib/dcms
 NoNewPrivileges=true
 PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RemoveIPC=true
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-Install the binary, frontend, and migrations with `sudo cmake --install
-build/release --prefix /usr/local`, then `sudo systemctl enable --now dcms`.
+After applying migrations with the owner role as described in
+[Server deployment](DEPLOYMENT.md), load and start the service:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now dcms
+sudo systemctl status dcms --no-pager
+curl -fsS http://127.0.0.1:8080/api/v1/health
+```
+
+Do not run `make seed` in production. Create the first administrator and council
+seats with the release binary; see
+[First Run](FIRST_RUN.md#path-b-production-bootstrap).
 
 ### Reverse proxy
 
@@ -281,7 +345,7 @@ already sends CSP, frame, nosniff, referrer, permissions, and (with secure
 cookies) HSTS headers. Set `DCMS_TRUST_PROXY=true` only if the proxy overwrites
 `X-Forwarded-For`.
 
-```caddyfile
+```text
 dcms.example.org {
     reverse_proxy 127.0.0.1:8080
 }
@@ -316,7 +380,7 @@ $env:DCMS_LISTEN_PORT = "9090"; make run
 | `DCMS_COOKIE_SECURE must be true in production` | `DCMS_ENV=production` with insecure cookies | Terminate TLS and set `DCMS_COOKIE_SECURE=true`. |
 | Connection refused on port 55433 | Compose database is not running | `make db-up`, then `make doctor`. |
 | `password authentication failed` | Password changed after the database volume was created | Restore the old password, `ALTER ROLE`, or recreate the development volume. |
-| Login works but MFA codes fail after a restore | `DCMS_MFA_KEY` differs from the backup | Restore the original key; otherwise users must re-enrol. |
+| Login works but MFA codes fail after a restore | `DCMS_MFA_KEY` differs from the backup | Restore the original key; otherwise users must re-enroll. |
 | UI loads without CSS or JavaScript | Frontend assets were not built or `DCMS_STATIC_DIR` is wrong | `make assets`; verify the path. |
 
 Run `make doctor` for toolchain and configuration status, and

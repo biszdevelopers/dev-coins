@@ -56,6 +56,11 @@ The release job runs when a tag beginning with `v` is pushed, for example
 packages the production server with its runtime assets and migrations, writes
 the dependency manifest, and creates a GitHub Release.
 
+The workflow ends at the GitHub Release. It does not install the service, run
+migrations on a server, or connect to production. The detailed server runbook,
+including PostgreSQL setup, database roles, systemd, TLS, upgrades, rollback,
+backups, and verification, is [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 The release workflow can also be started manually from the Actions tab. A manual
 run on a branch builds and packages the artifact but does not publish a release;
 only a `v*` tag publishes.
@@ -151,12 +156,19 @@ listed in the manifest; install the listed packages on the production host.
 ## Install on the production server
 
 This is a manual step. The workflows do not copy files or run remote commands.
+The short installation below uses a versioned release tree and the
+`/opt/dcms/current` symlink. The authoritative runbook, including PostgreSQL
+roles, migrations, systemd, TLS, upgrades, rollback, and backups, is
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 A typical layout is `/opt/dcms`:
 
 ```bash
-sudo mkdir -p /opt/dcms
-sudo tar -xzf dcms-linux-x86_64.tar.gz --strip-components=1 -C /opt/dcms
+VERSION=v0.2.0
+RELEASE_DIR="/opt/dcms/releases/$VERSION"
+sudo install -d -o root -g root -m 0755 /opt/dcms /opt/dcms/releases "$RELEASE_DIR"
+sudo tar -xzf dcms-linux-x86_64.tar.gz --strip-components=1 -C "$RELEASE_DIR"
+sudo ln -sfn "$RELEASE_DIR" /opt/dcms/current
 ```
 
 Set the runtime environment before starting the server. At minimum:
@@ -166,25 +178,31 @@ DCMS_ENV=production
 DCMS_COOKIE_SECURE=true
 DCMS_LISTEN_ADDRESS=127.0.0.1
 DCMS_LISTEN_PORT=8080
-DCMS_DATABASE_URL=postgresql://dcms:secret@127.0.0.1:5432/dcms
+DCMS_DATABASE_URL=postgresql://dcms_runtime:secret@127.0.0.1:5432/dcms
 DCMS_MFA_KEY=<64 hexadecimal characters>
-DCMS_STATIC_DIR=/opt/dcms/share/dcms/frontend
-DCMS_MIGRATIONS_DIR=/opt/dcms/share/dcms/migrations
-DCMS_CONTENT_DIR=/opt/dcms/share/dcms/content
+DCMS_STATIC_DIR=/opt/dcms/current/share/dcms/frontend
+DCMS_CONTENT_DIR=/opt/dcms/current/share/dcms/content
 DCMS_EVIDENCE_ROOT=/var/lib/dcms/runtime-data
 ```
 
 Create `/var/lib/dcms/runtime-data` with write access for the service account.
-With `DCMS_DATABASE_URL` and `DCMS_MIGRATIONS_DIR` set, apply migrations before
-the first start:
+Migrations must run with the schema-owner role, not the runtime role. Put the
+owner URL and `/opt/dcms/current/share/dcms/migrations` in
+`/etc/dcms/migrate.env`, then run:
 
 ```bash
-/opt/dcms/bin/dcms-server --migrate
+sudo -u dcms bash -c '
+  set -a
+  . /etc/dcms/migrate.env
+  set +a
+  /opt/dcms/current/bin/dcms-server --migrate
+'
 ```
 
-The complete configuration reference is in
-[docs/CONFIGURATION.md](docs/CONFIGURATION.md); the production service example is
-in [docs/CONFIGURATION.md](docs/CONFIGURATION.md#production-with-systemd).
+The full runbook covers the separate owner, runtime, and backup roles, the
+`/etc/dcms/env`, `/etc/dcms/migrate.env`, and `/etc/dcms/backup.env` files,
+the systemd unit, the nginx/Caddy TLS configuration, the verification checklist,
+and the upgrade/rollback procedure.
 
 ## Verification boundary
 
