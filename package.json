@@ -55,6 +55,7 @@
     "test:asset-lifecycle": "python scripts/asset-lifecycle-test.py",
     "test:penalties": "python scripts/penalties-test.py",
     "test:suspensions": "python scripts/deadline-suspensions-test.py",
+    "test:defence": "python scripts/defence-test.py",
     "test:load": "python scripts/load-test.py",
     "test:restore": "python scripts/restore-drill.py",
     "db:tui": "node scripts/db-tui.mjs",
