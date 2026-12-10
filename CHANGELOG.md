@@ -112,6 +112,8 @@ Versioning when it begins publishing releases.
   appeal refunds.
 - Organization, project, and individual deadline suspensions with original and
   revised deadlines, reasons, authorization, and announcements.
+- Demonstration and defence scheduling with reviewer questions, participant
+  responses, decline records, and understanding scores.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
@@ -191,6 +193,8 @@ Versioning when it begins publishing releases.
   ledger deduction, and appeal refund.
 - Black-box `scripts/deadline-suspensions-test.py` covering organization and
   individual extensions and authorization.
+- Black-box `scripts/defence-test.py` covering scheduling, questions,
+  responses, and understanding scores.
 
 ### Changed
 
