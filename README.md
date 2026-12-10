@@ -129,6 +129,10 @@ that is understandable by beginners and rigorous enough for an auditor:
   disputes, and independent release or refund.
 - Record asset inspections, custody transfers, condition changes, damage, loss,
   depreciation, and reconciliation, with independent disposal authorization.
+- Apply the ordinary sanction penalty schedule, settle deductions through the
+  ledger, and refund an overturned appeal exactly once.
+- Record organization, project, and individual deadline suspensions with the
+  original and revised deadlines, reason, authorization, and announcement.
 - Upload evidence in resumable chunks, keep it content-addressed and
   quarantined, associate it with submissions or claims, and release it through
   an audited review.
@@ -249,6 +253,8 @@ environment details.
 | TSan (WSL, 181 unit and 175 domain tests) | **passed** |
 | Service marketplace suite | **4 passed** |
 | Asset lifecycle suite | **5 passed** |
+| Sanction penalties suite | **3 passed** |
+| Deadline suspensions suite | **2 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -369,6 +375,8 @@ make evidence-retention
 make db-integrity
 make services
 make asset-lifecycle
+make penalties
+make suspensions
 make load
 make restore-drill
 make e2e
