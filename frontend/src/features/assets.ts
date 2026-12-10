@@ -1071,6 +1071,290 @@ export function renderAssets(container: HTMLElement): void {
     loadAuctions();
   }
 
+  var lifecycleHost = el("div");
+  container.appendChild(lifecycleHost);
+  renderAssetLifecycle(lifecycleHost);
   loadAssets();
   loadAuctions();
+}
+
+function renderAssetLifecycle(container: HTMLElement): void {
+  if (!hasAnyRole(["ADMIN", "MARKET_ADMIN"])) {
+    return;
+  }
+  var panel = el("div", "panel");
+  panel.appendChild(heading("Asset lifecycle", 2));
+  panel.appendChild(
+    paragraph(
+      "Record inspections, custody transfers, condition changes, damage, loss, depreciation, and physical reconciliation. Disposal needs an independent administrator.",
+      "muted small",
+    ),
+  );
+  var notice = alertBox();
+  var assetSelect = selectEl("asset_id", [{ value: "", label: "Loading assets..." }], false);
+  var kind = selectEl(
+    "kind",
+    [
+      { value: "INSPECTION", label: "Inspection" },
+      { value: "CUSTODY_TRANSFER", label: "Custody transfer" },
+      { value: "CONDITION_CHANGE", label: "Condition change" },
+      { value: "DAMAGE", label: "Damage" },
+      { value: "LOSS", label: "Loss" },
+      { value: "RECONCILIATION", label: "Reconciliation" },
+      { value: "DEPRECIATION", label: "Depreciation" },
+    ],
+    false,
+  );
+  var note = textAreaEl("note", 2);
+  var evidence = textAreaEl("evidence", 2);
+  var toCustodian = inputEl("to_custodian", "text");
+  var toLocation = inputEl("to_location", "text");
+  var toCondition = inputEl("to_condition", "text");
+  var quantity = inputEl("quantity", "integer", "1");
+  var counted = inputEl("counted_quantity", "integer", "0");
+  var valueDelta = inputEl("value_delta_usd_cents", "integer", "0");
+  var eventForm = document.createElement("form");
+  eventForm.setAttribute("novalidate", "novalidate");
+  eventForm.appendChild(formField("Asset", assetSelect));
+  eventForm.appendChild(formField("Event", kind));
+  eventForm.appendChild(formField("Note", note));
+  eventForm.appendChild(formField("Evidence note", evidence));
+  eventForm.appendChild(formField("New custodian", toCustodian));
+  eventForm.appendChild(formField("New location", toLocation));
+  eventForm.appendChild(formField("New condition", toCondition));
+  eventForm.appendChild(formField("Lost quantity", quantity));
+  eventForm.appendChild(formField("Counted quantity", counted));
+  eventForm.appendChild(formField("Value delta in USD cents", valueDelta));
+  var record = buttonEl("Record event", "submit", "button-primary");
+  eventForm.appendChild(record);
+  panel.appendChild(notice);
+  panel.appendChild(eventForm);
+  var eventBody = el("div");
+  panel.appendChild(eventBody);
+
+  var disposalForm = document.createElement("form");
+  disposalForm.setAttribute("novalidate", "novalidate");
+  var disposalReason = textAreaEl("reason", 3);
+  var proceeds = inputEl("expected_proceeds_usd_cents", "integer", "0");
+  disposalForm.appendChild(formField("Disposal reason", disposalReason));
+  disposalForm.appendChild(formField("Expected proceeds in USD cents", proceeds));
+  var propose = buttonEl("Propose disposal", "submit", "button-danger");
+  disposalForm.appendChild(propose);
+  panel.appendChild(disposalForm);
+  var disposalBody = el("div");
+  panel.appendChild(disposalBody);
+  container.appendChild(panel);
+
+  function loadAssetOptions(): void {
+    get<AssetList>(withQuery("/assets", [["limit", 200]]), function (error, data) {
+      if (error) {
+        setNotice(notice, error.message, "error");
+        return;
+      }
+      clearChildren(assetSelect);
+      var items = data && data.items ? data.items : [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var asset = items[index];
+        if (!asset) {
+          continue;
+        }
+        var option = document.createElement("option");
+        option.value = asset.id;
+        option.textContent = asset.name + " (" + asset.status + ")";
+        assetSelect.appendChild(option);
+      }
+      if (items[0] && !assetSelect.value) {
+        assetSelect.value = items[0].id;
+        loadEvents();
+      }
+    });
+  }
+
+  function loadEvents(): void {
+    if (!assetSelect.value) {
+      return;
+    }
+    showLoading(eventBody, "Loading events...");
+    get<unknown>("/assets/" + encodeURIComponent(assetSelect.value) + "/events", function (error, data) {
+      if (error) {
+        showEmpty(eventBody, "Could not load asset events.");
+        setNotice(notice, error.message, "error");
+        return;
+      }
+      var items = readItems(data);
+      clearChildren(eventBody);
+      if (items.length === 0) {
+        eventBody.appendChild(paragraph("No lifecycle events are recorded.", "muted"));
+        return;
+      }
+      var rows: string[][] = [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index] as Record<string, unknown>;
+        rows.push([
+          humanize(readString(item, "kind")),
+          readString(item, "note"),
+          readString(item, "to_custodian") || readString(item, "to_condition") || "",
+          String(item["quantity_delta"] || 0),
+          String(item["value_delta_usd_cents"] || 0),
+          readString(item, "actor"),
+          formatUtc(readString(item, "created_at")),
+        ]);
+      }
+      eventBody.appendChild(
+        wrapTable(
+          tableEl(
+            ["Event", "Note", "Result", "Quantity", "Value cents", "Actor", "When"],
+            rows,
+          ),
+        ),
+      );
+    });
+  }
+
+  function loadDisposals(): void {
+    showLoading(disposalBody, "Loading disposal proposals...");
+    get<unknown>("/assets/disposals", function (error, data) {
+      if (error) {
+        showEmpty(disposalBody, "Could not load disposal proposals.");
+        return;
+      }
+      var items = readItems(data);
+      clearChildren(disposalBody);
+      if (items.length === 0) {
+        disposalBody.appendChild(paragraph("No disposal proposals are recorded.", "muted"));
+        return;
+      }
+      var rows: Array<Array<string | HTMLElement>> = [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index] as Record<string, unknown>;
+        var actions = el("div");
+        if (readString(item, "status") === "PROPOSED" && hasRole("ADMIN")) {
+          var approve = decisionButton("Approve", readString(item, "id"), "APPROVED", loadDisposals);
+          var reject = decisionButton("Reject", readString(item, "id"), "REJECTED", loadDisposals);
+          actions.appendChild(approve);
+          actions.appendChild(reject);
+        }
+        rows.push([
+          readString(item, "asset_name"),
+          humanize(readString(item, "status")),
+          readString(item, "reason"),
+          readString(item, "proposed_by"),
+          formatUsd(item["expected_proceeds_usd_cents"] as Numeric),
+          formatUtc(readString(item, "created_at")),
+          actions,
+        ]);
+      }
+      disposalBody.appendChild(
+        wrapTable(
+          tableEl(
+            ["Asset", "Status", "Reason", "Proposed by", "Expected", "Created", "Actions"],
+            rows,
+          ),
+        ),
+      );
+    });
+  }
+
+  function decisionButton(
+    label: string,
+    id: string,
+    decision: string,
+    reload: () => void,
+  ): HTMLButtonElement {
+    var button = buttonEl(label, "button", decision === "REJECTED" ? "button-danger" : "");
+    button.addEventListener("click", function () {
+      var note = window.prompt("Decision note (at least 10 characters):");
+      if (!note || note.trim().length < 10) {
+        return;
+      }
+      button.disabled = true;
+      post<unknown>(
+        "/assets/disposals/" + encodeURIComponent(id) + "/decide",
+        { decision: decision, note: note.trim() },
+        function (error) {
+          button.disabled = false;
+          if (error) {
+            setNotice(notice, error.message, "error");
+            return;
+          }
+          setNotice(notice, "Disposal decision recorded.", "success");
+          reload();
+          loadAssetOptions();
+        },
+      );
+    });
+    return button;
+  }
+
+  assetSelect.addEventListener("change", loadEvents);
+
+  eventForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!assetSelect.value) {
+      setNotice(notice, "Select an asset.", "error");
+      return;
+    }
+    var payload: Record<string, unknown> = {
+      kind: kind.value,
+      note: note.value.trim(),
+      evidence: evidence.value.trim(),
+      to_custodian: toCustodian.value.trim(),
+      to_location: toLocation.value.trim(),
+      to_condition: toCondition.value.trim(),
+      quantity: parseInt(quantity.value, 10) || 0,
+      counted_quantity: parseInt(counted.value, 10) || 0,
+      value_delta_usd_cents: parseInt(valueDelta.value, 10) || 0,
+    };
+    record.disabled = true;
+    post<unknown>(
+      "/assets/" + encodeURIComponent(assetSelect.value) + "/events",
+      payload,
+      function (error) {
+        record.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Lifecycle event recorded.", "success");
+        loadEvents();
+        loadAssetOptions();
+      },
+    );
+  });
+
+  disposalForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!assetSelect.value) {
+      setNotice(notice, "Select an asset.", "error");
+      return;
+    }
+    if (disposalReason.value.trim().length < 20) {
+      setNotice(notice, "Enter a disposal reason of at least 20 characters.", "error");
+      return;
+    }
+    propose.disabled = true;
+    post<unknown>(
+      "/assets/" + encodeURIComponent(assetSelect.value) + "/disposals",
+      {
+        reason: disposalReason.value.trim(),
+        expected_proceeds_usd_cents: parseInt(proceeds.value, 10) || 0,
+      },
+      function (error) {
+        propose.disabled = false;
+        if (error) {
+          setNotice(notice, error.message, "error");
+          return;
+        }
+        setNotice(notice, "Disposal proposed.", "success");
+        disposalForm.reset();
+        loadDisposals();
+      },
+    );
+  });
+
+  loadAssetOptions();
+  loadDisposals();
 }
