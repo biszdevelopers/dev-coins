@@ -124,6 +124,9 @@ that is understandable by beginners and rigorous enough for an auditor:
   garbage collector expire partial uploads and purge tombstones.
 - Export a production batch as CSV and record carrier, tracking number, external
   reference, and shipment timestamp.
+- Offer or order an educational or technical service with scope, deliverable,
+  completion conditions, an attestation, DC escrow, delivery, completion,
+  disputes, and independent release or refund.
 - Upload evidence in resumable chunks, keep it content-addressed and
   quarantined, associate it with submissions or claims, and release it through
   an audited review.
@@ -241,6 +244,8 @@ environment details.
 | Accessibility scans (axe-core, login and member sections) | **passed** |
 | Authenticated load test (200 requests, concurrency 8) | **0 errors, p95 50.03 ms** |
 | Live restore drill (scratch database plus second server) | **passed** |
+| TSan (WSL, 181 unit and 175 domain tests) | **passed** |
+| Service marketplace suite | **4 passed** |
 | Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
@@ -356,9 +361,10 @@ make sanctions
 make community
 make profiles
 make abuse
-make content
+make content-proposals
 make evidence-retention
 make db-integrity
+make services
 make load
 make restore-drill
 make e2e
@@ -429,6 +435,7 @@ infrastructure/       Docker and self-hosting assets
 - [Evidence](docs/EVIDENCE.md)
 - [Treasury, procurement, and the shop](docs/TREASURY.md)
 - [Physical printing and fulfillment](docs/PRINTING.md)
+- [Service marketplace](docs/SERVICES.md)
 - [Sanctions](docs/SANCTIONS.md)
 - [AI subsidy](docs/AI_SUBSIDY.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
