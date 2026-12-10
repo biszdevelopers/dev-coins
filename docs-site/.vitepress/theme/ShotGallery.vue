@@ -13,6 +13,7 @@ const names = [
   'evidence',
   'treasury',
   'printing',
+  'services',
   'subsidy',
   'markets',
   'governance',
