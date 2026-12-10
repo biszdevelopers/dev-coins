@@ -110,7 +110,7 @@ not issue SQL directly. Domain code does not depend on Drogon types.
 | Organizations | Tenant boundary, deployment profile, settings | `organizations`, `organization_settings` | Implemented; Tested for login scoping and cross-organization denial; classroom CLI implemented, not in the recorded suites |
 | Ledger | Wallets, transactions, entries, control accounts, escrow holds | `wallets`, `ledger_transactions`, `ledger_entries` | Implemented; Tested |
 | Governance | Proposals, votes, thresholds, execution, envelopes, deadlines, evaluator seats | `monetary_proposals`, `governance_votes` | Implemented; Tested |
-| Bounties | Listings, teams, milestones, submissions, reviews, defences, reward grants | `bounties`, `submissions`, `reviews`, `bounty_defences`, `reward_grants` | Implemented; Tested |
+| Bounties | Listings, teams, milestones, submissions, reviews, defences, verification records, reward grants | `bounties`, `submissions`, `reviews`, `bounty_defences`, `submission_verifications`, `reward_grants` | Implemented; Tested |
 | Assets | Inventory, valuations, acquisitions, custody, condition, depreciation, disposal | `assets`, `asset_valuations`, `asset_acquisitions`, `asset_events`, `asset_disposals` | Implemented; Tested |
 | Markets | Markets, holdings, orders, trades, escrow | `markets`, `market_holdings`, `orders`, `trades`, `escrows` | Implemented; Tested |
 | Auctions | Asset auctions and bid escrow | `auctions`, `auction_bids`, `escrows` | Implemented; Tested, including scheduler close |
