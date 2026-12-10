@@ -425,6 +425,14 @@ Time limits:
   choice and reason are recorded.
 - Retaliation against a complainant or auditor is prohibited.
 
+## 12.1 Deadline suspensions
+
+`GET /deadlines/suspensions` lists announced extensions. An administrator with
+MFA records an organization-wide, bounty, milestone, or individual extension
+with the original deadline, revised deadline, reason, and authorizer. The
+original deadline is preserved; the revised deadline must be later and in the
+future.
+
 ## 13. Governance limits
 
 - Governance cannot make DC legal tender, redeemable, or guaranteed.
