@@ -349,6 +349,7 @@ approved.
 - [Implementation status](../../IMPLEMENTATION_STATUS.md)
 - [Security status](../../SECURITY_STATUS.md)
 - [Next steps](NEXT_STEPS.md)
+- [Gap closure record](GAP_CLOSURE.md)
 - [Development](DEVELOPMENT.md)
 - [Threat model](../security/THREAT_MODEL.md)
 - [Security policy](../../SECURITY.md)
