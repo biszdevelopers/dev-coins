@@ -49,3 +49,13 @@ test("member sections meet WCAG A and AA checks", async ({ page }) => {
     await scan(page, label);
   }
 });
+
+test("dark mode meets WCAG A and AA checks", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await login(page);
+  for (const label of ["Profile", "Bounties", "Assets", "Governance"]) {
+    await page.getByRole("link", { name: label }).click();
+    await page.waitForTimeout(500);
+    await scan(page, label + " dark");
+  }
+});
