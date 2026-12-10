@@ -250,6 +250,12 @@ execute on DMC approval alone; it waits for the second evaluator approval.
 | POST | `/bounties/{id}/team/leave` | Leave the team as an active member |
 | POST | `/bounties/{id}/submissions` | Submit work (claimant or active team member) |
 | POST | `/submissions/{id}/reviews` | Review/accept/reject; accepted work grants DC |
+| GET | `/defences` | Own defences, or the reviewer queue |
+| POST | `/bounties/submissions/{id}/defence` | Schedule a defence within five days |
+| POST | `/defences/{id}/questions` | Add a reviewer question |
+| POST | `/defences/{id}/responses` | Participant answers a question |
+| POST | `/defences/{id}/complete` | Record `{understanding_score,outcome_note}` |
+| POST | `/defences/{id}/decline` | Participant declines the defence |
 | GET | `/rewards` | Reward grants visible to caller (`limit`, `offset`) |
 
 A bounty reviewer cannot claim their own bounty. The claimant becomes the team
