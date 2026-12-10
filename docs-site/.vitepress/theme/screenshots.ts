@@ -9,6 +9,7 @@ import atlas from '../../../docs/screenshots/atlas.png'
 import evidence from '../../../docs/screenshots/evidence.png'
 import treasury from '../../../docs/screenshots/treasury.png'
 import printing from '../../../docs/screenshots/printing.png'
+import services from '../../../docs/screenshots/services.png'
 import subsidy from '../../../docs/screenshots/subsidy.png'
 import markets from '../../../docs/screenshots/markets.png'
 import governance from '../../../docs/screenshots/governance.png'
@@ -124,6 +125,15 @@ export const screenshots = {
     alt: 'Printing page with print editions, delivery order form, order history and production controls',
     caption:
       'Print editions use a defined physical specification, DC payment, treasury approval, batch production, and delivery.',
+    width: 1440,
+    height: 1000,
+  },
+  services: {
+    src: services,
+    title: 'Service marketplace',
+    alt: 'Service marketplace with a listing form, service listings and escrowed orders',
+    caption:
+      'Service listings state scope, deliverable, price, and completion conditions; DC is held in escrow until completion or an independent refund.',
     width: 1440,
     height: 1000,
   },
