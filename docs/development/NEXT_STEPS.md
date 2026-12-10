@@ -158,6 +158,7 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Asset lifecycle | `python scripts/asset-lifecycle-test.py` | 5/5 passed | 2026-12-10 | Automated |
 | Sanction penalties | `python scripts/penalties-test.py` | 3/3 passed | 2026-12-10 | Automated |
 | Deadline suspensions | `python scripts/deadline-suspensions-test.py` | 2/2 passed | 2026-12-10 | Automated |
+| Bounty defences | `python scripts/defence-test.py` | 4/4 passed | 2026-12-10 | Automated |
 | Evidence retention and scanner | `python scripts/evidence-retention-test.py` | 4/4 passed | 2026-12-09 | Automated |
 | Database integrity | `python tests/integration/db_integrity_test.py` | 7/7 passed | 2026-12-09 | Automated |
 | Accessibility | axe-core via Playwright | Passed | 2026-12-09 | Automated |
