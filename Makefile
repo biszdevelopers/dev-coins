@@ -32,7 +32,7 @@ endif
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
 	docs-dev docs-preview e2e smoke extended archive buildlab buildlab-authoring \
 	aisubsidy lifecycle atlas atlas-authoring evidence governance treasury printing \
-	sanctions community profiles abuse content-proposals evidence-retention db-integrity services asset-lifecycle penalties suspensions load restore-drill screenshots lint format doctor content install package release clean \
+	sanctions community profiles abuse content-proposals evidence-retention db-integrity services asset-lifecycle penalties suspensions defence load restore-drill screenshots lint format doctor content install package release clean \
 	distclean security db-tui
 
 help:
@@ -78,6 +78,7 @@ help:
 	  '  make asset-lifecycle  Run asset custody and disposal checks' \
 	  '  make penalties    Run sanction penalty and refund checks' \
 	  '  make suspensions  Run deadline suspension checks' \
+	  '  make defence      Run demonstration and defence checks' \
 	  '  make load         Measure an authenticated read load' \
 	  '  make restore-drill  Restore a dump and start a second server' \
 	  '  make content      Load Build Lab scenarios from content/' \
@@ -324,6 +325,9 @@ penalties:
 
 suspensions:
 	python scripts/deadline-suspensions-test.py
+
+defence:
+	python scripts/defence-test.py
 
 load:
 	python scripts/load-test.py
