@@ -106,6 +106,8 @@ Versioning when it begins publishing releases.
   authenticated load test, and a live restore drill.
 - Service marketplace with attested listings, DC escrow, delivery, buyer
   completion, disputes, and independent release or refund.
+- Asset lifecycle: inspections, custody transfers, condition changes, damage,
+  loss, depreciation, reconciliation, and independent disposal.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
@@ -179,6 +181,8 @@ Versioning when it begins publishing releases.
 - Black-box `scripts/services-test.py` covering listing attestation, escrow,
   delivery, completion, disputes, refunds, cancellation, and self-order
   prevention.
+- Black-box `scripts/asset-lifecycle-test.py` covering inspections, custody,
+  condition, depreciation, loss, reconciliation, and independent disposal.
 
 ### Changed
 
