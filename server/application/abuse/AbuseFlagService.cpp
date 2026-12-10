@@ -175,12 +175,60 @@ int scanRapidResale(drogon::orm::Transaction& transaction,
     return inserted;
 }
 
+int scanCircularCardTrades(drogon::orm::Transaction& transaction,
+                           const std::string& organizationId)
+{
+    auto rows = transaction.execSqlSync(
+        "SELECT a.seller_member_id::text AS seller, "
+        "a.buyer_member_id::text AS buyer, "
+        "seller.username AS seller_username, buyer.username AS buyer_username, "
+        "LEAST(a.seller_member_id::text, a.buyer_member_id::text) || ':' || "
+        "GREATEST(a.seller_member_id::text, a.buyer_member_id::text) AS pair_key, "
+        "COUNT(DISTINCT a.id) AS round_trips "
+        "FROM card_listings a "
+        "JOIN card_listings b ON b.organization_id = a.organization_id "
+        "  AND b.seller_member_id = a.buyer_member_id "
+        "  AND b.buyer_member_id = a.seller_member_id "
+        "  AND b.sold_at > a.sold_at "
+        "  AND b.sold_at <= a.sold_at + interval '24 hours' "
+        "JOIN members seller ON seller.id = a.seller_member_id "
+        "JOIN members buyer ON buyer.id = a.buyer_member_id "
+        "WHERE a.organization_id = $1 AND a.status = 'SOLD' "
+        "  AND b.status = 'SOLD' "
+        "GROUP BY a.seller_member_id, a.buyer_member_id, "
+        "seller.username, buyer.username",
+        organizationId);
+    int inserted = 0;
+    for (const auto& row : rows)
+    {
+        const std::string details =
+            row["seller_username"].as<std::string>() + " and " +
+            row["buyer_username"].as<std::string>() +
+            " bought and sold cards to each other inside 24 hours (" +
+            std::to_string(row["round_trips"].as<int>()) +
+            " matched resales). Check for wash trading or artificial volume.";
+        auto result = transaction.execSqlSync(
+            "INSERT INTO abuse_flags "
+            "(organization_id, kind, severity, reference_type, reference_id, details) "
+            "VALUES ($1, 'CIRCULAR_CARD_TRADE', 'MEDIUM', 'MEMBER_PAIR', $2, $3) "
+            "ON CONFLICT (organization_id, kind, reference_type, reference_id) "
+            "DO NOTHING RETURNING id::text",
+            organizationId,
+            row["pair_key"].as<std::string>(),
+            details);
+        if (!result.empty())
+            ++inserted;
+    }
+    return inserted;
+}
+
 int detect(drogon::orm::Transaction& transaction,
            const std::string& organizationId)
 {
     return scanDuplicateEvidence(transaction, organizationId) +
            scanCircularTransfers(transaction, organizationId) +
-           scanRapidResale(transaction, organizationId);
+           scanRapidResale(transaction, organizationId) +
+           scanCircularCardTrades(transaction, organizationId);
 }
 
 Json::Value flagJson(const drogon::orm::Row& row)
