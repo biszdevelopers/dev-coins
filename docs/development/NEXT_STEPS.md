@@ -35,8 +35,10 @@ Completed on 2026-12-09 against the current tree:
 - [x] Ran the subsystem suites: Archive 8/8, Build Lab 10/10 and 8/8
       authoring, AI subsidy 10/10, lifecycle 8/8, Atlas 10/10 and 7/7
       authoring, evidence 11/11, governance 5/5, treasury 11/11, printing 7/7,
-      sanctions 5/5, community objectives 4/4, profiles 6/6, abuse review 4/4.
-- [x] Ran Playwright in headless Chromium at desktop and 375px: 5/5 passed.
+      sanctions 5/5, community objectives 4/4, profiles 6/6, abuse review 4/4,
+      content proposals 4/4, services 4/4, evidence retention 4/4.
+- [x] Ran Playwright in headless Chromium at desktop and 375px: 7/7 passed,
+      including the axe-core scans.
 - [x] Ran the ES5 parse and forbidden-runtime scan.
 - [x] Ran `dcms-sim --self-test`: 10/10 scenarios, deterministic same-seed
       reports.
@@ -51,8 +53,8 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 
 ### 2.1 Security verification
 
-- [ ] Run the TSan CI job on Linux and record the result; a local Windows TSan
-      build is not supported by the toolchain.
+- [x] Run TSan under WSL and record the result; the CI job is defined for
+      Linux.
 - [ ] Commission an independent security review and penetration test.
 - [ ] Review the threat model with an independent reviewer.
 - [x] Sign periodic audit snapshots and verify the signature.
@@ -151,7 +153,8 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Community objectives | `python scripts/community-objectives-test.py` | 4/4 passed | 2026-12-09 | Automated |
 | Profiles and mastery | `python scripts/profiles-test.py` | 6/6 passed | 2026-12-09 | Automated |
 | Abuse review | `python scripts/abuse-flags-test.py` | 4/4 passed | 2026-12-09 | Automated |
-| Content proposals | `python scripts/content-proposals-test.py` | 4/4 passed | 2026-12-09 | Automated |
+| Content proposals | `python scripts/content-proposals-test.py` | 4/4 passed | 2026-12-10 | Automated |
+| Service marketplace | `python scripts/services-test.py` | 4/4 passed | 2026-12-10 | Automated |
 | Evidence retention and scanner | `python scripts/evidence-retention-test.py` | 4/4 passed | 2026-12-09 | Automated |
 | Database integrity | `python tests/integration/db_integrity_test.py` | 7/7 passed | 2026-12-09 | Automated |
 | Accessibility | axe-core via Playwright | Passed | 2026-12-09 | Automated |
@@ -163,7 +166,7 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Ledger reconciliation | Supply report after live flows | 0/0 | 2026-12-09 | Automated |
 | ASan | CI sanitizer job | Passed | 2026-12-09 | CI |
 | UBSan | CI sanitizer job | Passed | 2026-12-09 | CI |
-| TSan | CI job defined; local Windows run not supported | Not run | | |
+| TSan | WSL TSan build of `dcms-tests` and `dcms-domain-tests` | 181 + 175 passed | 2026-12-10 | Automated |
 | Static analysis | CI clang-tidy job | Passed | 2026-12-09 | CI |
 | Dependency scan | CI audit, license, SBOM | Passed for JavaScript; C++ scan absent | 2026-12-09 | CI |
 | Authorization matrix | Test suite | Partial | 2026-12-09 | Automated |
