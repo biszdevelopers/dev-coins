@@ -56,7 +56,7 @@ the API suites.
 | Evidence retention and scanner | 4 of 4 passed | `python scripts/evidence-retention-test.py` |
 | Database integrity | 7 of 7 passed | `python tests/integration/db_integrity_test.py` |
 | Accessibility | Passed | `pnpm exec playwright test tests/browser/accessibility.spec.mjs` |
-| Authenticated load | 0 errors, p95 50.03 ms | `python scripts/load-test.py --requests 200 --concurrency 8` |
+| Authenticated load | 0 errors, p95 24.92 ms | `python scripts/load-test.py --requests 200 --concurrency 8` |
 | Restore drill | Passed | `python scripts/restore-drill.py` |
 | TSan (WSL) | 181 unit + 175 domain passed | `build/tsan-linux` binaries, 2026-12-10 |
 | Service marketplace | 4 of 4 passed | `python scripts/services-test.py` |
@@ -547,7 +547,7 @@ Covered checks:
 - axe-core WCAG 2.0/2.1 A and AA scans pass on the login page and the member
   sections.
 - The authenticated load test (`/wallets`, 200 requests, concurrency 8) recorded
-  0 errors, 424 req/s, p50 6.72 ms, p95 50.03 ms, and max 177.2 ms.
+  0 errors, 744 req/s, p50 5.78 ms, p95 24.92 ms, and max 68.13 ms.
 - The restore drill restored a dump into a scratch database, started a second
   server against it on port 18081, and matched rows for members, ledger entries,
   evidence items, and audit events.
