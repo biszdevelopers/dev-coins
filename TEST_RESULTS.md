@@ -63,6 +63,7 @@ the API suites.
 | Asset lifecycle | 5 of 5 passed | `python scripts/asset-lifecycle-test.py` |
 | Sanction penalties | 3 of 3 passed | `python scripts/penalties-test.py` |
 | Deadline suspensions | 2 of 2 passed | `python scripts/deadline-suspensions-test.py` |
+| Bounty defences | 4 of 4 passed | `python scripts/defence-test.py` |
 | Browser | 7 of 7 passed | `pnpm test:browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
@@ -593,6 +594,17 @@ Covered checks:
 
 - Administrator-only organization-wide suspension and inverted-date rejection.
 - Individual extension with the affected member recorded and visible.
+
+## 6.22 Defence suite
+
+Result: 4 of 4 checks passed on 2026-12-10.
+
+Covered checks:
+
+- Submission preparation and reviewer-only scheduling.
+- Five-day scheduling window.
+- Reviewer questions, participant responses, and non-participant rejection.
+- One understanding score per completed defence.
 
 ## 7. Browser and frontend checks
 
