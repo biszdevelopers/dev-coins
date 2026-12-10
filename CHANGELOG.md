@@ -114,6 +114,9 @@ Versioning when it begins publishing releases.
   revised deadlines, reasons, authorization, and announcements.
 - Demonstration and defence scheduling with reviewer questions, participant
   responses, decline records, and understanding scores.
+- Structured software verification records for manual tests, acceptance
+  checklists, report evidence, source inspection, benchmarks, reproducibility,
+  and isolated-execution status.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
@@ -195,6 +198,8 @@ Versioning when it begins publishing releases.
   individual extensions and authorization.
 - Black-box `scripts/defence-test.py` covering scheduling, questions,
   responses, and understanding scores.
+- Black-box `scripts/verification-test.py` covering manual verification records
+  and reviewer-only writes.
 
 ### Changed
 
