@@ -117,6 +117,7 @@ Versioning when it begins publishing releases.
 - Structured software verification records for manual tests, acceptance
   checklists, report evidence, source inspection, benchmarks, reproducibility,
   and isolated-execution status.
+- Automatic light and dark themes following the operating-system preference.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
