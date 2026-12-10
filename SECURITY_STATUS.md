@@ -74,6 +74,7 @@ proven for every path, role, or deployment.
 | Asset lifecycle | Inspections, custody, condition, damage, loss, depreciation, reconciliation, independent disposal | Tested |
 | Sanction penalties | Schedule-capped deduction, treasury settlement, appeal refund, nonnegative balance | Tested |
 | Deadline suspensions | Organization, project, and individual extensions with original/revised dates and authorization | Tested |
+| Defences | Reviewer scheduling, questions, participant responses, decline, understanding score | Tested |
 
 ## 2. Open risks
 
@@ -133,9 +134,9 @@ deployment owner:
       7 Atlas authoring, 11 evidence, 5 governance timers, 11 treasury,
       7 printing, 5 sanctions, 4 community objectives, 6 profiles, 4 abuse,
       4 content proposals, 4 services, 5 asset lifecycle, 3 penalties,
-      2 deadline suspensions, 4 evidence retention, 7 database integrity,
-      2 accessibility, load and restore drills, 7 browser, 181 unit tests on
-      2026-12-10).
+      2 deadline suspensions, 4 defences, 4 evidence retention, 7 database
+      integrity, 2 accessibility, load and restore drills, 7 browser, 181 unit
+      tests on 2026-12-10).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
