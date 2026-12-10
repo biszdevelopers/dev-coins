@@ -108,6 +108,10 @@ Versioning when it begins publishing releases.
   completion, disputes, and independent release or refund.
 - Asset lifecycle: inspections, custody transfers, condition changes, damage,
   loss, depreciation, reconciliation, and independent disposal.
+- Sanction penalties with the ordinary schedule cap, ledger settlement, and
+  appeal refunds.
+- Organization, project, and individual deadline suspensions with original and
+  revised deadlines, reasons, authorization, and announcements.
 - Atlas educational challenges with weighted rubrics, evidence submission,
   reviewer decisions, self-review prevention, and accepted-submission limits.
 - Chunked evidence uploads with SHA-256 content addressing, quotas, allowed
@@ -183,6 +187,10 @@ Versioning when it begins publishing releases.
   prevention.
 - Black-box `scripts/asset-lifecycle-test.py` covering inspections, custody,
   condition, depreciation, loss, reconciliation, and independent disposal.
+- Black-box `scripts/penalties-test.py` covering the ordinary schedule cap,
+  ledger deduction, and appeal refund.
+- Black-box `scripts/deadline-suspensions-test.py` covering organization and
+  individual extensions and authorization.
 
 ### Changed
 
