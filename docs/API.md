@@ -256,6 +256,8 @@ execute on DMC approval alone; it waits for the second evaluator approval.
 | POST | `/defences/{id}/responses` | Participant answers a question |
 | POST | `/defences/{id}/complete` | Record `{understanding_score,outcome_note}` |
 | POST | `/defences/{id}/decline` | Participant declines the defence |
+| GET | `/bounties/submissions/{id}/verification` | Read the structured verification record |
+| PUT | `/bounties/submissions/{id}/verification` | Save manual tests, checklist, report evidence, source inspection, benchmarks, reproducibility, and isolated-execution status |
 | GET | `/rewards` | Reward grants visible to caller (`limit`, `offset`) |
 
 A bounty reviewer cannot claim their own bounty. The claimant becomes the team
