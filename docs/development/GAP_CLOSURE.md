@@ -37,6 +37,7 @@ claimed as completed.
 | Manual assistive-technology review | External | Automated axe scan only |
 | TSan result | Closed | 181 unit + 175 domain tests passed under WSL on 2026-12-10 |
 | Service marketplace | Closed | Service suite 4/4; escrow and dispute resolution |
+| Asset lifecycle | Closed | Asset lifecycle suite 5/5; custody and independent disposal |
 | TLS and production deployment | External deployment gate | Configuration documented, not deployed here |
 | Independent security, privacy, legal, tax review | External | Required before a live deployment (ADR-017) |
 
