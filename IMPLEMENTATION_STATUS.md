@@ -52,6 +52,8 @@ Status labels:
 | 30 | Database integrity tests, accessibility scan, load, and live restore drill | Tested | DB integrity 7/7; axe pages pass; load and restore results recorded |
 | 31 | Service marketplace with escrow and disputes | Tested | Service suite 4/4 |
 | 32 | Asset lifecycle, custody, depreciation, and disposal | Tested | Asset lifecycle suite 5/5 |
+| 33 | Sanction penalties and appeal refunds | Tested | Penalty suite 3/3 |
+| 34 | Deadline suspensions and extensions | Tested | Suspension suite 2/2 |
 
 ## 2. Implemented
 
@@ -146,6 +148,10 @@ itself mean every endpoint, role, or failure mode was exercised.
   delivery, buyer completion, disputes, and independent release or refund.
 - Asset lifecycle: inspections, custody transfers, condition changes, damage,
   loss, depreciation, reconciliation, and independent disposal authorization.
+- Sanction penalties: schedule-capped DC deductions, treasury settlement,
+  appeal refunds, and no negative balances.
+- Deadline suspensions: organization, project, and individual extensions with
+  original and revised deadlines, reasons, authorization, and announcements.
 - Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
   coverage, stale detection, snapshots.
 - Audit: append-only events, per-organization hash chain, genesis anchor,
@@ -298,6 +304,8 @@ The 2026-12-09 record covers:
 - 4 of 4 content proposal checks.
 - 4 of 4 service marketplace checks.
 - 5 of 5 asset lifecycle checks.
+- 3 of 3 sanction penalty checks.
+- 2 of 2 deadline suspension checks.
 - 4 of 4 evidence retention and scanner checks.
 - 7 of 7 database integrity checks.
 - axe-core accessibility scans of the login page and member sections.
