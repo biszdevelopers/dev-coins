@@ -8,6 +8,7 @@
 #include <string>
 
 #include "application/notification/NotificationService.h"
+#include "application/ledger/LedgerService.h"
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
@@ -53,6 +54,12 @@ Json::Value sanctionJson(const drogon::orm::Row& row)
     item["proposed_by"] = row["proposed_by_username"].as<std::string>();
     item["approved_by"] = nullable(row, "approved_by_username");
     item["decision_note"] = row["decision_note"].as<std::string>();
+    item["penalty_minor"] =
+        static_cast<Json::Int64>(row["penalty_minor"].as<std::int64_t>());
+    item["penalty_ledger_transaction_id"] =
+        nullable(row, "penalty_ledger_transaction_id");
+    item["penalty_refund_transaction_id"] =
+        nullable(row, "penalty_refund_transaction_id");
     item["appeal_reason"] = row["appeal_reason"].as<std::string>();
     item["appeal_evidence"] = row["appeal_evidence"].as<std::string>();
     item["starts_at"] = nullable(row, "starts_at");
@@ -69,6 +76,9 @@ std::string sanctionSelect()
            "m.username, s.kind, s.reason, s.evidence, s.status, "
            "proposer.username AS proposed_by_username, "
            "approver.username AS approved_by_username, s.decision_note, "
+           "s.penalty_minor, "
+           "s.penalty_ledger_transaction_id::text AS penalty_ledger_transaction_id, "
+           "s.penalty_refund_transaction_id::text AS penalty_refund_transaction_id, "
            "s.appeal_reason, s.appeal_evidence, "
            "s.starts_at::text AS starts_at, s.ends_at::text AS ends_at, "
            "s.appeal_deadline::text AS appeal_deadline, "
@@ -203,6 +213,8 @@ Json::Value SanctionService::approve(const AuthContext& context,
                             "An administrator may approve sanctions");
     web::requireVerifiedMfa(context);
     const std::string note = web::requireString(body, "note", 5000);
+    const std::int64_t requestedPenalty =
+        web::optionalInt64(body, "penalty_minor", 0);
     return infrastructure::inTransaction(
         [&](drogon::orm::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
@@ -220,6 +232,22 @@ Json::Value SanctionService::approve(const AuthContext& context,
             const std::string kind = rows[0]["kind"].as<std::string>();
             const std::string memberId = rows[0]["member_id"].as<std::string>();
             const int duration = rows[0]["proposed_minutes"].as<int>();
+            auto priorRows = transaction.execSqlSync(
+                "SELECT count(*) AS total FROM member_sanctions "
+                "WHERE organization_id = $1 AND member_id = $2 AND id <> $3 "
+                "AND status IN ('ACTIVE','EXPIRED','APPEALED') "
+                "AND decided_at IS NOT NULL",
+                context.member.organizationId,
+                memberId,
+                id);
+            const long long prior =
+                priorRows.empty() ? 0 : priorRows[0]["total"].as<long long>();
+            const long long cap = prior <= 1 ? 0 : prior == 2 ? 30 : prior == 3 ? 60 : 100;
+            if (requestedPenalty > cap)
+                throw web::ApiError(
+                    422,
+                    "PENALTY_EXCEEDS_SCHEDULE",
+                    "The stated penalty exceeds the ordinary schedule for this violation count");
             transaction.execSqlSync(
                 "UPDATE member_sanctions SET status = 'ACTIVE', approved_by = $2, "
                 "decision_note = $3, decided_at = now(), starts_at = now(), "
@@ -229,6 +257,33 @@ Json::Value SanctionService::approve(const AuthContext& context,
                 context.member.id,
                 note,
                 duration);
+            std::string penaltyLedger;
+            if (requestedPenalty > 0)
+            {
+                LedgerTransactionSpec spec;
+                spec.organizationId = context.member.organizationId;
+                spec.kind = "ADJUSTMENT";
+                spec.description = "Sanction penalty";
+                spec.referenceType = "SANCTION_PENALTY";
+                spec.referenceId = id;
+                spec.createdBy = context.member.id;
+                spec.postings = {
+                    {memberWalletId(transaction,
+                                    context.member.organizationId,
+                                    memberId),
+                     -requestedPenalty},
+                    {systemWalletId(transaction,
+                                    context.member.organizationId,
+                                    "TREASURY"),
+                     requestedPenalty}};
+                penaltyLedger = postLedgerTransaction(transaction, spec);
+                transaction.execSqlSync(
+                    "UPDATE member_sanctions SET penalty_minor = $2, "
+                    "penalty_ledger_transaction_id = $3 WHERE id = $1",
+                    id,
+                    requestedPenalty,
+                    penaltyLedger);
+            }
             if (kind == "SUSPENSION")
             {
                 transaction.execSqlSync(
@@ -242,6 +297,9 @@ Json::Value SanctionService::approve(const AuthContext& context,
             Json::Value payload;
             payload["sanction_id"] = id;
             payload["kind"] = kind;
+            payload["penalty_minor"] = static_cast<Json::Int64>(requestedPenalty);
+            if (!penaltyLedger.empty())
+                payload["penalty_ledger_transaction_id"] = penaltyLedger;
             infrastructure::appendAuditEvent(transaction,
                                              context.member.organizationId,
                                              context.member.id,
@@ -255,7 +313,10 @@ Json::Value SanctionService::approve(const AuthContext& context,
                 memberId,
                 "SANCTION",
                 "A sanction was applied to your account",
-                kind + ": " + note,
+                kind + ": " + note +
+                    (requestedPenalty > 0
+                         ? " Penalty: " + std::to_string(requestedPenalty) + " DC."
+                         : ""),
                 "sanction",
                 id);
             auto updated = transaction.execSqlSync(
@@ -336,7 +397,8 @@ Json::Value SanctionService::decideAppeal(const AuthContext& context,
         [&](drogon::orm::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, member_id::text AS member_id, kind, "
-                "status, proposed_by::text AS proposed_by "
+                "status, proposed_by::text AS proposed_by, penalty_minor, "
+                "penalty_refund_transaction_id::text AS penalty_refund "
                 "FROM member_sanctions WHERE id = $1 AND organization_id = $2 "
                 "FOR UPDATE",
                 id,
@@ -357,9 +419,39 @@ Json::Value SanctionService::decideAppeal(const AuthContext& context,
                 decision == "OVERTURNED" ? "OVERTURNED" : "ACTIVE",
                 note);
             if (decision == "OVERTURNED")
+            {
                 reactivateIfClear(transaction,
                                   context.member.organizationId,
                                   rows[0]["member_id"].as<std::string>());
+                const long long penalty =
+                    rows[0]["penalty_minor"].as<long long>();
+                if (penalty > 0 && rows[0]["penalty_refund"].isNull())
+                {
+                    LedgerTransactionSpec spec;
+                    spec.organizationId = context.member.organizationId;
+                    spec.kind = "REFUND";
+                    spec.description = "Overturned sanction penalty refund";
+                    spec.referenceType = "SANCTION_REFUND";
+                    spec.referenceId = id;
+                    spec.createdBy = context.member.id;
+                    spec.postings = {
+                        {systemWalletId(transaction,
+                                        context.member.organizationId,
+                                        "TREASURY"),
+                         -penalty},
+                        {memberWalletId(transaction,
+                                        context.member.organizationId,
+                                        rows[0]["member_id"].as<std::string>()),
+                         penalty}};
+                    const std::string refundLedger =
+                        postLedgerTransaction(transaction, spec);
+                    transaction.execSqlSync(
+                        "UPDATE member_sanctions SET "
+                        "penalty_refund_transaction_id = $2 WHERE id = $1",
+                        id,
+                        refundLedger);
+                }
+            }
             NotificationService::notify(
                 transaction,
                 context.member.organizationId,
