@@ -1330,8 +1330,237 @@ export function renderBounties(container: HTMLElement): void {
   }
 
   container.appendChild(renderContentProposals(loadBounties));
+  container.appendChild(renderDefences());
   loadBounties();
   loadRewards();
+}
+
+function renderDefences(): HTMLElement {
+  var panel = el("div", "panel");
+  panel.appendChild(heading("Demonstrations and defences", 2));
+  panel.appendChild(
+    paragraph(
+      "A reviewer schedules a defence within five days, asks questions, and records the understanding score. The participant answers or declines.",
+      "muted small",
+    ),
+  );
+  var notice = alertBox();
+  var listBody = el("div");
+  panel.appendChild(notice);
+  panel.appendChild(listBody);
+  var canReview = hasAnyRole(["ADMIN", "BOUNTY_REVIEWER"]);
+  var session = getSession();
+  var username = session && session.member ? session.member.username : "";
+
+  if (canReview) {
+    var form = document.createElement("form");
+    form.setAttribute("novalidate", "novalidate");
+    var submission = inputEl("submission_id", "text");
+    var scheduled = inputEl("scheduled_at", "datetime-local");
+    var mode = selectEl(
+      "mode",
+      [
+        { value: "IN_PERSON", label: "In person" },
+        { value: "REMOTE", label: "Remote" },
+        { value: "ASYNCHRONOUS", label: "Asynchronous" },
+      ],
+      false,
+    );
+    var notes = textAreaEl("notes", 2);
+    var submit = buttonEl("Schedule defence", "submit", "button-primary");
+    form.appendChild(formField("Submission id", submission));
+    form.appendChild(formField("Scheduled at", scheduled));
+    form.appendChild(formField("Mode", mode));
+    form.appendChild(formField("Notes", notes));
+    form.appendChild(submit);
+    panel.appendChild(form);
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var submissionId = submission.value.trim();
+      if (!submissionId || !scheduled.value) {
+        setNotice(notice, "Enter a submission id and time.", "error");
+        return;
+      }
+      submit.disabled = true;
+      post<unknown>(
+        "/bounties/submissions/" + encodeURIComponent(submissionId) + "/defence",
+        {
+          scheduled_at: new Date(scheduled.value).toISOString(),
+          mode: mode.value,
+          notes: notes.value.trim(),
+        },
+        function (error) {
+          submit.disabled = false;
+          if (error) {
+            setNotice(notice, error.message, "error");
+            return;
+          }
+          setNotice(notice, "Defence scheduled.", "success");
+          form.reset();
+          loadDefences();
+        },
+      );
+    });
+  }
+
+  function loadDefences(): void {
+    showLoading(listBody, "Loading defences...");
+    get<unknown>("/defences", function (error, data) {
+      if (error) {
+        showEmpty(listBody, "Could not load defences.");
+        setNotice(notice, error.message, "error");
+        return;
+      }
+      var items = readItems(data);
+      clearChildren(listBody);
+      if (items.length === 0) {
+        listBody.appendChild(paragraph("No defences are scheduled.", "muted"));
+        return;
+      }
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item)) {
+          continue;
+        }
+        var block = el("div", "panel");
+        block.appendChild(heading(readString(item, "bounty_title"), 3));
+        block.appendChild(
+          paragraph(
+            readString(item, "participant") + " - " +
+              humanize(readString(item, "mode")) + " - " +
+              formatUtc(readString(item, "scheduled_at")) + " - " +
+              humanize(readString(item, "status")) +
+              (item["understanding_score"] != null
+                ? " - understanding " + String(item["understanding_score"])
+                : ""),
+            "muted small",
+          ),
+        );
+        var questions = Array.isArray(item["questions"]) ? item["questions"] : [];
+        var qIndex: number;
+        for (qIndex = 0; qIndex < questions.length; qIndex += 1) {
+          var question = questions[qIndex];
+          if (!isRecord(question)) {
+            continue;
+          }
+          block.appendChild(paragraph("Q: " + readString(question, "question")));
+          if (readString(question, "response")) {
+            block.appendChild(
+              paragraph("A: " + readString(question, "response"), "muted"),
+            );
+          } else if (readString(item, "status") === "SCHEDULED" &&
+                     readString(item, "participant") === username) {
+            var answer = buttonEl("Answer", "button");
+            answer.setAttribute("data-question-id", readString(question, "id"));
+            answer.addEventListener("click", function (event) {
+              var button = event.currentTarget as HTMLButtonElement;
+              var questionId = button.getAttribute("data-question-id");
+              if (!questionId) {
+                return;
+              }
+              var response = window.prompt("Your answer:");
+              if (!response || !response.trim()) {
+                return;
+              }
+              button.disabled = true;
+              post<unknown>(
+                "/defences/" + encodeURIComponent(readString(item, "id")) + "/responses",
+                { question_id: questionId, response: response.trim() },
+                function (answerError) {
+                  button.disabled = false;
+                  if (answerError) {
+                    setNotice(notice, answerError.message, "error");
+                    return;
+                  }
+                  setNotice(notice, "Answer recorded.", "success");
+                  loadDefences();
+                },
+              );
+            });
+            block.appendChild(answer);
+          }
+        }
+        if (readString(item, "status") === "SCHEDULED" && canReview) {
+          var ask = buttonEl("Ask question", "button");
+          ask.addEventListener("click", function () {
+            var question = window.prompt("Question for the participant:");
+            if (!question || question.trim().length < 10) {
+              return;
+            }
+            post<unknown>(
+              "/defences/" + encodeURIComponent(readString(item, "id")) + "/questions",
+              { question: question.trim() },
+              function (askError) {
+                if (askError) {
+                  setNotice(notice, askError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Question added.", "success");
+                loadDefences();
+              },
+            );
+          });
+          block.appendChild(ask);
+
+          var finish = buttonEl("Record outcome", "button", "button-primary");
+          finish.addEventListener("click", function () {
+            var scoreText = window.prompt("Understanding score 0-100:");
+            var score = parseInt(scoreText || "", 10);
+            if (isNaN(score) || score < 0 || score > 100) {
+              return;
+            }
+            var outcome = window.prompt("Outcome note:");
+            if (!outcome || outcome.trim().length < 3) {
+              return;
+            }
+            post<unknown>(
+              "/defences/" + encodeURIComponent(readString(item, "id")) + "/complete",
+              {
+                understanding_score: score,
+                outcome_note: outcome.trim(),
+              },
+              function (finishError) {
+                if (finishError) {
+                  setNotice(notice, finishError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Defence outcome recorded.", "success");
+                loadDefences();
+              },
+            );
+          });
+          block.appendChild(finish);
+        }
+        if (readString(item, "status") === "SCHEDULED" &&
+            readString(item, "participant") === username) {
+          var decline = buttonEl("Decline defence", "button", "button-danger");
+          decline.addEventListener("click", function () {
+            if (!window.confirm("Decline the required defence?")) {
+              return;
+            }
+            post<unknown>(
+              "/defences/" + encodeURIComponent(readString(item, "id")) + "/decline",
+              {},
+              function (declineError) {
+                if (declineError) {
+                  setNotice(notice, declineError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Defence declined.", "success");
+                loadDefences();
+              },
+            );
+          });
+          block.appendChild(decline);
+        }
+        listBody.appendChild(block);
+      }
+    });
+  }
+
+  loadDefences();
+  return panel;
 }
 
 function renderContentProposals(reloadBounties: () => void): HTMLElement {
