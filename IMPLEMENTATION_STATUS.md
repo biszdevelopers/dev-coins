@@ -51,6 +51,7 @@ Status labels:
 | 29 | Print batch export, carrier, and tracking fields | Tested | Printing suite 7/7 |
 | 30 | Database integrity tests, accessibility scan, load, and live restore drill | Tested | DB integrity 7/7; axe pages pass; load and restore results recorded |
 | 31 | Service marketplace with escrow and disputes | Tested | Service suite 4/4 |
+| 32 | Asset lifecycle, custody, depreciation, and disposal | Tested | Asset lifecycle suite 5/5 |
 
 ## 2. Implemented
 
@@ -143,6 +144,8 @@ itself mean every endpoint, role, or failure mode was exercised.
   second server against a restored database.
 - Service marketplace: attested educational and technical listings, DC escrow,
   delivery, buyer completion, disputes, and independent release or refund.
+- Asset lifecycle: inspections, custody transfers, condition changes, damage,
+  loss, depreciation, reconciliation, and independent disposal authorization.
 - Index: observations, weighted median DCPI, Fisher, VWAP, TWAP, Gini, HHI,
   coverage, stale detection, snapshots.
 - Audit: append-only events, per-organization hash chain, genesis anchor,
@@ -294,6 +297,7 @@ The 2026-12-09 record covers:
 - 4 of 4 abuse review checks.
 - 4 of 4 content proposal checks.
 - 4 of 4 service marketplace checks.
+- 5 of 5 asset lifecycle checks.
 - 4 of 4 evidence retention and scanner checks.
 - 7 of 7 database integrity checks.
 - axe-core accessibility scans of the login page and member sections.
