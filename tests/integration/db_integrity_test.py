@@ -100,11 +100,31 @@ def run():
     check("XP events are append-only", xp_events_immutable)
 
     def evidence_hash_immutable():
-        expect_failure(
-            "UPDATE evidence_items SET sha256 = repeat('0', 64) "
-            "WHERE id = (SELECT id FROM evidence_items LIMIT 1);",
-            "an evidence hash update",
-        )
+        existing = psql("SELECT count(*) FROM evidence_items")
+        inserted = False
+        if existing == "0":
+            member_id = psql(
+                "SELECT id::text FROM members WHERE username = 'admin' LIMIT 1"
+            )
+            psql(
+                "INSERT INTO evidence_items "
+                "(organization_id, uploader_member_id, filename, content_type, "
+                " category, visibility, size_bytes, sha256, storage_key, "
+                " association_type) "
+                f"VALUES ('{organization_id}', '{member_id}', 'integrity.txt', "
+                "'text/plain', 'DOCUMENT', 'PRIVATE', 1, repeat('a', 64), "
+                "'integrity-test', 'GENERAL')"
+            )
+            inserted = True
+        try:
+            expect_failure(
+                "UPDATE evidence_items SET sha256 = repeat('0', 64) "
+                "WHERE id = (SELECT id FROM evidence_items LIMIT 1);",
+                "an evidence hash update",
+            )
+        finally:
+            if inserted:
+                psql("DELETE FROM evidence_items WHERE storage_key = 'integrity-test'")
 
     check("stored evidence hashes are immutable", evidence_hash_immutable)
 
