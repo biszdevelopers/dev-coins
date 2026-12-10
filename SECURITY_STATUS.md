@@ -70,6 +70,7 @@ proven for every path, role, or deployment.
 | Content proposals | Member-authored briefs, reviewer decision, bounty linkage, self-review prevention | Tested |
 | Evidence scanning and retention | Operator scanner adapter, legal holds, tombstone purge | Tested |
 | Print handoff | Batch CSV export, carrier/tracking fields, treasury authorization | Tested |
+| Service marketplace | Attested listings, escrow hold, delivery, completion, dispute resolution, self-order prevention | Tested |
 
 ## 2. Open risks
 
@@ -91,7 +92,7 @@ proven for every path, role, or deployment.
 | Evidence malware scanning is manual | Uploads are quarantined, allowlisted, size-bound, and reviewed by an administrator or auditor; no scanner is configured | A malicious file could be verified by mistake | Connect an approved scanner and keep quarantine review independent |
 | Recovery codes are out-of-band | Administrators issue codes after identity verification; codes are single-use, expiring, hashed, and audited | A compromised administrator can take over an account | Protect administrator accounts, review recovery audit events, rotate duties |
 | IE11 is retired | ES5 bundle parse verified; runtime not tested | Old browser has no security updates | Isolate old machines; plan a modern baseline |
-| Sanitizers | ASan/UBSan (GCC and Clang) and clang-tidy pass on Linux in CI; a TSan job is defined but has no local Windows result | Windows-local concurrent paths remain unmeasured | Run the TSan job and keep the sanitizer matrix green |
+| Sanitizers | ASan/UBSan and clang-tidy pass on Linux in CI; TSan passed under WSL (181 unit + 175 domain tests) | Windows-local concurrent paths are not instrumented | Keep the TSan job green and rerun after concurrency changes |
 | C++ dependency scanning incomplete | JavaScript audit, license inventory, and partial SBOM run in CI; C++ dependencies are fetched by tag | Supply-chain risk is partially unmeasured | Pin fetched artifacts by hash and add a C++ advisory scan |
 | No privacy, legal, or tax review | Not performed | Compliance obligations are unresolved | Obtain review before real student or financial data |
 | No accessibility audit | Playwright checks layout only | WCAG conformance is unknown | Audit before claiming conformance |
@@ -128,9 +129,9 @@ deployment owner:
       10 Build Lab, 8 Build Lab authoring, 10 AI subsidy, 8 lifecycle, 10 Atlas,
       7 Atlas authoring, 11 evidence, 5 governance timers, 11 treasury,
       7 printing, 5 sanctions, 4 community objectives, 6 profiles, 4 abuse,
-      4 content proposals, 4 evidence retention, 7 database integrity,
-      2 accessibility, load and restore drills, 5 browser, 181 unit tests on
-      2026-12-09).
+      4 content proposals, 4 services, 4 evidence retention, 7 database integrity,
+      2 accessibility, load and restore drills, 7 browser, 181 unit tests on
+      2026-12-10).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.
