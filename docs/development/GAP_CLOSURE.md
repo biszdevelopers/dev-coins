@@ -33,7 +33,7 @@ claimed as completed.
 | External index calibration | External | Requires trusted market observations |
 | Community-run seasonal events | External content decision | Seasonal windows and objectives exist |
 | Profile-picture moderation beyond evidence review | External policy decision | Verified, organization-visible evidence required |
-| Abuse detection beyond three detectors | Scope decision | Additional categories rely on audit review |
+| Abuse detection beyond four detectors | Scope decision | Additional categories rely on audit review |
 | Manual assistive-technology review | External | Automated axe scan only |
 | TSan result | Closed | 181 unit + 175 domain tests passed under WSL on 2026-12-10 |
 | Service marketplace | Closed | Service suite 4/4; escrow and dispute resolution |

@@ -719,8 +719,9 @@ evidence uploaded by the member. See [PROFILES.md](PROFILES.md).
 | POST | `/abuse/flags/{id}/review` | `{status:REVIEWED|DISMISSED,note}` |
 
 Flags are review leads: duplicate evidence hashes, circular member transfers
-inside 24 hours, and rapid card resales. A flag never establishes guilt. The
-worker repeats the scan and the unique key prevents duplicate flags.
+inside 24 hours, rapid card resales, and circular card trades between the same
+pair inside 24 hours. A flag never establishes guilt. The worker repeats the
+scan and the unique key prevents duplicate flags.
 
 ### Build Lab
 

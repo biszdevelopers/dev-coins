@@ -94,8 +94,8 @@ Versioning when it begins publishing releases.
 - Evidence-backed mastery across eleven tracks and five stages, awarded by an
   administrator with an audit record and member notification.
 - Reviewable abuse signals for duplicate evidence hashes, circular member
-  transfers, and rapid card resales, with an immutable review decision and a
-  scheduler that does not duplicate flags.
+  transfers, rapid card resales, and circular card trades, with an immutable
+  review decision and a scheduler that does not duplicate flags.
 - Member-initiated content proposals with license and attribution records;
   accepted proposals open a `MEMBER_CONTENT` bounty.
 - Operator-configured evidence scanner adapter, retention holds, expiry, and

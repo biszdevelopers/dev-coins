@@ -86,8 +86,9 @@ The remaining items are operational or external:
 - external calibration of the index against market data;
 - community-run seasonal events outside the verified objective sources;
 - external moderation of profile pictures beyond the evidence review process;
-- abuse detection coverage beyond duplicate evidence, circular member transfers,
-  and rapid card resales; the remaining categories rely on audit review;
+- abuse detection coverage beyond duplicate evidence, circular transfers, rapid
+  card resales, and circular card trades; the remaining categories rely on audit
+  review;
 - a vendor-specific print or carrier API; the CSV export and tracking fields are
   implemented (ADR-016);
 - IE11 runtime behavior; IE11 is not a supported runtime target (ADR-012);
