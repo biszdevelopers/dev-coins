@@ -135,7 +135,7 @@ export default defineConfig({
       { text: 'AI subsidy', link: '/AI_SUBSIDY' },
       { text: 'Security', link: '/security/THREAT_MODEL' },
       { text: 'Configuration', link: '/CONFIGURATION' },
-      { text: 'Deployment', link: '/DEPLOYMENT' },
+      { text: 'Server deployment', link: '/DEPLOYMENT' },
       { text: 'API', link: '/API' },
       {
         text: 'Development',
@@ -148,6 +148,10 @@ export default defineConfig({
           },
           { text: 'Gap Closure', link: '/development/GAP_CLOSURE' },
           { text: 'Next Steps', link: '/development/NEXT_STEPS' },
+          {
+            text: 'Build and release',
+            link: 'https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md',
+          },
         ],
       },
     ],
@@ -197,7 +201,7 @@ export default defineConfig({
       { text: 'Compliance', link: '/compliance/LEGAL_SAFEGUARDS' },
       { text: 'Classroom Mode', link: '/classroom/CLASSROOM_MODE' },
       { text: 'Configuration', link: '/CONFIGURATION' },
-      { text: 'Deployment', link: '/DEPLOYMENT' },
+      { text: 'Server deployment', link: '/DEPLOYMENT' },
       { text: 'API', link: '/API' },
       {
         text: 'Development',
@@ -211,6 +215,10 @@ export default defineConfig({
           },
           { text: 'Gap Closure', link: '/development/GAP_CLOSURE' },
           { text: 'Next Steps', link: '/development/NEXT_STEPS' },
+          {
+            text: 'Build and release',
+            link: 'https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md',
+          },
         ],
       },
     ],

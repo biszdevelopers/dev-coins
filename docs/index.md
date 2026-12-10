@@ -32,9 +32,24 @@ features:
 ---
 
 ::: info Verified baseline, not a certification
-DCMS `0.1.0-alpha.1` is a pre-release: features and the HTTP API may change, and the gaps in [Known Limitations](/development/KNOWN_LIMITATIONS) are not closed. Do not use it with real money or real student data.
+DCMS `0.2.0` is a published pilot release: features and the HTTP API may still
+change, and the gaps in [Known Limitations](/development/KNOWN_LIMITATIONS) are
+not all closed. Do not use it with real money or real student data without the
+deployment gates.
 
-The recorded baseline is dated 2026-12-01. The debug and release builds passed, together with 130 unit and security cases, 23 API smoke checks, 11 extended integration checks, 4 browser checks, the simulator self-test, and ledger reconciliation with no unbalanced transactions. The GitHub Actions matrix also passes: Linux GCC, Windows MSYS2, frontend, ASan/UBSan with GCC and Clang, clang-tidy, dependency audit, and documentation deployment. This is evidence, not a certification. ThreadSanitizer, load testing, IE11 runtime, and independent security, privacy, legal and tax reviews are not recorded. Deployers must obtain their own reviews before using real participant data, money or club assets. See [Known Limitations](/development/KNOWN_LIMITATIONS).
+The current recorded baseline is 2026-12-10. The Release build passed on Ubuntu
+24.04 with GCC 13, together with 357 CTest registrations, 23 API smoke checks, 12
+extended integration checks, 7 browser checks, TSan (181 unit and 175 domain
+tests), the simulator self-test, and ledger reconciliation with no unbalanced
+transactions. GitHub Actions builds this Linux Release, runs the native
+PostgreSQL integration test, packages the artifact, and publishes tagged
+releases. This is evidence, not a certification. IE11 runtime and independent
+security, privacy, legal, and tax reviews are not recorded. The release artifact
+is available at
+[GitHub Releases](https://github.com/biszdevelopers/dev-coins/releases); a live
+production TLS deployment is still an operator gate. Deployers must obtain their
+own reviews before using real participant data, money, or club assets. See
+[Known Limitations](/development/KNOWN_LIMITATIONS).
 :::
 
 ## What DCMS is, and what it is not
@@ -143,6 +158,9 @@ Read the [Economic Model](/economics/ECONOMIC_MODEL) and the [Monetary Constitut
 | Compliance | [Legal Safeguards](/compliance/LEGAL_SAFEGUARDS) | Required disclosures, claims register, tax records, review gates |
 | Classroom | [Classroom Mode](/classroom/CLASSROOM_MODE) | Simulation isolation, teacher setup, activities, privacy, limitations |
 | API | [HTTP API](/API) | Versioning, authentication, CSRF, idempotency, roles, pagination and the OpenAPI schema |
+| Operations | [Server deployment](/DEPLOYMENT) | Release download, PostgreSQL, roles, migrations, systemd, TLS, upgrades, rollback, backups, troubleshooting |
+| Operations | [Deployment readiness](/operations/DEPLOYMENT_READINESS) | Release artifact, server prerequisites, deployment sequence, operator gates |
+| Development | [Build and release](https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md) | GitHub Actions build, CI triggers, tags, release assets, checksums |
 | Development | [Development](/development/DEVELOPMENT) | Toolchain, build, tests, migrations, conventions, pull request flow |
 | Development | [Decisions](/development/DECISIONS) | Architecture decision records and their consequences |
 | Development | [Known Limitations](/development/KNOWN_LIMITATIONS) | Verification status, implementation gaps, structural limits |
@@ -192,6 +210,17 @@ The same commands work on Linux and macOS. See
 [Development](/development/DEVELOPMENT) for prerequisites, CMake details, and
 [Known Limitations](/development/KNOWN_LIMITATIONS) before treating the baseline
 as release approval.
+
+### Production release
+
+Do not install a compiler or build on the production server. Download the native
+Linux release from
+[GitHub Releases](https://github.com/biszdevelopers/dev-coins/releases), verify
+its SHA-256 checksum, and follow the [Server deployment](/DEPLOYMENT) runbook.
+The build and release pipeline is documented in
+[BUILDING.md](https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md).
+The release workflow never connects to the server; installation and operation are
+manual.
 
 ## License and status
 
