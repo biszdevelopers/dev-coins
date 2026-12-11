@@ -148,6 +148,7 @@ export default defineConfig({
           },
           { text: 'Gap Closure', link: '/development/GAP_CLOSURE' },
           { text: 'Next Steps', link: '/development/NEXT_STEPS' },
+          { text: 'Source checkout', link: '/development/SOURCE_CHECKOUT' },
           {
             text: 'Build and release',
             link: 'https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md',
@@ -215,6 +216,7 @@ export default defineConfig({
           },
           { text: 'Gap Closure', link: '/development/GAP_CLOSURE' },
           { text: 'Next Steps', link: '/development/NEXT_STEPS' },
+          { text: 'Source checkout', link: '/development/SOURCE_CHECKOUT' },
           {
             text: 'Build and release',
             link: 'https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md',

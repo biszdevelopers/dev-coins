@@ -160,6 +160,7 @@ Read the [Economic Model](/economics/ECONOMIC_MODEL) and the [Monetary Constitut
 | API | [HTTP API](/API) | Versioning, authentication, CSRF, idempotency, roles, pagination and the OpenAPI schema |
 | Operations | [Server deployment](/DEPLOYMENT) | Release download, PostgreSQL, roles, migrations, systemd, TLS, upgrades, rollback, backups, troubleshooting |
 | Operations | [Deployment readiness](/operations/DEPLOYMENT_READINESS) | Release artifact, server prerequisites, deployment sequence, operator gates |
+| Development | [Source checkout](/development/SOURCE_CHECKOUT) | Clone, build, test, run, and update the source tree |
 | Development | [Build and release](https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md) | GitHub Actions build, CI triggers, tags, release assets, checksums |
 | Development | [Development](/development/DEVELOPMENT) | Toolchain, build, tests, migrations, conventions, pull request flow |
 | Development | [Decisions](/development/DECISIONS) | Architecture decision records and their consequences |
@@ -186,6 +187,15 @@ pnpm preview
 The commands below are the documented development workflow. The recorded
 baseline used them on Windows 11. Database commands mutate local data; reseed or
 use a disposable database when repeating the test suites.
+
+Clone the source first:
+
+```bash
+git clone https://github.com/biszdevelopers/dev-coins.git
+cd dev-coins
+```
+
+The one-command development path is:
 
 ```bash
 make dev          # setup, database, migrations, seed, build, and serve
