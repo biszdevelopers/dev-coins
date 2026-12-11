@@ -9,7 +9,14 @@ Versioning.
 
 ### Added
 
-- Nothing yet.
+- Source checkout guide covering HTTPS and SSH clone, release-tag checkout,
+  source archives, local build/test/run commands, updates, and clone
+  troubleshooting.
+- Release download and setup quick start that connects the GitHub Release
+  artifact to the server runbook, including checksum verification.
+- Source and feature audit dated 2026-12-11: a fresh clone, a disposable
+  PostgreSQL 18 database, CTest 357/357, smoke 23/23, extended 12/12, every
+  subsystem suite, the database integrity suite, and the release asset check.
 
 ### Changed
 

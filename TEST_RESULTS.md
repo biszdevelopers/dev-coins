@@ -1,6 +1,11 @@
 # Test Results
 
-Verification date: 2026-12-10. The results were recorded against the current working tree after the security hardening in migration 007, the session-bound MFA changes, the XP/Archive implementation in migrations 010-012, the Build Lab tables, the AI subsidy tables in migration 015, and the member lifecycle tables in migration 016.
+Verification dates: 2026-12-10 for the recorded suites and 2026-12-11 for the
+source and feature audit. The results were recorded against the current working
+tree after the security hardening in migration 007, the session-bound MFA
+changes, the XP/Archive implementation in migrations 010-012, the Build Lab
+tables, the AI subsidy tables in migration 015, and the member lifecycle tables
+in migration 016.
 
 Migration 007 and the session-bound MFA, proposal-backed acquisition, and separation-of-duties changes are included in this run.
 
@@ -703,28 +708,89 @@ histories.
 
 The following were not run or not recorded:
 
-- ThreadSanitizer.
 - C++ and container dependency vulnerability scanning (the JavaScript
   `pnpm audit` and the license/SBOM jobs run in CI and pass).
 - License review of system/C++ dependencies (inventory generated, manual review
   pending).
 - Coverage-guided fuzzing; a deterministic 200,000-input money-parser property
   driver is included and passes.
-- Load or soak test.
+- A long-duration soak test beyond the 200-request authenticated load baseline.
 - Docker image build and Compose networking.
 - Real IE11 runtime.
-- Accessibility audit.
+- A manual assistive-technology review beyond the automated axe scans.
 - Independent security review or penetration test.
 - Privacy, legal, or tax review.
 - A live production TLS deployment and reverse proxy behavior on the operator
   host. The `v0.2.0` release artifact and [Server deployment](docs/DEPLOYMENT.md)
   runbook are available.
+- A production restore on the operator host. The scratch restore drill passed.
 - High availability or failover.
 - Digitally signed release artifacts. The release publishes SHA-256 checksums,
   not signatures.
 
 Do not convert any of these into a pass claim without a dated record naming the
 command, environment, commit, and reviewer.
+
+## 11. Source and feature audit (2026-12-11)
+
+A fresh HTTPS clone of
+<https://github.com/biszdevelopers/dev-coins> at commit `65f0284` was checked for
+the public source path. The repository has no submodules and no Git LFS
+requirement; CMake fetches Drogon and GoogleTest at their pinned versions.
+
+The feature audit used a disposable PostgreSQL 18 database (`dcms_verify_20261211`)
+with migrations 001 through 042 and development seed data. The running server was
+the current `build/dev` binary. Results:
+
+| Check | Result |
+|---|---|
+| CTest | 357/357 passed |
+| API smoke and security | 23/23 passed |
+| Extended integration | 12/12 passed on a fresh seed |
+| Archive and card market | 8/8 passed |
+| Build Lab engine and API | 10/10 passed |
+| Build Lab authoring | 8/8 passed |
+| AI subsidy | 10/10 passed |
+| Member lifecycle | 8/8 passed |
+| Atlas campaign and challenges | 10/10 passed on a fresh seed |
+| Atlas authoring | 7/7 passed |
+| Evidence uploads and review | 11/11 passed |
+| Governance timers | 5/5 passed |
+| Treasury procurement and shop | 11/11 passed |
+| Printing and fulfillment | 7/7 passed |
+| Sanctions | 5/5 passed |
+| Community objectives | 4/4 passed |
+| Profiles and mastery | 6/6 passed |
+| Abuse review | 4/4 passed |
+| Content proposals | 4/4 passed |
+| Evidence retention and scanner | 4/4 passed |
+| Service marketplace | 4/4 passed |
+| Asset lifecycle | 5/5 passed |
+| Sanction penalties | 3/3 passed |
+| Deadline suspensions | 2/2 passed |
+| Defence | 4/4 passed |
+| Verification records | 2/2 passed |
+| Database integrity | 7/7 passed |
+| Authenticated load | 200 requests, concurrency 8, 0 errors, 1626 req/s, p95 7.59 ms |
+| Frontend build and ES5 scan | Passed |
+| Browser and axe (recorded 2026-12-10) | 7/7 browser; 3/3 axe scans passed |
+| VitePress documentation build | Passed |
+
+The audit found no unimplemented software feature from `PLAN.md`. Several
+intermediate failures were test-harness conditions, not product defects:
+running the destructive extended suite after smoke without reseeding, running
+Atlas after chapters were already completed, and invoking suites that start the
+CLI while the test process still pointed at the default `.env` database. Rerunning
+under the documented fresh-seed and matching-environment conditions passed. The
+black-box suites are destructive and are not idempotent; use a fresh seed or a
+disposable database.
+
+The remaining gaps are external or manual gates: independent security, privacy,
+legal, and tax review; a live TLS deployment; a manual assistive-technology
+review; a vendor-specific print/carrier API; external index calibration; IE11
+runtime; signed release artifacts; and high availability. These are documented
+in [KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md) and
+[NEXT_STEPS.md](docs/development/NEXT_STEPS.md).
 
 
 

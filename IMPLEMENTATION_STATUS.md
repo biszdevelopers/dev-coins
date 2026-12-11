@@ -289,7 +289,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 ## 4. Verification summary
 
-The 2026-12-10 record covers:
+The 2026-12-10 record and the 2026-12-11 audit cover:
 
 - 357 CTest registrations, including money, ledger, market, index, governance,
   XP policy, pull engine, Archive economy, Build Lab rules, AI subsidy math,
@@ -324,13 +324,20 @@ The 2026-12-10 record covers:
   and dark themes.
 - 200 authenticated reads at concurrency 8 with 0 errors and p95 24.92 ms.
 - A restore drill that started a second server against the restored database.
-- 5 of 5 Playwright browser checks at desktop and 375px, including
+- 7 of 7 Playwright browser checks at desktop and 375px, including
   invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
   AI subsidy, and Notifications.
-- 2 axe-core accessibility scans.
+- 3 axe-core accessibility scans, including the dark theme.
 - ES5 parse and forbidden-API scan.
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.
+
+The 2026-12-11 source and feature audit repeated CTest, smoke, extended, and
+every subsystem suite against a disposable PostgreSQL 18 database with
+migrations 001 through 042. All passed under the documented fresh-seed and
+matching-environment conditions. The audit found no unimplemented software
+feature from `PLAN.md`; the remaining gates are external or manual. Exact
+commands and results are in [TEST_RESULTS.md](TEST_RESULTS.md#11-source-and-feature-audit-2026-12-11).
 
 It covers the Linux Release build and the published `v0.2.0` artifact. It does
 not cover release builds on other platforms, TSan on Windows, a live TLS
