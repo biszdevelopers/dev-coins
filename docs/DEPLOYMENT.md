@@ -72,6 +72,44 @@ https://github.com/biszdevelopers/dev-coins/releases
 Use a released tag, not the latest `main` commit. Record the tag and commit from
 `BUILD-INFO.txt` in the deployment log.
 
+## Quick start
+
+This is the shortest server path. Each step links to the detailed section below.
+
+```bash
+VERSION=v0.2.0
+RELEASE_DIR="/opt/dcms/releases/$VERSION"
+mkdir -p "/tmp/dcms-$VERSION"
+gh release download "$VERSION" \
+  --pattern 'dcms-linux-x86_64.tar.gz*' \
+  --dir "/tmp/dcms-$VERSION"
+cd "/tmp/dcms-$VERSION"
+sha256sum -c dcms-linux-x86_64.tar.gz.sha256
+sudo install -d -o root -g root -m 0755 /opt/dcms /opt/dcms/releases "$RELEASE_DIR"
+sudo tar -xzf dcms-linux-x86_64.tar.gz --strip-components=1 -C "$RELEASE_DIR"
+sudo chown -R root:root "$RELEASE_DIR"
+sudo chmod 0755 "$RELEASE_DIR/bin/dcms-server" "$RELEASE_DIR/verify-runtime.sh"
+"$RELEASE_DIR/verify-runtime.sh"
+"$RELEASE_DIR/bin/dcms-server" --help
+sudo ln -sfn "$RELEASE_DIR" /opt/dcms/current
+```
+
+Then follow these sections in order:
+
+1. [Prepare the server](#_3-prepare-the-server), including PostgreSQL 18 and the
+   runtime packages.
+2. [Create the database and roles](#_4-create-the-database-and-roles).
+3. [Configure the service](#_6-configure-the-service) and create
+   `/etc/dcms/env`, `/etc/dcms/migrate.env`, and `/etc/dcms/backup.env`.
+4. [Apply migrations and grants](#_7-apply-migrations-and-grants).
+5. [Bootstrap the first administrator and council](#_8-bootstrap-the-first-administrator-and-council).
+6. [Install and start the systemd service](#_9-install-the-systemd-service).
+7. [Put TLS in front of the service](#_10-put-tls-in-front-of-the-service).
+8. [Run the verification checklist](#_11-verification-checklist).
+
+Do not start the service before migrations and the first administrator are
+complete. The workflow never performs these steps remotely.
+
 ## 3. Prepare the server
 
 ### 3.1 Base operating system

@@ -264,7 +264,8 @@ environment details.
 | Deadline suspensions suite | **2 passed** |
 | Defence suite | **4 passed** |
 | Verification record suite | **2 passed** |
-| Browser tests (Playwright, Chromium, desktop and 375px) | **5 passed** |
+| Browser tests (Playwright, Chromium, desktop and 375px) | **7 passed** |
+| Fresh source clone and setup (`git clone`, `make setup`, `make doctor`, `pnpm build`) | **passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
 | Ledger reconciliation after live API flows | **0 unbalanced transactions, 0 wallet-cache mismatches** |
@@ -291,6 +292,27 @@ deployed to a production server. These are real limitations, not footnotes.
   equivalent).
 - On Windows, MSYS2 UCRT64 is the tested toolchain. Run `make` from the MSYS2
   UCRT64 shell.
+
+### Choose a path
+
+| Path | Use it for | Entry point |
+|---|---|---|
+| Source checkout | Development, review, tests, local demos | [Source checkout](docs/development/SOURCE_CHECKOUT.md) |
+| GitHub Release | A server, pilot, or production installation | [Server deployment](docs/DEPLOYMENT.md) |
+
+The source path compiles locally. The release path downloads a native Linux
+artifact built and tested by GitHub Actions; it does not require a compiler on
+the server.
+
+### Clone the source
+
+```bash
+git clone https://github.com/biszdevelopers/dev-coins.git
+cd dev-coins
+```
+
+For SSH, a release tag checkout, a source archive, update commands, and clone
+troubleshooting, see [Source checkout](docs/development/SOURCE_CHECKOUT.md).
 
 ### Build and run
 
@@ -348,6 +370,18 @@ For a real deployment, do not seed and do not build on the server. Download the
 native Linux release from GitHub, verify its checksum, and follow the server
 runbook:
 
+```bash
+mkdir -p /tmp/dcms-v0.2.0
+gh release download v0.2.0 \
+  --pattern 'dcms-linux-x86_64.tar.gz*' \
+  --dir /tmp/dcms-v0.2.0
+cd /tmp/dcms-v0.2.0
+sha256sum -c dcms-linux-x86_64.tar.gz.sha256
+```
+
+A browser download from
+<https://github.com/biszdevelopers/dev-coins/releases> works without `gh`. Then:
+
 - [Server deployment](docs/DEPLOYMENT.md)
 - [Build and release pipeline](BUILDING.md)
 - [First Run](docs/FIRST_RUN.md) for the first administrator, council seats,
@@ -401,8 +435,9 @@ make restore-drill
 make e2e
 ```
 
-The smoke and extended suites mutate the development database; reset and reseed
-before repeating them.
+The black-box suites mutate the development database and are not idempotent;
+reset and reseed before repeating them, and use a fresh seed for each
+destructive suite when auditing.
 
 ### Ports and production
 
@@ -464,6 +499,7 @@ infrastructure/       Docker and self-hosting assets
 - [Profiles and mastery](docs/PROFILES.md)
 - [Deployment readiness](docs/operations/DEPLOYMENT_READINESS.md)
 - [Server deployment runbook](docs/DEPLOYMENT.md)
+- [Source checkout](docs/development/SOURCE_CHECKOUT.md)
 - [Build and release pipeline](BUILDING.md)
 - [Evidence](docs/EVIDENCE.md)
 - [Treasury, procurement, and the shop](docs/TREASURY.md)

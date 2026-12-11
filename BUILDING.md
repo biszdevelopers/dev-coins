@@ -20,6 +20,16 @@ production server and never run a deployment step.
 
 No Docker, Docker Compose, Kubernetes, SSH, or production credentials are used.
 
+## Two paths
+
+- **Source checkout:** clone the repository, install the development toolchain,
+  and run the application locally. Use this for development, review, tests, and
+  demos. The complete clone/build/test/run instructions are in
+  [docs/development/SOURCE_CHECKOUT.md](docs/development/SOURCE_CHECKOUT.md).
+- **Published release:** download the native Linux artifact built by this
+  workflow, verify its checksum, and install it on a server. The full server
+  runbook is [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Workflows
 
 ### Continuous integration: `.github/workflows/ci.yml`
@@ -136,8 +146,17 @@ Ubuntu package that provides it, the package version, and the exact
 Download the archive and checksum from the GitHub Release, then verify:
 
 ```bash
+mkdir -p /tmp/dcms-v0.2.0
+gh release download v0.2.0 \
+  --pattern 'dcms-linux-x86_64.tar.gz*' \
+  --dir /tmp/dcms-v0.2.0
+cd /tmp/dcms-v0.2.0
 sha256sum -c dcms-linux-x86_64.tar.gz.sha256
 ```
+
+The release page is
+<https://github.com/biszdevelopers/dev-coins/releases>. A browser download of
+the same two assets works without `gh`.
 
 Extract and inspect the package:
 
