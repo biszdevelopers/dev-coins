@@ -15,6 +15,26 @@ starting.
 - Keep changes small and focused. A pull request that mixes formatting,
   refactoring, and behavior is hard to review.
 
+### Clone the repository
+
+Read-only clone:
+
+```bash
+git clone https://github.com/biszdevelopers/dev-coins.git
+cd dev-coins
+```
+
+For a contribution, fork the repository on GitHub (or `gh repo fork
+biszdevelopers/dev-coins --clone`), create a short-lived branch, and push the
+branch to your fork. Do not push directly to the upstream `main` branch.
+
+```bash
+git switch -c fix-session-expiry
+```
+
+Build, test, and run instructions for a source checkout are in
+[Source checkout](docs/development/SOURCE_CHECKOUT.md).
+
 ## 2. Developer Certificate of Origin
 
 Every commit must be signed off with the Developer Certificate of Origin,

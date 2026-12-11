@@ -12,6 +12,7 @@ Related documents:
 - [Known limitations](KNOWN_LIMITATIONS.md)
 - [Implementation status](../../IMPLEMENTATION_STATUS.md)
 - [Build and release](../../BUILDING.md)
+- [Source checkout](SOURCE_CHECKOUT.md)
 - [Server deployment](../DEPLOYMENT.md)
 - [Contributing](../../CONTRIBUTING.md)
 
@@ -42,6 +43,17 @@ when it exists; otherwise pass `-DCMAKE_PREFIX_PATH=/path/to/prefix`. CI
 exercises Linux and Windows.
 
 ## 2. First-time setup
+
+Clone the public repository first:
+
+```bash
+git clone https://github.com/biszdevelopers/dev-coins.git
+cd dev-coins
+```
+
+Use the SSH URL if your GitHub account has a key. Tag checkout, source archives,
+update commands, and clone troubleshooting are in
+[Source checkout](SOURCE_CHECKOUT.md).
 
 With MSYS2 UCRT64, the tested development packages are:
 
