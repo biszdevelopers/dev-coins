@@ -138,8 +138,8 @@ deployment owner:
       7 printing, 5 sanctions, 4 community objectives, 6 profiles, 4 abuse,
       4 content proposals, 4 services, 5 asset lifecycle, 3 penalties,
       2 deadline suspensions, 4 defences, 2 verification records, 4 evidence
-      retention, 7 database integrity, 3 accessibility, load and restore drills,
-      7 browser, 181 unit tests on 2026-12-10).
+      retention, 7 database integrity, 3 accessibility scans, load and restore
+      drills, 5 member browser flows, 181 unit tests on 2026-12-11).
 - [ ] Independent security review and penetration test completed, findings
       triaged.
 - [ ] Threat model reviewed with an independent reviewer.

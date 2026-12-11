@@ -324,10 +324,10 @@ The 2026-12-10 record and the 2026-12-11 audit cover:
   and dark themes.
 - 200 authenticated reads at concurrency 8 with 0 errors and p95 24.92 ms.
 - A restore drill that started a second server against the restored database.
-- 7 of 7 Playwright browser checks at desktop and 375px, including
-  invitations, recovery, Wallet, Archive, Build Lab, Atlas, Evidence,
-  AI subsidy, and Notifications.
-- 3 axe-core accessibility scans, including the dark theme.
+- 5 of 5 member browser flows at desktop and 375px, including invitations,
+  recovery, Wallet, Archive, Build Lab, Atlas, Evidence, AI subsidy, and
+  Notifications.
+- 3 axe-core accessibility scans (login, member sections, and dark theme).
 - ES5 parse and forbidden-API scan.
 - Zero unbalanced ledger transactions and zero wallet-cache mismatches after
   live flows.

@@ -70,7 +70,7 @@ the API suites.
 | Deadline suspensions | 2 of 2 passed | `python scripts/deadline-suspensions-test.py` |
 | Bounty defences | 4 of 4 passed | `python scripts/defence-test.py` |
 | Verification records | 2 of 2 passed | `python scripts/verification-test.py` |
-| Browser | 7 of 7 passed | `pnpm test:browser` |
+| Browser member flows | 5 of 5 passed | `pnpm exec playwright test tests/browser/member.spec.mjs` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
 | Backup and restore | Passed against a scratch database | `pg_dump` + `pg_restore`; organization/member/ledger/audit counts matched |
@@ -773,7 +773,8 @@ the current `build/dev` binary. Results:
 | Database integrity | 7/7 passed |
 | Authenticated load | 200 requests, concurrency 8, 0 errors, 1626 req/s, p95 7.59 ms |
 | Frontend build and ES5 scan | Passed |
-| Browser and axe (recorded 2026-12-10) | 7/7 browser; 3/3 axe scans passed |
+| Browser member flows (2026-12-11) | 5/5 passed |
+| Accessibility axe scans (2026-12-11) | 3/3 passed, including dark mode |
 | VitePress documentation build | Passed |
 
 The audit found no unimplemented software feature from `PLAN.md`. Several

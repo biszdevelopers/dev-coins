@@ -39,7 +39,7 @@ deployment gates.
 
 The current recorded baseline is 2026-12-10. The Release build passed on Ubuntu
 24.04 with GCC 13, together with 357 CTest registrations, 23 API smoke checks, 12
-extended integration checks, 7 browser checks, TSan (181 unit and 175 domain
+extended integration checks, 8 browser checks (5 member flows and 3 axe scans), TSan (181 unit and 175 domain
 tests), the simulator self-test, and ledger reconciliation with no unbalanced
 transactions. GitHub Actions builds this Linux Release, runs the native
 PostgreSQL integration test, packages the artifact, and publishes tagged

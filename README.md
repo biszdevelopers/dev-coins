@@ -254,7 +254,7 @@ environment details.
 | Content proposals suite | **4 passed** |
 | Evidence retention and scanner suite | **4 passed** |
 | Database integrity suite | **7 passed** |
-| Accessibility scans (axe-core, light and dark) | **passed** |
+| Accessibility scans (axe-core, 3 scans, light and dark) | **passed** |
 | Authenticated load test (200 requests, concurrency 8) | **0 errors, p95 24.92 ms** |
 | Live restore drill (scratch database plus second server) | **passed** |
 | TSan (WSL, 181 unit and 175 domain tests) | **passed** |
@@ -264,7 +264,7 @@ environment details.
 | Deadline suspensions suite | **2 passed** |
 | Defence suite | **4 passed** |
 | Verification record suite | **2 passed** |
-| Browser tests (Playwright, Chromium, desktop and 375px) | **7 passed** |
+| Browser member flows (Playwright, Chromium, desktop and 375px) | **5 passed** |
 | Fresh source clone and setup (`git clone`, `make setup`, `make doctor`, `pnpm build`) | **passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
