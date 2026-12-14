@@ -53,6 +53,13 @@ endif()
 find_package(OpenSSL REQUIRED)
 find_package(PostgreSQL REQUIRED)
 find_package(SQLite3 REQUIRED)
+if(TARGET SQLite3::SQLite3)
+    set(DCMS_SQLITE_TARGET SQLite3::SQLite3)
+elseif(TARGET SQLite::SQLite3)
+    set(DCMS_SQLITE_TARGET SQLite::SQLite3)
+else()
+    message(FATAL_ERROR "SQLite3 library target was not found")
+endif()
 find_package(Threads REQUIRED)
 find_library(SODIUM_LIBRARY sodium REQUIRED)
 find_path(SODIUM_INCLUDE_DIR sodium.h REQUIRED)
@@ -71,7 +78,7 @@ target_link_libraries(dcms_core PUBLIC
     OpenSSL::SSL
     OpenSSL::Crypto
     PostgreSQL::PostgreSQL
-    SQLite3::SQLite3
+    ${DCMS_SQLITE_TARGET}
     Threads::Threads
     ${SODIUM_LIBRARY}
 )

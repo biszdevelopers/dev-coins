@@ -192,6 +192,7 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-postgresql
+            mingw-w64-ucrt-x86_64-sqlite3
             mingw-w64-ucrt-x86_64-libsodium
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-jsoncpp
