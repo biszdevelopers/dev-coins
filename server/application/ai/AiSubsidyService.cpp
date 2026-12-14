@@ -16,6 +16,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/AiSubsidyServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -163,43 +164,14 @@ Json::Value claimJson(const Row& row)
     return item;
 }
 
-std::string claimSelect()
-{
-    return "SELECT c.id::text AS id, c.bounty_id::text AS bounty_id, "
-           "b.title AS bounty_title, c.submission_id::text AS submission_id, "
-           "c.member_id::text AS member_id, m.username AS member_username, "
-           "model.provider, model.model_name, model.model_version, "
-           "c.period_start::text AS period_start, "
-           "c.period_end::text AS period_end, c.input_tokens, c.output_tokens, "
-           "c.cached_input_tokens, c.reasoning_units, c.tool_units, "
-           "c.tool_cost_micro, c.discount_micro, c.evidence, c.explanation, "
-           "c.functionality, c.quality, c.understanding, "
-           "c.comparator_model_id::text AS comparator_model_id, "
-           "c.quality_score::text AS quality_score, c.actual_cost_micro, "
-           "c.comparator_cost_micro, c.recognized_cost_micro, "
-           "c.reference_usd_micro_per_dc, c.base_reward_minor, "
-           "c.subsidy_ceiling_minor, c.subsidy_minor, c.status, "
-           "c.ledger_transaction_id::text AS ledger_transaction_id, "
-           "c.decision_note, reviewer.username AS reviewer_username, " +
-           web::sqlUtc("c.created_at") + " AS created_at, " +
-           web::sqlUtc("c.decided_at") +
-           " AS decided_at FROM ai_claims c "
-           "JOIN bounties b ON b.id = c.bounty_id "
-           "JOIN members m ON m.id = c.member_id "
-           "JOIN ai_models model ON model.id = c.model_id "
-           "LEFT JOIN members reviewer ON reviewer.id = c.reviewer_member_id ";
-}
-
 Row loadClaim(Transaction& transaction,
               const std::string& organizationId,
               const std::string& claimId,
               bool lock)
 {
-    std::string sql = claimSelect() +
-                      "WHERE c.id = $1 AND c.organization_id = $2";
-    if (lock)
-        sql += " FOR UPDATE OF c";
-    auto rows = transaction.execSqlSync(sql, claimId, organizationId);
+    auto rows =
+        infrastructure::repositories::AiSubsidyServiceRepository::selectClaim(
+            transaction, lock, claimId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
     return rows[0];
@@ -233,16 +205,7 @@ domain::AiPrice priceFromRow(const Row& row)
 std::int64_t referencePriceMicro(Transaction& transaction,
                                  const std::string& organizationId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT COALESCE("
-        "  (SELECT (dcpi_usd_cents_per_dc * 10000)::bigint "
-        "   FROM index_snapshots s WHERE s.organization_id = $1 "
-        "   AND s.stale = false AND s.dcpi_usd_cents_per_dc IS NOT NULL "
-        "   ORDER BY computed_at DESC LIMIT 1),"
-        "  (SELECT opening_reference_usd_cents_per_dc * 10000 "
-        "   FROM organization_settings WHERE organization_id = $1)"
-        ") AS reference",
-        organizationId);
+    auto rows = infrastructure::repositories::AiSubsidyServiceRepository::selectIndexSnapshots(transaction, organizationId);
     const auto reference =
         rows.empty() ? 0 : rows[0]["reference"].as<std::int64_t>();
     if (reference <= 0)
@@ -269,25 +232,7 @@ Json::Value calculateClaim(Transaction& transaction,
                            const std::string& organizationId,
                            const std::string& claimId)
 {
-    auto row = transaction.execSqlSync(
-        "SELECT c.*, model.input_price_micro_per_mtok, "
-        "model.output_price_micro_per_mtok, "
-        "model.cached_input_price_micro_per_mtok, "
-        "model.reasoning_price_micro_per_unit, "
-        "model.tool_price_micro_per_unit, model.discount_bps, "
-        "model.credit_micro, "
-        "comparator.input_price_micro_per_mtok AS c_input, "
-        "comparator.output_price_micro_per_mtok AS c_output, "
-        "comparator.cached_input_price_micro_per_mtok AS c_cached, "
-        "comparator.reasoning_price_micro_per_unit AS c_reasoning, "
-        "comparator.tool_price_micro_per_unit AS c_tool, "
-        "comparator.discount_bps AS c_discount, "
-        "comparator.credit_micro AS c_credit "
-        "FROM ai_claims c JOIN ai_models model ON model.id = c.model_id "
-        "LEFT JOIN ai_models comparator ON comparator.id = c.comparator_model_id "
-        "WHERE c.id = $1 AND c.organization_id = $2 FOR UPDATE OF c",
-        claimId,
-        organizationId);
+    auto row = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaims(transaction, claimId, organizationId);
     if (row.empty())
         throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
 
@@ -326,21 +271,9 @@ Json::Value calculateClaim(Transaction& transaction,
         recognized,
         row[0]["reference_usd_micro_per_dc"].as<std::int64_t>());
 
-    transaction.execSqlSync(
-        "UPDATE ai_claims SET actual_cost_micro = $3, "
-        "comparator_cost_micro = $4, recognized_cost_micro = $5, "
-        "quality_score = $6, subsidy_ceiling_minor = $7, subsidy_minor = $8 "
-        "WHERE id = $1 AND organization_id = $2",
-        claimId,
-        organizationId,
-        actual,
-        comparatorCost,
-        recognized,
-        normalized,
-        static_cast<std::int64_t>(std::floor(
+    infrastructure::repositories::AiSubsidyServiceRepository::updateAiClaims(transaction, claimId, organizationId, actual, comparatorCost, recognized, normalized, static_cast<std::int64_t>(std::floor(
             static_cast<double>(row[0]["base_reward_minor"].as<std::int64_t>()) *
-            ceiling)),
-        subsidy);
+            ceiling)), subsidy);
 
     Json::Value result;
     result["actual_cost_micro"] = number(actual);
@@ -375,15 +308,7 @@ Json::Value claimDetail(Transaction& transaction,
 
 Json::Value AiSubsidyService::models(const AuthContext& context)
 {
-    auto rows = Database::client().execSqlSync(
-        "SELECT id::text AS id, provider, model_name, model_version, "
-        "billing_period, input_price_micro_per_mtok, "
-        "output_price_micro_per_mtok, cached_input_price_micro_per_mtok, "
-        "reasoning_price_micro_per_unit, tool_price_micro_per_unit, "
-        "discount_bps, credit_micro, official_reference, active, notes, " +
-            web::sqlUtc("effective_from") +
-            " AS effective_from FROM ai_models ORDER BY provider, model_name, "
-            "model_version");
+    auto rows = infrastructure::repositories::AiSubsidyServiceRepository::selectAiModels(Database::client());
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(modelJson(row));
@@ -395,18 +320,7 @@ Json::Value AiSubsidyService::models(const AuthContext& context)
 
 Json::Value AiSubsidyService::eligibility(const AuthContext& context)
 {
-    auto submissions = Database::client().execSqlSync(
-        "SELECT s.id::text AS submission_id, s.bounty_id::text AS bounty_id, "
-        "b.title, rg.amount AS reward, b.reward_min, b.reward_max, "
-        "(SELECT r.id::text FROM reviews r WHERE r.submission_id = s.id "
-        " AND r.decision = 'ACCEPTED' ORDER BY r.created_at DESC LIMIT 1) "
-        " AS review_id "
-        "FROM submissions s JOIN bounties b ON b.id = s.bounty_id "
-        "JOIN reward_grants rg ON rg.submission_id = s.id "
-        "WHERE s.organization_id = $1 AND s.member_id = $2 "
-        "AND s.status = 'ACCEPTED' ORDER BY s.created_at DESC",
-        context.member.organizationId,
-        context.member.id);
+    auto submissions = infrastructure::repositories::AiSubsidyServiceRepository::selectReviews(Database::client(), context.member.organizationId, context.member.id);
     Json::Value submissionItems(Json::arrayValue);
     for (const auto& row : submissions)
     {
@@ -422,10 +336,7 @@ Json::Value AiSubsidyService::eligibility(const AuthContext& context)
                                 : Json::Value(row["review_id"].as<std::string>());
         submissionItems.append(item);
     }
-    auto modelRows = Database::client().execSqlSync(
-        "SELECT id::text AS id, provider, model_name, model_version, "
-        "input_price_micro_per_mtok, output_price_micro_per_mtok "
-        "FROM ai_models WHERE active ORDER BY provider, model_name");
+    auto modelRows = infrastructure::repositories::AiSubsidyServiceRepository::selectAiModels2(Database::client());
     Json::Value models(Json::arrayValue);
     for (const auto& row : modelRows)
     {
@@ -440,14 +351,7 @@ Json::Value AiSubsidyService::eligibility(const AuthContext& context)
             number(row["output_price_micro_per_mtok"].as<std::int64_t>());
         models.append(item);
     }
-    auto envelopes = Database::client().execSqlSync(
-        "SELECT id::text AS id, title, amount, envelope_consumed, "
-        "(amount - envelope_consumed) AS remaining "
-        "FROM monetary_proposals WHERE organization_id = $1 "
-        "AND kind = 'ISSUANCE_ENVELOPE' AND status = 'APPROVED' "
-        "AND amount IS NOT NULL AND amount > envelope_consumed "
-        "ORDER BY created_at DESC",
-        context.member.organizationId);
+    auto envelopes = infrastructure::repositories::AiSubsidyServiceRepository::selectMonetaryProposals(Database::client(), context.member.organizationId);
     Json::Value envelopeItems(Json::arrayValue);
     for (const auto& row : envelopes)
     {
@@ -478,34 +382,7 @@ Json::Value AiSubsidyService::createModel(const AuthContext& context,
     const std::string official =
         web::optionalString(body, "official_reference");
     const std::string notes = web::optionalString(body, "notes");
-    auto rows = Database::client().execSqlSync(
-        "INSERT INTO ai_models "
-        "(provider, model_name, model_version, billing_period, "
-        " input_price_micro_per_mtok, output_price_micro_per_mtok, "
-        " cached_input_price_micro_per_mtok, reasoning_price_micro_per_unit, "
-        " tool_price_micro_per_unit, discount_bps, credit_micro, "
-        " official_reference, notes, created_by) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) "
-        "RETURNING id::text AS id, provider, model_name, model_version, "
-        "billing_period, input_price_micro_per_mtok, "
-        "output_price_micro_per_mtok, cached_input_price_micro_per_mtok, "
-        "reasoning_price_micro_per_unit, tool_price_micro_per_unit, "
-        "discount_bps, credit_micro, official_reference, active, notes, " +
-            web::sqlUtc("effective_from") + " AS effective_from",
-        provider,
-        modelName,
-        modelVersion,
-        billingPeriod,
-        parsePrice(body, "input_price_micro_per_mtok"),
-        parsePrice(body, "output_price_micro_per_mtok"),
-        parsePrice(body, "cached_input_price_micro_per_mtok"),
-        parsePrice(body, "reasoning_price_micro_per_unit"),
-        parsePrice(body, "tool_price_micro_per_unit"),
-        static_cast<int>(web::optionalInt64(body, "discount_bps", 0)),
-        web::optionalInt64(body, "credit_micro", 0),
-        official,
-        notes,
-        context.member.id);
+    auto rows = infrastructure::repositories::AiSubsidyServiceRepository::insertAiModels(Database::client(), provider, modelName, modelVersion, billingPeriod, parsePrice(body, "input_price_micro_per_mtok"), parsePrice(body, "output_price_micro_per_mtok"), parsePrice(body, "cached_input_price_micro_per_mtok"), parsePrice(body, "reasoning_price_micro_per_unit"), parsePrice(body, "tool_price_micro_per_unit"), static_cast<int>(web::optionalInt64(body, "discount_bps", 0)), web::optionalInt64(body, "credit_micro", 0), official, notes, context.member.id);
     Json::Value result;
     result["model"] = modelJson(rows[0]);
     return result;
@@ -517,21 +394,18 @@ Json::Value AiSubsidyService::claims(const AuthContext& context,
                                      int offset)
 {
     const bool privileged = reviewer(context);
-    std::string sql = claimSelect() +
-                      "WHERE c.organization_id = $1 "
-                      "AND ($2 = '' OR c.status = $2) ";
     drogon::orm::Result rows =
         privileged
-            ? Database::client().execSqlSync(
-                  sql + "ORDER BY c.created_at DESC LIMIT $3::int OFFSET $4::int",
+            ? infrastructure::repositories::AiSubsidyServiceRepository::selectClaims(
+                  Database::client(),
+                  true,
                   context.member.organizationId,
                   status,
                   limit,
                   offset)
-            : Database::client().execSqlSync(
-                  sql +
-                      "AND c.member_id = $3 "
-                      "ORDER BY c.created_at DESC LIMIT $4::int OFFSET $5::int",
+            : infrastructure::repositories::AiSubsidyServiceRepository::selectClaims(
+                  Database::client(),
+                  false,
                   context.member.organizationId,
                   status,
                   context.member.id,
@@ -599,19 +473,7 @@ Json::Value AiSubsidyService::createClaim(const AuthContext& context,
             if (existing)
                 return claimDetail(transaction, context, *existing);
 
-            auto submission = transaction.execSqlSync(
-                "SELECT s.member_id::text AS member_id, "
-                "s.bounty_id::text AS bounty_id, b.reward_max, "
-                "b.reward_min, b.status AS bounty_status, "
-                "(SELECT amount FROM reward_grants rg "
-                " WHERE rg.submission_id = s.id "
-                " AND rg.member_id = s.member_id) AS grant_amount "
-                "FROM submissions s JOIN bounties b ON b.id = s.bounty_id "
-                "WHERE s.id = $1 AND s.organization_id = $2 "
-                "AND s.member_id = $3",
-                submissionId,
-                context.member.organizationId,
-                context.member.id);
+            auto submission = infrastructure::repositories::AiSubsidyServiceRepository::selectRewardGrants(transaction, submissionId, context.member.organizationId, context.member.id);
             if (submission.empty())
                 throw web::ApiError(404, "SUBMISSION_NOT_FOUND",
                                     "Submission not found");
@@ -635,31 +497,18 @@ Json::Value AiSubsidyService::createClaim(const AuthContext& context,
                 throw web::ApiError(422, "INVALID_FIELD",
                                     "base_reward is outside the bounty range");
 
-            auto duplicate = transaction.execSqlSync(
-                "SELECT 1 FROM ai_claims WHERE organization_id = $1 "
-                "AND submission_id = $2 AND model_id = $3 "
-                "AND period_start = $4::date AND period_end = $5::date "
-                "AND status IN ('SUBMITTED','UNDER_REVIEW','APPROVED','SETTLED')",
-                context.member.organizationId,
-                submissionId,
-                modelId,
-                periodStart,
-                periodEnd);
+            auto duplicate = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaims2(transaction, context.member.organizationId, submissionId, modelId, periodStart, periodEnd);
             if (!duplicate.empty())
                 throw web::ApiError(409, "DUPLICATE_USAGE",
                                     "This usage period was already claimed");
 
-            auto model = transaction.execSqlSync(
-                "SELECT * FROM ai_models WHERE id = $1 AND active",
-                modelId);
+            auto model = infrastructure::repositories::AiSubsidyServiceRepository::selectAiModels3(transaction, modelId);
             if (model.empty())
                 throw web::ApiError(404, "MODEL_NOT_FOUND",
                                     "AI model not found");
             if (!comparatorId.empty())
             {
-                auto comparator = transaction.execSqlSync(
-                    "SELECT 1 FROM ai_models WHERE id = $1 AND active",
-                    comparatorId);
+                auto comparator = infrastructure::repositories::AiSubsidyServiceRepository::selectAiModels4(transaction, comparatorId);
                 if (comparator.empty())
                     throw web::ApiError(404, "MODEL_NOT_FOUND",
                                         "Comparator model not found");
@@ -690,39 +539,7 @@ Json::Value AiSubsidyService::createClaim(const AuthContext& context,
             if (functionality > 35 || quality > 25 || understanding > 25)
                 throw web::ApiError(400, "INVALID_FIELD",
                                     "Quality scores exceed the rubric maximum");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO ai_claims "
-                "(organization_id, member_id, bounty_id, submission_id, "
-                " model_id, comparator_model_id, period_start, period_end, "
-                " input_tokens, output_tokens, cached_input_tokens, "
-                " reasoning_units, tool_units, tool_cost_micro, discount_micro, "
-                " evidence, explanation, functionality, quality, understanding, "
-                " reference_usd_micro_per_dc, base_reward_minor) "
-                "VALUES ($1, $2, $3, $4, $5, NULLIF($6, '')::uuid, "
-                "        $7::date, $8::date, $9, $10, $11, $12, $13, $14, $15, "
-                "        $16, $17, $18, $19, $20, $21, $22) RETURNING id::text",
-                context.member.organizationId,
-                context.member.id,
-                bountyId,
-                submissionId,
-                modelId,
-                comparatorId,
-                periodStart,
-                periodEnd,
-                inputTokens,
-                outputTokens,
-                cachedTokens,
-                reasoningUnits,
-                toolUnits,
-                web::optionalInt64(body, "tool_cost_micro", 0),
-                web::optionalInt64(body, "discount_micro", 0),
-                evidence,
-                explanation,
-                functionality,
-                quality,
-                understanding,
-                reference,
-                baseReward);
+            auto inserted = infrastructure::repositories::AiSubsidyServiceRepository::insertAiClaims(transaction, context.member.organizationId, context.member.id, bountyId, submissionId, modelId, comparatorId, periodStart, periodEnd, inputTokens, outputTokens, cachedTokens, reasoningUnits, toolUnits, web::optionalInt64(body, "tool_cost_micro", 0), web::optionalInt64(body, "discount_micro", 0), evidence, explanation, functionality, quality, understanding, reference, baseReward);
             if (inserted.empty())
                 throw std::runtime_error("AI claim insert failed");
             const std::string claimId = inserted[0]["id"].as<std::string>();
@@ -811,25 +628,12 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
                            : row["comparator_model_id"].as<std::string>());
             if (!comparatorId.empty())
             {
-                auto comparator = transaction.execSqlSync(
-                    "SELECT 1 FROM ai_models WHERE id = $1 AND active",
-                    comparatorId);
+                auto comparator = infrastructure::repositories::AiSubsidyServiceRepository::selectAiModels5(transaction, comparatorId);
                 if (comparator.empty())
                     throw web::ApiError(404, "MODEL_NOT_FOUND",
                                         "Comparator model not found");
             }
-            transaction.execSqlSync(
-                "UPDATE ai_claims SET functionality = $3, quality = $4, "
-                "understanding = $5, comparator_model_id = "
-                "NULLIF($6, '')::uuid, status = 'UNDER_REVIEW', "
-                "reviewer_member_id = $7 WHERE id = $1 AND organization_id = $2",
-                claimId,
-                context.member.organizationId,
-                functionality,
-                quality,
-                understanding,
-                comparatorId,
-                context.member.id);
+            infrastructure::repositories::AiSubsidyServiceRepository::updateAiClaims2(transaction, claimId, context.member.organizationId, functionality, quality, understanding, comparatorId, context.member.id);
 
             Json::Value calculation =
                 calculateClaim(transaction, context.member.organizationId, claimId);
@@ -839,14 +643,7 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
 
             if (action == "reject")
             {
-                transaction.execSqlSync(
-                    "UPDATE ai_claims SET status = 'REJECTED', "
-                    "decision_note = $3, reviewer_member_id = $4, "
-                    "decided_at = now() WHERE id = $1 AND organization_id = $2",
-                    claimId,
-                    context.member.organizationId,
-                    note,
-                    context.member.id);
+                infrastructure::repositories::AiSubsidyServiceRepository::updateAiClaims3(transaction, claimId, context.member.organizationId, note, context.member.id);
                 Json::Value audit;
                 audit["decision"] = "REJECTED";
                 audit["note"] = note;
@@ -882,13 +679,7 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
                 throw web::ApiError(422, "NO_ELIGIBLE_SUBSIDY",
                                     "The claim produces no eligible subsidy");
 
-            auto envelope = transaction.execSqlSync(
-                "SELECT id::text AS id, amount, envelope_consumed "
-                "FROM monetary_proposals WHERE id = $1 AND organization_id = $2 "
-                "AND kind = 'ISSUANCE_ENVELOPE' AND status = 'APPROVED' "
-                "AND amount IS NOT NULL FOR UPDATE",
-                envelopeId,
-                context.member.organizationId);
+            auto envelope = infrastructure::repositories::AiSubsidyServiceRepository::selectMonetaryProposals2(transaction, envelopeId, context.member.organizationId);
             if (envelope.empty())
                 throw web::ApiError(409, "ENVELOPE_NOT_AVAILABLE",
                                     "The funding envelope is not approved");
@@ -898,17 +689,8 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
                 throw web::ApiError(409, "INSUFFICIENT_ENVELOPE",
                                     "The funding envelope has insufficient room");
 
-            auto aggregate = transaction.execSqlSync(
-                "SELECT COALESCE(SUM(subsidy_minor), 0) AS used "
-                "FROM ai_claims WHERE organization_id = $1 AND bounty_id = $2 "
-                "AND id <> $3 AND status IN ('APPROVED', 'SETTLED')",
-                context.member.organizationId,
-                row["bounty_id"].as<std::string>(),
-                claimId);
-            auto bounty = transaction.execSqlSync(
-                "SELECT reward_max FROM bounties WHERE id = $1 AND organization_id = $2",
-                row["bounty_id"].as<std::string>(),
-                context.member.organizationId);
+            auto aggregate = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaims3(transaction, context.member.organizationId, row["bounty_id"].as<std::string>(), claimId);
+            auto bounty = infrastructure::repositories::AiSubsidyServiceRepository::selectBounties(transaction, row["bounty_id"].as<std::string>(), context.member.organizationId);
             if (bounty.empty())
                 throw web::ApiError(404, "BOUNTY_NOT_FOUND", "Bounty not found");
             const auto used =
@@ -952,24 +734,8 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
                                        context.member.id,
                                        &xpEventId);
             }
-            transaction.execSqlSync(
-                "UPDATE monetary_proposals SET envelope_consumed = "
-                "envelope_consumed + $3 WHERE id = $1 AND organization_id = $2",
-                envelopeId,
-                context.member.organizationId,
-                subsidy);
-            transaction.execSqlSync(
-                "UPDATE ai_claims SET status = 'SETTLED', decision_note = $3, "
-                "reviewer_member_id = $4, envelope_id = $5, "
-                "ledger_transaction_id = $6, xp_event_id = NULLIF($7::bigint, 0), "
-                "decided_at = now() WHERE id = $1 AND organization_id = $2",
-                claimId,
-                context.member.organizationId,
-                note,
-                context.member.id,
-                envelopeId,
-                ledgerTransactionId,
-                xpEventId);
+            infrastructure::repositories::AiSubsidyServiceRepository::updateMonetaryProposals(transaction, envelopeId, context.member.organizationId, subsidy);
+            infrastructure::repositories::AiSubsidyServiceRepository::updateAiClaims4(transaction, claimId, context.member.organizationId, note, context.member.id, envelopeId, ledgerTransactionId, xpEventId);
             Json::Value audit;
             audit["decision"] = "APPROVED";
             audit["subsidy"] = number(subsidy);
@@ -1010,11 +776,7 @@ Json::Value AiSubsidyService::cancelClaim(const AuthContext& context,
         throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT member_id::text AS member_id, status FROM ai_claims "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                claimId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaims4(transaction, claimId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
             if (rows[0]["member_id"].as<std::string>() != context.member.id)
@@ -1024,10 +786,7 @@ Json::Value AiSubsidyService::cancelClaim(const AuthContext& context,
                 rows[0]["status"].as<std::string>() != "UNDER_REVIEW")
                 throw web::ApiError(409, "CLAIM_NOT_CANCELLABLE",
                                     "The claim can no longer be cancelled");
-            transaction.execSqlSync(
-                "UPDATE ai_claims SET status = 'CANCELLED', "
-                "decided_at = now() WHERE id = $1",
-                claimId);
+            infrastructure::repositories::AiSubsidyServiceRepository::updateAiClaims5(transaction, claimId);
             Json::Value result;
             result["claim"] = claimJson(loadClaim(
                 transaction, context.member.organizationId, claimId, false));
@@ -1067,23 +826,7 @@ Json::Value AiSubsidyService::appeals(const AuthContext& context,
                                       int limit)
 {
     const bool privileged = reviewer(context);
-    auto rows = Database::client().execSqlSync(
-        "SELECT a.id::text AS id, a.claim_id::text AS claim_id, "
-        "a.member_id::text AS member_id, m.username, b.title AS bounty_title, "
-        "model.model_name, a.reason, a.evidence, a.status, a.decision_note, "
-        "a.adjustment_minor, a.created_at::text AS created_at, "
-        "a.decided_at::text AS decided_at "
-        "FROM ai_claim_appeals a "
-        "JOIN ai_claims c ON c.id = a.claim_id "
-        "JOIN bounties b ON b.id = c.bounty_id "
-        "JOIN ai_models model ON model.id = c.model_id "
-        "JOIN members m ON m.id = a.member_id "
-        "WHERE a.organization_id = $1 AND (NOT $2::bool OR a.member_id = $3) "
-        "ORDER BY a.created_at DESC LIMIT $4::int",
-        context.member.organizationId,
-        mineOnly || !privileged,
-        context.member.id,
-        std::max(1, std::min(limit, 200)));
+    auto rows = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaimAppeals(Database::client(), context.member.organizationId, mineOnly || !privileged, context.member.id, std::max(1, std::min(limit, 200)));
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(appealJson(row));
@@ -1117,25 +860,11 @@ Json::Value AiSubsidyService::createAppeal(const AuthContext& context,
             if (status != "SETTLED" && status != "REJECTED")
                 throw web::ApiError(409, "CLAIM_NOT_DECIDED",
                                     "Only a decided claim can be appealed");
-            auto existing = transaction.execSqlSync(
-                "SELECT 1 FROM ai_claim_appeals WHERE organization_id = $1 "
-                "AND claim_id = $2 AND member_id = $3 AND status = 'OPEN'",
-                context.member.organizationId,
-                claimId,
-                context.member.id);
+            auto existing = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaimAppeals2(transaction, context.member.organizationId, claimId, context.member.id);
             if (!existing.empty())
                 throw web::ApiError(409, "APPEAL_ALREADY_OPEN",
                                     "An appeal is already open for this claim");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO ai_claim_appeals "
-                "(organization_id, claim_id, member_id, reason, evidence) "
-                "VALUES ($1, $2, $3, $4, $5) RETURNING id::text AS id, "
-                "created_at::text AS created_at",
-                context.member.organizationId,
-                claimId,
-                context.member.id,
-                reason,
-                evidence);
+            auto inserted = infrastructure::repositories::AiSubsidyServiceRepository::insertAiClaimAppeals(transaction, context.member.organizationId, claimId, context.member.id, reason, evidence);
             if (inserted.empty())
                 throw std::runtime_error("appeal insert failed");
             Json::Value payload;
@@ -1188,14 +917,7 @@ Json::Value AiSubsidyService::decideAppeal(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT a.id::text AS id, a.claim_id::text AS claim_id, "
-                "a.member_id::text AS member_id, a.status, "
-                "c.reviewer_member_id::text AS claim_reviewer "
-                "FROM ai_claim_appeals a JOIN ai_claims c ON c.id = a.claim_id "
-                "WHERE a.id = $1 AND a.organization_id = $2 FOR UPDATE OF a",
-                appealId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaimAppeals3(transaction, appealId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "APPEAL_NOT_FOUND", "Appeal not found");
             const auto& row = rows[0];
@@ -1215,13 +937,7 @@ Json::Value AiSubsidyService::decideAppeal(const AuthContext& context,
             {
                 const std::string envelopeId =
                     web::optionalString(body, "envelope_id");
-                auto envelope = transaction.execSqlSync(
-                    "SELECT id::text AS id, amount, envelope_consumed "
-                    "FROM monetary_proposals WHERE id = $1 AND organization_id = $2 "
-                    "AND kind = 'ISSUANCE_ENVELOPE' AND status = 'APPROVED' "
-                    "FOR UPDATE",
-                    envelopeId,
-                    context.member.organizationId);
+                auto envelope = infrastructure::repositories::AiSubsidyServiceRepository::selectMonetaryProposals3(transaction, envelopeId, context.member.organizationId);
                 if (envelope.empty())
                     throw web::ApiError(404, "ENVELOPE_NOT_FOUND",
                                         "Approved funding envelope not found");
@@ -1247,11 +963,7 @@ Json::Value AiSubsidyService::decideAppeal(const AuthContext& context,
                                  {memberWallet, adjustment}};
                 adjustmentTransactionId =
                     postLedgerTransaction(transaction, spec);
-                transaction.execSqlSync(
-                    "UPDATE monetary_proposals SET envelope_consumed = "
-                    "envelope_consumed + $2::bigint WHERE id = $1",
-                    envelopeId,
-                    std::to_string(adjustment));
+                infrastructure::repositories::AiSubsidyServiceRepository::updateMonetaryProposals2(transaction, envelopeId, std::to_string(adjustment));
             }
             else if (adjustment < 0)
             {
@@ -1279,17 +991,7 @@ Json::Value AiSubsidyService::decideAppeal(const AuthContext& context,
                     postLedgerTransaction(transaction, spec);
             }
 
-            transaction.execSqlSync(
-                "UPDATE ai_claim_appeals SET status = $2, decision_note = $3, "
-                "reviewer_member_id = $4, adjustment_minor = $5::bigint, "
-                "adjustment_transaction_id = NULLIF($6, '')::uuid, "
-                "decided_at = now() WHERE id = $1",
-                appealId,
-                decision,
-                note,
-                context.member.id,
-                std::to_string(adjustment),
-                adjustmentTransactionId);
+            infrastructure::repositories::AiSubsidyServiceRepository::updateAiClaimAppeals(transaction, appealId, decision, note, context.member.id, std::to_string(adjustment), adjustmentTransactionId);
             Json::Value payload;
             payload["appeal_id"] = appealId;
             payload["decision"] = decision;

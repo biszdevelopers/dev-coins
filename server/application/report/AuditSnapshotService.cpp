@@ -17,6 +17,7 @@
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/AuditSnapshotServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -111,10 +112,7 @@ Json::Value createForOrganization(const std::string& organizationId,
 {
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) {
-            auto head = transaction.execSqlSync(
-                "SELECT last_seq, last_hash FROM audit_heads "
-                "WHERE organization_id = $1 FOR UPDATE",
-                organizationId);
+            auto head = infrastructure::repositories::AuditSnapshotServiceRepository::selectAuditHeads(transaction, organizationId);
             if (head.empty())
                 throw web::ApiError(409,
                                     "AUDIT_HEAD_MISSING",
@@ -141,23 +139,7 @@ Json::Value createForOrganization(const std::string& organizationId,
             // append-only and can never be updated afterwards.
             const std::string anchor = anchorRecord(anchorRecordValue);
 
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO audit_snapshots "
-                "(organization_id, through_seq, head_hash, message, signature, "
-                " public_key, created_by, anchor, created_at) "
-                "VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, '')::uuid, "
-                "        NULLIF($8, ''), $9::timestamptz) "
-                "ON CONFLICT (organization_id, through_seq) DO NOTHING "
-                "RETURNING id::text",
-                organizationId,
-                seq,
-                headHash,
-                message,
-                signature,
-                publicKey,
-                actorId.value_or(""),
-                anchor,
-                createdAt);
+            auto inserted = infrastructure::repositories::AuditSnapshotServiceRepository::insertAuditSnapshots(transaction, organizationId, seq, headHash, message, signature, publicKey, actorId.value_or(""), anchor, createdAt);
             if (inserted.empty())
                 throw web::ApiError(
                     409,
@@ -212,15 +194,7 @@ Json::Value createAuditSnapshot(const AuthContext& context)
 Json::Value listAuditSnapshots(const AuthContext& context, int limit)
 {
     requireSnapshotRole(context);
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT id::text AS id, through_seq, head_hash, message, signature, "
-        "       public_key, anchor, " +
-            web::sqlUtc("created_at") +
-            " AS created_at FROM audit_snapshots "
-            "WHERE organization_id = $1 ORDER BY through_seq DESC "
-            "LIMIT $2::int",
-        context.member.organizationId,
-        limit);
+    auto rows = infrastructure::repositories::AuditSnapshotServiceRepository::selectAuditSnapshots(infrastructure::Database::client(), context.member.organizationId, limit);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(snapshotJson(row));
@@ -233,15 +207,7 @@ Json::Value verifyAuditSnapshot(const AuthContext& context,
                                 const std::string& snapshotId)
 {
     requireSnapshotRole(context);
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT id::text AS id, organization_id::text AS organization_id, "
-        "       through_seq, head_hash, message, signature, "
-        "       public_key, anchor, " +
-            web::sqlUtc("created_at") +
-            " AS created_at FROM audit_snapshots "
-            "WHERE id = $1 AND organization_id = $2",
-        snapshotId,
-        context.member.organizationId);
+    auto rows = infrastructure::repositories::AuditSnapshotServiceRepository::selectAuditSnapshots2(infrastructure::Database::client(), snapshotId, context.member.organizationId);
     if (rows.empty())
         throw web::ApiError(404, "NOT_FOUND", "Snapshot not found");
 
@@ -282,14 +248,7 @@ void createDueAuditSnapshots()
     const int hours = std::stoi(env("DCMS_AUDIT_SNAPSHOT_HOURS", "24"));
     if (hours <= 0)
         return;
-    auto organizations = infrastructure::Database::client().execSqlSync(
-        "SELECT o.id::text AS id FROM organizations o "
-        "WHERE NOT EXISTS ("
-        "  SELECT 1 FROM audit_snapshots s "
-        "  WHERE s.organization_id = o.id "
-        "    AND s.created_at > now() - ($1 || ' hours')::interval"
-        ") ORDER BY o.id",
-        hours);
+    auto organizations = infrastructure::repositories::AuditSnapshotServiceRepository::selectOrganizations(infrastructure::Database::client(), hours);
     for (const auto& row : organizations)
     {
         try

@@ -11,203 +11,203 @@ class GovernanceServiceRepository
 {
   public:
     template <typename... Args>
-    static drogon::orm::Result selectOrganizationSettings(Db& db, Args&&... args)
+    static drogon::orm::Result selectOrganizationSettings(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT quorum_bps, issuance_threshold_bps, " "extraordinary_threshold_bps, retirement_threshold_bps " "FROM organization_settings WHERE organization_id = $1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMemberRoles(Db& db, Args&&... args)
+    static drogon::orm::Result selectMemberRoles(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT m.id::text AS member_id, " "EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id " " AND r.role_code = 'EVALUATOR') AS is_evaluator " "FROM members m " "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' " "AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id " " AND r.role_code = 'DMC_MEMBER') " "ORDER BY m.id";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMonetaryProposals(Db& db, Args&&... args)
+    static drogon::orm::Result selectMonetaryProposals(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT id::text AS id, kind, category, status, title, amount, " "recipient_wallet_id::text AS recipient_wallet_id, " "proposer_member_id::text AS proposer_member_id, " "(voting_starts_at <= now()) AS voting_started, " "(voting_ends_at <= now()) AS voting_closed, " "(effective_at <= now()) AS effective_reached " "FROM monetary_proposals " "WHERE id = $1 AND organization_id = $2 FOR UPDATE";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateMonetaryProposals(Db& db, Args&&... args)
+    static drogon::orm::Result updateMonetaryProposals(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE monetary_proposals " "SET status = 'EXECUTED', decided_at = now(), " " executed_transaction_id = $3 " "WHERE id = $1 AND organization_id = $2 RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateMonetaryProposals2(Db& db, Args&&... args)
+    static drogon::orm::Result updateMonetaryProposals2(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE monetary_proposals SET status = 'APPROVED', " "decided_at = now() WHERE id = $1 AND organization_id = $2 " "RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateMonetaryProposals3(Db& db, Args&&... args)
+    static drogon::orm::Result updateMonetaryProposals3(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE monetary_proposals SET status = 'APPROVED', " "decided_at = now() WHERE id = $1 AND organization_id = $2 " "RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result query7(Db& db, Args&&... args)
+    static drogon::orm::Result query7(const Db& db, Args&&... args)
     {
         static const std::string sql =  proposalSelect() + "WHERE p.organization_id = $1 AND p.id = $2";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result query8(Db& db, Args&&... args)
+    static drogon::orm::Result query8(const Db& db, Args&&... args)
     {
         static const std::string sql =  proposalSelect() + "WHERE p.organization_id = $1 " "AND ($2 = '' OR p.status = $2) " "ORDER BY p.created_at DESC LIMIT $3::int OFFSET $4::int";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMonetaryProposals2(Db& db, Args&&... args)
+    static drogon::orm::Result selectMonetaryProposals2(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT COUNT(*) AS total FROM monetary_proposals p " "WHERE p.organization_id = $1 AND ($2 = '' OR p.status = $2)";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMembers(Db& db, Args&&... args)
+    static drogon::orm::Result selectMembers(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT COUNT(*) AS seats FROM members m " "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' " "AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id " " AND r.role_code = 'EVALUATOR')";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMonetaryProposals3(Db& db, Args&&... args)
+    static drogon::orm::Result selectMonetaryProposals3(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT 1 FROM monetary_proposals " "WHERE organization_id = $1 AND category = 'GENESIS' " "AND status IN ('OPEN', 'APPROVED', 'EXECUTED') LIMIT 1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMembers2(Db& db, Args&&... args)
+    static drogon::orm::Result selectMembers2(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT m.id::text AS member_id, w.id::text AS wallet_id " "FROM members m " "LEFT JOIN wallets w ON w.organization_id = m.organization_id " " AND w.owner_member_id = m.id AND w.kind = 'MEMBER' " "WHERE m.organization_id = $1 " " AND lower(m.username) = lower($2) " " AND m.status = 'ACTIVE' AND m.is_system = false";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectWallets(Db& db, Args&&... args)
+    static drogon::orm::Result selectWallets(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT balance FROM wallets " "WHERE organization_id = $1 AND kind = 'TREASURY' " "AND owner_member_id IS NULL";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectQuery14(Db& db, Args&&... args)
+    static drogon::orm::Result selectQuery14(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT (COALESCE(NULLIF($1, '')::timestamptz, now() + interval '7 days') > now()) AS ends_future, " " (COALESCE(NULLIF($2, '')::timestamptz, now()) >= COALESCE(NULLIF($3, '')::timestamptz, now())) AS effective_ok, " " (COALESCE(NULLIF($3, '')::timestamptz, now()) <= COALESCE(NULLIF($1, '')::timestamptz, now() + interval '7 days')) AS starts_before_ends";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result insertMonetaryProposals(Db& db, Args&&... args)
+    static drogon::orm::Result insertMonetaryProposals(const Db& db, Args&&... args)
     {
         static const std::string sql =  "INSERT INTO monetary_proposals " "(organization_id, kind, category, status, title, rationale, " " financial_impact, supply_change, purchasing_power_impact, " " amount, recipient_wallet_id, proposer_member_id, " " voting_starts_at, voting_ends_at, effective_at) " "VALUES ($1, $2, $3, 'OPEN', $4, $5, $6, $7, $8, $9, " " NULLIF($10, '')::uuid, $11, " " COALESCE(NULLIF($12, '')::timestamptz, now()), " " COALESCE(NULLIF($13, '')::timestamptz, now() + interval '7 days'), " " COALESCE(NULLIF($14, '')::timestamptz, now())) " "RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectWallets2(Db& db, Args&&... args)
+    static drogon::orm::Result selectWallets2(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT owner_member_id::text AS owner_member_id FROM wallets " "WHERE id = $1 AND organization_id = $2";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectGovernanceVotes(Db& db, Args&&... args)
+    static drogon::orm::Result selectGovernanceVotes(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT 1 FROM governance_votes " "WHERE proposal_id = $1 AND organization_id = $2 " "AND voter_id = $3";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result insertGovernanceVotes(Db& db, Args&&... args)
+    static drogon::orm::Result insertGovernanceVotes(const Db& db, Args&&... args)
     {
         static const std::string sql =  "INSERT INTO governance_votes " "(organization_id, proposal_id, voter_id, vote, reason, " " conflict_disclosed) VALUES ($1, $2, $3, $4, $5, $6)";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateMonetaryProposals4(Db& db, Args&&... args)
+    static drogon::orm::Result updateMonetaryProposals4(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE monetary_proposals SET status = 'SCHEDULED', " "decided_at = now(), " "decision_note = 'Approved; waiting for the effective date' " "WHERE id = $1 AND organization_id = $2 RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateMonetaryProposals5(Db& db, Args&&... args)
+    static drogon::orm::Result updateMonetaryProposals5(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE monetary_proposals " "SET status = 'REJECTED', decided_at = now(), " "decision_note = 'Rejected by the recorded vote' " "WHERE id = $1 AND organization_id = $2 RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMonetaryProposals4(Db& db, Args&&... args)
+    static drogon::orm::Result selectMonetaryProposals4(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT id::text AS id, kind, category, status, title, amount, " "recipient_wallet_id::text AS recipient_wallet_id, " "proposer_member_id::text AS proposer_member_id " "FROM monetary_proposals " "WHERE id = $1 AND organization_id = $2 FOR UPDATE";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateMonetaryProposals6(Db& db, Args&&... args)
+    static drogon::orm::Result updateMonetaryProposals6(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE monetary_proposals " "SET status = 'CANCELLED', decided_at = now() " "WHERE id = $1 AND organization_id = $2 RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectOrganizationSettings2(Db& db, Args&&... args)
+    static drogon::orm::Result selectOrganizationSettings2(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT quorum_bps, issuance_threshold_bps, " "extraordinary_threshold_bps, retirement_threshold_bps " "FROM organization_settings WHERE organization_id = $1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMemberRoles2(Db& db, Args&&... args)
+    static drogon::orm::Result selectMemberRoles2(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT COUNT(*) AS dmc_member_count, " "SUM(CASE WHEN EXISTS (" " SELECT 1 FROM member_roles r WHERE r.member_id = m.id " " AND r.role_code = 'EVALUATOR') THEN 1 ELSE 0 END) AS evaluator_count " "FROM members m " "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' " "AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id " " AND r.role_code = 'DMC_MEMBER')";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMonetaryProposals5(Db& db, Args&&... args)
+    static drogon::orm::Result selectMonetaryProposals5(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT id::text AS id, organization_id::text AS organization_id, status " "FROM monetary_proposals " "WHERE (status = 'OPEN' AND voting_ends_at <= now()) " " OR (status = 'SCHEDULED' AND effective_at <= now()) " "ORDER BY voting_ends_at LIMIT 50";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMembers3(Db& db, Args&&... args)
+    static drogon::orm::Result selectMembers3(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT id::text AS id FROM members " "WHERE organization_id = $1 AND username = '__treasury__'";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateMonetaryProposals7(Db& db, Args&&... args)
+    static drogon::orm::Result updateMonetaryProposals7(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE monetary_proposals " "SET status = 'SCHEDULED', decided_at = now(), " "decision_note = 'Approved; waiting for the effective date' " "WHERE id = $1 AND organization_id = $2 " "RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateMonetaryProposals8(Db& db, Args&&... args)
+    static drogon::orm::Result updateMonetaryProposals8(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE monetary_proposals " "SET status = 'REJECTED', decided_at = now(), " "decision_note = 'Voting period ended without approval' " "WHERE id = $1 AND organization_id = $2 " "RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectVoteRows(Db& db, Args&&... args)
+    static drogon::orm::Result selectVoteRows(const Db& db, Args&&... args)
     {
         static const std::string sql =
             "SELECT v.voter_id::text AS voter_id, m.username AS voter_username, "

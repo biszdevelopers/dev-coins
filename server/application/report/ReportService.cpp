@@ -15,6 +15,8 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/ReportServiceRepository.h"
+#include "infrastructure/database/queries/ReportQueries.h"
 
 namespace dcms::application {
 namespace {
@@ -43,15 +45,6 @@ Json::Value parseJsonObject(const std::string& text)
     return value;
 }
 
-template <typename... Args>
-std::int64_t scalarInt64(const std::string& sql, Args... args)
-{
-    auto rows = infrastructure::Database::client().execSqlSync(sql, args...);
-    if (rows.empty())
-        return 0;
-    return rows[0][0].template as<std::int64_t>();
-}
-
 std::optional<long double> parseDecimal(const std::optional<std::string>& text)
 {
     if (!text || text->empty())
@@ -71,10 +64,7 @@ Json::Value supplyReport(const std::string& organizationId)
     std::int64_t issuanceControl = 0;
     std::int64_t retirementControl = 0;
 
-    auto balanceRows = client.execSqlSync(
-        "SELECT kind, COALESCE(SUM(balance), 0)::bigint AS total "
-        "FROM wallets WHERE organization_id = $1 GROUP BY kind",
-        organizationId);
+    auto balanceRows = infrastructure::repositories::ReportServiceRepository::selectWallets(client, organizationId);
     for (const auto& row : balanceRows)
     {
         const std::string kind = row["kind"].as<std::string>();
@@ -93,17 +83,7 @@ Json::Value supplyReport(const std::string& organizationId)
 
     std::int64_t issuance30d = 0;
     std::int64_t retirement30d = 0;
-    auto flowRows = client.execSqlSync(
-        "SELECT lt.kind, "
-        "       COALESCE(SUM(CASE WHEN le.amount > 0 THEN le.amount ELSE 0 END), 0)::bigint AS positive_total, "
-        "       COALESCE(SUM(CASE WHEN le.amount < 0 THEN -le.amount ELSE 0 END), 0)::bigint AS negative_total "
-        "FROM ledger_transactions lt "
-        "JOIN ledger_entries le ON le.transaction_id = lt.id "
-        "WHERE lt.organization_id = $1 "
-        "AND lt.kind IN ('ISSUANCE', 'RETIREMENT') "
-        "AND lt.created_at >= now() - interval '30 days' "
-        "GROUP BY lt.kind",
-        organizationId);
+    auto flowRows = infrastructure::repositories::ReportServiceRepository::selectLedgerTransactions(client, organizationId);
     for (const auto& row : flowRows)
     {
         const std::string kind = row["kind"].as<std::string>();
@@ -119,26 +99,9 @@ Json::Value supplyReport(const std::string& organizationId)
     const std::int64_t outstandingDelta =
         outstanding + issuanceControl + retirementControl;
 
-    const std::int64_t unbalancedTransactions = scalarInt64(
-        "SELECT COUNT(*) FROM ("
-        "  SELECT lt.id FROM ledger_transactions lt "
-        "  LEFT JOIN ledger_entries le ON le.transaction_id = lt.id "
-        "  WHERE lt.organization_id = $1 GROUP BY lt.id "
-        "  HAVING COALESCE(SUM(le.amount), 0) <> 0 OR COUNT(le.id) < 2"
-        ") bad",
-        organizationId);
+    const std::int64_t unbalancedTransactions = infrastructure::queries::unbalancedLedgerTransactions(infrastructure::Database::client(), organizationId);
 
-    const std::int64_t walletMismatches = scalarInt64(
-        "SELECT COUNT(*) FROM wallets w "
-        "LEFT JOIN ("
-        "  SELECT le.wallet_id, SUM(le.amount) AS ledger_balance "
-        "  FROM ledger_entries le "
-        "  JOIN wallets owned ON owned.id = le.wallet_id "
-        "  WHERE owned.organization_id = $1 GROUP BY le.wallet_id"
-        ") l ON l.wallet_id = w.id "
-        "WHERE w.organization_id = $1 "
-        "AND w.balance <> COALESCE(l.ledger_balance, 0)",
-        organizationId);
+    const std::int64_t walletMismatches = infrastructure::queries::walletLedgerMismatches(infrastructure::Database::client(), organizationId);
 
     Json::Value report;
     Json::Value balances;
@@ -160,20 +123,10 @@ Json::Value supplyReport(const std::string& organizationId)
         static_cast<Json::Int64>(retirement30d);
 
     Json::Value counts;
-    counts["wallets"] = static_cast<Json::Int64>(scalarInt64(
-        "SELECT COUNT(*) FROM wallets WHERE organization_id = $1",
-        organizationId));
-    counts["member_wallets"] = static_cast<Json::Int64>(scalarInt64(
-        "SELECT COUNT(*) FROM wallets WHERE organization_id = $1 "
-        "AND kind = 'MEMBER'",
-        organizationId));
-    counts["members"] = static_cast<Json::Int64>(scalarInt64(
-        "SELECT COUNT(*) FROM members WHERE organization_id = $1 "
-        "AND is_system = false",
-        organizationId));
-    counts["ledger_transactions"] = static_cast<Json::Int64>(scalarInt64(
-        "SELECT COUNT(*) FROM ledger_transactions WHERE organization_id = $1",
-        organizationId));
+    counts["wallets"] = static_cast<Json::Int64>(infrastructure::queries::countWallets(infrastructure::Database::client(), organizationId));
+    counts["member_wallets"] = static_cast<Json::Int64>(infrastructure::queries::countMemberWallets(infrastructure::Database::client(), organizationId));
+    counts["members"] = static_cast<Json::Int64>(infrastructure::queries::countMembers(infrastructure::Database::client(), organizationId));
+    counts["ledger_transactions"] = static_cast<Json::Int64>(infrastructure::queries::countLedgerTransactions(infrastructure::Database::client(), organizationId));
     report["counts"] = counts;
 
     Json::Value reconciliation;
@@ -201,13 +154,7 @@ Json::Value analyticsReport(const std::string& organizationId)
     const std::int64_t outstanding = report["supply"]["outstanding_dc_minor"]
                                          .asInt64();
 
-    auto tradeRows = client.execSqlSync(
-        "SELECT COUNT(*) AS trade_count, "
-        "       COALESCE(SUM(price::numeric * quantity), 0)::bigint AS volume, "
-        "       COALESCE(SUM(quantity), 0)::bigint AS quantity "
-        "FROM trades WHERE organization_id = $1 "
-        "AND created_at >= now() - interval '30 days'",
-        organizationId);
+    auto tradeRows = infrastructure::repositories::ReportServiceRepository::selectTrades(client, organizationId);
     const std::int64_t tradeCount = tradeRows[0]["trade_count"].as<std::int64_t>();
     const std::int64_t tradeVolume = tradeRows[0]["volume"].as<std::int64_t>();
     const std::int64_t tradeQuantity =
@@ -223,14 +170,7 @@ Json::Value analyticsReport(const std::string& organizationId)
     report["trade_volume_30d_minor"] =
         static_cast<Json::Int64>(tradeVolume);
 
-    auto balanceRows = client.execSqlSync(
-        "SELECT COALESCE(w.balance, 0)::bigint AS balance "
-        "FROM members m "
-        "LEFT JOIN wallets w ON w.owner_member_id = m.id "
-        "AND w.kind = 'MEMBER' AND w.organization_id = m.organization_id "
-        "WHERE m.organization_id = $1 AND m.is_system = false "
-        "ORDER BY balance ASC",
-        organizationId);
+    auto balanceRows = infrastructure::repositories::ReportServiceRepository::selectMembers(client, organizationId);
 
     std::vector<std::int64_t> balances;
     balances.reserve(balanceRows.size());
@@ -310,18 +250,8 @@ Json::Value analyticsReport(const std::string& organizationId)
     else
         market["vwap_30d"] = Json::Value::null;
 
-    auto bidRows = client.execSqlSync(
-        "SELECT price, SUM(remaining)::bigint AS quantity FROM orders "
-        "WHERE organization_id = $1 AND side = 'BUY' "
-        "AND status IN ('OPEN', 'PARTIAL') AND remaining > 0 "
-        "GROUP BY price ORDER BY price DESC LIMIT 1",
-        organizationId);
-    auto askRows = client.execSqlSync(
-        "SELECT price, SUM(remaining)::bigint AS quantity FROM orders "
-        "WHERE organization_id = $1 AND side = 'SELL' "
-        "AND status IN ('OPEN', 'PARTIAL') AND remaining > 0 "
-        "GROUP BY price ORDER BY price ASC LIMIT 1",
-        organizationId);
+    auto bidRows = infrastructure::repositories::ReportServiceRepository::selectOrders(client, organizationId);
+    auto askRows = infrastructure::repositories::ReportServiceRepository::selectOrders2(client, organizationId);
     const bool hasBid = !bidRows.empty();
     const bool hasAsk = !askRows.empty();
     const std::int64_t bidPrice =
@@ -367,27 +297,15 @@ Json::Value analyticsReport(const std::string& organizationId)
     }
     report["market"] = market;
 
-    auto assetRows = client.execSqlSync(
-        "SELECT COUNT(*) AS asset_count, "
-        "       COALESCE(SUM(fair_market_value_usd_cents), 0)::bigint AS fmv, "
-        "       COALESCE(SUM(liquidation_value_usd_cents), 0)::bigint AS liquidation "
-        "FROM assets WHERE organization_id = $1 "
-        "AND ownership_status = 'CLUB' AND status = 'IN_INVENTORY'",
-        organizationId);
+    auto assetRows = infrastructure::repositories::ReportServiceRepository::selectAssets(client, organizationId);
     const std::int64_t assetCount =
         assetRows[0]["asset_count"].as<std::int64_t>();
     const std::int64_t assetFmv = assetRows[0]["fmv"].as<std::int64_t>();
     const std::int64_t assetLiquidation =
         assetRows[0]["liquidation"].as<std::int64_t>();
 
-    const std::int64_t acquisitions30d = scalarInt64(
-        "SELECT COUNT(*) FROM asset_acquisitions "
-        "WHERE organization_id = $1 AND created_at >= now() - interval '30 days'",
-        organizationId);
-    const std::int64_t completedAuctions30d = scalarInt64(
-        "SELECT COUNT(*) FROM auctions WHERE organization_id = $1 "
-        "AND status = 'COMPLETED' AND ends_at >= now() - interval '30 days'",
-        organizationId);
+    const std::int64_t acquisitions30d = infrastructure::queries::countAssetAcquisitions30d(infrastructure::Database::client(), organizationId);
+    const std::int64_t completedAuctions30d = infrastructure::queries::countCompletedAuctions30d(infrastructure::Database::client(), organizationId);
 
     Json::Value inventory;
     inventory["club_asset_count"] =
@@ -407,19 +325,7 @@ Json::Value analyticsReport(const std::string& organizationId)
         "units: completed auctions plus acquisitions over current inventory";
     report["inventory"] = inventory;
 
-    auto snapshotRows = client.execSqlSync(
-        "SELECT s.id::text AS id, b.version AS basket_version, " +
-            web::sqlUtc("s.computed_at") +
-            " AS computed_at, s.observation_count, s.category_count, "
-            "       s.member_count, s.stale, "
-            "       s.dcpi_usd_cents_per_dc::text AS dcpi_usd_cents_per_dc, "
-            "       s.fisher_index_bps, s.vwap_minor::text AS vwap_minor, "
-            "       s.twap_minor::text AS twap_minor "
-            "FROM index_snapshots s "
-            "JOIN index_baskets b ON b.id = s.basket_id "
-            "WHERE s.organization_id = $1 "
-            "ORDER BY s.computed_at DESC LIMIT 1",
-        organizationId);
+    auto snapshotRows = infrastructure::repositories::ReportServiceRepository::selectIndexSnapshots(client, organizationId);
 
     Json::Value index;
     index["indicative"] = true;
@@ -471,10 +377,7 @@ Json::Value analyticsReport(const std::string& organizationId)
         !snapshotRows.empty() && snapshotRows[0]["stale"].as<bool>();
 
     std::optional<std::string> openingReference;
-    auto openingRows = client.execSqlSync(
-        "SELECT opening_reference_usd_cents_per_dc::text AS reference "
-        "FROM organization_settings WHERE organization_id = $1",
-        organizationId);
+    auto openingRows = infrastructure::repositories::ReportServiceRepository::selectOrganizationSettings(client, organizationId);
     if (!openingRows.empty() && !openingRows[0]["reference"].isNull() &&
         openingRows[0]["reference"].as<std::string>() != "0")
         openingReference = openingRows[0]["reference"].as<std::string>();
@@ -523,22 +426,9 @@ Json::Value analyticsReport(const std::string& organizationId)
 
     Json::Value participation;
     participation["distinct_traders_30d"] = static_cast<Json::Int64>(
-        scalarInt64(
-            "SELECT COUNT(DISTINCT member_id) AS traders FROM ("
-            "  SELECT buyer_id AS member_id FROM trades "
-            "  WHERE organization_id = $1 "
-            "  AND created_at >= now() - interval '30 days' "
-            "  UNION "
-            "  SELECT seller_id FROM trades "
-            "  WHERE organization_id = $1 "
-            "  AND created_at >= now() - interval '30 days'"
-            ") t",
-            organizationId));
+        infrastructure::queries::countDistinctTraders30d(infrastructure::Database::client(), organizationId));
     participation["active_members"] = static_cast<Json::Int64>(
-        scalarInt64(
-            "SELECT COUNT(*) FROM members WHERE organization_id = $1 "
-            "AND status = 'ACTIVE' AND is_system = false",
-            organizationId));
+        infrastructure::queries::countActiveMembers(infrastructure::Database::client(), organizationId));
     report["participation"] = participation;
     return report;
 }
@@ -551,24 +441,9 @@ Json::Value auditReport(const std::string& organizationId,
     const int boundedOffset = offset < 0 ? 0 : offset;
 
     const auto client = infrastructure::Database::client();
-    const std::int64_t total = scalarInt64(
-        "SELECT COUNT(*) FROM audit_events WHERE organization_id = $1",
-        organizationId);
+    const std::int64_t total = infrastructure::queries::countAuditEvents(infrastructure::Database::client(), organizationId);
 
-    auto rows = client.execSqlSync(
-        "SELECT e.seq, e.event_type, e.reference_type, "
-        "       e.reference_id::text AS reference_id, "
-        "       e.payload::text AS payload, e.prev_hash, e.hash, "
-        "       e.occurred_at_text, COALESCE(m.username, '') AS actor_username, " +
-            web::sqlUtc("e.created_at") +
-            " AS created_at "
-            "FROM audit_events e "
-            "LEFT JOIN members m ON m.id = e.actor_member_id "
-            "WHERE e.organization_id = $1 "
-            "ORDER BY e.seq DESC LIMIT $2::int OFFSET $3::int",
-        organizationId,
-        boundedLimit,
-        boundedOffset);
+    auto rows = infrastructure::repositories::ReportServiceRepository::selectAuditEvents(client, organizationId, boundedLimit, boundedOffset);
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -614,10 +489,7 @@ Json::Value publicStatistics(const PublicOrganization& organization)
     organizationJson["deployment_profile"] = organization.deploymentProfile;
     report["organization"] = organizationJson;
 
-    report["member_count"] = static_cast<Json::Int64>(scalarInt64(
-        "SELECT COUNT(*) FROM members WHERE organization_id = $1 "
-        "AND status = 'ACTIVE' AND is_system = false",
-        organization.id));
+    report["member_count"] = static_cast<Json::Int64>(infrastructure::queries::countActiveMembers(infrastructure::Database::client(), organization.id));
 
     const Json::Value supply = supplyReport(organization.id);
     report["outstanding_dc"] =
@@ -625,29 +497,11 @@ Json::Value publicStatistics(const PublicOrganization& organization)
     report["circulating_dc"] =
         supply["circulating_dc_minor"].asInt64();
 
-    report["club_asset_count"] = static_cast<Json::Int64>(scalarInt64(
-        "SELECT COUNT(*) FROM assets WHERE organization_id = $1 "
-        "AND ownership_status = 'CLUB' AND status = 'IN_INVENTORY'",
-        organization.id));
-    report["trade_count"] = static_cast<Json::Int64>(scalarInt64(
-        "SELECT COUNT(*) FROM trades WHERE organization_id = $1",
-        organization.id));
-    report["disclosure_count"] = static_cast<Json::Int64>(scalarInt64(
-        "SELECT COUNT(*) FROM disclosures WHERE organization_id = $1",
-        organization.id));
+    report["club_asset_count"] = static_cast<Json::Int64>(infrastructure::queries::countClubAssets(infrastructure::Database::client(), organization.id));
+    report["trade_count"] = static_cast<Json::Int64>(infrastructure::queries::countTrades(infrastructure::Database::client(), organization.id));
+    report["disclosure_count"] = static_cast<Json::Int64>(infrastructure::queries::countDisclosures(infrastructure::Database::client(), organization.id));
 
-    auto snapshotRows = client.execSqlSync(
-        "SELECT s.id::text AS id, b.version AS basket_version, " +
-            web::sqlUtc("s.computed_at") +
-            " AS computed_at, s.observation_count, s.category_count, "
-            "       s.member_count, s.stale, "
-            "       s.dcpi_usd_cents_per_dc::text AS dcpi_usd_cents_per_dc, "
-            "       s.fisher_index_bps "
-            "FROM index_snapshots s "
-            "JOIN index_baskets b ON b.id = s.basket_id "
-            "WHERE s.organization_id = $1 "
-            "ORDER BY s.computed_at DESC LIMIT 1",
-        organization.id);
+    auto snapshotRows = infrastructure::repositories::ReportServiceRepository::selectIndexSnapshots2(client, organization.id);
 
     Json::Value index;
     index["indicative"] = true;

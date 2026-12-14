@@ -18,6 +18,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/IndexServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -181,13 +182,7 @@ Json::Value basketJson(const Basket& basket)
 std::optional<Basket> loadActiveBasket(const std::string& organizationId)
 {
     const auto client = infrastructure::Database::client();
-    auto rows = client.execSqlSync(
-        "SELECT id::text AS id, version, name, active, " +
-            web::sqlUtc("effective_from") +
-            " AS effective_from FROM index_baskets "
-            "WHERE organization_id = $1 AND active "
-            "ORDER BY version DESC LIMIT 1",
-        organizationId);
+    auto rows = infrastructure::repositories::IndexServiceRepository::selectIndexBaskets(client, organizationId);
     if (rows.empty())
         return std::nullopt;
 
@@ -198,12 +193,7 @@ std::optional<Basket> loadActiveBasket(const std::string& organizationId)
     basket.active = rows[0]["active"].as<bool>();
     basket.effectiveFrom = rows[0]["effective_from"].as<std::string>();
 
-    auto itemRows = client.execSqlSync(
-        "SELECT i.market_id::text AS market_id, m.title AS market_title, "
-        "       m.category, i.weight_bps, i.reference_usd_cents "
-        "FROM index_basket_items i JOIN markets m ON m.id = i.market_id "
-        "WHERE i.basket_id = $1 ORDER BY m.category, m.title",
-        basket.id);
+    auto itemRows = infrastructure::repositories::IndexServiceRepository::selectIndexBasketItems(client, basket.id);
     for (const auto& row : itemRows)
     {
         BasketItem item;
@@ -219,10 +209,7 @@ std::optional<Basket> loadActiveBasket(const std::string& organizationId)
 
 int windowDaysFor(const std::string& organizationId)
 {
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT index_window_days FROM organization_settings "
-        "WHERE organization_id = $1",
-        organizationId);
+    auto rows = infrastructure::repositories::IndexServiceRepository::selectOrganizationSettings(infrastructure::Database::client(), organizationId);
     if (rows.empty())
         return kDefaultWindowDays;
     return rows[0]["index_window_days"].as<int>();
@@ -410,10 +397,7 @@ PublicOrganization resolvePublicOrganization()
     const char* configured = std::getenv("DCMS_PUBLIC_ORG_SLUG");
     if (configured != nullptr && *configured != '\0')
     {
-        auto rows = client.execSqlSync(
-            "SELECT id::text AS id, slug, name, deployment_profile "
-            "FROM organizations WHERE slug = $1",
-            std::string(configured));
+        auto rows = infrastructure::repositories::IndexServiceRepository::selectOrganizations(client, std::string(configured));
         if (rows.empty())
             throw web::ApiError(
                 404,
@@ -429,9 +413,7 @@ PublicOrganization resolvePublicOrganization()
         return organization;
     }
 
-    auto rows = client.execSqlSync(
-        "SELECT id::text AS id, slug, name, deployment_profile "
-        "FROM organizations ORDER BY created_at ASC LIMIT 2");
+    auto rows = infrastructure::repositories::IndexServiceRepository::selectOrganizations2(client);
     if (rows.size() != 1)
         throw web::ApiError(
             404,
@@ -468,16 +450,7 @@ Json::Value currentIndex(const PublicOrganization& organization)
     const auto client = infrastructure::Database::client();
     const int windowDays = windowDaysFor(organization.id);
 
-    auto snapshotRows = client.execSqlSync(
-        "SELECT id::text AS id, " + web::sqlUtc("computed_at") +
-            " AS computed_at, observation_count, category_count, member_count, "
-            "       stale, dcpi_usd_cents_per_dc::text AS dcpi_usd_cents_per_dc, "
-            "       fisher_index_bps, vwap_minor::text AS vwap_minor, "
-            "       twap_minor::text AS twap_minor, details::text AS details "
-            "FROM index_snapshots WHERE organization_id = $1 AND basket_id = $2 "
-            "ORDER BY computed_at DESC LIMIT 1",
-        organization.id,
-        basket->id);
+    auto snapshotRows = infrastructure::repositories::IndexServiceRepository::selectIndexSnapshots(client, organization.id, basket->id);
     if (!snapshotRows.empty())
     {
         const auto& row = snapshotRows[0];
@@ -497,15 +470,7 @@ Json::Value currentIndex(const PublicOrganization& organization)
     summary["excluded"] = Json::Int64{0};
     Json::Value reasons(Json::objectValue);
 
-    auto countRows = client.execSqlSync(
-        "SELECT SUM(CASE WHEN included THEN 1 ELSE 0 END) AS included_count, "
-        "       SUM(CASE WHEN NOT included THEN 1 ELSE 0 END) AS excluded_count "
-        "FROM index_observations WHERE organization_id = $1 "
-        "AND basket_id = $2 "
-        "AND observed_at >= now() - make_interval(days => $3::int)",
-        organization.id,
-        basket->id,
-        windowDays);
+    auto countRows = infrastructure::repositories::IndexServiceRepository::selectIndexObservations(client, organization.id, basket->id, windowDays);
     if (!countRows.empty())
     {
         summary["included"] = static_cast<Json::Int64>(
@@ -514,14 +479,7 @@ Json::Value currentIndex(const PublicOrganization& organization)
             countRows[0]["excluded_count"].as<std::int64_t>());
     }
 
-    auto reasonRows = client.execSqlSync(
-        "SELECT exclusion_reason, COUNT(*) AS count FROM index_observations "
-        "WHERE organization_id = $1 AND basket_id = $2 "
-        "AND observed_at >= now() - make_interval(days => $3::int) "
-        "AND NOT included GROUP BY exclusion_reason",
-        organization.id,
-        basket->id,
-        windowDays);
+    auto reasonRows = infrastructure::repositories::IndexServiceRepository::selectIndexObservations2(client, organization.id, basket->id, windowDays);
     for (const auto& row : reasonRows)
         reasons[row["exclusion_reason"].as<std::string>()] =
             static_cast<Json::Int64>(row["count"].as<std::int64_t>());
@@ -529,25 +487,7 @@ Json::Value currentIndex(const PublicOrganization& organization)
     response["observation_summary"] = summary;
 
     Json::Value observations(Json::arrayValue);
-    auto observationRows = client.execSqlSync(
-        "SELECT t.market_id::text AS market_id, "
-        "       m.title AS market_title, m.category, o.usd_value_cents, "
-        "       o.dc_price_minor, o.ratio::text AS ratio, o.weight_bps, "
-        "       o.included, o.exclusion_reason, " +
-            web::sqlUtc("o.observed_at") +
-            " AS observed_at "
-            "FROM index_observations o "
-            "JOIN trades t ON t.id = o.trade_id "
-            "JOIN index_basket_items i ON i.market_id = t.market_id "
-            "AND i.basket_id = o.basket_id "
-            "JOIN markets m ON m.id = i.market_id "
-            "WHERE o.organization_id = $1 AND o.basket_id = $2 "
-            "AND o.observed_at >= now() - make_interval(days => $3::int) "
-            "ORDER BY o.observed_at DESC LIMIT $4::int",
-        organization.id,
-        basket->id,
-        windowDays,
-        kObservationListLimit);
+    auto observationRows = infrastructure::repositories::IndexServiceRepository::selectIndexObservations3(client, organization.id, basket->id, windowDays, kObservationListLimit);
     for (const auto& row : observationRows)
     {
         Json::Value observation;
@@ -573,20 +513,7 @@ Json::Value currentIndex(const PublicOrganization& organization)
 Json::Value indexHistory(const std::string& organizationId, int limit)
 {
     const int boundedLimit = limit < 1 ? 30 : (limit > 200 ? 200 : limit);
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT s.id::text AS id, b.version AS basket_version, " +
-            web::sqlUtc("s.computed_at") +
-            " AS computed_at, s.observation_count, s.category_count, "
-            "       s.member_count, s.stale, "
-            "       s.dcpi_usd_cents_per_dc::text AS dcpi_usd_cents_per_dc, "
-            "       s.fisher_index_bps, s.vwap_minor::text AS vwap_minor, "
-            "       s.twap_minor::text AS twap_minor "
-            "FROM index_snapshots s "
-            "JOIN index_baskets b ON b.id = s.basket_id "
-            "WHERE s.organization_id = $1 "
-            "ORDER BY s.computed_at DESC LIMIT $2::int",
-        organizationId,
-        boundedLimit);
+    auto rows = infrastructure::repositories::IndexServiceRepository::selectIndexSnapshots2(infrastructure::Database::client(), organizationId, boundedLimit);
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -607,23 +534,10 @@ Json::Value indexHistory(const std::string& organizationId, int limit)
 Json::Value listBaskets(const std::string& organizationId)
 {
     const auto client = infrastructure::Database::client();
-    auto rows = client.execSqlSync(
-        "SELECT id::text AS id, version, name, active, " +
-            web::sqlUtc("effective_from") +
-            " AS effective_from FROM index_baskets "
-            "WHERE organization_id = $1 ORDER BY version DESC",
-        organizationId);
+    auto rows = infrastructure::repositories::IndexServiceRepository::selectIndexBaskets2(client, organizationId);
 
     std::map<std::string, Json::Value> itemsByBasket;
-    auto itemRows = client.execSqlSync(
-        "SELECT b.id::text AS basket_id, i.market_id::text AS market_id, "
-        "       m.title AS market_title, m.category, i.weight_bps, "
-        "       i.reference_usd_cents "
-        "FROM index_baskets b "
-        "JOIN index_basket_items i ON i.basket_id = b.id "
-        "JOIN markets m ON m.id = i.market_id "
-        "WHERE b.organization_id = $1 ORDER BY b.version DESC, m.title",
-        organizationId);
+    auto itemRows = infrastructure::repositories::IndexServiceRepository::selectIndexBaskets3(client, organizationId);
     for (const auto& row : itemRows)
     {
         const std::string basketId = row["basket_id"].as<std::string>();
@@ -705,27 +619,18 @@ Json::Value createBasket(const std::string& organizationId,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto organization = transaction.execSqlSync(
-                "SELECT id FROM organizations WHERE id = $1 FOR UPDATE",
-                organizationId);
+            auto organization = infrastructure::repositories::IndexServiceRepository::selectOrganizations3(transaction, organizationId);
             if (organization.empty())
                 throw std::runtime_error("organisation not found");
 
-            auto versionRows = transaction.execSqlSync(
-                "SELECT COALESCE(MAX(version), 0) + 1 AS version "
-                "FROM index_baskets WHERE organization_id = $1",
-                organizationId);
+            auto versionRows = infrastructure::repositories::IndexServiceRepository::selectIndexBaskets4(transaction, organizationId);
             const int version = versionRows[0]["version"].as<int>();
 
             std::vector<BasketItem> resolved;
             resolved.reserve(items.size());
             for (const auto& item : items)
             {
-                auto markets = transaction.execSqlSync(
-                    "SELECT title, category, reference_usd_cents, active "
-                    "FROM markets WHERE id = $1 AND organization_id = $2",
-                    item.marketId,
-                    organizationId);
+                auto markets = infrastructure::repositories::IndexServiceRepository::selectMarkets(transaction, item.marketId, organizationId);
                 if (markets.empty())
                     throw web::ApiError(
                         422,
@@ -758,21 +663,9 @@ Json::Value createBasket(const std::string& organizationId,
                 resolved.push_back(basketItem);
             }
 
-            transaction.execSqlSync(
-                "UPDATE index_baskets SET active = false "
-                "WHERE organization_id = $1 AND active",
-                organizationId);
+            infrastructure::repositories::IndexServiceRepository::updateIndexBaskets(transaction, organizationId);
 
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO index_baskets "
-                "(organization_id, version, name, active, created_by) "
-                "VALUES ($1, $2, $3, true, $4) "
-                "RETURNING id::text AS id, " +
-                    web::sqlUtc("effective_from") + " AS effective_from",
-                organizationId,
-                version,
-                name,
-                actorMemberId);
+            auto inserted = infrastructure::repositories::IndexServiceRepository::insertIndexBaskets(transaction, organizationId, version, name, actorMemberId);
             if (inserted.empty())
                 throw std::runtime_error("basket insert failed");
 
@@ -787,14 +680,7 @@ Json::Value createBasket(const std::string& organizationId,
 
             for (const auto& item : resolved)
             {
-                transaction.execSqlSync(
-                    "INSERT INTO index_basket_items "
-                    "(basket_id, market_id, weight_bps, reference_usd_cents) "
-                    "VALUES ($1, $2, $3, $4)",
-                    basket.id,
-                    item.marketId,
-                    item.weightBps,
-                    item.referenceUsdCents);
+                infrastructure::repositories::IndexServiceRepository::insertIndexBasketItems(transaction, basket.id, item.marketId, item.weightBps, item.referenceUsdCents);
             }
 
             Json::Value payload;
@@ -820,22 +706,14 @@ Json::Value computeSnapshot(const std::string& organizationId,
 {
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto basketRows = transaction.execSqlSync(
-                "SELECT id::text AS id, version, name FROM index_baskets "
-                "WHERE organization_id = $1 AND active "
-                "ORDER BY version DESC LIMIT 1 FOR UPDATE",
-                organizationId);
+            auto basketRows = infrastructure::repositories::IndexServiceRepository::selectIndexBaskets5(transaction, organizationId);
             if (basketRows.empty())
                 throw web::ApiError(422, "NO_ACTIVE_BASKET",
                                     "No active index basket is configured");
             const std::string basketId =
                 basketRows[0]["id"].as<std::string>();
 
-            auto settingsRows = transaction.execSqlSync(
-                "SELECT index_window_days, index_min_trades, "
-                "       index_min_categories, index_min_members "
-                "FROM organization_settings WHERE organization_id = $1",
-                organizationId);
+            auto settingsRows = infrastructure::repositories::IndexServiceRepository::selectOrganizationSettings2(transaction, organizationId);
             int windowDays = kDefaultWindowDays;
             int minTrades = 5;
             int minCategories = 3;
@@ -850,13 +728,7 @@ Json::Value computeSnapshot(const std::string& organizationId,
                 minMembers = settingsRows[0]["index_min_members"].as<int>();
             }
 
-            auto itemRows = transaction.execSqlSync(
-                "SELECT i.market_id::text AS market_id, m.title AS market_title, "
-                "       m.category, i.weight_bps, i.reference_usd_cents "
-                "FROM index_basket_items i "
-                "JOIN markets m ON m.id = i.market_id "
-                "WHERE i.basket_id = $1",
-                basketId);
+            auto itemRows = infrastructure::repositories::IndexServiceRepository::selectIndexBasketItems2(transaction, basketId);
             if (itemRows.empty())
                 throw web::ApiError(422, "EMPTY_BASKET",
                                     "The active index basket has no items");
@@ -883,30 +755,11 @@ Json::Value computeSnapshot(const std::string& organizationId,
                 marketWeights[item.marketId] = item.weightBps;
             }
 
-            auto nowRows = transaction.execSqlSync(
-                "SELECT extract(epoch FROM now())::double precision AS epoch");
+            auto nowRows = infrastructure::repositories::IndexServiceRepository::selectNow(transaction);
             const double nowEpoch =
                 nowRows[0]["epoch"].as<double>();
 
-            auto tradeRows = transaction.execSqlSync(
-                "SELECT t.id::text AS trade_id, t.market_id::text AS market_id, "
-                "       t.buyer_id::text AS buyer_id, "
-                "       t.seller_id::text AS seller_id, t.price, t.quantity, "
-                "       i.reference_usd_cents, i.weight_bps, "
-                "       m.title AS market_title, m.category, "
-                "       extract(epoch FROM t.created_at)::double precision "
-                "         AS traded_epoch "
-                "FROM trades t "
-                "JOIN index_basket_items i ON i.basket_id = $2 "
-                "AND i.market_id = t.market_id "
-                "JOIN markets m ON m.id = t.market_id "
-                "WHERE t.organization_id = $1 AND t.price > 0 "
-                "AND t.quantity > 0 "
-                "AND t.created_at >= now() - make_interval(days => $3::int) "
-                "ORDER BY t.created_at ASC",
-                organizationId,
-                basketId,
-                windowDays);
+            auto tradeRows = infrastructure::repositories::IndexServiceRepository::selectT(transaction, organizationId, basketId, windowDays);
 
             std::vector<CandidateObservation> observations;
             observations.reserve(tradeRows.size());
@@ -944,31 +797,7 @@ Json::Value computeSnapshot(const std::string& organizationId,
 
             for (auto& observation : observations)
             {
-                transaction.execSqlSync(
-                    "INSERT INTO index_observations "
-                    "(organization_id, basket_id, trade_id, usd_value_cents, "
-                    " dc_price_minor, ratio, weight_bps, included, "
-                    " exclusion_reason, observed_at) "
-                    "VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8, $9, "
-                    "        to_timestamp($10::double precision)) "
-                    "ON CONFLICT (basket_id, trade_id) DO UPDATE SET "
-                    "usd_value_cents = EXCLUDED.usd_value_cents, "
-                    "dc_price_minor = EXCLUDED.dc_price_minor, "
-                    "ratio = EXCLUDED.ratio, "
-                    "weight_bps = EXCLUDED.weight_bps, "
-                    "included = EXCLUDED.included, "
-                    "exclusion_reason = EXCLUDED.exclusion_reason, "
-                    "observed_at = EXCLUDED.observed_at",
-                    organizationId,
-                    basketId,
-                    observation.tradeId,
-                    observation.usdValueCents,
-                    observation.priceMinor,
-                    formatFixed(observation.ratio, 8),
-                    observation.weightBps,
-                    observation.included,
-                    observation.exclusionReason,
-                    observation.epoch);
+                infrastructure::repositories::IndexServiceRepository::insertIndexObservations(transaction, organizationId, basketId, observation.tradeId, observation.usdValueCents, observation.priceMinor, formatFixed(observation.ratio, 8), observation.weightBps, observation.included, observation.exclusionReason, observation.epoch);
 
                 if (observation.included)
                 {
@@ -1003,16 +832,7 @@ Json::Value computeSnapshot(const std::string& organizationId,
                 categoryCount >= minCategories && memberCount >= minMembers &&
                 usdEvidencePresent;
 
-            auto previousVerified = transaction.execSqlSync(
-                "SELECT id::text AS id, "
-                "       dcpi_usd_cents_per_dc::text AS dcpi_usd_cents_per_dc, "
-                "       fisher_index_bps, vwap_minor::text AS vwap_minor, "
-                "       twap_minor::text AS twap_minor, details::text AS details "
-                "FROM index_snapshots WHERE organization_id = $1 "
-                "AND basket_id = $2 AND stale = false "
-                "ORDER BY computed_at DESC LIMIT 1",
-                organizationId,
-                basketId);
+            auto previousVerified = infrastructure::repositories::IndexServiceRepository::selectIndexSnapshots3(transaction, organizationId, basketId);
 
             if (!sufficient)
             {
@@ -1061,28 +881,7 @@ Json::Value computeSnapshot(const std::string& organizationId,
                 const std::string twapParam =
                     twap.isNull() ? std::string() : twap.asString();
 
-                inserted = transaction.execSqlSync(
-                    "INSERT INTO index_snapshots "
-                    "(organization_id, basket_id, observation_count, "
-                    " category_count, member_count, stale, "
-                    " dcpi_usd_cents_per_dc, fisher_index_bps, vwap_minor, "
-                    " twap_minor, details) "
-                    "VALUES ($1, $2, $3, $4, $5, true, "
-                    "        NULLIF($6, '')::numeric, NULLIF($7, 0), "
-                    "        NULLIF($8, '')::numeric, NULLIF($9, '')::numeric, "
-                    "        $10::jsonb) "
-                    "RETURNING id::text AS id, " +
-                        web::sqlUtc("computed_at") + " AS computed_at",
-                    organizationId,
-                    basketId,
-                    includedCount,
-                    categoryCount,
-                    memberCount,
-                    dcpiParam,
-                    fisherValue,
-                    vwapParam,
-                    twapParam,
-                    canonicalJson(details));
+                inserted = infrastructure::repositories::IndexServiceRepository::insertIndexSnapshots(transaction, organizationId, basketId, includedCount, categoryCount, memberCount, dcpiParam, fisherValue, vwapParam, twapParam, canonicalJson(details));
                 if (inserted.empty())
                     throw std::runtime_error("snapshot insert failed");
 
@@ -1126,12 +925,7 @@ Json::Value computeSnapshot(const std::string& organizationId,
             const std::map<std::string, double> marketPrices =
                 marketVwapsOf(includedObservations);
 
-            auto previousSnapshot = transaction.execSqlSync(
-                "SELECT id::text AS id, details::text AS details "
-                "FROM index_snapshots WHERE organization_id = $1 "
-                "AND basket_id = $2 ORDER BY computed_at DESC LIMIT 1",
-                organizationId,
-                basketId);
+            auto previousSnapshot = infrastructure::repositories::IndexServiceRepository::selectIndexSnapshots4(transaction, organizationId, basketId);
 
             Json::Value fisher = Json::Value::null;
             if (!previousSnapshot.empty())
@@ -1196,25 +990,7 @@ Json::Value computeSnapshot(const std::string& organizationId,
                 excludedReasons[entry.first] = entry.second;
             details["excluded_by_reason"] = excludedReasons;
 
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO index_snapshots "
-                "(organization_id, basket_id, observation_count, "
-                " category_count, member_count, stale, dcpi_usd_cents_per_dc, "
-                " fisher_index_bps, vwap_minor, twap_minor, details) "
-                "VALUES ($1, $2, $3, $4, $5, false, $6::numeric, $7, "
-                "        $8::numeric, $9::numeric, $10::jsonb) "
-                "RETURNING id::text AS id, " +
-                    web::sqlUtc("computed_at") + " AS computed_at",
-                organizationId,
-                basketId,
-                includedCount,
-                categoryCount,
-                memberCount,
-                formatFixed(dcpiValue, 8),
-                fisher.isNull() ? 0 : static_cast<int>(fisher.asInt64()),
-                formatFixed(vwapValue, 4),
-                formatFixed(twapValue, 4),
-                canonicalJson(details));
+            auto inserted = infrastructure::repositories::IndexServiceRepository::insertIndexSnapshots2(transaction, organizationId, basketId, includedCount, categoryCount, memberCount, formatFixed(dcpiValue, 8), fisher.isNull() ? 0 : static_cast<int>(fisher.asInt64()), formatFixed(vwapValue, 4), formatFixed(twapValue, 4), canonicalJson(details));
             if (inserted.empty())
                 throw std::runtime_error("snapshot insert failed");
 
