@@ -17,6 +17,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/AuctionServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -124,17 +125,7 @@ void requireAssetId(const std::string& assetId)
 std::int64_t referenceCentsPerDc(infrastructure::Transaction& transaction,
                                  const std::string& organizationId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT COALESCE("
-        "  (SELECT round(dcpi_usd_cents_per_dc)::bigint "
-        "     FROM index_snapshots "
-        "    WHERE organization_id = $1 AND stale = false "
-        "      AND dcpi_usd_cents_per_dc IS NOT NULL "
-        "    ORDER BY computed_at DESC LIMIT 1), "
-        "  (SELECT opening_reference_usd_cents_per_dc "
-        "     FROM organization_settings WHERE organization_id = $1), 0"
-        ") AS reference",
-        organizationId);
+    auto rows = infrastructure::repositories::AuctionServiceRepository::selectIndexSnapshots(transaction, organizationId);
     const std::int64_t reference =
         rows.empty() ? 0 : rows[0]["reference"].as<std::int64_t>();
     if (reference <= 0)
@@ -177,47 +168,13 @@ Json::Value auctionJson(const drogon::orm::Row& row)
     return auction;
 }
 
-std::string auctionSelectSql()
-{
-    return "SELECT a.id::text, a.asset_id::text, ast.name AS asset_name, "
-           "ast.category AS asset_category, a.reserve_price, a.min_increment, " +
-           web::sqlUtc("a.starts_at") +
-           " AS starts_at, " + web::sqlUtc("a.ends_at") +
-           " AS ends_at, a.status, COALESCE(w.username, '') AS winner_username, "
-           "a.winning_bid, "
-           "(SELECT count(*)::bigint FROM auction_bids b "
-           " WHERE b.auction_id = a.id AND b.organization_id = a.organization_id) "
-           "  AS bid_count, "
-           "COALESCE((SELECT max(b.amount) FROM auction_bids b "
-           " WHERE b.auction_id = a.id AND b.organization_id = a.organization_id), 0) "
-           "  AS highest_bid, " +
-           web::sqlUtc("a.created_at") +
-           " AS created_at "
-           "FROM auctions a "
-           "JOIN assets ast ON ast.id = a.asset_id "
-           "LEFT JOIN members w ON w.id = a.winner_member_id ";
-}
 
 AuctionState loadAuctionForUpdate(infrastructure::Transaction& transaction,
                                   const std::string& organizationId,
                                   const std::string& auctionId)
 {
     requireAuctionId(auctionId);
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text, asset_id::text, "
-        "COALESCE(seller_member_id::text, '') AS seller_member_id, "
-        "created_by::text AS creator_id, "
-        "COALESCE(winner_member_id::text, '') AS winner_member_id, "
-        "COALESCE(winning_escrow_id::text, '') AS winning_escrow_id, "
-        "COALESCE(winning_bid, 0) AS winning_bid, "
-        "reserve_price, min_increment, status, "
-        "(ends_at > now()) AS accepting_bids, "
-        "(now() >= ends_at) AS ended, " +
-            web::sqlUtc("ends_at") +
-            " AS ends_at FROM auctions "
-            "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-        auctionId,
-        organizationId);
+    auto rows = infrastructure::repositories::AuctionServiceRepository::selectAuctions(transaction, auctionId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "NOT_FOUND", "Auction not found");
 
@@ -243,13 +200,7 @@ std::optional<BidState> loadActiveBid(infrastructure::Transaction& transaction,
                                       const std::string& organizationId,
                                       const std::string& auctionId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text, bidder_id::text, escrow_id::text, amount "
-        "FROM auction_bids WHERE auction_id = $1 AND organization_id = $2 "
-        "AND status = 'ACTIVE' ORDER BY amount DESC, created_at ASC "
-        "LIMIT 1 FOR UPDATE",
-        auctionId,
-        organizationId);
+    auto rows = infrastructure::repositories::AuctionServiceRepository::selectAuctionBids(transaction, auctionId, organizationId);
     if (rows.empty())
         return std::nullopt;
 
@@ -265,12 +216,7 @@ EscrowState loadEscrowForUpdate(infrastructure::Transaction& transaction,
                                 const std::string& organizationId,
                                 const std::string& escrowId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text, buyer_id::text, "
-        "COALESCE(seller_id::text, '') AS seller_id, amount, status "
-        "FROM escrows WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-        escrowId,
-        organizationId);
+    auto rows = infrastructure::repositories::AuctionServiceRepository::selectEscrows(transaction, escrowId, organizationId);
     if (rows.empty())
         throw std::runtime_error("escrow not found");
 
@@ -288,11 +234,7 @@ std::string requireMemberWallet(infrastructure::Transaction& transaction,
                                 const std::string& memberId,
                                 const char* errorCode)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text FROM wallets "
-        "WHERE organization_id = $1 AND owner_member_id = $2 AND kind = 'MEMBER'",
-        organizationId,
-        memberId);
+    auto rows = infrastructure::repositories::AuctionServiceRepository::selectWallets(transaction, organizationId, memberId);
     if (rows.empty())
         throw web::ApiError(422, errorCode, "Member wallet not found");
     return rows[0]["id"].as<std::string>();
@@ -301,11 +243,7 @@ std::string requireMemberWallet(infrastructure::Transaction& transaction,
 std::string treasuryMemberId(infrastructure::Transaction& transaction,
                              const std::string& organizationId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text FROM members "
-        "WHERE organization_id = $1 AND username = '__treasury__' "
-        "AND is_system = true",
-        organizationId);
+    auto rows = infrastructure::repositories::AuctionServiceRepository::selectMembers(transaction, organizationId);
     if (rows.empty())
         throw std::runtime_error("treasury system member not found");
     return rows[0]["id"].as<std::string>();
@@ -330,11 +268,7 @@ void settleEscrow(infrastructure::Transaction& transaction,
          auctionId,
          actorId,
          {{escrowWallet, -escrow.amount}, {treasuryWallet, escrow.amount}}});
-    transaction.execSqlSync(
-        "UPDATE escrows SET status = 'RELEASED', settled_at = now() "
-        "WHERE id = $1 AND organization_id = $2 AND status = 'HELD'",
-        escrowId,
-        organizationId);
+    infrastructure::repositories::AuctionServiceRepository::updateEscrows(transaction, escrowId, organizationId);
 }
 
 void refundEscrow(infrastructure::Transaction& transaction,
@@ -356,11 +290,7 @@ void refundEscrow(infrastructure::Transaction& transaction,
          referenceId,
          actorId,
          {{escrowWallet, -escrow.amount}, {recipientWallet, escrow.amount}}});
-    transaction.execSqlSync(
-        "UPDATE escrows SET status = 'REFUNDED', settled_at = now() "
-        "WHERE id = $1 AND organization_id = $2 AND status = 'HELD'",
-        escrow.id,
-        organizationId);
+    infrastructure::repositories::AuctionServiceRepository::updateEscrows2(transaction, escrow.id, organizationId);
 }
 
 }  // namespace
@@ -377,20 +307,9 @@ Json::Value listAuctions(const AuthContext& context,
     const std::string organizationId = context.member.organizationId;
     auto& client = infrastructure::Database::client();
 
-    auto totals = client.execSqlSync(
-        "SELECT count(*)::bigint AS total FROM auctions "
-        "WHERE organization_id = $1 AND ($2 = '' OR status = $2)",
-        organizationId,
-        status);
+    auto totals = infrastructure::repositories::AuctionServiceRepository::selectAuctions2(client, organizationId, status);
 
-    auto rows = client.execSqlSync(
-        auctionSelectSql() +
-            "WHERE a.organization_id = $1 AND ($2 = '' OR a.status = $2) "
-            "ORDER BY a.ends_at ASC, a.created_at DESC LIMIT $3::int OFFSET $4::int",
-        organizationId,
-        status,
-        limit,
-        offset);
+    auto rows = infrastructure::repositories::AuctionServiceRepository::query10(client, organizationId, status, limit, offset);
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -411,21 +330,11 @@ Json::Value getAuction(const AuthContext& context,
     const std::string organizationId = context.member.organizationId;
     auto& client = infrastructure::Database::client();
 
-    auto rows = client.execSqlSync(
-        auctionSelectSql() +
-            "WHERE a.id = $1 AND a.organization_id = $2",
-        auctionId,
-        organizationId);
+    auto rows = infrastructure::repositories::AuctionServiceRepository::query11(client, auctionId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "NOT_FOUND", "Auction not found");
 
-    auto assetRows = client.execSqlSync(
-        "SELECT id::text, name, description, category, condition_grade, quantity, "
-        "ownership_status, status, fair_market_value_usd_cents, "
-        "liquidation_value_usd_cents FROM assets "
-        "WHERE id = $1 AND organization_id = $2",
-        rows[0]["asset_id"].as<std::string>(),
-        organizationId);
+    auto assetRows = infrastructure::repositories::AuctionServiceRepository::selectAssets(client, rows[0]["asset_id"].as<std::string>(), organizationId);
 
     Json::Value asset;
     if (!assetRows.empty())
@@ -445,16 +354,7 @@ Json::Value getAuction(const AuthContext& context,
             number(row["liquidation_value_usd_cents"].as<std::int64_t>());
     }
 
-    auto bidRows = client.execSqlSync(
-        "SELECT b.id::text, b.bidder_id::text, COALESCE(m.username, '') "
-        "  AS bidder_username, b.amount, b.status, " +
-            web::sqlUtc("b.created_at") +
-            " AS created_at FROM auction_bids b "
-            "LEFT JOIN members m ON m.id = b.bidder_id "
-            "WHERE b.auction_id = $1 AND b.organization_id = $2 "
-            "ORDER BY b.amount DESC, b.created_at ASC",
-        auctionId,
-        organizationId);
+    auto bidRows = infrastructure::repositories::AuctionServiceRepository::selectAuctionBids2(client, auctionId, organizationId);
 
     Json::Value bids(Json::arrayValue);
     for (const auto& row : bidRows)
@@ -507,11 +407,7 @@ Json::Value createAuction(const AuthContext& context,
             idempotencyKey);
         if (existing)
         {
-            auto replay = tx.execSqlSync(
-                auctionSelectSql() +
-                    "WHERE a.id = $1 AND a.organization_id = $2",
-                *existing,
-                organizationId);
+            auto replay = infrastructure::repositories::AuctionServiceRepository::query14(tx, *existing, organizationId);
             if (replay.empty())
                 throw web::ApiError(409,
                                     "IDEMPOTENCY_KEY_REUSED",
@@ -521,13 +417,7 @@ Json::Value createAuction(const AuthContext& context,
             response["idempotent_replay"] = true;
             return response;
         }
-        auto assets = tx.execSqlSync(
-            "SELECT ownership_status, status, quantity, "
-            "       liquidation_value_usd_cents, fair_market_value_usd_cents "
-            "FROM assets "
-            "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-            input.assetId,
-            organizationId);
+        auto assets = infrastructure::repositories::AuctionServiceRepository::selectAssets2(tx, input.assetId, organizationId);
         if (assets.empty())
             throw web::ApiError(404, "NOT_FOUND", "Asset not found");
         if (assets[0]["ownership_status"].as<std::string>() != "CLUB" ||
@@ -551,23 +441,14 @@ Json::Value createAuction(const AuthContext& context,
                 "reserve_price must be at least the recorded liquidation value "
                 "expressed in DC");
 
-        auto treasuryRows = tx.execSqlSync(
-            "SELECT id::text AS id FROM members "
-            "WHERE organization_id = $1 AND username = '__treasury__' "
-            "AND is_system = true",
-            organizationId);
+        auto treasuryRows = infrastructure::repositories::AuctionServiceRepository::selectMembers2(tx, organizationId);
         if (treasuryRows.empty())
             throw web::ApiError(409, "TREASURY_NOT_CONFIGURED",
                                 "The treasury member is not configured");
         const std::string treasuryId =
             treasuryRows[0]["id"].as<std::string>();
 
-        auto activeAuctions = tx.execSqlSync(
-            "SELECT id::text FROM auctions "
-            "WHERE organization_id = $1 AND asset_id = $2 "
-            "AND status IN ('OPEN', 'PENDING_RECEIPT') LIMIT 1",
-            organizationId,
-            input.assetId);
+        auto activeAuctions = infrastructure::repositories::AuctionServiceRepository::selectAuctions3(tx, organizationId, input.assetId);
         if (!activeAuctions.empty())
             throw web::ApiError(409,
                                 "ASSET_ALREADY_AUCTIONED",
@@ -576,10 +457,7 @@ Json::Value createAuction(const AuthContext& context,
         const bool acceptableTiming = [&]() {
             try
             {
-                auto timing = tx.execSqlSync(
-                    "SELECT ($1::timestamptz > now() + interval '5 minutes') "
-                    "  AS acceptable",
-                    input.endsAt);
+                auto timing = infrastructure::repositories::AuctionServiceRepository::selectQuery18(tx, input.endsAt);
                 return !timing.empty() &&
                        timing[0]["acceptable"].as<bool>();
             }
@@ -595,19 +473,7 @@ Json::Value createAuction(const AuthContext& context,
                 422, "AUCTION_END_TOO_SOON",
                 "ends_at must be at least five minutes in the future");
 
-        auto inserted = tx.execSqlSync(
-            "INSERT INTO auctions "
-            "(organization_id, asset_id, seller_member_id, reserve_price, "
-            " min_increment, starts_at, ends_at, status, created_by) "
-            "VALUES ($1, $2, $3, $4, $5, now(), $6::timestamptz, 'OPEN', $7) "
-            "RETURNING id::text",
-            organizationId,
-            input.assetId,
-            treasuryId,
-            input.reservePrice,
-            input.minIncrement,
-            input.endsAt,
-            context.member.id);
+        auto inserted = infrastructure::repositories::AuctionServiceRepository::insertAuctions(tx, organizationId, input.assetId, treasuryId, input.reservePrice, input.minIncrement, input.endsAt, context.member.id);
         const std::string auctionId = inserted[0]["id"].as<std::string>();
         completeIdempotentOperation(tx,
                                     organizationId,
@@ -616,11 +482,7 @@ Json::Value createAuction(const AuthContext& context,
                                     idempotencyKey,
                                     auctionId);
 
-        tx.execSqlSync(
-            "UPDATE assets SET status = 'AUCTIONED' "
-            "WHERE id = $1 AND organization_id = $2",
-            input.assetId,
-            organizationId);
+        infrastructure::repositories::AuctionServiceRepository::updateAssets(tx, input.assetId, organizationId);
 
         Json::Value payload;
         payload["auction_id"] = auctionId;
@@ -636,11 +498,7 @@ Json::Value createAuction(const AuthContext& context,
                                          auctionId,
                                          payload);
 
-        auto created = tx.execSqlSync(
-            auctionSelectSql() +
-                "WHERE a.id = $1 AND a.organization_id = $2",
-            auctionId,
-            organizationId);
+        auto created = infrastructure::repositories::AuctionServiceRepository::query21(tx, auctionId, organizationId);
 
         Json::Value response;
         response["auction"] = auctionJson(created[0]);
@@ -672,19 +530,7 @@ Json::Value placeBid(const AuthContext& context,
                                                        idempotencyKey);
         if (existing)
         {
-            auto replay = tx.execSqlSync(
-                "SELECT b.id::text, b.bidder_id::text, b.escrow_id::text, "
-                "b.amount, b.status, " +
-                    web::sqlUtc("b.created_at") +
-                    " AS created_at, "
-                    "(SELECT COALESCE(max(amount), 0) FROM auction_bids "
-                    " WHERE auction_id = b.auction_id "
-                    " AND organization_id = b.organization_id) AS highest_bid "
-                    "FROM auction_bids b WHERE b.id = $1 AND b.organization_id = $2 "
-                    "AND b.auction_id = $3",
-                *existing,
-                organizationId,
-                auctionId);
+            auto replay = infrastructure::repositories::AuctionServiceRepository::selectAuctionBids3(tx, *existing, organizationId, auctionId);
             if (replay.empty())
                 throw web::ApiError(409,
                                     "IDEMPOTENCY_KEY_REUSED",
@@ -716,11 +562,7 @@ Json::Value placeBid(const AuthContext& context,
             throw web::ApiError(403, "SYSTEM_BIDDER_FORBIDDEN",
                                 "System members cannot bid");
 
-        auto bidder = tx.execSqlSync(
-            "SELECT is_system, username FROM members "
-            "WHERE id = $1 AND organization_id = $2",
-            context.member.id,
-            organizationId);
+        auto bidder = infrastructure::repositories::AuctionServiceRepository::selectMembers3(tx, context.member.id, organizationId);
         if (bidder.empty())
             throw web::ApiError(403, "FORBIDDEN", "Bidder is not a member");
         if (bidder[0]["is_system"].as<bool>() ||
@@ -757,9 +599,7 @@ Json::Value placeBid(const AuthContext& context,
 
         if (previous)
         {
-            tx.execSqlSync(
-                "UPDATE auction_bids SET status = 'OUTBID' WHERE id = $1",
-                previous->id);
+            infrastructure::repositories::AuctionServiceRepository::updateAuctionBids(tx, previous->id);
             const EscrowState previousEscrow = loadEscrowForUpdate(
                 tx, organizationId, previous->escrowId);
             if (previousEscrow.status != "HELD" ||
@@ -782,16 +622,7 @@ Json::Value placeBid(const AuthContext& context,
                          "Outbid refund for auction " + auctionId);
         }
 
-        auto escrow = tx.execSqlSync(
-            "INSERT INTO escrows "
-            "(organization_id, kind, buyer_id, seller_id, amount, status, "
-            " reference_type, reference_id) "
-            "VALUES ($1, 'AUCTION', $2, NULL, $3, 'HELD', 'auction', $4) "
-            "RETURNING id::text",
-            organizationId,
-            context.member.id,
-            amount,
-            auctionId);
+        auto escrow = infrastructure::repositories::AuctionServiceRepository::insertEscrows(tx, organizationId, context.member.id, amount, auctionId);
         const std::string escrowId = escrow[0]["id"].as<std::string>();
 
         postLedgerTransaction(
@@ -804,17 +635,7 @@ Json::Value placeBid(const AuthContext& context,
              context.member.id,
              {{bidderWallet, -amount}, {escrowWallet, amount}}});
 
-        auto bid = tx.execSqlSync(
-            "INSERT INTO auction_bids "
-            "(organization_id, auction_id, bidder_id, amount, status, escrow_id) "
-            "VALUES ($1, $2, $3, $4, 'ACTIVE', $5) "
-            "RETURNING id::text, " +
-                web::sqlUtc("created_at") + " AS created_at",
-            organizationId,
-            auctionId,
-            context.member.id,
-            amount,
-            escrowId);
+        auto bid = infrastructure::repositories::AuctionServiceRepository::insertAuctionBids(tx, organizationId, auctionId, context.member.id, amount, escrowId);
         const std::string bidId = bid[0]["id"].as<std::string>();
 
         completeIdempotentOperation(tx,
@@ -877,17 +698,8 @@ Json::Value closeAuction(const AuthContext& context,
         const auto winner = loadActiveBid(tx, organizationId, auctionId);
         if (!winner)
         {
-            tx.execSqlSync(
-                "UPDATE auctions SET status = 'FAILED' "
-                "WHERE id = $1 AND organization_id = $2",
-                auctionId,
-                organizationId);
-            tx.execSqlSync(
-                "UPDATE assets SET status = 'IN_INVENTORY', "
-                "ownership_status = 'CLUB', owner_member_id = NULL "
-                "WHERE id = $1 AND organization_id = $2",
-                auction.assetId,
-                organizationId);
+            infrastructure::repositories::AuctionServiceRepository::updateAuctions(tx, auctionId, organizationId);
+            infrastructure::repositories::AuctionServiceRepository::updateAssets2(tx, auction.assetId, organizationId);
 
             Json::Value payload;
             payload["auction_id"] = auctionId;
@@ -907,23 +719,9 @@ Json::Value closeAuction(const AuthContext& context,
             return response;
         }
 
-        tx.execSqlSync(
-            "UPDATE auctions SET status = 'PENDING_RECEIPT', "
-            "winner_member_id = $3, winning_bid = $4, winning_escrow_id = $5 "
-            "WHERE id = $1 AND organization_id = $2",
-            auctionId,
-            organizationId,
-            winner->bidderId,
-            winner->amount,
-            winner->escrowId);
-        tx.execSqlSync(
-            "UPDATE auction_bids SET status = 'WINNING' WHERE id = $1",
-            winner->id);
-        tx.execSqlSync(
-            "UPDATE assets SET ownership_status = 'PENDING_TRANSFER' "
-            "WHERE id = $1 AND organization_id = $2",
-            auction.assetId,
-            organizationId);
+        infrastructure::repositories::AuctionServiceRepository::updateAuctions2(tx, auctionId, organizationId, winner->bidderId, winner->amount, winner->escrowId);
+        infrastructure::repositories::AuctionServiceRepository::updateAuctionBids2(tx, winner->id);
+        infrastructure::repositories::AuctionServiceRepository::updateAssets3(tx, auction.assetId, organizationId);
 
         Json::Value payload;
         payload["auction_id"] = auctionId;
@@ -950,11 +748,7 @@ Json::Value closeAuction(const AuthContext& context,
 
 void closeExpiredAuctions()
 {
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT id::text AS id, organization_id::text AS organization_id, "
-        "created_by::text AS created_by "
-        "FROM auctions WHERE status = 'OPEN' AND ends_at <= now() "
-        "ORDER BY ends_at ASC LIMIT 50");
+    auto rows = infrastructure::repositories::AuctionServiceRepository::selectAuctions4(infrastructure::Database::client());
     for (const auto& row : rows)
     {
         AuthContext context;
@@ -988,12 +782,7 @@ Json::Value confirmReceipt(const AuthContext& context,
         if (auction.winningEscrowId.empty())
             throw std::runtime_error("winning escrow is missing");
 
-        auto openDisputes = tx.execSqlSync(
-            "SELECT id::text FROM dispute_cases "
-            "WHERE organization_id = $1 AND escrow_id = $2 AND status = 'OPEN' "
-            "LIMIT 1",
-            organizationId,
-            auction.winningEscrowId);
+        auto openDisputes = infrastructure::repositories::AuctionServiceRepository::selectDisputeCases(tx, organizationId, auction.winningEscrowId);
         if (!openDisputes.empty())
             throw web::ApiError(409, "DISPUTE_OPEN",
                                 "Resolve the open dispute before confirming");
@@ -1018,35 +807,11 @@ Json::Value confirmReceipt(const AuthContext& context,
                      auctionId,
                      "Auction settlement for " + auctionId);
 
-        tx.execSqlSync(
-            "UPDATE assets SET owner_member_id = $3, "
-            "ownership_status = 'MEMBER', status = 'MEMBER_OWNED' "
-            "WHERE id = $1 AND organization_id = $2",
-            auction.assetId,
-            organizationId,
-            context.member.id);
-        tx.execSqlSync(
-            "UPDATE auctions SET status = 'COMPLETED' "
-            "WHERE id = $1 AND organization_id = $2",
-            auctionId,
-            organizationId);
-        tx.execSqlSync(
-            "UPDATE auction_bids SET status = 'WINNING' "
-            "WHERE auction_id = $1 AND organization_id = $2 "
-            "AND status IN ('ACTIVE', 'WINNING')",
-            auctionId,
-            organizationId);
+        infrastructure::repositories::AuctionServiceRepository::updateAssets4(tx, auction.assetId, organizationId, context.member.id);
+        infrastructure::repositories::AuctionServiceRepository::updateAuctions3(tx, auctionId, organizationId);
+        infrastructure::repositories::AuctionServiceRepository::updateAuctionBids3(tx, auctionId, organizationId);
 
-        tx.execSqlSync(
-            "INSERT INTO inventory_movements "
-            "(organization_id, asset_id, from_owner_member_id, "
-            " to_owner_member_id, movement_type, notes) "
-            "VALUES ($1, $2, $3, $4, 'AUCTION_SALE', $5)",
-            organizationId,
-            auction.assetId,
-            treasuryMemberId(tx, organizationId),
-            context.member.id,
-            "Auction settled in DC; physical transfer confirmed by winner");
+        infrastructure::repositories::AuctionServiceRepository::insertInventoryMovements(tx, organizationId, auction.assetId, treasuryMemberId(tx, organizationId), context.member.id, "Auction settled in DC; physical transfer confirmed by winner");
 
         Json::Value payload;
         payload["auction_id"] = auctionId;
@@ -1089,24 +854,12 @@ Json::Value openDispute(const AuthContext& context,
         if (auction.winningEscrowId.empty())
             throw std::runtime_error("winning escrow is missing");
 
-        auto existing = tx.execSqlSync(
-            "SELECT id::text FROM dispute_cases "
-            "WHERE organization_id = $1 AND escrow_id = $2 AND status = 'OPEN' "
-            "FOR UPDATE",
-            organizationId,
-            auction.winningEscrowId);
+        auto existing = infrastructure::repositories::AuctionServiceRepository::selectDisputeCases2(tx, organizationId, auction.winningEscrowId);
         if (!existing.empty())
             throw web::ApiError(409, "DISPUTE_ALREADY_OPEN",
                                 "An open dispute already exists");
 
-        auto inserted = tx.execSqlSync(
-            "INSERT INTO dispute_cases "
-            "(organization_id, escrow_id, opened_by, reason, status) "
-            "VALUES ($1, $2, $3, $4, 'OPEN') RETURNING id::text",
-            organizationId,
-            auction.winningEscrowId,
-            context.member.id,
-            reason);
+        auto inserted = infrastructure::repositories::AuctionServiceRepository::insertDisputeCases(tx, organizationId, auction.winningEscrowId, context.member.id, reason);
         const std::string disputeId = inserted[0]["id"].as<std::string>();
 
         Json::Value payload;
@@ -1164,12 +917,7 @@ Json::Value resolveDispute(const AuthContext& context,
                 "DISPUTE_CONFLICT",
                 "A buyer, seller, or auction creator may not resolve this dispute");
 
-        auto disputes = tx.execSqlSync(
-            "SELECT id::text FROM dispute_cases "
-            "WHERE organization_id = $1 AND escrow_id = $2 AND status = 'OPEN' "
-            "FOR UPDATE",
-            organizationId,
-            auction.winningEscrowId);
+        auto disputes = infrastructure::repositories::AuctionServiceRepository::selectDisputeCases3(tx, organizationId, auction.winningEscrowId);
         if (disputes.empty())
             throw web::ApiError(409, "DISPUTE_NOT_OPEN",
                                 "No open dispute was found");
@@ -1200,23 +948,9 @@ Json::Value resolveDispute(const AuthContext& context,
                          "auction",
                          auctionId,
                          "Dispute refund for auction " + auctionId);
-            tx.execSqlSync(
-                "UPDATE assets SET status = 'IN_INVENTORY', "
-                "ownership_status = 'CLUB', owner_member_id = NULL "
-                "WHERE id = $1 AND organization_id = $2",
-                auction.assetId,
-                organizationId);
-            tx.execSqlSync(
-                "UPDATE auctions SET status = 'FAILED' "
-                "WHERE id = $1 AND organization_id = $2",
-                auctionId,
-                organizationId);
-            tx.execSqlSync(
-                "UPDATE auction_bids SET status = 'REFUNDED' "
-                "WHERE auction_id = $1 AND organization_id = $2 "
-                "AND status = 'WINNING'",
-                auctionId,
-                organizationId);
+            infrastructure::repositories::AuctionServiceRepository::updateAssets5(tx, auction.assetId, organizationId);
+            infrastructure::repositories::AuctionServiceRepository::updateAuctions4(tx, auctionId, organizationId);
+            infrastructure::repositories::AuctionServiceRepository::updateAuctionBids4(tx, auctionId, organizationId);
         }
         else
         {
@@ -1231,45 +965,13 @@ Json::Value resolveDispute(const AuthContext& context,
                          context.member.id,
                          auctionId,
                          "Dispute settlement for auction " + auctionId);
-            tx.execSqlSync(
-                "UPDATE assets SET owner_member_id = $3, "
-                "ownership_status = 'MEMBER', status = 'MEMBER_OWNED' "
-                "WHERE id = $1 AND organization_id = $2",
-                auction.assetId,
-                organizationId,
-                auction.winnerId);
-            tx.execSqlSync(
-                "UPDATE auctions SET status = 'COMPLETED' "
-                "WHERE id = $1 AND organization_id = $2",
-                auctionId,
-                organizationId);
-            tx.execSqlSync(
-                "UPDATE auction_bids SET status = 'WINNING' "
-                "WHERE auction_id = $1 AND organization_id = $2 "
-                "AND status = 'WINNING'",
-                auctionId,
-                organizationId);
-            tx.execSqlSync(
-                "INSERT INTO inventory_movements "
-                "(organization_id, asset_id, from_owner_member_id, "
-                " to_owner_member_id, movement_type, notes) "
-                "VALUES ($1, $2, $3, $4, 'AUCTION_SALE', $5)",
-                organizationId,
-                auction.assetId,
-                treasuryMemberId(tx, organizationId),
-                auction.winnerId,
-                "Dispute resolved for seller; auction settled in DC");
+            infrastructure::repositories::AuctionServiceRepository::updateAssets6(tx, auction.assetId, organizationId, auction.winnerId);
+            infrastructure::repositories::AuctionServiceRepository::updateAuctions5(tx, auctionId, organizationId);
+            infrastructure::repositories::AuctionServiceRepository::updateAuctionBids5(tx, auctionId, organizationId);
+            infrastructure::repositories::AuctionServiceRepository::insertInventoryMovements2(tx, organizationId, auction.assetId, treasuryMemberId(tx, organizationId), auction.winnerId, "Dispute resolved for seller; auction settled in DC");
         }
 
-        tx.execSqlSync(
-            "UPDATE dispute_cases SET status = $3, resolution = $4, "
-            "resolved_by = $5, resolved_at = now() "
-            "WHERE id = $1 AND organization_id = $2 AND status = 'OPEN'",
-            disputeId,
-            organizationId,
-            resolution,
-            notes,
-            context.member.id);
+        infrastructure::repositories::AuctionServiceRepository::updateDisputeCases(tx, disputeId, organizationId, resolution, notes, context.member.id);
 
         Json::Value payload;
         payload["auction_id"] = auctionId;

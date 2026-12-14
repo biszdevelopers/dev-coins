@@ -14,6 +14,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/AssetServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -114,16 +115,6 @@ void requireAssetId(const std::string& assetId)
         throw web::ApiError(404, "NOT_FOUND", "Asset not found");
 }
 
-std::string assetSelectSql()
-{
-    return "SELECT id::text, name, description, category, "
-           "COALESCE(owner_member_id::text, '') AS owner_member_id, "
-           "ownership_status, condition_grade, quantity, custodian, location, "
-           "acquisition_cost_usd_cents, fair_market_value_usd_cents, "
-           "liquidation_value_usd_cents, status, simulated, " +
-           web::sqlUtc("created_at") +
-           " AS created_at FROM assets WHERE id = $1 AND organization_id = $2";
-}
 
 Json::Value assetJson(const drogon::orm::Row& row, bool privileged)
 {
@@ -157,11 +148,7 @@ Json::Value assetJson(const drogon::orm::Row& row, bool privileged)
 std::string treasuryMemberId(infrastructure::Transaction& transaction,
                              const std::string& organizationId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text FROM members "
-        "WHERE organization_id = $1 AND username = '__treasury__' "
-        "AND is_system = true",
-        organizationId);
+    auto rows = infrastructure::repositories::AssetServiceRepository::selectMembers(transaction, organizationId);
     if (rows.empty())
         throw std::runtime_error("treasury system member not found");
     return rows[0]["id"].as<std::string>();
@@ -171,11 +158,7 @@ std::string requireMemberWallet(infrastructure::Transaction& transaction,
                                 const std::string& organizationId,
                                 const std::string& memberId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text FROM wallets "
-        "WHERE organization_id = $1 AND owner_member_id = $2 AND kind = 'MEMBER'",
-        organizationId,
-        memberId);
+    auto rows = infrastructure::repositories::AssetServiceRepository::selectWallets(transaction, organizationId, memberId);
     if (rows.empty())
         throw web::ApiError(422,
                             "SELLER_WALLET_REQUIRED",
@@ -197,13 +180,7 @@ ReferencePrice resolveReferencePrice(infrastructure::Transaction& transaction,
     if (explicitReference > 0)
         return {explicitReference, "EXPLICIT_DMC_REFERENCE"};
 
-    auto snapshots = transaction.execSqlSync(
-        "SELECT round(dcpi_usd_cents_per_dc)::bigint AS reference "
-        "FROM index_snapshots "
-        "WHERE organization_id = $1 AND stale = false "
-        "AND dcpi_usd_cents_per_dc IS NOT NULL "
-        "ORDER BY computed_at DESC LIMIT 1",
-        organizationId);
+    auto snapshots = infrastructure::repositories::AssetServiceRepository::selectIndexSnapshots(transaction, organizationId);
     if (!snapshots.empty())
     {
         const auto reference = snapshots[0]["reference"].as<std::int64_t>();
@@ -237,29 +214,9 @@ Json::Value listAssets(const AuthContext& context,
     const std::string organizationId = context.member.organizationId;
     auto& client = infrastructure::Database::client();
 
-    auto totals = client.execSqlSync(
-        "SELECT count(*)::bigint AS total FROM assets "
-        "WHERE organization_id = $1 "
-        "AND ($2 = '' OR status = $2) AND ($3 = '' OR category = $3)",
-        organizationId,
-        status,
-        category);
+    auto totals = infrastructure::repositories::AssetServiceRepository::selectAssets(client, organizationId, status, category);
 
-    auto rows = client.execSqlSync(
-        "SELECT id::text, name, description, category, "
-        "COALESCE(owner_member_id::text, '') AS owner_member_id, "
-        "ownership_status, condition_grade, quantity, custodian, location, "
-        "acquisition_cost_usd_cents, fair_market_value_usd_cents, "
-        "liquidation_value_usd_cents, status, simulated, " +
-            web::sqlUtc("created_at") +
-            " AS created_at FROM assets WHERE organization_id = $1 "
-            "AND ($2 = '' OR status = $2) AND ($3 = '' OR category = $3) "
-            "ORDER BY created_at DESC, id DESC LIMIT $4::int OFFSET $5::int",
-        organizationId,
-        status,
-        category,
-        limit,
-        offset);
+    auto rows = infrastructure::repositories::AssetServiceRepository::selectAssets2(client, organizationId, status, category, limit, offset);
 
     const bool privileged = isPrivileged(context);
     Json::Value items(Json::arrayValue);
@@ -281,7 +238,7 @@ Json::Value getAsset(const AuthContext& context, const std::string& assetId)
     const bool privileged = isPrivileged(context);
     auto& client = infrastructure::Database::client();
 
-    auto rows = client.execSqlSync(assetSelectSql(), assetId, organizationId);
+    auto rows = infrastructure::repositories::AssetServiceRepository::selectAssets3(client, assetId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "NOT_FOUND", "Asset not found");
 
@@ -290,17 +247,7 @@ Json::Value getAsset(const AuthContext& context, const std::string& assetId)
     if (!privileged)
         return response;
 
-    auto valuations = client.execSqlSync(
-        "SELECT v.id::text, v.usd_value_cents, v.method, v.condition_grade, "
-        "v.evidence, v.valued_by::text AS valued_by, "
-        "COALESCE(m.username, '') AS valued_by_username, " +
-            web::sqlUtc("v.created_at") +
-            " AS created_at FROM asset_valuations v "
-            "LEFT JOIN members m ON m.id = v.valued_by "
-            "WHERE v.asset_id = $1 AND v.organization_id = $2 "
-            "ORDER BY v.created_at DESC LIMIT 100",
-        assetId,
-        organizationId);
+    auto valuations = infrastructure::repositories::AssetServiceRepository::selectAssetValuations(client, assetId, organizationId);
 
     Json::Value valuationList(Json::arrayValue);
     for (const auto& row : valuations)
@@ -320,18 +267,7 @@ Json::Value getAsset(const AuthContext& context, const std::string& assetId)
     }
     response["valuations"] = valuationList;
 
-    auto acquisitions = client.execSqlSync(
-        "SELECT a.id::text, a.seller_member_id::text AS seller_member_id, "
-        "COALESCE(m.username, '') AS seller_username, a.usd_value_cents, "
-        "a.haircut_bps, a.reference_price_minor, a.dc_amount, a.procurement, "
-        "a.ledger_transaction_id::text AS ledger_transaction_id, " +
-            web::sqlUtc("a.created_at") +
-            " AS created_at FROM asset_acquisitions a "
-            "LEFT JOIN members m ON m.id = a.seller_member_id "
-            "WHERE a.asset_id = $1 AND a.organization_id = $2 "
-            "ORDER BY a.created_at DESC LIMIT 20",
-        assetId,
-        organizationId);
+    auto acquisitions = infrastructure::repositories::AssetServiceRepository::selectAssetAcquisitions(client, assetId, organizationId);
 
     Json::Value acquisitionList(Json::arrayValue);
     for (const auto& row : acquisitions)
@@ -391,37 +327,10 @@ Json::Value registerAsset(const AuthContext& context,
         context.member.deploymentProfile == "GAME_SIMULATION";
 
     return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
-        auto inserted = tx.execSqlSync(
-            "INSERT INTO assets "
-            "(organization_id, name, description, category, owner_member_id, "
-            " ownership_status, condition_grade, quantity, custodian, location, "
-            " acquisition_cost_usd_cents, fair_market_value_usd_cents, "
-            " liquidation_value_usd_cents, status, simulated) "
-            "VALUES ($1, $2, $3, $4, NULL, 'CLUB', $5, $6, $7, $8, $9, $10, "
-            "        $11, 'IN_INVENTORY', $12) RETURNING id::text",
-            organizationId,
-            input.name,
-            input.description,
-            input.category,
-            input.conditionGrade,
-            static_cast<int>(input.quantity),
-            input.custodian,
-            input.location,
-            input.acquisitionCostUsdCents,
-            input.fairMarketValueUsdCents,
-            liquidation,
-            simulated);
+        auto inserted = infrastructure::repositories::AssetServiceRepository::insertAssets(tx, organizationId, input.name, input.description, input.category, input.conditionGrade, static_cast<int>(input.quantity), input.custodian, input.location, input.acquisitionCostUsdCents, input.fairMarketValueUsdCents, liquidation, simulated);
         const std::string assetId = inserted[0]["id"].as<std::string>();
 
-        tx.execSqlSync(
-            "INSERT INTO inventory_movements "
-            "(organization_id, asset_id, from_owner_member_id, "
-            " to_owner_member_id, movement_type, notes) "
-            "VALUES ($1, $2, NULL, $3, 'ACQUISITION', $4)",
-            organizationId,
-            assetId,
-            treasuryMemberId(tx, organizationId),
-            "Manual registration of a club-owned asset");
+        infrastructure::repositories::AssetServiceRepository::insertInventoryMovements(tx, organizationId, assetId, treasuryMemberId(tx, organizationId), "Manual registration of a club-owned asset");
 
         Json::Value payload;
         payload["asset_id"] = assetId;
@@ -445,7 +354,7 @@ Json::Value registerAsset(const AuthContext& context,
                                          payload);
 
         auto rows =
-            tx.execSqlSync(assetSelectSql(), assetId, organizationId);
+            infrastructure::repositories::AssetServiceRepository::selectAssets4(tx, assetId, organizationId);
         Json::Value response;
         response["asset"] = assetJson(rows[0], true);
         return response;
@@ -468,36 +377,16 @@ Json::Value recordValuation(const AuthContext& context,
     const std::string organizationId = context.member.organizationId;
 
     return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
-        auto assets = tx.execSqlSync(
-            "SELECT fair_market_value_usd_cents FROM assets "
-            "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-            assetId,
-            organizationId);
+        auto assets = infrastructure::repositories::AssetServiceRepository::selectAssets5(tx, assetId, organizationId);
         if (assets.empty())
             throw web::ApiError(404, "NOT_FOUND", "Asset not found");
         const std::int64_t previousValue =
             assets[0]["fair_market_value_usd_cents"].as<std::int64_t>();
 
-        auto inserted = tx.execSqlSync(
-            "INSERT INTO asset_valuations "
-            "(organization_id, asset_id, usd_value_cents, method, "
-            " condition_grade, evidence, valued_by) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text",
-            organizationId,
-            assetId,
-            input.usdValueCents,
-            input.method,
-            input.conditionGrade,
-            input.evidence,
-            context.member.id);
+        auto inserted = infrastructure::repositories::AssetServiceRepository::insertAssetValuations(tx, organizationId, assetId, input.usdValueCents, input.method, input.conditionGrade, input.evidence, context.member.id);
         const std::string valuationId = inserted[0]["id"].as<std::string>();
 
-        tx.execSqlSync(
-            "UPDATE assets SET fair_market_value_usd_cents = $1 "
-            "WHERE id = $2 AND organization_id = $3",
-            input.usdValueCents,
-            assetId,
-            organizationId);
+        infrastructure::repositories::AssetServiceRepository::updateAssets(tx, input.usdValueCents, assetId, organizationId);
 
         Json::Value payload;
         payload["asset_id"] = assetId;
@@ -515,7 +404,7 @@ Json::Value recordValuation(const AuthContext& context,
                                          payload);
 
         auto rows =
-            tx.execSqlSync(assetSelectSql(), assetId, organizationId);
+            infrastructure::repositories::AssetServiceRepository::selectAssets6(tx, assetId, organizationId);
         Json::Value response;
         response["asset"] = assetJson(rows[0], true);
         response["valuation_id"] = valuationId;
@@ -561,16 +450,7 @@ Json::Value acquireAsset(const AuthContext& context,
             idempotencyKey);
         if (existing)
         {
-            auto replay = tx.execSqlSync(
-                "SELECT aa.id::text AS acquisition_id, "
-                "       aa.asset_id::text AS asset_id, "
-                "       aa.ledger_transaction_id::text AS transaction_id, "
-                "       a.name AS asset_name "
-                "FROM asset_acquisitions aa "
-                "JOIN assets a ON a.id = aa.asset_id "
-                "WHERE aa.id = $1 AND aa.organization_id = $2",
-                *existing,
-                organizationId);
+            auto replay = infrastructure::repositories::AssetServiceRepository::selectAssetAcquisitions2(tx, *existing, organizationId);
             if (replay.empty())
                 throw web::ApiError(404, "ACQUISITION_NOT_FOUND",
                                     "Acquisition not found");
@@ -588,12 +468,7 @@ Json::Value acquireAsset(const AuthContext& context,
             return result;
         }
 
-        auto sellers = tx.execSqlSync(
-            "SELECT id::text, username, is_system, status FROM members "
-            "WHERE organization_id = $1 AND lower(username) = lower($2) "
-            "FOR UPDATE",
-            organizationId,
-            input.sellerUsername);
+        auto sellers = infrastructure::repositories::AssetServiceRepository::selectMembers2(tx, organizationId, input.sellerUsername);
         if (sellers.empty())
             throw web::ApiError(404, "SELLER_NOT_FOUND",
                                 "Seller member was not found");
@@ -612,17 +487,7 @@ Json::Value acquireAsset(const AuthContext& context,
             throw web::ApiError(403, "SELF_ACQUISITION_FORBIDDEN",
                                 "A DMC member may not acquire their own asset");
 
-        auto proposals = tx.execSqlSync(
-            "SELECT p.kind, p.category, p.status, p.amount, "
-            "       p.recipient_wallet_id::text AS recipient_wallet_id, "
-            "       w.owner_member_id::text AS recipient_member_id "
-            "FROM monetary_proposals p "
-            "LEFT JOIN wallets w ON w.id = p.recipient_wallet_id "
-            "  AND w.organization_id = p.organization_id "
-            "WHERE p.id = $1 AND p.organization_id = $2 "
-            "FOR UPDATE OF p",
-            input.proposalId,
-            organizationId);
+        auto proposals = infrastructure::repositories::AssetServiceRepository::selectMonetaryProposals(tx, input.proposalId, organizationId);
         if (proposals.empty())
             throw web::ApiError(404, "PROPOSAL_NOT_FOUND",
                                 "Acquisition proposal not found");
@@ -639,9 +504,7 @@ Json::Value acquireAsset(const AuthContext& context,
                 409,
                 "PROPOSAL_RECIPIENT_MISMATCH",
                 "The approved proposal names a different seller");
-        auto used = tx.execSqlSync(
-            "SELECT 1 FROM asset_acquisitions WHERE proposal_id = $1",
-            input.proposalId);
+        auto used = infrastructure::repositories::AssetServiceRepository::selectAssetAcquisitions3(tx, input.proposalId);
         if (!used.empty())
             throw web::ApiError(409, "PROPOSAL_ALREADY_EXECUTED",
                                 "This acquisition proposal was already used");
@@ -650,12 +513,7 @@ Json::Value acquireAsset(const AuthContext& context,
                 ? 0
                 : proposals[0]["amount"].as<std::int64_t>();
 
-        auto settings = tx.execSqlSync(
-            "SELECT procurement_budget_usd_cents, "
-            "opening_reference_usd_cents_per_dc "
-            "FROM organization_settings WHERE organization_id = $1 "
-            "FOR UPDATE",
-            organizationId);
+        auto settings = infrastructure::repositories::AssetServiceRepository::selectOrganizationSettings(tx, organizationId);
         if (settings.empty())
             throw web::ApiError(422, "SETTINGS_UNAVAILABLE",
                                 "Organization settings are not configured");
@@ -673,11 +531,7 @@ Json::Value acquireAsset(const AuthContext& context,
 
         if (input.procurement)
         {
-            auto spentRows = tx.execSqlSync(
-                "SELECT COALESCE(sum(usd_value_cents), 0)::bigint AS spent "
-                "FROM asset_acquisitions "
-                "WHERE organization_id = $1 AND procurement = true",
-                organizationId);
+            auto spentRows = infrastructure::repositories::AssetServiceRepository::selectAssetAcquisitions4(tx, organizationId);
             const std::int64_t spent =
                 spentRows[0]["spent"].as<std::int64_t>();
             if (spent + input.usdValueCents > procurementBudget)
@@ -708,38 +562,10 @@ Json::Value acquireAsset(const AuthContext& context,
                 "The approved proposal amount does not match the calculated "
                 "DC offer");
 
-        auto asset = tx.execSqlSync(
-            "INSERT INTO assets "
-            "(organization_id, name, description, category, owner_member_id, "
-            " ownership_status, condition_grade, quantity, custodian, location, "
-            " acquisition_cost_usd_cents, fair_market_value_usd_cents, "
-            " liquidation_value_usd_cents, status, simulated) "
-            "VALUES ($1, $2, $3, $4, NULL, 'CLUB', $5, $6, $7, $8, $9, $9, "
-            "        $10, 'IN_INVENTORY', $11) RETURNING id::text",
-            organizationId,
-            input.asset.name,
-            input.asset.description,
-            input.asset.category,
-            input.asset.conditionGrade,
-            static_cast<int>(input.asset.quantity),
-            input.asset.custodian,
-            input.asset.location,
-            input.usdValueCents,
-            liquidation,
-            simulated);
+        auto asset = infrastructure::repositories::AssetServiceRepository::insertAssets2(tx, organizationId, input.asset.name, input.asset.description, input.asset.category, input.asset.conditionGrade, static_cast<int>(input.asset.quantity), input.asset.custodian, input.asset.location, input.usdValueCents, liquidation, simulated);
         const std::string assetId = asset[0]["id"].as<std::string>();
 
-        auto valuation = tx.execSqlSync(
-            "INSERT INTO asset_valuations "
-            "(organization_id, asset_id, usd_value_cents, method, "
-            " condition_grade, evidence, valued_by) "
-            "VALUES ($1, $2, $3, 'DMC_OPENING', $4, $5, $6) RETURNING id::text",
-            organizationId,
-            assetId,
-            input.usdValueCents,
-            input.asset.conditionGrade,
-            input.evidence,
-            context.member.id);
+        auto valuation = infrastructure::repositories::AssetServiceRepository::insertAssetValuations2(tx, organizationId, assetId, input.usdValueCents, input.asset.conditionGrade, input.evidence, context.member.id);
         const std::string valuationId =
             valuation[0]["id"].as<std::string>();
 
@@ -759,36 +585,11 @@ Json::Value acquireAsset(const AuthContext& context,
              context.member.id,
              {{issuanceWallet, -offer}, {sellerWallet, offer}}});
 
-        auto acquisition = tx.execSqlSync(
-            "INSERT INTO asset_acquisitions "
-            "(organization_id, asset_id, seller_member_id, usd_value_cents, "
-            " haircut_bps, reference_price_minor, dc_amount, procurement, "
-            " ledger_transaction_id, approved_by, proposal_id) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) "
-            "RETURNING id::text",
-            organizationId,
-            assetId,
-            sellerId,
-            input.usdValueCents,
-            input.haircutBps,
-            referencePrice,
-            offer,
-            input.procurement,
-            ledgerTransactionId,
-            context.member.id,
-            input.proposalId);
+        auto acquisition = infrastructure::repositories::AssetServiceRepository::insertAssetAcquisitions(tx, organizationId, assetId, sellerId, input.usdValueCents, input.haircutBps, referencePrice, offer, input.procurement, ledgerTransactionId, context.member.id, input.proposalId);
         const std::string acquisitionId =
             acquisition[0]["id"].as<std::string>();
 
-        auto executed = tx.execSqlSync(
-            "UPDATE monetary_proposals SET status = 'EXECUTED', "
-            "executed_transaction_id = $3, "
-            "decided_at = COALESCE(decided_at, now()) "
-            "WHERE id = $1 AND organization_id = $2 AND status = 'APPROVED' "
-            "RETURNING id::text",
-            input.proposalId,
-            organizationId,
-            ledgerTransactionId);
+        auto executed = infrastructure::repositories::AssetServiceRepository::updateMonetaryProposals(tx, input.proposalId, organizationId, ledgerTransactionId);
         if (executed.empty())
             throw std::runtime_error("acquisition proposal execution failed");
         completeIdempotentOperation(tx,
@@ -800,16 +601,7 @@ Json::Value acquireAsset(const AuthContext& context,
 
         const std::string treasuryId =
             treasuryMemberId(tx, organizationId);
-        tx.execSqlSync(
-            "INSERT INTO inventory_movements "
-            "(organization_id, asset_id, from_owner_member_id, "
-            " to_owner_member_id, movement_type, notes) "
-            "VALUES ($1, $2, $3, $4, 'ACQUISITION', $5)",
-            organizationId,
-            assetId,
-            sellerId,
-            treasuryId,
-            "DMC-authorised acquisition from member offer");
+        infrastructure::repositories::AssetServiceRepository::insertInventoryMovements2(tx, organizationId, assetId, sellerId, treasuryId, "DMC-authorised acquisition from member offer");
 
         Json::Value payload;
         payload["asset_id"] = assetId;
@@ -841,7 +633,7 @@ Json::Value acquireAsset(const AuthContext& context,
                                          payload);
 
         auto rows =
-            tx.execSqlSync(assetSelectSql(), assetId, organizationId);
+            infrastructure::repositories::AssetServiceRepository::selectAssets7(tx, assetId, organizationId);
         Json::Value response;
         response["asset"] = assetJson(rows[0], true);
         response["acquisition"]["id"] = acquisitionId;
@@ -866,19 +658,7 @@ Json::Value inventorySummary(const AuthContext& context)
 {
     const std::string organizationId = context.member.organizationId;
     const bool privileged = isPrivileged(context);
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT category, count(*)::bigint AS asset_count, "
-        "COALESCE(sum(quantity), 0)::bigint AS total_quantity, "
-        "COALESCE(sum(acquisition_cost_usd_cents), 0)::bigint "
-        "  AS acquisition_cost_usd_cents, "
-        "COALESCE(sum(fair_market_value_usd_cents), 0)::bigint "
-        "  AS fair_market_value_usd_cents, "
-        "COALESCE(sum(liquidation_value_usd_cents), 0)::bigint "
-        "  AS liquidation_value_usd_cents "
-        "FROM assets WHERE organization_id = $1 "
-        "AND ownership_status = 'CLUB' AND status <> 'DISPOSED' "
-        "GROUP BY category ORDER BY category",
-        organizationId);
+    auto rows = infrastructure::repositories::AssetServiceRepository::selectAssets8(infrastructure::Database::client(), organizationId);
 
     Json::Value categories(Json::arrayValue);
     std::int64_t totalAssetCount = 0;

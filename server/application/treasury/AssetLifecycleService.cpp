@@ -12,6 +12,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/AssetLifecycleServiceRepository.h"
 
 namespace dcms::application
 {
@@ -71,15 +72,6 @@ Json::Value eventJson(const drogon::orm::Row& row)
     return item;
 }
 
-std::string eventSelect()
-{
-    return "SELECT e.id::text AS id, e.kind, e.note, e.evidence, "
-           "e.from_condition, e.to_condition, e.from_custodian, e.to_custodian, "
-           "e.from_location, e.to_location, e.quantity_delta, "
-           "e.value_delta_usd_cents, m.username AS actor, "
-           "e.created_at::text AS created_at "
-           "FROM asset_events e JOIN members m ON m.id = e.actor_member_id ";
-}
 
 Json::Value disposalJson(const drogon::orm::Row& row)
 {
@@ -99,18 +91,6 @@ Json::Value disposalJson(const drogon::orm::Row& row)
     return item;
 }
 
-std::string disposalSelect()
-{
-    return "SELECT d.id::text AS id, d.asset_id::text AS asset_id, a.name AS asset_name, "
-           "proposer.username AS proposed_by, d.reason, "
-           "d.expected_proceeds_usd_cents, d.status, "
-           "approver.username AS approved_by, d.decision_note, "
-           "d.created_at::text AS created_at, d.decided_at::text AS decided_at "
-           "FROM asset_disposals d "
-           "JOIN assets a ON a.id = d.asset_id "
-           "JOIN members proposer ON proposer.id = d.proposed_by "
-           "LEFT JOIN members approver ON approver.id = d.approved_by ";
-}
 
 }  // namespace
 
@@ -119,12 +99,7 @@ Json::Value AssetLifecycleService::events(const AuthContext& context,
 {
     if (!std::regex_match(assetId, kIdPattern))
         throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
-    auto rows = infrastructure::Database::client().execSqlSync(
-        eventSelect() +
-            "WHERE e.organization_id = $1 AND e.asset_id = $2 "
-            "ORDER BY e.created_at DESC LIMIT 200",
-        context.member.organizationId,
-        assetId);
+    auto rows = infrastructure::repositories::AssetLifecycleServiceRepository::query1(infrastructure::Database::client(), context.member.organizationId, assetId);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(eventJson(row));
@@ -154,12 +129,7 @@ Json::Value AssetLifecycleService::recordEvent(
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, condition_grade, custodian, location, "
-                "quantity, fair_market_value_usd_cents, status, ownership_status "
-                "FROM assets WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                assetId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::AssetLifecycleServiceRepository::selectAssets(transaction, assetId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
             const auto& asset = rows[0];
@@ -220,39 +190,8 @@ Json::Value AssetLifecycleService::recordEvent(
                 toValue = std::max<long long>(0, fromValue + delta);
             }
 
-            transaction.execSqlSync(
-                "UPDATE assets SET condition_grade = $2, custodian = $3, "
-                "location = $4, quantity = $5, fair_market_value_usd_cents = $6, "
-                "status = $7 WHERE id = $1",
-                assetId,
-                toCondition,
-                toCustodian,
-                toLocation,
-                toQuantity,
-                toValue,
-                toStatus);
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO asset_events "
-                "(organization_id, asset_id, kind, note, evidence, "
-                " from_condition, to_condition, from_custodian, to_custodian, "
-                " from_location, to_location, quantity_delta, "
-                " value_delta_usd_cents, actor_member_id) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) "
-                "RETURNING id::text AS id",
-                context.member.organizationId,
-                assetId,
-                kind,
-                note,
-                evidence,
-                fromCondition,
-                toCondition,
-                fromCustodian,
-                toCustodian,
-                fromLocation,
-                toLocation,
-                toQuantity - fromQuantity,
-                toValue - fromValue,
-                context.member.id);
+            infrastructure::repositories::AssetLifecycleServiceRepository::updateAssets(transaction, assetId, toCondition, toCustodian, toLocation, toQuantity, toValue, toStatus);
+            auto inserted = infrastructure::repositories::AssetLifecycleServiceRepository::insertAssetEvents(transaction, context.member.organizationId, assetId, kind, note, evidence, fromCondition, toCondition, fromCustodian, toCustodian, fromLocation, toLocation, toQuantity - fromQuantity, toValue - fromValue, context.member.id);
             Json::Value payload;
             payload["asset_id"] = assetId;
             payload["event_id"] = inserted[0]["id"].as<std::string>();
@@ -264,9 +203,7 @@ Json::Value AssetLifecycleService::recordEvent(
                                              "asset",
                                              assetId,
                                              payload);
-            auto result = transaction.execSqlSync(
-                eventSelect() + "WHERE e.id = $1",
-                inserted[0]["id"].as<std::string>());
+            auto result = infrastructure::repositories::AssetLifecycleServiceRepository::query5(transaction, inserted[0]["id"].as<std::string>());
             return eventJson(result[0]);
         });
 }
@@ -274,11 +211,7 @@ Json::Value AssetLifecycleService::recordEvent(
 Json::Value AssetLifecycleService::disposals(const AuthContext& context)
 {
     requireTreasuryAdmin(context);
-    auto rows = infrastructure::Database::client().execSqlSync(
-        disposalSelect() +
-            "WHERE d.organization_id = $1 "
-            "ORDER BY (d.status = 'PROPOSED') DESC, d.created_at DESC LIMIT 200",
-        context.member.organizationId);
+    auto rows = infrastructure::repositories::AssetLifecycleServiceRepository::query6(infrastructure::Database::client(), context.member.organizationId);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(disposalJson(row));
@@ -306,11 +239,7 @@ Json::Value AssetLifecycleService::proposeDisposal(
                             "expected proceeds cannot be negative");
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto asset = transaction.execSqlSync(
-                "SELECT id::text AS id, ownership_status, status "
-                "FROM assets WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                assetId,
-                context.member.organizationId);
+            auto asset = infrastructure::repositories::AssetLifecycleServiceRepository::selectAssets2(transaction, assetId, context.member.organizationId);
             if (asset.empty())
                 throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
             if (asset[0]["ownership_status"].as<std::string>() != "CLUB")
@@ -320,16 +249,7 @@ Json::Value AssetLifecycleService::proposeDisposal(
                 asset[0]["status"].as<std::string>() == "LOST")
                 throw web::ApiError(409, "ASSET_NOT_DISPOSABLE",
                                     "The asset is already disposed or lost");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO asset_disposals "
-                "(organization_id, asset_id, proposed_by, reason, "
-                " expected_proceeds_usd_cents) "
-                "VALUES ($1, $2, $3, $4, $5) RETURNING id::text AS id",
-                context.member.organizationId,
-                assetId,
-                context.member.id,
-                reason,
-                proceeds);
+            auto inserted = infrastructure::repositories::AssetLifecycleServiceRepository::insertAssetDisposals(transaction, context.member.organizationId, assetId, context.member.id, reason, proceeds);
             if (inserted.empty())
                 throw web::ApiError(500, "DISPOSAL_FAILED",
                                     "Could not record the disposal proposal");
@@ -343,9 +263,7 @@ Json::Value AssetLifecycleService::proposeDisposal(
                                              "asset_disposal",
                                              inserted[0]["id"].as<std::string>(),
                                              payload);
-            auto rows = transaction.execSqlSync(
-                disposalSelect() + "WHERE d.id = $1",
-                inserted[0]["id"].as<std::string>());
+            auto rows = infrastructure::repositories::AssetLifecycleServiceRepository::query9(transaction, inserted[0]["id"].as<std::string>());
             return disposalJson(rows[0]);
         });
 }
@@ -373,13 +291,7 @@ Json::Value AssetLifecycleService::decideDisposal(
                             "The decision note must be at least 10 characters");
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, asset_id::text AS asset_id, "
-                "proposed_by::text AS proposed_by, status "
-                "FROM asset_disposals WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                disposalId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::AssetLifecycleServiceRepository::selectAssetDisposals(transaction, disposalId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "DISPOSAL_NOT_FOUND",
                                     "Disposal proposal not found");
@@ -389,18 +301,10 @@ Json::Value AssetLifecycleService::decideDisposal(
             if (rows[0]["proposed_by"].as<std::string>() == context.member.id)
                 throw web::ApiError(403, "SELF_REVIEW_FORBIDDEN",
                                     "A member may not authorize their own disposal proposal");
-            transaction.execSqlSync(
-                "UPDATE asset_disposals SET status = $2, approved_by = $3, "
-                "decision_note = $4, decided_at = now() WHERE id = $1",
-                disposalId,
-                decision,
-                context.member.id,
-                note);
+            infrastructure::repositories::AssetLifecycleServiceRepository::updateAssetDisposals(transaction, disposalId, decision, context.member.id, note);
             if (decision == "APPROVED")
             {
-                transaction.execSqlSync(
-                    "UPDATE assets SET status = 'DISPOSED' WHERE id = $1",
-                    rows[0]["asset_id"].as<std::string>());
+                infrastructure::repositories::AssetLifecycleServiceRepository::updateAssets2(transaction, rows[0]["asset_id"].as<std::string>());
             }
             Json::Value payload;
             payload["disposal_id"] = disposalId;
@@ -421,8 +325,7 @@ Json::Value AssetLifecycleService::decideDisposal(
                 decision + ": " + note,
                 "asset_disposal",
                 disposalId);
-            auto updated = transaction.execSqlSync(
-                disposalSelect() + "WHERE d.id = $1", disposalId);
+            auto updated = infrastructure::repositories::AssetLifecycleServiceRepository::query13(transaction, disposalId);
             return disposalJson(updated[0]);
         });
 }
