@@ -13,6 +13,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/CommunityObjectiveServiceRepository.h"
 
 namespace dcms::application
 {
@@ -44,89 +45,19 @@ std::string nullableText(const drogon::orm::Row& row, const std::string& column)
                                 : row[column].as<std::string>();
 }
 
-std::string progressSql(const std::string& sourceType)
-{
-    if (sourceType == "BOUNTY_ACCEPTED")
-        return "SELECT COUNT(*) AS total, "
-               "COUNT(DISTINCT rg.member_id) AS contributors, "
-               "SUM(CASE WHEN rg.member_id = $4 THEN 1 ELSE 0 END) AS own "
-               "FROM reward_grants rg "
-               "JOIN bounties b ON b.id = rg.bounty_id "
-               "WHERE rg.organization_id = $1 "
-               "AND rg.created_at >= $2::timestamptz "
-               "AND (NULLIF($3, '') IS NULL OR "
-               "     rg.created_at < NULLIF($3, '')::timestamptz) "
-               "AND ($5 = '' OR b.category = $5)";
-    if (sourceType == "ATLAS_CHALLENGE")
-        return "SELECT COUNT(*) AS total, "
-               "COUNT(DISTINCT s.member_id) AS contributors, "
-               "SUM(CASE WHEN s.member_id = $4 THEN 1 ELSE 0 END) AS own "
-               "FROM atlas_challenge_submissions s "
-               "JOIN atlas_challenges c ON c.code = s.challenge_code "
-               "WHERE s.organization_id = $1 AND s.status = 'ACCEPTED' "
-               "AND COALESCE(s.decided_at, s.created_at) >= $2::timestamptz "
-               "AND (NULLIF($3, '') IS NULL OR "
-               "     COALESCE(s.decided_at, s.created_at) < "
-               "         NULLIF($3, '')::timestamptz) "
-               "AND ($5 = '' OR c.kind = $5)";
-    return "SELECT COUNT(*) AS total, "
-           "COUNT(DISTINCT p.member_id) AS contributors, "
-           "SUM(CASE WHEN p.member_id = $4 THEN 1 ELSE 0 END) AS own "
-           "FROM game_session_players p "
-           "JOIN game_sessions gs ON gs.id = p.session_id "
-           "WHERE gs.organization_id = $1 AND gs.status = 'COMPLETED' "
-           "AND gs.mode <> 'SANDBOX' "
-           "AND COALESCE(gs.completed_at, gs.created_at) >= $2::timestamptz "
-           "AND (NULLIF($3, '') IS NULL OR "
-           "     COALESCE(gs.completed_at, gs.created_at) < "
-           "         NULLIF($3, '')::timestamptz) "
-           "AND ($5 = '' OR gs.mode = $5)";
-}
-
-std::string contributorSql(const std::string& sourceType)
-{
-    if (sourceType == "BOUNTY_ACCEPTED")
-        return "SELECT DISTINCT rg.member_id::text AS member_id "
-               "FROM reward_grants rg "
-               "JOIN bounties b ON b.id = rg.bounty_id "
-               "WHERE rg.organization_id = $1 "
-               "AND rg.created_at >= $2::timestamptz "
-               "AND (NULLIF($3, '') IS NULL OR "
-               "     rg.created_at < NULLIF($3, '')::timestamptz) "
-               "AND ($4 = '' OR b.category = $4)";
-    if (sourceType == "ATLAS_CHALLENGE")
-        return "SELECT DISTINCT s.member_id::text AS member_id "
-               "FROM atlas_challenge_submissions s "
-               "JOIN atlas_challenges c ON c.code = s.challenge_code "
-               "WHERE s.organization_id = $1 AND s.status = 'ACCEPTED' "
-               "AND COALESCE(s.decided_at, s.created_at) >= $2::timestamptz "
-               "AND (NULLIF($3, '') IS NULL OR "
-               "     COALESCE(s.decided_at, s.created_at) < "
-               "         NULLIF($3, '')::timestamptz) "
-               "AND ($4 = '' OR c.kind = $4)";
-    return "SELECT DISTINCT p.member_id::text AS member_id "
-           "FROM game_session_players p "
-           "JOIN game_sessions gs ON gs.id = p.session_id "
-           "WHERE gs.organization_id = $1 AND gs.status = 'COMPLETED' "
-           "AND gs.mode <> 'SANDBOX' "
-           "AND COALESCE(gs.completed_at, gs.created_at) >= $2::timestamptz "
-           "AND (NULLIF($3, '') IS NULL OR "
-           "     COALESCE(gs.completed_at, gs.created_at) < "
-           "         NULLIF($3, '')::timestamptz) "
-           "AND ($4 = '' OR gs.mode = $4)";
-}
-
 Progress calculateProgress(infrastructure::Transaction& transaction,
                            const drogon::orm::Row& objective,
                            const std::string& memberId)
 {
-    auto rows = transaction.execSqlSync(
-        progressSql(objective["source_type"].as<std::string>()),
-        objective["organization_id"].as<std::string>(),
-        objective["starts_at"].as<std::string>(),
-        nullableText(objective, "ends_at"),
-        memberId,
-        objective["source_filter"].as<std::string>());
+    auto rows =
+        infrastructure::repositories::CommunityObjectiveServiceRepository::selectProgress(
+            transaction,
+            objective["source_type"].as<std::string>(),
+            objective["organization_id"].as<std::string>(),
+            objective["starts_at"].as<std::string>(),
+            nullableText(objective, "ends_at"),
+            memberId,
+            objective["source_filter"].as<std::string>());
     Progress progress;
     if (!rows.empty())
     {
@@ -140,12 +71,14 @@ Progress calculateProgress(infrastructure::Transaction& transaction,
 std::vector<std::string> contributors(infrastructure::Transaction& transaction,
                                       const drogon::orm::Row& objective)
 {
-    auto rows = transaction.execSqlSync(
-        contributorSql(objective["source_type"].as<std::string>()),
-        objective["organization_id"].as<std::string>(),
-        objective["starts_at"].as<std::string>(),
-        nullableText(objective, "ends_at"),
-        objective["source_filter"].as<std::string>());
+    auto rows =
+        infrastructure::repositories::CommunityObjectiveServiceRepository::selectContributors(
+            transaction,
+            objective["source_type"].as<std::string>(),
+            objective["organization_id"].as<std::string>(),
+            objective["starts_at"].as<std::string>(),
+            nullableText(objective, "ends_at"),
+            objective["source_filter"].as<std::string>());
     std::vector<std::string> members;
     for (const auto& row : rows)
         members.push_back(row["member_id"].as<std::string>());
@@ -167,11 +100,7 @@ Json::Value objectiveJson(infrastructure::Transaction& transaction,
     {
         progress = calculateProgress(transaction, row, memberId);
     }
-    auto rewarded = transaction.execSqlSync(
-        "SELECT 1 FROM community_objective_rewards "
-        "WHERE objective_id = $1 AND member_id = $2",
-        row["id"].as<std::string>(),
-        memberId);
+    auto rewarded = infrastructure::repositories::CommunityObjectiveServiceRepository::selectCommunityObjectiveRewards(transaction, row["id"].as<std::string>(), memberId);
 
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -201,30 +130,14 @@ Json::Value objectiveJson(infrastructure::Transaction& transaction,
     return item;
 }
 
-std::string objectiveSelect()
-{
-    return "SELECT o.id::text AS id, o.organization_id::text AS organization_id, "
-           "o.code, o.title, o.description, o.source_type, o.source_filter, "
-           "o.threshold, o.reward_xp, o.starts_at::text AS starts_at, "
-           "o.ends_at::text AS ends_at, o.status, o.completed_count, "
-           "o.completed_at::text AS completed_at, o.created_at::text AS created_at, "
-           "creator.username AS created_by, "
-           "(SELECT COUNT(*) FROM community_objective_rewards r "
-           " WHERE r.objective_id = o.id) AS rewarded_count "
-           "FROM community_objectives o "
-           "JOIN members creator ON creator.id = o.created_by ";
-}
-
 drogon::orm::Row loadObjective(infrastructure::Transaction& transaction,
                                const std::string& organizationId,
                                const std::string& id,
                                bool lock)
 {
-    auto rows = transaction.execSqlSync(
-        objectiveSelect() + "WHERE o.id = $1 AND o.organization_id = $2" +
-            (lock ? " FOR UPDATE OF o" : ""),
-        id,
-        organizationId);
+    auto rows =
+        infrastructure::repositories::CommunityObjectiveServiceRepository::selectObjective(
+            transaction, lock, id, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "OBJECTIVE_NOT_FOUND", "Objective not found");
     return rows[0];
@@ -268,14 +181,7 @@ Json::Value completeObjective(infrastructure::Transaction& transaction,
                                objectiveId,
                                actorId,
                                &eventId);
-        transaction.execSqlSync(
-            "INSERT INTO community_objective_rewards "
-            "(organization_id, objective_id, member_id, xp_event_id) "
-            "VALUES ($1, $2, $3, $4)",
-            organizationId,
-            objectiveId,
-            memberId,
-            eventId);
+        infrastructure::repositories::CommunityObjectiveServiceRepository::insertCommunityObjectiveRewards(transaction, organizationId, objectiveId, memberId, eventId);
         NotificationService::notify(
             transaction,
             organizationId,
@@ -288,11 +194,7 @@ Json::Value completeObjective(infrastructure::Transaction& transaction,
             objectiveId);
     }
 
-    transaction.execSqlSync(
-        "UPDATE community_objectives SET status = 'COMPLETED', "
-        "completed_count = $2, completed_at = now() WHERE id = $1",
-        objectiveId,
-        static_cast<int>(progress.total));
+    infrastructure::repositories::CommunityObjectiveServiceRepository::updateCommunityObjectives(transaction, objectiveId, static_cast<int>(progress.total));
 
     Json::Value payload;
     payload["objective_id"] = objectiveId;
@@ -318,11 +220,7 @@ Json::Value CommunityObjectiveService::list(const AuthContext& context)
 {
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                objectiveSelect() +
-                    "WHERE o.organization_id = $1 "
-                    "ORDER BY o.created_at DESC LIMIT 100",
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::CommunityObjectiveServiceRepository::query4(transaction, context.member.organizationId);
             Json::Value items(Json::arrayValue);
             for (const auto& row : rows)
                 items.append(objectiveJson(transaction, row, context.member.id));
@@ -370,11 +268,7 @@ Json::Value CommunityObjectiveService::create(const AuthContext& context,
     }
     if (!endsAt.empty())
     {
-        auto checks = infrastructure::Database::client().execSqlSync(
-            "SELECT ($1::timestamptz > now()) AS future, "
-            "($2 = '' OR $1::timestamptz > $2::timestamptz) AS ordered",
-            endsAt,
-            startsAt);
+        auto checks = infrastructure::repositories::CommunityObjectiveServiceRepository::selectQuery5(infrastructure::Database::client(), endsAt, startsAt);
         if (checks.empty() || !checks[0]["future"].as<bool>() ||
             !checks[0]["ordered"].as<bool>())
             throw web::ApiError(422, "INVALID_FIELD",
@@ -383,26 +277,7 @@ Json::Value CommunityObjectiveService::create(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO community_objectives "
-                "(organization_id, code, title, description, source_type, "
-                " source_filter, threshold, reward_xp, starts_at, ends_at, "
-                " created_by) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, "
-                "        COALESCE(NULLIF($9, '')::timestamptz, now()), "
-                "        NULLIF($10, '')::timestamptz, $11) "
-                "RETURNING id::text AS id",
-                context.member.organizationId,
-                code,
-                title,
-                description,
-                sourceType,
-                filter,
-                static_cast<int>(threshold),
-                static_cast<int>(rewardXp),
-                startsAt,
-                endsAt,
-                context.member.id);
+            auto inserted = infrastructure::repositories::CommunityObjectiveServiceRepository::insertCommunityObjectives(transaction, context.member.organizationId, code, title, description, sourceType, filter, static_cast<int>(threshold), static_cast<int>(rewardXp), startsAt, endsAt, context.member.id);
             if (inserted.empty())
                 throw web::ApiError(500, "OBJECTIVE_FAILED",
                                     "Could not create the objective");
@@ -436,12 +311,7 @@ Json::Value CommunityObjectiveService::cancel(const AuthContext& context,
         throw web::ApiError(404, "OBJECTIVE_NOT_FOUND", "Objective not found");
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE community_objectives SET status = 'CANCELLED' "
-                "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' "
-                "RETURNING id::text",
-                id,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::CommunityObjectiveServiceRepository::updateCommunityObjectives2(transaction, id, context.member.organizationId);
             if (updated.empty())
                 throw web::ApiError(409, "OBJECTIVE_NOT_ACTIVE",
                                     "Only an active objective can be cancelled");
@@ -482,15 +352,10 @@ Json::Value CommunityObjectiveService::settle(const AuthContext& context,
                                     "The objective is not active");
             if (!objective["ends_at"].isNull())
             {
-                auto expired = transaction.execSqlSync(
-                    "SELECT $1::timestamptz <= now() AS expired",
-                    objective["ends_at"].as<std::string>());
+                auto expired = infrastructure::repositories::CommunityObjectiveServiceRepository::selectQuery8(transaction, objective["ends_at"].as<std::string>());
                 if (!expired.empty() && expired[0]["expired"].as<bool>())
                 {
-                    transaction.execSqlSync(
-                        "UPDATE community_objectives SET status = 'EXPIRED' "
-                        "WHERE id = $1 AND status = 'ACTIVE'",
-                        id);
+                    infrastructure::repositories::CommunityObjectiveServiceRepository::updateCommunityObjectives3(transaction, id);
                     throw web::ApiError(409, "OBJECTIVE_EXPIRED",
                                         "The objective window has ended");
                 }
@@ -505,14 +370,8 @@ Json::Value CommunityObjectiveService::settle(const AuthContext& context,
 int CommunityObjectiveService::settleDue()
 {
     auto client = infrastructure::Database::client();
-    client.execSqlSync(
-        "UPDATE community_objectives SET status = 'EXPIRED' "
-        "WHERE status = 'ACTIVE' AND ends_at IS NOT NULL AND ends_at <= now()");
-    auto due = client.execSqlSync(
-        "SELECT id::text AS id, organization_id::text AS organization_id, "
-        "created_by::text AS created_by FROM community_objectives "
-        "WHERE status = 'ACTIVE' AND (ends_at IS NULL OR ends_at > now()) "
-        "ORDER BY starts_at LIMIT 20");
+    infrastructure::repositories::CommunityObjectiveServiceRepository::updateCommunityObjectives4(client);
+    auto due = infrastructure::repositories::CommunityObjectiveServiceRepository::selectCommunityObjectives(client);
     int completed = 0;
     for (const auto& row : due)
     {
