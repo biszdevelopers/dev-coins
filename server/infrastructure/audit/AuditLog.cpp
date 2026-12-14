@@ -93,7 +93,7 @@ void appendAuditEvent(infrastructure::Transaction& transaction,
         " reference_id, payload, payload_text, occurred_at_text, prev_hash, "
         " hash, created_at) "
         "VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, "
-        "        NULLIF($6, '')::uuid, $7::jsonb, $8, $9, $10, $11, $12)",
+        "        NULLIF($6, ''), $7::jsonb, $8, $9, $10, $11, $12)",
         organizationId,
         seq,
         actorMemberId,

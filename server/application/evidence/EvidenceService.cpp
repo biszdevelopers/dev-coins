@@ -696,7 +696,7 @@ Json::Value EvidenceService::list(const AuthContext& context,
         "FROM evidence_items e JOIN members m ON m.id = e.uploader_member_id "
         "WHERE e.organization_id = $1 AND e.status <> 'DELETED' "
         "AND ($2 = '' OR e.association_type = $2) "
-        "AND ($3 = '' OR e.association_id = NULLIF($3, '')::uuid) "
+        "AND ($3 = '' OR e.association_id = NULLIF($3, '')) "
         "AND (e.uploader_member_id = $4 OR $5::bool OR "
         "     (e.status = 'VERIFIED' AND "
         "      (e.visibility = 'ORGANIZATION' OR "

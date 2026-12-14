@@ -78,6 +78,13 @@ std::string makeInterval(std::string sql, const std::string& sign)
 
 std::string rewriteForSqlite(std::string sql)
 {
+    // Remove PostgreSQL casts first so later rewrites see plain column names.
+    sql = replaceAll(
+        sql,
+        std::regex(R"(::\s*(?:text\[\]|timestamp(?: with time zone)?|timestamptz|interval|numeric(?:\(\d+,\s*\d+\))?|double precision|boolean|bigserial|bigint|smallint|integer|jsonb|json|char(?:\(\d+\))?|varchar(?:\(\d+\))?|float8|float4|real|date|uuid|int|text|bool)(?![\w]))",
+                   std::regex::icase),
+        "");
+
     // Timestamps are stored as ISO-8601 UTC text, so formatting is a no-op.
     sql = replaceAll(
         sql,
@@ -172,12 +179,6 @@ std::string rewriteForSqlite(std::string sql)
     sql = replaceAll(
         sql,
         std::regex(R"(\s+FOR\s+(?:NO\s+KEY\s+)?UPDATE(?:\s+OF\s+[\w.]+)?(?:\s+(?:NOWAIT|SKIP\s+LOCKED))?)",
-                   std::regex::icase),
-        "");
-
-    sql = replaceAll(
-        sql,
-        std::regex(R"(::\s*(?:text\[\]|timestamp(?: with time zone)?|timestamptz|interval|numeric(?:\(\d+,\s*\d+\))?|double precision|boolean|bigserial|bigint|smallint|integer|jsonb|json|char(?:\(\d+\))?|varchar(?:\(\d+\))?|float8|float4|real|date|uuid|int|text|bool)(?![\w]))",
                    std::regex::icase),
         "");
     return sql;

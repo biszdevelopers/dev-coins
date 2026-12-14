@@ -206,8 +206,8 @@ Json::Value AdminSystemService::auditEvents(const AuthContext& context,
         "WHERE a.organization_id = $1 "
         "ORDER BY a.seq DESC LIMIT $2 OFFSET $3",
         context.member.organizationId,
-        capped,
-        std::max(0, offset));
+        static_cast<std::int64_t>(capped),
+        static_cast<std::int64_t>(std::max(0, offset)));
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -370,7 +370,9 @@ Json::Value AdminSystemService::members(const AuthContext& context,
         "  FROM member_roles r WHERE r.member_id = m.id) AS roles" +
         filter +
         " ORDER BY m.created_at, m.id LIMIT $5 OFFSET $6",
-        context.member.organizationId, query, status, role, capped, start);
+        context.member.organizationId, query, status, role,
+        static_cast<std::int64_t>(capped),
+        static_cast<std::int64_t>(start));
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
