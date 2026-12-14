@@ -10,8 +10,10 @@ production server and never run a deployment step.
 - Ubuntu 24.04, x86-64. GitHub's `ubuntu-24.04` runner is the build host.
 - GCC 13, CMake, Ninja, and C++17, matching `CMakeLists.txt`.
 - Drogon v1.9.9 and GoogleTest v1.14.0, fetched by CMake `FetchContent` at the
-  versions pinned in `CMakeLists.txt`. Drogon is built with PostgreSQL support
-  only; its SQLite, MySQL, and Redis options are disabled.
+  versions pinned in `CMakeLists.txt`. Drogon is built with PostgreSQL and
+  SQLite support; MySQL and Redis remain disabled.
+- SQLite development headers (`libsqlite3-dev` on Ubuntu) in addition to the
+  PostgreSQL client headers. The release runtime needs `libsqlite3-0`.
 - PostgreSQL 18 from the official PostgreSQL APT repository for migration and
   integration tests.
 - A Release build. The release binary is dynamically linked to the glibc and

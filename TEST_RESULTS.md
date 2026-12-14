@@ -13,6 +13,33 @@ This record reports what was run. It is not a certification, audit, or
 penetration test. Checks that were not run are listed as not tested in
 [KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md).
 
+## Dual-backend verification (2026-12-14)
+
+Branch `ai/sqlite-dual-engine`, both engines from the same binary:
+
+| Check | SQLite | PostgreSQL |
+|---|---|---|
+| GoogleTest via CTest | 357 of 357 passed | 357 of 357 passed |
+| API smoke and security | 23 of 23 passed | 23 of 23 passed |
+| Feature flags and admin control plane | 12 of 12 passed | 12 of 12 passed |
+| XP, Archive, and card market | 8 of 8 passed | 8 of 8 passed |
+| Extended integration | 12 of 12 passed | recorded previously |
+| Build Lab and authoring | 10 + 8 passed | recorded previously |
+| AI subsidy, lifecycle, Atlas, authoring | 10 + 8 + 10 + 7 passed | recorded previously |
+| Evidence, retention, treasury, printing | 11 + 4 + 11 + 7 passed | recorded previously |
+| Sanctions, community, profiles, abuse | 5 + 4 + 6 + 4 passed | recorded previously |
+| Content proposals, services, asset lifecycle | 4 + 4 + 5 passed | recorded previously |
+| Penalties, deadline suspensions, defence, verification | 3 + 2 + 4 + 2 passed | recorded previously |
+| Database integrity | 6 passed, 1 skipped | recorded previously |
+| Admin page in Chromium | all tabs render, no console errors | not applicable |
+| Release benchmark, concurrency 8 | 1808 read / 380 write rps | 1294 read / 228 write rps |
+| Release benchmark, concurrency 32 | 1969 read / 387 write rps | 2032 read / 218 write rps |
+
+The skipped integrity check is the deferred ledger-balance constraint. SQLite
+cannot defer a constraint to commit, so the ledger service asserts the same
+invariant inside the transaction. The snapshot, negative-balance, immutability,
+duplicate-username, and wallet-cache checks run on both engines.
+
 ## 1. Environment
 
 | Item | Value |

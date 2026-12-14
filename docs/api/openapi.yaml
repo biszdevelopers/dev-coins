@@ -462,6 +462,278 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /features:
+    get:
+      tags: [Administration]
+      summary: Public feature map
+      description: Returns each module flag and the maintenance state. No session is required; the browser uses it to hide disabled sections.
+      operationId: publicFeatures
+      security: []
+      responses:
+        '200':
+          description: Feature state.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  features:
+                    type: object
+                    additionalProperties:
+                      type: boolean
+                  maintenance_mode:
+                    type: boolean
+
+  /admin/features:
+    get:
+      tags: [Administration]
+      summary: Feature catalogue
+      description: Requires `ADMIN` or `AUDITOR`. Returns every feature with its category, state, and last change.
+      operationId: listFeatures
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Feature catalogue.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '401':
+          description: Authentication required.
+        '403':
+          description: Role check failed.
+
+  /admin/features/{code}:
+    put:
+      tags: [Administration]
+      summary: Toggle a feature
+      description: Requires `ADMIN` and a verified second factor. Records the reason and before/after state in the audit chain.
+      operationId: updateFeature
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Feature updated.
+        '400':
+          description: Invalid body.
+        '401':
+          description: Authentication required.
+        '403':
+          description: Role or second-factor check failed.
+        '404':
+          description: Unknown feature.
+
+  /admin/overview:
+    get:
+      tags: [Administration]
+      summary: Deployment overview
+      description: Requires `ADMIN` or `AUDITOR`. Engine, database size, member and ledger counts, integrity check, and recent audit events.
+      operationId: adminOverview
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Deployment status.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Authentication required.
+        '403':
+          description: Role check failed.
+
+  /admin/audit:
+    get:
+      tags: [Administration]
+      summary: Audit events
+      description: Requires `ADMIN` or `AUDITOR`. Newest first, capped at 200 per page.
+      operationId: adminAudit
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Audit events.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+
+  /admin/settings:
+    get:
+      tags: [Administration]
+      summary: Organization settings
+      description: Requires `ADMIN` or `AUDITOR`.
+      operationId: adminSettings
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Current settings.
+          content:
+            application/json:
+              schema:
+                type: object
+    put:
+      tags: [Administration]
+      summary: Update organization settings
+      description: Requires `ADMIN` and a verified second factor. Omitted fields keep their current value; ranges are validated.
+      operationId: adminUpdateSettings
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                procurement_budget_usd_cents:
+                  type: integer
+                index_window_days:
+                  type: integer
+                index_min_trades:
+                  type: integer
+                index_min_categories:
+                  type: integer
+                index_min_members:
+                  type: integer
+                quorum_bps:
+                  type: integer
+                issuance_threshold_bps:
+                  type: integer
+                extraordinary_threshold_bps:
+                  type: integer
+                retirement_threshold_bps:
+                  type: integer
+                xp_rate_milli:
+                  type: integer
+      responses:
+        '200':
+          description: Settings saved.
+        '400':
+          description: Value out of range.
+        '403':
+          description: Role or second-factor check failed.
+
+  /admin/members:
+    get:
+      tags: [Administration]
+      summary: Search members
+      description: Requires `ADMIN` or `AUDITOR`. Filters by query, status, and role; returns `{items, total, limit, offset}`.
+      operationId: adminMembers
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: query
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+        - in: query
+          name: role
+          schema:
+            type: string
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Matching members.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                  total:
+                    type: integer
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+
+  /admin/members/{id}/roles:
+    put:
+      tags: [Administration]
+      summary: Replace member roles
+      description: Requires `ADMIN` and a verified second factor. The last active administrator cannot lose the `ADMIN` role.
+      operationId: adminSetMemberRoles
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles]
+              properties:
+                roles:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Roles replaced.
+        '400':
+          description: Unknown role.
+        '403':
+          description: Role or second-factor check failed.
+        '404':
+          description: Member not found.
+        '409':
+          description: Last administrator protection.
+
   /members:
     get:
       tags: [Members]

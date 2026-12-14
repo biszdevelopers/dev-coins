@@ -42,6 +42,22 @@ make compile     # build/dev/dcms-server
 If PostgreSQL is managed externally, skip `make db-init`, point
 `DCMS_DATABASE_URL` at it, and run `make migrate`.
 
+### SQLite variant
+
+SQLite needs no cluster, password, or database service:
+
+```bash
+export DCMS_DATABASE_PATH="$PWD/runtime-data/dcms.db"
+export DCMS_MFA_KEY="$(openssl rand -hex 32)"   # keep this value
+make compile
+./build/dev/dcms-server --migrate   # database/migrations-sqlite
+./build/dev/dcms-server --seed-dev  # demo data only
+./build/dev/dcms-server
+```
+
+Keep `DCMS_MFA_KEY` stable: rotating it invalidates MFA enrollments. Back up
+with `sqlite3 runtime-data/dcms.db "VACUUM INTO 'dcms-backup.db'"`.
+
 ## Path A: development demo
 
 ```bash
