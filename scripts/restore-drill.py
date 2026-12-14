@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import pathlib
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -104,7 +105,84 @@ def wait_for_health(url, process):
     raise RuntimeError("the restored server did not become healthy")
 
 
+def read_database_path():
+    if os.environ.get("DCMS_DATABASE_PATH"):
+        return os.environ["DCMS_DATABASE_PATH"]
+    try:
+        for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
+            if line.startswith("DCMS_DATABASE_PATH="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+def sqlite_count(path, table):
+    connection = sqlite3.connect(path)
+    try:
+        return connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+    finally:
+        connection.close()
+
+
+def sqlite_restore(database_path):
+    backup = ROOT / ".local" / "restore-drill.sqlite"
+    for suffix in ("", "-wal", "-shm"):
+        candidate = pathlib.Path(str(backup) + suffix)
+        if candidate.exists():
+            candidate.unlink()
+    binary = shutil.which("sqlite3")
+    if not binary:
+        candidate = r"C:\msys64\ucrt64\bin\sqlite3.exe"
+        if os.path.exists(candidate):
+            binary = candidate
+    if not binary:
+        raise RuntimeError("sqlite3 is required")
+    run([binary, database_path, f"VACUUM INTO '{backup.as_posix()}'"], dict(os.environ))
+
+    tables = ["members", "ledger_entries", "evidence_items", "audit_events"]
+    comparisons = {}
+    for table in tables:
+        source = sqlite_count(database_path, table)
+        restored = sqlite_count(str(backup), table)
+        if source != restored:
+            raise RuntimeError(
+                f"{table} count differs after restore: {source} != {restored}")
+        comparisons[table] = source
+
+    server_binary = ROOT / "build" / "dev" / (
+        "dcms-server.exe" if sys.platform == "win32" else "dcms-server")
+    environment = dict(os.environ)
+    environment.pop("DCMS_DATABASE_URL", None)
+    environment.update({
+        "DCMS_DATABASE_PATH": str(backup),
+        "DCMS_LISTEN_ADDRESS": "127.0.0.1",
+        "DCMS_LISTEN_PORT": "18081",
+        "DCMS_ENV": "test",
+        "DCMS_COOKIE_SECURE": "false",
+    })
+    server = subprocess.Popen(
+        [str(server_binary)], cwd=ROOT, env=environment,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        wait_for_health("http://127.0.0.1:18081/api/v1/health", server)
+        print(f"backed up {database_path} to {backup} and started a second server")
+        for table, count in comparisons.items():
+            print(f"  {table}: {count} rows match")
+        print("RESTORE DRILL PASSED")
+        return 0
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+
+
 def main():
+    database_path = read_database_path()
+    if database_path:
+        return sqlite_restore(database_path)
     database_url = read_database_url()
     parsed, environment = psql_environment(database_url)
     scratch_name = "dcms_restore_" + uuid.uuid4().hex[:8]

@@ -128,6 +128,48 @@ jobs:
 
           python3 scripts/smoke-test.py --base-url http://127.0.0.1:8080
 
+      - name: Integration test against SQLite
+        env:
+          DCMS_MFA_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        run: |
+          set -euo pipefail
+          export DCMS_DATABASE_PATH="$RUNNER_TEMP/dcms.db"
+          export DCMS_ENV=test
+          export DCMS_DISABLE_RATE_LIMIT=1
+          rm -f "$DCMS_DATABASE_PATH" "$DCMS_DATABASE_PATH-wal" "$DCMS_DATABASE_PATH-shm"
+          ./build/release/dcms-server --migrate
+          ./build/release/dcms-server --seed-dev >/dev/null
+
+          server_pid=""
+          cleanup() {
+            if [ -n "$server_pid" ]; then
+              kill "$server_pid" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+
+          DCMS_LISTEN_ADDRESS=127.0.0.1 \
+          DCMS_LISTEN_PORT=8080 \
+          DCMS_PUBLIC_ORG_SLUG=developers-club \
+            ./build/release/dcms-server > "$RUNNER_TEMP/dcms-sqlite.log" 2>&1 &
+          server_pid=$!
+
+          ready=""
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ -z "$ready" ]; then
+            cat "$RUNNER_TEMP/dcms-sqlite.log"
+            exit 1
+          fi
+
+          python3 scripts/smoke-test.py --base-url http://127.0.0.1:8080
+          python3 scripts/features-test.py --base-url http://127.0.0.1:8080
+
       - name: Secret scan
         run: bash scripts/secret-scan.sh
 
