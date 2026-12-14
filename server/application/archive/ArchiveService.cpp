@@ -21,6 +21,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/ArchiveServiceRepository.h"
 
 namespace dcms::application
 {
@@ -161,33 +162,12 @@ Json::Value instanceJson(const Row& row)
     return instance;
 }
 
-std::string instanceSelect()
-{
-    return "SELECT i.id::text AS instance_id, i.treatment, i.inscription, "
-           "i.acquired_via, i.locked, " +
-           web::sqlUtc("i.acquired_at") + " AS acquired_at, " + web::sqlUtc("i.destroyed_at") +
-           " AS destroyed_at, " +
-           "i.definition_id::text AS definition_id, "
-           "d.id::text AS id, d.code, d.name, d.rarity, d.series, d.category, "
-           "d.flavor_text, d.knowledge_entry, d.illustrator, d.edition, "
-           "d.art_style, d.accent_color, d.featured, d.pool_eligible, "
-           "d.tradable, d.purchasable, d.achievement_only, d.creator_edition, "
-           "d.print_eligible, d.physical_enabled, d.direct_price_xp, "
-           "d.fragment_yield, d.craft_fragments, d.craft_xp, d.content_version, " +
-           web::sqlUtc("d.published_at") +
-           " AS published_at, c.id::text AS collection_id, "
-           "c.code AS collection_code, c.name AS collection_name "
-           "FROM card_instances i "
-           "JOIN card_definitions d ON d.id = i.definition_id "
-           "JOIN archive_collections c ON c.id = d.collection_id ";
-}
 
 Json::Value instanceById(Transaction& transaction, const std::string& organizationId,
                          const std::string& instanceId)
 {
     auto rows =
-        transaction.execSqlSync(instanceSelect() + "WHERE i.id = $1 AND i.organization_id = $2",
-                                instanceId, organizationId);
+        infrastructure::repositories::ArchiveServiceRepository::query1(transaction, instanceId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
     return instanceJson(rows[0]);
@@ -197,10 +177,7 @@ Json::Value xpSnapshot(Transaction& transaction, const std::string& organization
                        const std::string& memberId)
 {
     auto rows =
-        transaction.execSqlSync("SELECT COALESCE(earned, 0) AS earned, "
-                                "COALESCE(deterministic, 0) AS deterministic "
-                                "FROM xp_balances WHERE organization_id = $1 AND member_id = $2",
-                                organizationId, memberId);
+        infrastructure::repositories::ArchiveServiceRepository::selectXpBalances(transaction, organizationId, memberId);
     Json::Value xp;
     xp["earned"] = number(rows.empty() ? 0 : rows[0]["earned"].as<std::int64_t>());
     xp["deterministic"] = number(rows.empty() ? 0 : rows[0]["deterministic"].as<std::int64_t>());
@@ -221,17 +198,9 @@ struct CounterState
 CounterState lockCounters(Transaction& transaction, const std::string& organizationId,
                           const std::string& memberId)
 {
-    transaction.execSqlSync("INSERT INTO pull_counters (organization_id, member_id) "
-                            "VALUES ($1, $2) ON CONFLICT DO NOTHING",
-                            organizationId, memberId);
+    infrastructure::repositories::ArchiveServiceRepository::insertPullCounters(transaction, organizationId, memberId);
     auto rows =
-        transaction.execSqlSync("SELECT rare_misses, epic_misses, legendary_misses, "
-                                "pending_featured_common, pending_featured_uncommon, "
-                                "pending_featured_rare, pending_featured_epic, "
-                                "pending_featured_legendary, ordinary_pulls "
-                                "FROM pull_counters WHERE organization_id = $1 AND member_id = $2 "
-                                "FOR UPDATE",
-                                organizationId, memberId);
+        infrastructure::repositories::ArchiveServiceRepository::selectPullCounters(transaction, organizationId, memberId);
     CounterState state;
     if (rows.empty())
         return state;
@@ -250,23 +219,13 @@ CounterState lockCounters(Transaction& transaction, const std::string& organizat
 void saveCounters(Transaction& transaction, const std::string& organizationId,
                   const std::string& memberId, const CounterState& state)
 {
-    transaction.execSqlSync(
-        "UPDATE pull_counters SET rare_misses = $3, epic_misses = $4, "
-        "legendary_misses = $5, pending_featured_common = $6, "
-        "pending_featured_uncommon = $7, pending_featured_rare = $8, "
-        "pending_featured_epic = $9, pending_featured_legendary = $10, "
-        "ordinary_pulls = $11, updated_at = now() "
-        "WHERE organization_id = $1 AND member_id = $2",
-        organizationId, memberId, state.rareMisses, state.epicMisses, state.legendaryMisses,
-        state.featuredPending[0], state.featuredPending[1], state.featuredPending[2],
-        state.featuredPending[3], state.featuredPending[4], state.ordinaryPulls);
+    infrastructure::repositories::ArchiveServiceRepository::updatePullCounters(transaction, organizationId, memberId, state.rareMisses, state.epicMisses, state.legendaryMisses, state.featuredPending[0], state.featuredPending[1], state.featuredPending[2], state.featuredPending[3], state.featuredPending[4], state.ordinaryPulls);
 }
 
 domain::CardPool loadPool(Transaction& transaction)
 {
     auto rows =
-        transaction.execSqlSync("SELECT id::text AS id, rarity, featured FROM card_definitions "
-                                "WHERE pool_eligible ORDER BY code");
+        infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions(transaction);
     domain::CardPool pool;
     for (const auto& row : rows)
     {
@@ -293,21 +252,11 @@ std::string insertInstance(Transaction& transaction, const std::string& organiza
                            const std::string& acquiredVia, const std::string& referenceId,
                            const std::string& inscription = "")
 {
-    auto inserted = transaction.execSqlSync(
-        "INSERT INTO card_instances "
-        "(organization_id, definition_id, owner_member_id, edition, treatment, "
-        " inscription, acquired_via, acquisition_reference) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid) "
-        "RETURNING id::text",
-        organizationId, definitionId, memberId, edition, treatment, inscription, acquiredVia,
-        referenceId);
+    auto inserted = infrastructure::repositories::ArchiveServiceRepository::insertCardInstances(transaction, organizationId, definitionId, memberId, edition, treatment, inscription, acquiredVia, referenceId);
     if (inserted.empty())
         throw std::runtime_error("card instance insert failed");
     const std::string instanceId = inserted[0]["id"].as<std::string>();
-    transaction.execSqlSync("INSERT INTO card_instance_events "
-                            "(organization_id, instance_id, event_type, actor_member_id, note) "
-                            "VALUES ($1, $2, 'ACQUIRED', $3, $4)",
-                            organizationId, instanceId, memberId, acquiredVia);
+    infrastructure::repositories::ArchiveServiceRepository::insertCardInstanceEvents(transaction, organizationId, instanceId, memberId, acquiredVia);
     return instanceId;
 }
 
@@ -316,19 +265,10 @@ bool tryGrantAchievement(Transaction& transaction, const std::string& organizati
                          const std::string& evidence)
 {
     auto inserted =
-        transaction.execSqlSync("INSERT INTO member_achievements "
-                                "(organization_id, member_id, code, evidence) "
-                                "VALUES ($1, $2, $3, $4) "
-                                "ON CONFLICT (organization_id, member_id, code) DO NOTHING "
-                                "RETURNING code",
-                                organizationId, memberId, code, evidence);
+        infrastructure::repositories::ArchiveServiceRepository::insertMemberAchievements(transaction, organizationId, memberId, code, evidence);
     if (inserted.empty())
         return false;
-    auto cards = transaction.execSqlSync(
-        "SELECT d.id::text AS id, d.edition, d.name "
-        "FROM achievements a JOIN card_definitions d ON d.code = a.card_code "
-        "WHERE a.code = $1",
-        code);
+    auto cards = infrastructure::repositories::ArchiveServiceRepository::selectAchievements(transaction, code);
     if (!cards.empty())
     {
         const std::string instanceId =
@@ -346,11 +286,7 @@ void processMilestones(Transaction& transaction, const std::string& organization
                        const std::string& memberId, const std::string& definitionId)
 {
     auto definition =
-        transaction.execSqlSync("SELECT d.collection_id::text AS collection_id, c.code, c.name "
-                                "FROM card_definitions d JOIN archive_collections c "
-                                "  ON c.id = d.collection_id "
-                                "WHERE d.id = $1",
-                                definitionId);
+        infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions2(transaction, definitionId);
     if (definition.empty())
         return;
     const std::string collectionId = definition[0]["collection_id"].as<std::string>();
@@ -358,15 +294,7 @@ void processMilestones(Transaction& transaction, const std::string& organization
     const std::string collectionName = definition[0]["name"].as<std::string>();
 
     auto totals =
-        transaction.execSqlSync("SELECT "
-                                "(SELECT count(*) FROM card_definitions d "
-                                " WHERE d.collection_id = $1 AND d.pool_eligible) AS total, "
-                                "(SELECT count(DISTINCT i.definition_id) FROM card_instances i "
-                                " JOIN card_definitions d ON d.id = i.definition_id "
-                                " WHERE i.organization_id = $2 AND i.owner_member_id = $3 "
-                                "   AND i.destroyed_at IS NULL AND d.collection_id = $1 "
-                                "   AND d.pool_eligible) AS owned",
-                                collectionId, organizationId, memberId);
+        infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions3(transaction, collectionId, organizationId, memberId);
     const auto total = totals.empty() ? 0 : totals[0]["total"].as<std::int64_t>();
     const auto owned = totals.empty() ? 0 : totals[0]["owned"].as<std::int64_t>();
     if (total <= 0)
@@ -378,12 +306,7 @@ void processMilestones(Transaction& transaction, const std::string& organization
         if (threshold > percent)
             break;
         const auto milestone = domain::collectionMilestone(threshold);
-        auto inserted = transaction.execSqlSync(
-            "INSERT INTO collection_milestones "
-            "(organization_id, member_id, collection_id, percent, xp_awarded) "
-            "VALUES ($1, $2, $3, $4, $5) "
-            "ON CONFLICT DO NOTHING RETURNING percent",
-            organizationId, memberId, collectionId, threshold, milestone.xp);
+        auto inserted = infrastructure::repositories::ArchiveServiceRepository::insertCollectionMilestones(transaction, organizationId, memberId, collectionId, threshold, milestone.xp);
         if (inserted.empty())
             continue;
         if (milestone.xp > 0)
@@ -395,30 +318,18 @@ void processMilestones(Transaction& transaction, const std::string& organization
         }
         if (milestone.decoration)
         {
-            transaction.execSqlSync("INSERT INTO member_decorations "
-                                    "(organization_id, member_id, code, label, source) "
-                                    "VALUES ($1, $2, $3, $4, 'COLLECTION_MILESTONE') "
-                                    "ON CONFLICT DO NOTHING",
-                                    organizationId, memberId,
-                                    "COLLECTION_DECORATION_" + collectionCode,
-                                    collectionName + " decoration");
+            infrastructure::repositories::ArchiveServiceRepository::insertMemberDecorations(transaction, organizationId, memberId, "COLLECTION_DECORATION_" + collectionCode, collectionName + " decoration");
         }
         if (milestone.commemorativeEdition)
         {
             auto commemorative =
-                transaction.execSqlSync("SELECT id::text AS id, edition FROM card_definitions "
-                                        "WHERE code = $1",
-                                        "comm-" + collectionCode);
+                infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions4(transaction, "comm-" + collectionCode);
             if (!commemorative.empty())
             {
                 const std::string instanceId = insertInstance(
                     transaction, organizationId, memberId, commemorative[0]["id"].as<std::string>(),
                     commemorative[0]["edition"].as<std::string>(), "STANDARD", "COMMEMORATIVE", "");
-                transaction.execSqlSync("UPDATE collection_milestones SET instance_id = $4 "
-                                        "WHERE organization_id = $1 AND member_id = $2 "
-                                        "AND collection_id = $3 AND percent = $5",
-                                        organizationId, memberId, collectionId, instanceId,
-                                        threshold);
+                infrastructure::repositories::ArchiveServiceRepository::updateCollectionMilestones(transaction, organizationId, memberId, collectionId, instanceId, threshold);
             }
         }
         if (threshold == 25)
@@ -437,31 +348,11 @@ void processMilestones(Transaction& transaction, const std::string& organization
 Json::Value buildPullResponse(Transaction& transaction, const std::string& organizationId,
                               const std::string& memberId, const std::string& pullId)
 {
-    auto pulls = transaction.execSqlSync(
-        "SELECT p.id::text AS id, p.batch_size, p.xp_cost, " + web::sqlUtc("p.created_at") +
-            " AS created_at FROM archive_pulls p "
-            "WHERE p.id = $1 AND p.organization_id = $2 AND p.member_id = $3",
-        pullId, organizationId, memberId);
+    auto pulls = infrastructure::repositories::ArchiveServiceRepository::selectArchivePulls(transaction, pullId, organizationId, memberId);
     if (pulls.empty())
         throw web::ApiError(404, "PULL_NOT_FOUND", "Pull not found");
 
-    auto outcomes = transaction.execSqlSync(
-        "SELECT o.ordinal, o.rarity, o.featured, o.guarantee, "
-        "o.card_instance_id::text AS instance_id, d.id::text AS id, d.code, "
-        "d.name, d.series, d.category, d.flavor_text, d.knowledge_entry, "
-        "d.illustrator, d.edition, d.art_style, d.accent_color, d.featured AS "
-        "definition_featured, d.pool_eligible, d.tradable, d.purchasable, "
-        "d.achievement_only, d.creator_edition, d.print_eligible, "
-        "d.physical_enabled, d.direct_price_xp, d.fragment_yield, "
-        "d.craft_fragments, d.craft_xp, d.content_version, " +
-            web::sqlUtc("d.published_at") +
-            " AS published_at, c.id::text AS collection_id, "
-            "c.code AS collection_code, c.name AS collection_name "
-            "FROM archive_pull_outcomes o "
-            "JOIN card_definitions d ON d.id = o.card_definition_id "
-            "JOIN archive_collections c ON c.id = d.collection_id "
-            "WHERE o.pull_id = $1 ORDER BY o.ordinal",
-        pullId);
+    auto outcomes = infrastructure::repositories::ArchiveServiceRepository::selectArchivePullOutcomes(transaction, pullId);
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : outcomes)
@@ -475,13 +366,7 @@ Json::Value buildPullResponse(Transaction& transaction, const std::string& organ
         items.append(item);
     }
 
-    auto counters = transaction.execSqlSync(
-        "SELECT rare_misses, epic_misses, legendary_misses, ordinary_pulls, "
-        "pending_featured_common, pending_featured_uncommon, "
-        "pending_featured_rare, pending_featured_epic, "
-        "pending_featured_legendary "
-        "FROM pull_counters WHERE organization_id = $1 AND member_id = $2",
-        organizationId, memberId);
+    auto counters = infrastructure::repositories::ArchiveServiceRepository::selectPullCounters2(transaction, organizationId, memberId);
 
     Json::Value result;
     result["pull_id"] = pulls[0]["id"].as<std::string>();
@@ -504,10 +389,7 @@ Json::Value buildPullResponse(Transaction& transaction, const std::string& organ
         result["counters"] = value;
     }
     result["xp"] = xpSnapshot(transaction, organizationId, memberId);
-    auto vouchers = transaction.execSqlSync("SELECT count(*) AS available FROM selection_vouchers "
-                                            "WHERE organization_id = $1 AND member_id = $2 "
-                                            "AND redeemed_at IS NULL",
-                                            organizationId, memberId);
+    auto vouchers = infrastructure::repositories::ArchiveServiceRepository::selectSelectionVouchers(transaction, organizationId, memberId);
     result["vouchers_available"] =
         number(vouchers.empty() ? 0 : vouchers[0]["available"].as<std::int64_t>());
     return result;
@@ -519,11 +401,7 @@ void ArchiveService::grantWeeklyEntitlement(Transaction& transaction,
                                             const std::string& organizationId,
                                             const std::string& memberId)
 {
-    transaction.execSqlSync("INSERT INTO scratch_entitlements "
-                            "(organization_id, member_id, week_start) "
-                            "VALUES ($1, $2, date_trunc('week', now())::date) "
-                            "ON CONFLICT DO NOTHING",
-                            organizationId, memberId);
+    infrastructure::repositories::ArchiveServiceRepository::insertScratchEntitlements(transaction, organizationId, memberId);
 }
 
 bool ArchiveService::grantAutomaticAchievement(Transaction& transaction,
@@ -542,16 +420,7 @@ Json::Value ArchiveService::overview(const AuthContext& context)
 
     auto& client = Database::client();
     auto collections =
-        client.execSqlSync("SELECT c.code, c.name, c.description, c.binder_theme, "
-                           "(SELECT count(*) FROM card_definitions d WHERE d.collection_id = c.id "
-                           " AND d.pool_eligible) AS total, "
-                           "(SELECT count(DISTINCT i.definition_id) FROM card_instances i "
-                           " JOIN card_definitions d ON d.id = i.definition_id "
-                           " WHERE i.organization_id = $1 AND i.owner_member_id = $2 "
-                           " AND i.destroyed_at IS NULL AND d.collection_id = c.id "
-                           " AND d.pool_eligible) AS owned "
-                           "FROM archive_collections c WHERE c.active ORDER BY c.sort_order",
-                           organizationId, context.member.id);
+        infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions5(client, organizationId, context.member.id);
     Json::Value collectionItems(Json::arrayValue);
     for (const auto& row : collections)
     {
@@ -570,12 +439,7 @@ Json::Value ArchiveService::overview(const AuthContext& context)
     result["collections"] = collectionItems;
 
     auto counters =
-        client.execSqlSync("SELECT rare_misses, epic_misses, legendary_misses, ordinary_pulls, "
-                           "pending_featured_common, pending_featured_uncommon, "
-                           "pending_featured_rare, pending_featured_epic, "
-                           "pending_featured_legendary FROM pull_counters "
-                           "WHERE organization_id = $1 AND member_id = $2",
-                           organizationId, context.member.id);
+        infrastructure::repositories::ArchiveServiceRepository::selectPullCounters3(client, organizationId, context.member.id);
     Json::Value counterJson;
     if (counters.empty())
     {
@@ -601,24 +465,17 @@ Json::Value ArchiveService::overview(const AuthContext& context)
     }
     result["counters"] = counterJson;
 
-    auto recent = client.execSqlSync(
-        instanceSelect() + "WHERE i.organization_id = $1 AND i.owner_member_id = $2 "
-                           "AND i.destroyed_at IS NULL ORDER BY i.acquired_at DESC LIMIT 12",
-        organizationId, context.member.id);
+    auto recent = infrastructure::repositories::ArchiveServiceRepository::query24(client, organizationId, context.member.id);
     Json::Value recentItems(Json::arrayValue);
     for (const auto& row : recent)
         recentItems.append(instanceJson(row));
     result["recent"] = recentItems;
 
-    auto achievementsCount = client.execSqlSync("SELECT count(*) AS total FROM member_achievements "
-                                                "WHERE organization_id = $1 AND member_id = $2",
-                                                organizationId, context.member.id);
+    auto achievementsCount = infrastructure::repositories::ArchiveServiceRepository::selectMemberAchievements(client, organizationId, context.member.id);
     result["achievements"] =
         number(achievementsCount.empty() ? 0 : achievementsCount[0]["total"].as<std::int64_t>());
     auto scratchAvailable =
-        client.execSqlSync("SELECT count(*) AS total FROM scratch_entitlements "
-                           "WHERE organization_id = $1 AND member_id = $2 AND status = 'ISSUED'",
-                           organizationId, context.member.id);
+        infrastructure::repositories::ArchiveServiceRepository::selectScratchEntitlements(client, organizationId, context.member.id);
     result["scratch_available"] =
         number(scratchAvailable.empty() ? 0 : scratchAvailable[0]["total"].as<std::int64_t>());
     return result;
@@ -626,20 +483,7 @@ Json::Value ArchiveService::overview(const AuthContext& context)
 
 Json::Value ArchiveService::collections(const AuthContext& context)
 {
-    auto rows = Database::client().execSqlSync(
-        "SELECT c.id::text AS id, c.code, c.name, c.description, c.subject, "
-        "c.binder_theme, c.sort_order, "
-        "(SELECT count(*) FROM card_definitions d WHERE d.collection_id = c.id "
-        " AND d.pool_eligible) AS total, "
-        "(SELECT count(*) FROM card_definitions d WHERE d.collection_id = c.id) "
-        " AS definitions, "
-        "(SELECT count(DISTINCT i.definition_id) FROM card_instances i "
-        " JOIN card_definitions d ON d.id = i.definition_id "
-        " WHERE i.organization_id = $1 AND i.owner_member_id = $2 "
-        " AND i.destroyed_at IS NULL AND d.collection_id = c.id "
-        " AND d.pool_eligible) AS owned "
-        "FROM archive_collections c WHERE c.active ORDER BY c.sort_order",
-        context.member.organizationId, context.member.id);
+    auto rows = infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions6(Database::client(), context.member.organizationId, context.member.id);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -686,42 +530,29 @@ Json::Value ArchiveService::catalog(const AuthContext& context, const std::strin
     if (search.size() > 100)
         throw web::ApiError(400, "INVALID_FIELD", "search is too long");
 
-    const std::string where = " WHERE ($1 = '' OR c.code = $1) "
-                              " AND ($2 = '' OR d.rarity = $2) "
-                              " AND ($3 = '' OR d.name ILIKE '%' || $3 || '%' "
-                              "      OR d.knowledge_entry ILIKE '%' || $3 || '%') "
-                              " AND ($4 = 'all' OR ($4 = 'owned' AND EXISTS ("
-                              "   SELECT 1 FROM card_instances i WHERE i.definition_id = d.id "
-                              "   AND i.organization_id = $6 AND i.owner_member_id = $7 "
-                              "   AND i.destroyed_at IS NULL)) OR ($4 = 'missing' AND NOT EXISTS ("
-                              "   SELECT 1 FROM card_instances i WHERE i.definition_id = d.id "
-                              "   AND i.organization_id = $6 AND i.owner_member_id = $7 "
-                              "   AND i.destroyed_at IS NULL))) "
-                              " AND ($5 = 'all' "
-                              "   OR ($5 = 'ordinary' AND d.pool_eligible) "
-                              "   OR ($5 = 'achievement' AND d.achievement_only) "
-                              "   OR ($5 = 'commemorative' AND d.code LIKE 'comm-%')) ";
-
-    auto rows = Database::client().execSqlSync(
-        "SELECT " + cardColumns() +
-            ", (SELECT count(*) FROM card_instances i "
-            "   WHERE i.definition_id = d.id AND i.organization_id = $6 "
-            "   AND i.owner_member_id = $7 AND i.destroyed_at IS NULL) "
-            "   AS owned_count, "
-            "EXISTS (SELECT 1 FROM wishlists w WHERE w.card_definition_id = d.id "
-            "  AND w.organization_id = $6 AND w.member_id = $7) AS wishlisted " +
-            cardFrom() + where +
-            " ORDER BY c.sort_order, d.rarity, d.name "
-            "LIMIT $8::int OFFSET $9::int",
-        collectionCode, rarity, search, ownership, scope, context.member.organizationId,
-        context.member.id, limit, offset);
+    auto rows =
+        infrastructure::repositories::ArchiveServiceRepository::browseCards(
+            Database::client(),
+            collectionCode,
+            rarity,
+            search,
+            ownership,
+            scope,
+            context.member.organizationId,
+            context.member.id,
+            limit,
+            offset);
 
     auto totals =
-        Database::client().execSqlSync("SELECT count(*) AS total FROM card_definitions d "
-                                        "JOIN archive_collections c ON c.id = d.collection_id " +
-                                            where,
-                                        collectionCode, rarity, search, ownership, scope,
-                                        context.member.organizationId, context.member.id);
+        infrastructure::repositories::ArchiveServiceRepository::countCards(
+            Database::client(),
+            collectionCode,
+            rarity,
+            search,
+            ownership,
+            scope,
+            context.member.organizationId,
+            context.member.id);
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -743,41 +574,20 @@ Json::Value ArchiveService::cardDetail(const AuthContext& context, const std::st
 {
     if (!looksLikeId(definitionId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
-    auto rows = Database::client().execSqlSync(
-        "SELECT " + cardColumns() +
-            ", (SELECT count(*) FROM card_instances i "
-            "   WHERE i.definition_id = d.id AND i.organization_id = $2 "
-            "   AND i.owner_member_id = $3 AND i.destroyed_at IS NULL) "
-            "   AS owned_count, "
-            "EXISTS (SELECT 1 FROM wishlists w WHERE w.card_definition_id = d.id "
-            "  AND w.organization_id = $2 AND w.member_id = $3) AS wishlisted " +
-            cardFrom() + "WHERE d.id = $1",
-        definitionId, context.member.organizationId, context.member.id);
+    auto rows = infrastructure::repositories::ArchiveServiceRepository::selectCardInstances(Database::client(), definitionId, context.member.organizationId, context.member.id);
     if (rows.empty())
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
     Json::Value card = cardJson(rows[0]);
     card["owned_count"] = number(rows[0]["owned_count"].as<std::int64_t>());
     card["wishlisted"] = rows[0]["wishlisted"].as<bool>();
 
-    auto instances = Database::client().execSqlSync(
-        instanceSelect() + "WHERE i.organization_id = $1 AND i.owner_member_id = $2 "
-                           "AND i.definition_id = $3 AND i.destroyed_at IS NULL "
-                           "ORDER BY i.acquired_at DESC",
-        context.member.organizationId, context.member.id, definitionId);
+    auto instances = infrastructure::repositories::ArchiveServiceRepository::query29(Database::client(), context.member.organizationId, context.member.id, definitionId);
     Json::Value instanceItems(Json::arrayValue);
     for (const auto& row : instances)
         instanceItems.append(instanceJson(row));
     card["instances"] = instanceItems;
 
-    auto listings = Database::client().execSqlSync(
-        "SELECT l.id::text AS id, l.price_xp, m.username AS seller, " +
-            web::sqlUtc("l.created_at") +
-            " AS created_at FROM card_listings l "
-            "JOIN card_instances i ON i.id = l.instance_id "
-            "JOIN members m ON m.id = l.seller_member_id "
-            "WHERE l.organization_id = $1 AND i.definition_id = $2 "
-            "AND l.status = 'ACTIVE' ORDER BY l.price_xp",
-        context.member.organizationId, definitionId);
+    auto listings = infrastructure::repositories::ArchiveServiceRepository::selectCardListings(Database::client(), context.member.organizationId, definitionId);
     Json::Value listingItems(Json::arrayValue);
     for (const auto& row : listings)
     {
@@ -794,19 +604,12 @@ Json::Value ArchiveService::cardDetail(const AuthContext& context, const std::st
 
 Json::Value ArchiveService::binder(const AuthContext& context, int limit, int offset)
 {
-    auto rows = Database::client().execSqlSync(
-        instanceSelect() + "WHERE i.organization_id = $1 AND i.owner_member_id = $2 "
-                           "AND i.destroyed_at IS NULL "
-                           "ORDER BY i.acquired_at DESC LIMIT $3::int OFFSET $4::int",
-        context.member.organizationId, context.member.id, limit, offset);
+    auto rows = infrastructure::repositories::ArchiveServiceRepository::query31(Database::client(), context.member.organizationId, context.member.id, limit, offset);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(instanceJson(row));
     auto totals =
-        Database::client().execSqlSync("SELECT count(*) AS total FROM card_instances "
-                                        "WHERE organization_id = $1 AND owner_member_id = $2 "
-                                        "AND destroyed_at IS NULL",
-                                        context.member.organizationId, context.member.id);
+        infrastructure::repositories::ArchiveServiceRepository::selectCardInstances2(Database::client(), context.member.organizationId, context.member.id);
     Json::Value result;
     result["items"] = items;
     result["total"] = number(totals.empty() ? 0 : totals[0]["total"].as<std::int64_t>());
@@ -830,8 +633,7 @@ Json::Value ArchiveService::pull(const AuthContext& context, const std::string& 
                                          context.member.id, "archive_pull", idempotencyKey);
             if (existing)
             {
-                auto stored = transaction.execSqlSync(
-                    "SELECT batch_size FROM archive_pulls WHERE id = $1", *existing);
+                auto stored = infrastructure::repositories::ArchiveServiceRepository::selectArchivePulls2(transaction, *existing);
                 if (stored.empty() || stored[0]["batch_size"].as<int64_t>() != batchSize)
                     throw web::ApiError(409, "IDEMPOTENCY_CONFLICT",
                                         "The idempotency key was already used "
@@ -845,11 +647,7 @@ Json::Value ArchiveService::pull(const AuthContext& context, const std::string& 
             const domain::CardPool pool = loadPool(transaction);
             const std::int64_t previousPulls = counters.ordinaryPulls;
 
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO archive_pulls "
-                "(organization_id, member_id, batch_size, xp_cost) "
-                "VALUES ($1, $2, $3, $4) RETURNING id::text",
-                context.member.organizationId, context.member.id, batchSize, cost);
+            auto inserted = infrastructure::repositories::ArchiveServiceRepository::insertArchivePulls(transaction, context.member.organizationId, context.member.id, batchSize, cost);
             if (inserted.empty())
                 throw std::runtime_error("pull insert failed");
             const std::string pullId = inserted[0]["id"].as<std::string>();
@@ -870,24 +668,13 @@ Json::Value ArchiveService::pull(const AuthContext& context, const std::string& 
                 const auto outcome =
                     domain::PullEngine::draw(pool, state, [] { return secureRandom(); });
                 auto definition =
-                    transaction.execSqlSync("SELECT id::text AS id, edition FROM card_definitions "
-                                            "WHERE id = $1",
-                                            outcome.cardId);
+                    infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions7(transaction, outcome.cardId);
                 if (definition.empty())
                     throw std::runtime_error("pool card disappeared");
                 const std::string instanceId = insertInstance(
                     transaction, context.member.organizationId, context.member.id, outcome.cardId,
                     definition[0]["edition"].as<std::string>(), "STANDARD", "PULL", pullId);
-                transaction.execSqlSync(
-                    "INSERT INTO archive_pull_outcomes "
-                    "(organization_id, pull_id, ordinal, card_definition_id, "
-                    " card_instance_id, rarity, featured, guarantee, "
-                    " rare_misses_after, epic_misses_after, "
-                    " legendary_misses_after) "
-                    "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-                    context.member.organizationId, pullId, ordinal, outcome.cardId, instanceId,
-                    domain::rarityCode(outcome.rarity), outcome.featured, outcome.guarantee,
-                    state.rareMisses, state.epicMisses, state.legendaryMisses);
+                infrastructure::repositories::ArchiveServiceRepository::insertArchivePullOutcomes(transaction, context.member.organizationId, pullId, ordinal, outcome.cardId, instanceId, domain::rarityCode(outcome.rarity), outcome.featured, outcome.guarantee, state.rareMisses, state.epicMisses, state.legendaryMisses);
                 acquiredDefinitions.insert(outcome.cardId);
             }
 
@@ -903,11 +690,7 @@ Json::Value ArchiveService::pull(const AuthContext& context, const std::string& 
             {
                 if (pullNumber % domain::kPullsPerVoucher != 0)
                     continue;
-                transaction.execSqlSync("INSERT INTO selection_vouchers "
-                                        "(organization_id, member_id, milestone_pull_count) "
-                                        "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-                                        context.member.organizationId, context.member.id,
-                                        pullNumber);
+                infrastructure::repositories::ArchiveServiceRepository::insertSelectionVouchers(transaction, context.member.organizationId, context.member.id, pullNumber);
             }
 
             for (const auto& definitionId : acquiredDefinitions)
@@ -954,9 +737,7 @@ Json::Value ArchiveService::purchase(const AuthContext& context, const std::stri
                                          context.member.id, "archive_purchase", idempotencyKey);
             if (existing)
             {
-                auto stored = transaction.execSqlSync("SELECT definition_id::text AS definition_id "
-                                                      "FROM card_instances WHERE id = $1",
-                                                      *existing);
+                auto stored = infrastructure::repositories::ArchiveServiceRepository::selectCardInstances3(transaction, *existing);
                 if (stored.empty() || stored[0]["definition_id"].as<std::string>() != definitionId)
                     throw web::ApiError(409, "IDEMPOTENCY_CONFLICT",
                                         "The idempotency key was already used "
@@ -969,10 +750,7 @@ Json::Value ArchiveService::purchase(const AuthContext& context, const std::stri
                 return result;
             }
             auto definitions =
-                transaction.execSqlSync("SELECT id::text AS id, edition, name, direct_price_xp, "
-                                        "purchasable, achievement_only FROM card_definitions "
-                                        "WHERE id = $1",
-                                        definitionId);
+                infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions8(transaction, definitionId);
             if (definitions.empty())
                 throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
             if (!definitions[0]["purchasable"].as<bool>() ||
@@ -1025,14 +803,7 @@ Json::Value ArchiveService::dismantle(const AuthContext& context, const std::str
                                     "The idempotency key was already used for a "
                                     "different card");
             auto rows =
-                transaction.execSqlSync("SELECT i.id::text AS id, i.destroyed_at, i.locked, "
-                                        "d.name, d.rarity, d.fragment_yield, d.tradable, "
-                                        "d.achievement_only "
-                                        "FROM card_instances i JOIN card_definitions d "
-                                        "  ON d.id = i.definition_id "
-                                        "WHERE i.id = $1 AND i.organization_id = $2 "
-                                        "AND i.owner_member_id = $3 FOR UPDATE OF i",
-                                        target, context.member.organizationId, context.member.id);
+                infrastructure::repositories::ArchiveServiceRepository::selectCardInstances4(transaction, target, context.member.organizationId, context.member.id);
             if (rows.empty())
                 throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
             const auto fragments = rows[0]["fragment_yield"].as<std::int64_t>();
@@ -1047,30 +818,15 @@ Json::Value ArchiveService::dismantle(const AuthContext& context, const std::str
                 if (!rows[0]["tradable"].as<bool>() || rows[0]["achievement_only"].as<bool>())
                     throw web::ApiError(422, "CARD_NOT_DISMANTLEABLE",
                                         "This card cannot be dismantled");
-                transaction.execSqlSync("INSERT INTO fragment_events "
-                                        "(organization_id, member_id, delta, kind, "
-                                        " reference_type, reference_id) "
-                                        "VALUES ($1, $2, $3, 'DISMANTLE', 'CARD_INSTANCE', $4)",
-                                        context.member.organizationId, context.member.id,
-                                        static_cast<int>(fragments), target);
-                transaction.execSqlSync("UPDATE card_instances SET destroyed_at = now() "
-                                        "WHERE id = $1",
-                                        target);
-                transaction.execSqlSync("INSERT INTO card_instance_events "
-                                        "(organization_id, instance_id, event_type, "
-                                        " actor_member_id, note) "
-                                        "VALUES ($1, $2, 'DISMANTLED', $3, $4)",
-                                        context.member.organizationId, target, context.member.id,
-                                        "Dismantled for fragments");
+                infrastructure::repositories::ArchiveServiceRepository::insertFragmentEvents(transaction, context.member.organizationId, context.member.id, static_cast<int>(fragments), target);
+                infrastructure::repositories::ArchiveServiceRepository::updateCardInstances(transaction, target);
+                infrastructure::repositories::ArchiveServiceRepository::insertCardInstanceEvents2(transaction, context.member.organizationId, target, context.member.id, "Dismantled for fragments");
                 completeIdempotentOperation(transaction, context.member.organizationId,
                                             context.member.id, "archive_dismantle", idempotencyKey,
                                             target);
             }
             auto balance =
-                transaction.execSqlSync("SELECT COALESCE(fragments, 0) AS fragments "
-                                        "FROM fragment_balances WHERE organization_id = $1 "
-                                        "AND member_id = $2",
-                                        context.member.organizationId, context.member.id);
+                infrastructure::repositories::ArchiveServiceRepository::selectFragmentBalances(transaction, context.member.organizationId, context.member.id);
             Json::Value result;
             result["instance_id"] = target;
             result["fragments_gained"] = number(fragments);
@@ -1093,9 +849,7 @@ Json::Value ArchiveService::craft(const AuthContext& context, const std::string&
                                          context.member.id, "archive_craft", idempotencyKey);
             if (existing)
             {
-                auto stored = transaction.execSqlSync("SELECT definition_id::text AS definition_id "
-                                                      "FROM card_instances WHERE id = $1",
-                                                      *existing);
+                auto stored = infrastructure::repositories::ArchiveServiceRepository::selectCardInstances5(transaction, *existing);
                 if (stored.empty() || stored[0]["definition_id"].as<std::string>() != definitionId)
                     throw web::ApiError(409, "IDEMPOTENCY_CONFLICT",
                                         "The idempotency key was already used "
@@ -1108,10 +862,7 @@ Json::Value ArchiveService::craft(const AuthContext& context, const std::string&
                 return result;
             }
             auto definitions =
-                transaction.execSqlSync("SELECT id::text AS id, edition, name, craft_fragments, "
-                                        "craft_xp, achievement_only FROM card_definitions "
-                                        "WHERE id = $1",
-                                        definitionId);
+                infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions9(transaction, definitionId);
             if (definitions.empty())
                 throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
             if (definitions[0]["achievement_only"].as<bool>())
@@ -1121,20 +872,12 @@ Json::Value ArchiveService::craft(const AuthContext& context, const std::string&
             const auto xp = definitions[0]["craft_xp"].as<std::int64_t>();
 
             auto balance =
-                transaction.execSqlSync("SELECT COALESCE(fragments, 0) AS fragments "
-                                        "FROM fragment_balances WHERE organization_id = $1 "
-                                        "AND member_id = $2 FOR UPDATE",
-                                        context.member.organizationId, context.member.id);
+                infrastructure::repositories::ArchiveServiceRepository::selectFragmentBalances2(transaction, context.member.organizationId, context.member.id);
             const auto available = balance.empty() ? 0 : balance[0]["fragments"].as<std::int64_t>();
             if (available < fragments)
                 throw web::ApiError(422, "INSUFFICIENT_FRAGMENTS",
                                     "Insufficient Archive Fragments");
-            transaction.execSqlSync("INSERT INTO fragment_events "
-                                    "(organization_id, member_id, delta, kind, reference_type, "
-                                    " reference_id) "
-                                    "VALUES ($1, $2, $3, 'CRAFT', 'CARD_DEFINITION', $4)",
-                                    context.member.organizationId, context.member.id,
-                                    static_cast<int>(-fragments), definitionId);
+            infrastructure::repositories::ArchiveServiceRepository::insertFragmentEvents2(transaction, context.member.organizationId, context.member.id, static_cast<int>(-fragments), definitionId);
             XpService::spend(transaction, context.member.organizationId, context.member.id, xp,
                              "CRAFT", "Crafted " + definitions[0]["name"].as<std::string>(),
                              "CARD_DEFINITION", definitionId);
@@ -1161,13 +904,7 @@ Json::Value ArchiveService::craft(const AuthContext& context, const std::string&
 
 Json::Value ArchiveService::vouchers(const AuthContext& context)
 {
-    auto rows = Database::client().execSqlSync("SELECT id::text AS id, milestone_pull_count, " +
-                                                    web::sqlUtc("issued_at") + " AS issued_at, " +
-                                                    web::sqlUtc("redeemed_at") +
-                                                    " AS redeemed_at FROM selection_vouchers "
-                                                    "WHERE organization_id = $1 AND member_id = $2 "
-                                                    "ORDER BY issued_at DESC",
-                                                context.member.organizationId, context.member.id);
+    auto rows = infrastructure::repositories::ArchiveServiceRepository::selectSelectionVouchers2(Database::client(), context.member.organizationId, context.member.id);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -1199,10 +936,7 @@ Json::Value ArchiveService::redeemVoucher(const AuthContext& context,
             if (existing)
             {
                 auto stored =
-                    transaction.execSqlSync("SELECT definition_id::text AS definition_id, "
-                                            "       acquisition_reference::text AS voucher_id "
-                                            "FROM card_instances WHERE id = $1",
-                                            *existing);
+                    infrastructure::repositories::ArchiveServiceRepository::selectCardInstances6(transaction, *existing);
                 if (stored.empty() ||
                     stored[0]["definition_id"].as<std::string>() != definitionId ||
                     stored[0]["voucher_id"].isNull() ||
@@ -1217,28 +951,19 @@ Json::Value ArchiveService::redeemVoucher(const AuthContext& context,
                     xpSnapshot(transaction, context.member.organizationId, context.member.id);
                 return result;
             }
-            auto vouchers = transaction.execSqlSync(
-                "SELECT id::text AS id, redeemed_at FROM selection_vouchers "
-                "WHERE id = $1 AND organization_id = $2 AND member_id = $3 "
-                "FOR UPDATE",
-                voucherId, context.member.organizationId, context.member.id);
+            auto vouchers = infrastructure::repositories::ArchiveServiceRepository::selectSelectionVouchers3(transaction, voucherId, context.member.organizationId, context.member.id);
             if (vouchers.empty())
                 throw web::ApiError(404, "VOUCHER_NOT_FOUND", "Voucher not found");
             if (!vouchers[0]["redeemed_at"].isNull())
                 throw web::ApiError(409, "VOUCHER_REDEEMED", "This voucher was already redeemed");
-            auto definitions = transaction.execSqlSync(
-                "SELECT id::text AS id, edition, name FROM card_definitions "
-                "WHERE id = $1 AND NOT achievement_only AND pool_eligible",
-                definitionId);
+            auto definitions = infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions10(transaction, definitionId);
             if (definitions.empty())
                 throw web::ApiError(422, "CARD_NOT_ELIGIBLE",
                                     "The voucher cannot select this card");
             const std::string instanceId = insertInstance(
                 transaction, context.member.organizationId, context.member.id, definitionId,
                 definitions[0]["edition"].as<std::string>(), "STANDARD", "VOUCHER", voucherId);
-            transaction.execSqlSync("UPDATE selection_vouchers SET redeemed_at = now(), "
-                                    "redeemed_instance_id = $2 WHERE id = $1",
-                                    voucherId, instanceId);
+            infrastructure::repositories::ArchiveServiceRepository::updateSelectionVouchers(transaction, voucherId, instanceId);
             processMilestones(transaction, context.member.organizationId, context.member.id,
                               definitionId);
             completeIdempotentOperation(transaction, context.member.organizationId,
@@ -1281,12 +1006,7 @@ Json::Value ArchiveService::customize(const AuthContext& context, const std::str
                     xpSnapshot(transaction, context.member.organizationId, context.member.id);
                 return result;
             }
-            auto rows = transaction.execSqlSync(
-                "SELECT i.id::text AS id, i.treatment, i.destroyed_at, "
-                "i.locked FROM card_instances i WHERE i.id = $1 "
-                "AND i.organization_id = $2 AND i.owner_member_id = $3 "
-                "FOR UPDATE",
-                instanceId, context.member.organizationId, context.member.id);
+            auto rows = infrastructure::repositories::ArchiveServiceRepository::selectCardInstances7(transaction, instanceId, context.member.organizationId, context.member.id);
             if (rows.empty())
                 throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
             if (!rows[0]["destroyed_at"].isNull())
@@ -1301,14 +1021,8 @@ Json::Value ArchiveService::customize(const AuthContext& context, const std::str
                              instanceId);
             const std::string storedInscription =
                 treatment == "INSCRIPTION" ? inscription : std::string();
-            transaction.execSqlSync("UPDATE card_instances SET treatment = $2, inscription = $3 "
-                                    "WHERE id = $1",
-                                    instanceId, treatment, storedInscription);
-            transaction.execSqlSync("INSERT INTO card_instance_events "
-                                    "(organization_id, instance_id, event_type, actor_member_id, "
-                                    " note) VALUES ($1, $2, 'CUSTOMIZED', $3, $4)",
-                                    context.member.organizationId, instanceId, context.member.id,
-                                    treatment);
+            infrastructure::repositories::ArchiveServiceRepository::updateCardInstances2(transaction, instanceId, treatment, storedInscription);
+            infrastructure::repositories::ArchiveServiceRepository::insertCardInstanceEvents3(transaction, context.member.organizationId, instanceId, context.member.id, treatment);
             completeIdempotentOperation(transaction, context.member.organizationId,
                                         context.member.id, "card_customize", idempotencyKey,
                                         instanceId);
@@ -1329,22 +1043,14 @@ Json::Value ArchiveService::wishlist(const AuthContext& context, const std::stri
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
     if (wanted)
     {
-        auto definitions = Database::client().execSqlSync(
-            "SELECT 1 FROM card_definitions WHERE id = $1", definitionId);
+        auto definitions = infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions11(Database::client(), definitionId);
         if (definitions.empty())
             throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
-        Database::client().execSqlSync("INSERT INTO wishlists "
-                                        "(organization_id, member_id, card_definition_id) "
-                                        "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-                                        context.member.organizationId, context.member.id,
-                                        definitionId);
+        infrastructure::repositories::ArchiveServiceRepository::insertWishlists(Database::client(), context.member.organizationId, context.member.id, definitionId);
     }
     else
     {
-        Database::client().execSqlSync("DELETE FROM wishlists WHERE organization_id = $1 "
-                                        "AND member_id = $2 AND card_definition_id = $3",
-                                        context.member.organizationId, context.member.id,
-                                        definitionId);
+        infrastructure::repositories::ArchiveServiceRepository::deleteWishlists(Database::client(), context.member.organizationId, context.member.id, definitionId);
     }
     Json::Value result;
     result["card_definition_id"] = definitionId;
@@ -1354,17 +1060,7 @@ Json::Value ArchiveService::wishlist(const AuthContext& context, const std::stri
 
 Json::Value ArchiveService::scratch(const AuthContext& context)
 {
-    auto rows = Database::client().execSqlSync(
-        "SELECT s.id::text AS id, s.week_start::text, s.status, "
-        "s.outcome_type, s.outcome_xp, s.outcome_fragments, "
-        "s.outcome_treatment, " +
-            web::sqlUtc("s.revealed_at") + " AS revealed_at, " + web::sqlUtc("s.created_at") +
-            " AS created_at, "
-            "(s.outcome_instance_id IS NOT NULL) AS has_instance "
-            "FROM scratch_entitlements s "
-            "WHERE s.organization_id = $1 AND s.member_id = $2 "
-            "ORDER BY s.week_start DESC LIMIT 12",
-        context.member.organizationId, context.member.id);
+    auto rows = infrastructure::repositories::ArchiveServiceRepository::selectScratchEntitlements2(Database::client(), context.member.organizationId, context.member.id);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -1395,15 +1091,7 @@ Json::Value ArchiveService::revealScratch(const AuthContext& context,
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
         {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, status, week_start::text, "
-                "outcome_type, outcome_xp, outcome_fragments, "
-                "outcome_treatment, outcome_instance_id::text, " +
-                    web::sqlUtc("revealed_at") +
-                    " AS revealed_at FROM scratch_entitlements "
-                    "WHERE id = $1 AND organization_id = $2 AND member_id = $3 "
-                    "FOR UPDATE",
-                entitlementId, context.member.organizationId, context.member.id);
+            auto rows = infrastructure::repositories::ArchiveServiceRepository::selectScratchEntitlements3(transaction, entitlementId, context.member.organizationId, context.member.id);
             if (rows.empty())
                 throw web::ApiError(404, "SCRATCH_NOT_FOUND", "Entitlement not found");
 
@@ -1439,27 +1127,17 @@ Json::Value ArchiveService::revealScratch(const AuthContext& context,
             }
             else if (outcome.type == "FRAGMENTS" && outcome.fragments > 0)
             {
-                transaction.execSqlSync("INSERT INTO fragment_events "
-                                        "(organization_id, member_id, delta, kind, "
-                                        " reference_type, reference_id) "
-                                        "VALUES ($1, $2, $3, 'SCRATCH', 'SCRATCH_ENTITLEMENT', $4)",
-                                        context.member.organizationId, context.member.id,
-                                        outcome.fragments, entitlementId);
+                infrastructure::repositories::ArchiveServiceRepository::insertFragmentEvents3(transaction, context.member.organizationId, context.member.id, outcome.fragments, entitlementId);
             }
             else if (outcome.type == "TREATMENT")
             {
                 auto common =
-                    transaction.execSqlSync("SELECT count(*) AS total FROM card_definitions "
-                                            "WHERE pool_eligible AND rarity = 'COMMON'");
+                    infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions12(transaction);
                 const auto total = common.empty() ? 0 : common[0]["total"].as<std::int64_t>();
                 if (total > 0)
                 {
                     const auto offset = static_cast<std::int64_t>(randomBelow(total));
-                    auto card = transaction.execSqlSync(
-                        "SELECT id::text AS id, edition FROM card_definitions "
-                        "WHERE pool_eligible AND rarity = 'COMMON' "
-                        "ORDER BY code OFFSET $1 LIMIT 1",
-                        offset);
+                    auto card = infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions13(transaction, offset);
                     if (!card.empty())
                     {
                         instanceId = insertInstance(
@@ -1473,19 +1151,12 @@ Json::Value ArchiveService::revealScratch(const AuthContext& context,
             }
             else if (outcome.type == "DECORATION")
             {
-                transaction.execSqlSync("INSERT INTO member_decorations "
-                                        "(organization_id, member_id, code, label, source) "
-                                        "VALUES ($1, $2, 'SCRATCH_DECORATION', "
-                                        "'Scratch-card decoration', 'SCRATCH') "
-                                        "ON CONFLICT DO NOTHING",
-                                        context.member.organizationId, context.member.id);
+                infrastructure::repositories::ArchiveServiceRepository::insertMemberDecorations2(transaction, context.member.organizationId, context.member.id);
             }
             else if (outcome.type == "COMMEMORATIVE")
             {
                 auto commemorative =
-                    transaction.execSqlSync("SELECT id::text AS id, edition FROM card_definitions "
-                                            "WHERE achievement_only AND code LIKE 'comm-%' "
-                                            "ORDER BY random() LIMIT 1");
+                    infrastructure::repositories::ArchiveServiceRepository::selectCardDefinitions14(transaction);
                 if (!commemorative.empty())
                 {
                     instanceId =
@@ -1496,12 +1167,7 @@ Json::Value ArchiveService::revealScratch(const AuthContext& context,
                 }
             }
 
-            transaction.execSqlSync("UPDATE scratch_entitlements SET status = 'REVEALED', "
-                                    "outcome_type = $2, outcome_xp = $3, outcome_fragments = $4, "
-                                    "outcome_treatment = $5, outcome_instance_id = "
-                                    "NULLIF($6, '')::uuid, revealed_at = now() WHERE id = $1",
-                                    entitlementId, outcome.type, outcome.xp, outcome.fragments,
-                                    outcome.treatment, instanceId);
+            infrastructure::repositories::ArchiveServiceRepository::updateScratchEntitlements(transaction, entitlementId, outcome.type, outcome.xp, outcome.fragments, outcome.treatment, instanceId);
             tryGrantAchievement(transaction, context.member.organizationId, context.member.id,
                                 "FIRST_SCRATCH", entitlementId);
             NotificationService::notify(
@@ -1529,16 +1195,7 @@ Json::Value ArchiveService::revealScratch(const AuthContext& context,
 
 Json::Value ArchiveService::achievements(const AuthContext& context)
 {
-    auto rows = Database::client().execSqlSync(
-        "SELECT a.code, a.name, a.description, a.category, a.auto_type, "
-        "a.threshold, a.card_code, d.name AS card_name, d.rarity AS card_rarity, "
-        "ma.awarded_at IS NOT NULL AS awarded, ma.evidence "
-        "FROM achievements a "
-        "LEFT JOIN card_definitions d ON d.code = a.card_code "
-        "LEFT JOIN member_achievements ma ON ma.code = a.code "
-        "  AND ma.organization_id = $1 AND ma.member_id = $2 "
-        "WHERE a.active ORDER BY awarded DESC, a.category, a.name",
-        context.member.organizationId, context.member.id);
+    auto rows = infrastructure::repositories::ArchiveServiceRepository::selectAchievements2(Database::client(), context.member.organizationId, context.member.id);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -1571,17 +1228,11 @@ Json::Value ArchiveService::grantAchievement(const AuthContext& context,
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
         {
-            auto members = transaction.execSqlSync(
-                "SELECT id::text AS id FROM members "
-                "WHERE organization_id = $1 AND lower(username) = lower($2) "
-                "AND is_system = false",
-                context.member.organizationId, username);
+            auto members = infrastructure::repositories::ArchiveServiceRepository::selectMembers(transaction, context.member.organizationId, username);
             if (members.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
             auto achievements =
-                transaction.execSqlSync("SELECT code, name FROM achievements WHERE code = $1 "
-                                        "AND active",
-                                        code);
+                infrastructure::repositories::ArchiveServiceRepository::selectAchievements3(transaction, code);
             if (achievements.empty())
                 throw web::ApiError(404, "ACHIEVEMENT_NOT_FOUND", "Achievement not found");
             const bool granted =
