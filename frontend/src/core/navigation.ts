@@ -1,9 +1,10 @@
-import { hasAnyRole } from "./application";
+import { featureEnabled, hasAnyRole } from "./application";
 import { clearChildren, linkEl } from "./dom";
 
 export interface SectionDefinition {
   id: string;
   label: string;
+  feature?: string;
   roles?: string[];
   load: (container: HTMLElement) => void;
   leave?: () => void;
@@ -28,6 +29,9 @@ function findSection(id: string): SectionDefinition | null {
 }
 
 function canAccess(section: SectionDefinition): boolean {
+  if (section.feature && !featureEnabled(section.feature)) {
+    return false;
+  }
   if (!section.roles || section.roles.length === 0) {
     return true;
   }

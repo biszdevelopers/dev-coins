@@ -23,6 +23,7 @@
 #include "infrastructure/outbox/Outbox.h"
 #include "infrastructure/security/Security.h"
 #include "application/treasury/AuctionService.h"
+#include "application/admin/FeatureService.h"
 #include "application/ai/AiSubsidyService.h"
 #include "application/auth/AuthContext.h"
 #include "application/game/BuildLabService.h"
@@ -404,6 +405,27 @@ int runServer()
                     "TOO_MANY_REQUESTS",
                     "Too many requests; retry later");
             return nullptr;
+        });
+
+    drogon::app().registerPreRoutingAdvice(
+        [](const drogon::HttpRequestPtr& request,
+           drogon::AdviceCallback&& callback,
+           drogon::AdviceChainCallback&& chain) {
+            if (dcms::application::FeatureService::allows(request->path()))
+            {
+                chain();
+                return;
+            }
+            if (dcms::application::FeatureService::maintenanceMode())
+                callback(dcms::web::errorResponse(
+                    503,
+                    "SERVICE_UNAVAILABLE",
+                    "The deployment is in maintenance mode"));
+            else
+                callback(dcms::web::errorResponse(
+                    403,
+                    "FEATURE_DISABLED",
+                    "This feature is disabled for this deployment"));
         });
 
     drogon::app().registerPostHandlingAdvice(
