@@ -14,6 +14,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/AccountServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -42,15 +43,6 @@ bool isPrivileged(const AuthContext& context)
            context.member.hasRole("ADMIN");
 }
 
-std::string transactionSelect()
-{
-    return std::string(
-               "SELECT t.id::text AS id, t.kind, t.description, "
-               "       t.reference_type, t.reference_id::text AS reference_id, ") +
-           web::sqlUtc("t.created_at") +
-           " AS created_at, t.simulated "
-           "FROM ledger_transactions t ";
-}
 
 Json::Value transactionJson(const drogon::orm::Row& row)
 {
@@ -75,18 +67,7 @@ Json::Value transferResponse(infrastructure::Transaction& transaction,
                              const std::string& organizationId,
                              const std::string& transactionId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT t.id::text AS id, e.amount AS amount, "
-            "m.username AS username, " +
-            web::sqlUtc("t.created_at") +
-            " AS created_at "
-            "FROM ledger_transactions t "
-            "JOIN ledger_entries e ON e.transaction_id = t.id AND e.amount > 0 "
-            "JOIN wallets w ON w.id = e.wallet_id "
-            "JOIN members m ON m.id = w.owner_member_id "
-            "WHERE t.id = $1 AND t.organization_id = $2",
-        transactionId,
-        organizationId);
+    auto rows = infrastructure::repositories::AccountServiceRepository::selectLedgerTransactions(transaction, transactionId, organizationId);
     if (rows.empty())
         throw std::runtime_error("transfer transaction not found");
 
@@ -110,23 +91,13 @@ Json::Value AccountService::listWallets(const AuthContext& context,
     {
         web::requireAnyRole(context,
                             {"AUDITOR", "EVALUATOR", "DMC_MEMBER", "ADMIN"});
-        auto members = infrastructure::Database::client().execSqlSync(
-            "SELECT id::text FROM members "
-            "WHERE organization_id = $1 AND lower(username) = lower($2) "
-            "LIMIT 1",
-            context.member.organizationId,
-            memberUsername);
+        auto members = infrastructure::repositories::AccountServiceRepository::selectMembers(infrastructure::Database::client(), context.member.organizationId, memberUsername);
         if (members.empty())
             throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
         targetMemberId = members[0]["id"].as<std::string>();
     }
 
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT id::text AS id, kind, balance, currency FROM wallets "
-        "WHERE organization_id = $1 AND owner_member_id = $2 "
-        "  AND kind = 'MEMBER'",
-        context.member.organizationId,
-        targetMemberId);
+    auto rows = infrastructure::repositories::AccountServiceRepository::selectWallets(infrastructure::Database::client(), context.member.organizationId, targetMemberId);
     if (rows.empty())
         throw web::ApiError(404, "WALLET_NOT_FOUND", "Wallet not found");
 
@@ -157,11 +128,7 @@ Json::Value AccountService::listWalletTransactions(const AuthContext& context,
     if (!looksLikeId(walletId))
         throw web::ApiError(404, "WALLET_NOT_FOUND", "Wallet not found");
 
-    auto wallet = infrastructure::Database::client().execSqlSync(
-        "SELECT owner_member_id::text AS owner_member_id FROM wallets "
-        "WHERE id = $1 AND organization_id = $2",
-        walletId,
-        context.member.organizationId);
+    auto wallet = infrastructure::repositories::AccountServiceRepository::selectWallets2(infrastructure::Database::client(), walletId, context.member.organizationId);
     if (wallet.empty())
         throw web::ApiError(404, "WALLET_NOT_FOUND", "Wallet not found");
 
@@ -172,33 +139,9 @@ Json::Value AccountService::listWalletTransactions(const AuthContext& context,
         throw web::ApiError(403, "FORBIDDEN",
                             "You may not view this wallet");
 
-    auto transactions = infrastructure::Database::client().execSqlSync(
-        transactionSelect() +
-            "WHERE t.organization_id = $1 "
-            "AND EXISTS (SELECT 1 FROM ledger_entries e "
-            "            WHERE e.transaction_id = t.id AND e.wallet_id = $2) "
-            "ORDER BY t.created_at DESC, t.id DESC "
-            "LIMIT $3::int OFFSET $4::int",
-        context.member.organizationId,
-        walletId,
-        limit,
-        offset);
+    auto transactions = infrastructure::repositories::AccountServiceRepository::query5(infrastructure::Database::client(), context.member.organizationId, walletId, limit, offset);
 
-    auto entries = infrastructure::Database::client().execSqlSync(
-        "SELECT e.transaction_id::text AS transaction_id, "
-        "       e.wallet_id::text AS wallet_id, e.amount "
-        "FROM ledger_entries e "
-        "WHERE e.transaction_id IN ("
-        "  SELECT t.id FROM ledger_transactions t "
-        "  WHERE t.organization_id = $1 "
-        "  AND EXISTS (SELECT 1 FROM ledger_entries x "
-        "              WHERE x.transaction_id = t.id AND x.wallet_id = $2) "
-        "  ORDER BY t.created_at DESC, t.id DESC LIMIT $3::int OFFSET $4::int) "
-        "ORDER BY e.id",
-        context.member.organizationId,
-        walletId,
-        limit,
-        offset);
+    auto entries = infrastructure::repositories::AccountServiceRepository::selectLedgerEntries(infrastructure::Database::client(), context.member.organizationId, walletId, limit, offset);
 
     std::map<std::string, Json::Value> entriesByTransaction;
     for (const auto& row : entries)
@@ -231,13 +174,7 @@ Json::Value AccountService::listWalletTransactions(const AuthContext& context,
     result["items"] = items;
     result["limit"] = static_cast<Json::Int64>(limit);
     result["offset"] = static_cast<Json::Int64>(offset);
-    auto totals = infrastructure::Database::client().execSqlSync(
-        "SELECT COUNT(*) AS total FROM ledger_transactions t "
-        "WHERE t.organization_id = $1 "
-        "AND EXISTS (SELECT 1 FROM ledger_entries e "
-        "            WHERE e.transaction_id = t.id AND e.wallet_id = $2)",
-        context.member.organizationId,
-        walletId);
+    auto totals = infrastructure::repositories::AccountServiceRepository::selectLedgerTransactions2(infrastructure::Database::client(), context.member.organizationId, walletId);
     result["total"] = static_cast<Json::Int64>(
         totals.empty() ? 0 : totals[0]["total"].as<std::int64_t>());
     return result;
@@ -267,13 +204,7 @@ Json::Value AccountService::createTransfer(const AuthContext& context,
                                         context.member.organizationId,
                                         *existing);
 
-            auto recipientRows = transaction.execSqlSync(
-                "SELECT id::text AS id, username, status, is_system "
-                "FROM members "
-                "WHERE organization_id = $1 AND lower(username) = lower($2) "
-                "LIMIT 1",
-                context.member.organizationId,
-                recipientUsername);
+            auto recipientRows = infrastructure::repositories::AccountServiceRepository::selectMembers2(transaction, context.member.organizationId, recipientUsername);
             if (recipientRows.empty())
                 throw web::ApiError(404, "RECIPIENT_NOT_FOUND",
                                     "Recipient not found");
@@ -344,24 +275,12 @@ Json::Value AccountService::getTransaction(const AuthContext& context,
         throw web::ApiError(404, "TRANSACTION_NOT_FOUND",
                             "Transaction not found");
 
-    auto transactions = infrastructure::Database::client().execSqlSync(
-        transactionSelect() +
-            "WHERE t.id = $1 AND t.organization_id = $2",
-        transactionId,
-        context.member.organizationId);
+    auto transactions = infrastructure::repositories::AccountServiceRepository::query9(infrastructure::Database::client(), transactionId, context.member.organizationId);
     if (transactions.empty())
         throw web::ApiError(404, "TRANSACTION_NOT_FOUND",
                             "Transaction not found");
 
-    auto entries = infrastructure::Database::client().execSqlSync(
-        "SELECT e.wallet_id::text AS wallet_id, e.amount, "
-        "       w.owner_member_id::text AS owner_member_id "
-        "FROM ledger_entries e "
-        "JOIN wallets w ON w.id = e.wallet_id "
-        "WHERE e.transaction_id = $1 AND w.organization_id = $2 "
-        "ORDER BY e.id",
-        transactionId,
-        context.member.organizationId);
+    auto entries = infrastructure::repositories::AccountServiceRepository::selectLedgerEntries2(infrastructure::Database::client(), transactionId, context.member.organizationId);
 
     bool party = false;
     Json::Value entryItems(Json::arrayValue);

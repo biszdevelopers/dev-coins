@@ -7,6 +7,7 @@
 
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/NotificationServiceRepository.h"
 
 namespace dcms::application
 {
@@ -66,12 +67,7 @@ void NotificationService::notify(infrastructure::Transaction& transaction,
                                  const std::string& body, const std::string& referenceType,
                                  const std::string& referenceId)
 {
-    transaction.execSqlSync("INSERT INTO notifications "
-                            "(organization_id, member_id, kind, title, body, reference_type, "
-                            " reference_id) VALUES ($1, $2, $3, $4, $5, $6, "
-                            " NULLIF($7, '')::uuid)",
-                            organizationId, memberId, kind, title, body, referenceType,
-                            referenceId);
+    infrastructure::repositories::NotificationServiceRepository::insertNotifications(transaction, organizationId, memberId, kind, title, body, referenceType, referenceId);
 }
 
 Json::Value NotificationService::list(const std::string& organizationId,
@@ -79,26 +75,14 @@ Json::Value NotificationService::list(const std::string& organizationId,
                                       int offset)
 {
     auto& client = infrastructure::Database::client();
-    auto rows = client.execSqlSync("SELECT id::text AS id, kind, title, body, reference_type, "
-                                   "       reference_id::text AS reference_id, " +
-                                       web::sqlUtc("read_at") + " AS read_at, " +
-                                       web::sqlUtc("created_at") +
-                                       " AS created_at "
-                                       "FROM notifications "
-                                       "WHERE organization_id = $1 AND member_id = $2 "
-                                       "AND (NOT $3::boolean OR read_at IS NULL) "
-                                       "ORDER BY created_at DESC LIMIT $4::int OFFSET $5::int",
-                                   organizationId, memberId, unreadOnly, limit, offset);
+    auto rows = infrastructure::repositories::NotificationServiceRepository::selectNotifications(client, organizationId, memberId, unreadOnly, limit, offset);
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(notificationJson(row));
 
     auto totals =
-        client.execSqlSync("SELECT COUNT(*) AS total, "
-                           "       SUM(CASE WHEN read_at IS NULL THEN 1 ELSE 0 END) AS unread "
-                           "FROM notifications WHERE organization_id = $1 AND member_id = $2",
-                           organizationId, memberId);
+        infrastructure::repositories::NotificationServiceRepository::selectNotifications2(client, organizationId, memberId);
 
     Json::Value result;
     result["items"] = items;
@@ -117,11 +101,7 @@ Json::Value NotificationService::markRead(const std::string& organizationId,
 {
     if (!looksLikeId(notificationId))
         throw web::ApiError(404, "NOTIFICATION_NOT_FOUND", "Notification not found");
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "UPDATE notifications SET read_at = COALESCE(read_at, now()) "
-        "WHERE id = $1 AND organization_id = $2 AND member_id = $3 "
-        "RETURNING id::text AS id",
-        notificationId, organizationId, memberId);
+    auto rows = infrastructure::repositories::NotificationServiceRepository::updateNotifications(infrastructure::Database::client(), notificationId, organizationId, memberId);
     if (rows.empty())
         throw web::ApiError(404, "NOTIFICATION_NOT_FOUND", "Notification not found");
     Json::Value result;
@@ -133,11 +113,7 @@ Json::Value NotificationService::markRead(const std::string& organizationId,
 Json::Value NotificationService::markAllRead(const std::string& organizationId,
                                              const std::string& memberId)
 {
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "UPDATE notifications SET read_at = now() "
-        "WHERE organization_id = $1 AND member_id = $2 AND read_at IS NULL "
-        "RETURNING id",
-        organizationId, memberId);
+    auto rows = infrastructure::repositories::NotificationServiceRepository::updateNotifications2(infrastructure::Database::client(), organizationId, memberId);
     Json::Value result;
     result["marked"] = static_cast<Json::Int64>(rows.size());
     return result;

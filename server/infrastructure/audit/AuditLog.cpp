@@ -11,6 +11,7 @@
 #include "domain/common/Serialization.h"
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
+#include "infrastructure/database/repositories/AuditLogRepository.h"
 
 namespace dcms::infrastructure {
 namespace {
@@ -50,24 +51,14 @@ void appendAuditEvent(infrastructure::Transaction& transaction,
                       const std::string& referenceId,
                       const Json::Value& payload)
 {
-    auto head = transaction.execSqlSync(
-        "SELECT last_seq, last_hash FROM audit_heads "
-        "WHERE organization_id = $1 FOR UPDATE",
-        organizationId);
+    auto head = infrastructure::repositories::AuditLogRepository::selectAuditHeads(transaction, organizationId);
 
     long long lastSeq = 0;
     std::string lastHash = kGenesisHash;
     if (head.empty())
     {
-        transaction.execSqlSync(
-            "INSERT INTO audit_heads (organization_id, last_seq, last_hash) "
-            "VALUES ($1, 0, $2) ON CONFLICT (organization_id) DO NOTHING",
-            organizationId,
-            std::string(kGenesisHash));
-        head = transaction.execSqlSync(
-            "SELECT last_seq, last_hash FROM audit_heads "
-            "WHERE organization_id = $1 FOR UPDATE",
-            organizationId);
+        infrastructure::repositories::AuditLogRepository::insertAuditHeads(transaction, organizationId, std::string(kGenesisHash));
+        head = infrastructure::repositories::AuditLogRepository::selectAuditHeads2(transaction, organizationId);
         if (head.empty())
             throw std::runtime_error("audit head could not be created");
     }
@@ -87,39 +78,11 @@ void appendAuditEvent(infrastructure::Transaction& transaction,
                                          createdAt,
                                          payloadText);
 
-    transaction.execSqlSync(
-        "INSERT INTO audit_events "
-        "(organization_id, seq, actor_member_id, event_type, reference_type, "
-        " reference_id, payload, payload_text, occurred_at_text, prev_hash, "
-        " hash, created_at) "
-        "VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, "
-        "        NULLIF($6, ''), $7::jsonb, $8, $9, $10, $11, $12)",
-        organizationId,
-        seq,
-        actorMemberId,
-        eventType,
-        referenceType,
-        referenceId,
-        payloadText,
-        payloadText,
-        createdAt,
-        lastHash,
-        hash,
-        createdAt);
+    infrastructure::repositories::AuditLogRepository::insertAuditEvents(transaction, organizationId, seq, actorMemberId, eventType, referenceType, referenceId, payloadText, payloadText, createdAt, lastHash, hash, createdAt);
 
-    transaction.execSqlSync(
-        "UPDATE audit_heads SET last_seq = $2, last_hash = $3, "
-        "updated_at = now() WHERE organization_id = $1",
-        organizationId,
-        seq,
-        hash);
+    infrastructure::repositories::AuditLogRepository::updateAuditHeads(transaction, organizationId, seq, hash);
 
-    transaction.execSqlSync(
-        "INSERT INTO outbox_events (organization_id, topic, payload) "
-        "VALUES ($1, $2, $3::jsonb)",
-        organizationId,
-        "audit." + eventType,
-        payloadText);
+    infrastructure::repositories::AuditLogRepository::insertOutboxEvents(transaction, organizationId, "audit." + eventType, payloadText);
 }
 
 Json::Value verifyAuditChain(const std::string& organizationId, int limit)
@@ -137,9 +100,7 @@ Json::Value verifyAuditChain(const std::string& organizationId, int limit)
     std::lock_guard<std::mutex> lock(cursorMutex);
     ChainCursor& cursor = cursors[organizationId];
 
-    auto headRows = Database::client().execSqlSync(
-        "SELECT last_seq, last_hash FROM audit_heads WHERE organization_id = $1",
-        organizationId);
+    auto headRows = infrastructure::repositories::AuditLogRepository::selectAuditHeads3(Database::client(), organizationId);
     long long headSeq = 0;
     std::string headHash = kGenesisHash;
     if (!headRows.empty())
@@ -159,15 +120,7 @@ Json::Value verifyAuditChain(const std::string& organizationId, int limit)
         cursor = ChainCursor{};
     }
 
-    auto result = Database::client().execSqlSync(
-        "SELECT seq, actor_member_id::text AS actor_id, event_type, "
-        "reference_type, reference_id::text AS reference_id, payload_text, "
-        "occurred_at_text, prev_hash, hash "
-        "FROM audit_events WHERE organization_id = $1 AND seq >= $2::bigint "
-        "ORDER BY seq ASC LIMIT $3::int",
-        organizationId,
-        cursor.checkedThrough + 1,
-        limit);
+    auto result = infrastructure::repositories::AuditLogRepository::selectAuditEvents(Database::client(), organizationId, cursor.checkedThrough + 1, limit);
 
     std::string expectedPrev = cursor.hash;
     long long expectedSeq = cursor.checkedThrough + 1;
