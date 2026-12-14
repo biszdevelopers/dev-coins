@@ -94,26 +94,6 @@ std::uint64_t randomBelow(std::uint64_t bound)
     throw std::runtime_error("secure random generation failed");
 }
 
-std::string cardColumns()
-{
-    return "d.id::text AS id, d.code, d.name, d.rarity, d.series, "
-           "d.category, d.flavor_text, d.knowledge_entry, d.illustrator, "
-           "d.edition, d.art_style, d.accent_color, d.featured, "
-           "d.pool_eligible, d.tradable, d.purchasable, d.achievement_only, "
-           "d.creator_edition, d.print_eligible, d.physical_enabled, "
-           "d.direct_price_xp, d.fragment_yield, d.craft_fragments, d.craft_xp, "
-           "d.content_version, " +
-           web::sqlUtc("d.published_at") +
-           " AS published_at, c.id::text AS collection_id, "
-           "c.code AS collection_code, c.name AS collection_name";
-}
-
-std::string cardFrom()
-{
-    return " FROM card_definitions d "
-           "JOIN archive_collections c ON c.id = d.collection_id ";
-}
-
 Json::Value cardJson(const Row& row)
 {
     Json::Value card;
