@@ -1,4 +1,5 @@
 #pragma once
+#include "infrastructure/database/Db.h"
 
 #include <json/json.h>
 
@@ -16,7 +17,7 @@ class NotificationService
 {
   public:
     // Inserts an in-application notification inside the caller's transaction.
-    static void notify(drogon::orm::Transaction& transaction, const std::string& organizationId,
+    static void notify(infrastructure::Transaction& transaction, const std::string& organizationId,
                        const std::string& memberId, const std::string& kind,
                        const std::string& title, const std::string& body,
                        const std::string& referenceType = "", const std::string& referenceId = "");

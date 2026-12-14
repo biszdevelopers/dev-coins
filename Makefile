@@ -30,6 +30,7 @@ endif
 
 .PHONY: help all build compile assets test check run dev migrate seed bootstrap \
 	db-init db-start db-stop db-status db-reset db-up db-down db-logs docs \
+	sqlite-migrate sqlite-seed dev-sqlite \
 	docs-dev docs-preview e2e smoke extended archive buildlab buildlab-authoring \
 	aisubsidy lifecycle atlas atlas-authoring evidence governance treasury printing \
 	sanctions community profiles abuse content-proposals evidence-retention db-integrity services asset-lifecycle penalties suspensions defence verification load restore-drill screenshots lint format doctor content install package release clean \
@@ -126,6 +127,17 @@ seed: compile
 
 db-tui: compile
 	pnpm db:tui
+
+SQLITE_DB ?= runtime-data/dcms.db
+
+sqlite-migrate: compile
+	DCMS_DATABASE_PATH="$(SQLITE_DB)" $(SERVER) --migrate
+
+sqlite-seed: compile
+	DCMS_DATABASE_PATH="$(SQLITE_DB)" $(SERVER) --seed-dev
+
+dev-sqlite: compile
+	DCMS_DATABASE_PATH="$(SQLITE_DB)" $(SERVER)
 
 bootstrap: setup db-init
 	$(MAKE) compile

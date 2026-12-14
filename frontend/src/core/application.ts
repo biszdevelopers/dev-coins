@@ -236,3 +236,20 @@ export function initApplication(onReady: (session: AppSession) => void): void {
     onReady(value);
   });
 }
+
+var enabledFeatures: Record<string, boolean> = {};
+
+export function setEnabledFeatures(source: unknown): void {
+  enabledFeatures = {};
+  if (!source || typeof source !== "object") {
+    return;
+  }
+  var map = source as Record<string, unknown>;
+  Object.keys(map).forEach(function (code) {
+    enabledFeatures[code] = map[code] !== false;
+  });
+}
+
+export function featureEnabled(code: string): boolean {
+  return enabledFeatures[code] !== false;
+}

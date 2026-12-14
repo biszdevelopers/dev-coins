@@ -15,14 +15,15 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/ProfileServiceRepository.h"
 
 namespace dcms::application
 {
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::regex kTrackPattern(R"(^[a-z0-9][a-z0-9-]{1,39}$)");
 
 std::string upperCopy(std::string value)
@@ -62,62 +63,30 @@ std::vector<std::string> readTracks(const drogon::orm::Row& row)
 
 std::string trackLiteral(const std::vector<std::string>& tracks)
 {
-    if (tracks.empty())
-        return "{}";
-    std::string literal = "{";
-    for (std::size_t index = 0; index < tracks.size(); ++index)
-    {
-        if (index)
-            literal += ",";
-        literal += "\"" + tracks[index] + "\"";
-    }
-    literal += "}";
-    return literal;
+    Json::Value array(Json::arrayValue);
+    for (const auto& track : tracks)
+        array.append(track);
+    Json::StreamWriterBuilder builder;
+    builder["indentation"] = "";
+    return Json::writeString(builder, array);
 }
 
-drogon::orm::Row loadMember(drogon::orm::Transaction& transaction,
+drogon::orm::Row loadMember(infrastructure::Transaction& transaction,
                             const std::string& organizationId,
                             const std::string& memberId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT m.id::text AS id, m.username, m.display_name, m.biography, "
-        "m.profile_visibility, m.show_contributions, m.show_collection, "
-        "m.show_achievements, m.avatar_evidence_id::text AS avatar_evidence_id, "
-        "e.filename AS avatar_filename, m.favorite_card_code, "
-        "f.name AS favorite_card_name, "
-        "array_to_json(m.selected_mastery_tracks)::text AS selected_mastery_tracks, "
-        "COALESCE(v.total, 0) AS verified, m.created_at::text AS created_at "
-        "FROM members m "
-        "LEFT JOIN evidence_items e ON e.id = m.avatar_evidence_id "
-        "LEFT JOIN card_definitions f ON f.code = m.favorite_card_code "
-        "LEFT JOIN verified_experience v "
-        "  ON v.organization_id = m.organization_id AND v.member_id = m.id "
-        "WHERE m.id = $1 AND m.organization_id = $2 AND m.status = 'ACTIVE'",
-        memberId,
-        organizationId);
+    auto rows = infrastructure::repositories::ProfileServiceRepository::selectMembers(transaction, memberId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
     return rows[0];
 }
 
-Json::Value masteryJson(drogon::orm::Transaction& transaction,
+Json::Value masteryJson(infrastructure::Transaction& transaction,
                         const std::string& organizationId,
                         const std::string& memberId,
                         const std::vector<std::string>& selected)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT t.code, t.name, t.description, t.sort_order, "
-        "       m.stage, ms.name AS stage_name, "
-        "       ms.criteria AS stage_criteria, "
-        "       m.awarded_at::text AS awarded_at "
-        "FROM mastery_tracks t "
-        "LEFT JOIN member_mastery m ON m.track_code = t.code "
-        "  AND m.organization_id = $1 AND m.member_id = $2 "
-        "LEFT JOIN mastery_stages ms ON ms.track_code = t.code "
-        "  AND ms.stage = m.stage "
-        "ORDER BY t.sort_order",
-        organizationId,
-        memberId);
+    auto rows = infrastructure::repositories::ProfileServiceRepository::selectMasteryTracks(transaction, organizationId, memberId);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -146,22 +115,12 @@ Json::Value masteryJson(drogon::orm::Transaction& transaction,
     return items;
 }
 
-Json::Value contributionsJson(drogon::orm::Transaction& transaction,
+Json::Value contributionsJson(infrastructure::Transaction& transaction,
                               const std::string& organizationId,
                               const std::string& memberId)
 {
-    auto totals = transaction.execSqlSync(
-        "SELECT COUNT(*) AS grants, COALESCE(SUM(amount), 0) AS amount "
-        "FROM reward_grants WHERE organization_id = $1 AND member_id = $2",
-        organizationId,
-        memberId);
-    auto recent = transaction.execSqlSync(
-        "SELECT b.title, b.category, rg.amount, rg.created_at::text AS created_at "
-        "FROM reward_grants rg JOIN bounties b ON b.id = rg.bounty_id "
-        "WHERE rg.organization_id = $1 AND rg.member_id = $2 "
-        "ORDER BY rg.created_at DESC LIMIT 10",
-        organizationId,
-        memberId);
+    auto totals = infrastructure::repositories::ProfileServiceRepository::selectRewardGrants(transaction, organizationId, memberId);
+    auto recent = infrastructure::repositories::ProfileServiceRepository::selectRewardGrants2(transaction, organizationId, memberId);
     Json::Value projects(Json::arrayValue);
     for (const auto& row : recent)
     {
@@ -181,26 +140,13 @@ Json::Value contributionsJson(drogon::orm::Transaction& transaction,
     return result;
 }
 
-Json::Value collectionJson(drogon::orm::Transaction& transaction,
+Json::Value collectionJson(infrastructure::Transaction& transaction,
                            const std::string& organizationId,
                            const std::string& memberId,
                            const drogon::orm::Row& member)
 {
-    auto totals = transaction.execSqlSync(
-        "SELECT COUNT(DISTINCT definition_id) AS distinct_cards "
-        "FROM card_instances WHERE organization_id = $1 "
-        "AND owner_member_id = $2 AND destroyed_at IS NULL",
-        organizationId,
-        memberId);
-    auto recent = transaction.execSqlSync(
-        "SELECT d.code, d.name, c.name AS collection, d.rarity "
-        "FROM card_instances i JOIN card_definitions d ON d.id = i.definition_id "
-        "JOIN archive_collections c ON c.id = d.collection_id "
-        "WHERE i.organization_id = $1 AND i.owner_member_id = $2 "
-        "AND i.destroyed_at IS NULL "
-        "ORDER BY i.acquired_at DESC LIMIT 5",
-        organizationId,
-        memberId);
+    auto totals = infrastructure::repositories::ProfileServiceRepository::selectCardInstances(transaction, organizationId, memberId);
+    auto recent = infrastructure::repositories::ProfileServiceRepository::selectCardInstances2(transaction, organizationId, memberId);
     Json::Value cards(Json::arrayValue);
     for (const auto& row : recent)
     {
@@ -224,17 +170,11 @@ Json::Value collectionJson(drogon::orm::Transaction& transaction,
     return result;
 }
 
-Json::Value achievementsJson(drogon::orm::Transaction& transaction,
+Json::Value achievementsJson(infrastructure::Transaction& transaction,
                              const std::string& organizationId,
                              const std::string& memberId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT a.code, a.name, a.description, ma.awarded_at::text AS awarded_at "
-        "FROM member_achievements ma JOIN achievements a ON a.code = ma.code "
-        "WHERE ma.organization_id = $1 AND ma.member_id = $2 "
-        "ORDER BY ma.awarded_at DESC LIMIT 50",
-        organizationId,
-        memberId);
+    auto rows = infrastructure::repositories::ProfileServiceRepository::selectMemberAchievements(transaction, organizationId, memberId);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -248,7 +188,7 @@ Json::Value achievementsJson(drogon::orm::Transaction& transaction,
     return items;
 }
 
-Json::Value buildProfile(drogon::orm::Transaction& transaction,
+Json::Value buildProfile(infrastructure::Transaction& transaction,
                          const AuthContext& context,
                          const drogon::orm::Row& member,
                          bool ownProfile)
@@ -328,7 +268,7 @@ void requireAdministrator(const AuthContext& context)
 Json::Value ProfileService::me(const AuthContext& context)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto member = loadMember(transaction,
                                            context.member.organizationId,
                                            context.member.id);
@@ -361,7 +301,7 @@ Json::Value ProfileService::update(const AuthContext& context,
             throw web::ApiError(400, "INVALID_FIELD",
                                 "profile_visibility must be PRIVATE or MEMBERS");
     }
-    if (!avatarId.empty() && !std::regex_match(avatarId, kUuidPattern))
+    if (!avatarId.empty() && !std::regex_match(avatarId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid avatar evidence id");
 
     std::vector<std::string> selected;
@@ -384,15 +324,8 @@ Json::Value ProfileService::update(const AuthContext& context,
     }
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto previous = transaction.execSqlSync(
-                "SELECT biography, avatar_evidence_id::text AS avatar_id, "
-                "favorite_card_code, profile_visibility, show_contributions, "
-                "show_collection, show_achievements, "
-                "selected_mastery_tracks::text AS tracks "
-                "FROM members WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                context.member.id,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto previous = infrastructure::repositories::ProfileServiceRepository::selectMembers2(transaction, context.member.id, context.member.organizationId);
             if (previous.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
             const auto& current = previous[0];
@@ -409,22 +342,14 @@ Json::Value ProfileService::update(const AuthContext& context,
 
             if (!nextAvatar.empty())
             {
-                auto evidence = transaction.execSqlSync(
-                    "SELECT 1 FROM evidence_items WHERE id = $1 "
-                    "AND organization_id = $2 AND uploader_member_id = $3 "
-                    "AND status = 'VERIFIED' AND visibility = 'ORGANIZATION' "
-                    "AND content_type LIKE 'image/%'",
-                    nextAvatar,
-                    context.member.organizationId,
-                    context.member.id);
+                auto evidence = infrastructure::repositories::ProfileServiceRepository::selectEvidenceItems(transaction, nextAvatar, context.member.organizationId, context.member.id);
                 if (evidence.empty())
                     throw web::ApiError(422, "AVATAR_NOT_APPROVED",
                                         "The profile picture must be a verified, organization-visible image");
             }
             if (!nextFavorite.empty())
             {
-                auto card = transaction.execSqlSync(
-                    "SELECT 1 FROM card_definitions WHERE code = $1", nextFavorite);
+                auto card = infrastructure::repositories::ProfileServiceRepository::selectCardDefinitions(transaction, nextFavorite);
                 if (card.empty())
                     throw web::ApiError(422, "CARD_NOT_FOUND",
                                         "Favorite card not found");
@@ -440,8 +365,7 @@ Json::Value ProfileService::update(const AuthContext& context,
             }
             for (const auto& code : tracks)
             {
-                auto track = transaction.execSqlSync(
-                    "SELECT 1 FROM mastery_tracks WHERE code = $1", code);
+                auto track = infrastructure::repositories::ProfileServiceRepository::selectMasteryTracks2(transaction, code);
                 if (track.empty())
                     throw web::ApiError(400, "INVALID_FIELD",
                                         "unknown mastery track");
@@ -458,23 +382,7 @@ Json::Value ProfileService::update(const AuthContext& context,
                 body["show_achievements"].isBool()
                     ? body["show_achievements"].asBool()
                     : current["show_achievements"].as<bool>();
-            transaction.execSqlSync(
-                "UPDATE members SET biography = $2, avatar_evidence_id = "
-                "NULLIF($3, '')::uuid, favorite_card_code = NULLIF($4, ''), "
-                "profile_visibility = $5, show_contributions = $6, "
-                "show_collection = $7, show_achievements = $8, "
-                "selected_mastery_tracks = $9::text[] "
-                "WHERE id = $1 AND organization_id = $10",
-                context.member.id,
-                nextBiography,
-                nextAvatar,
-                nextFavorite,
-                nextVisibility,
-                showContributions,
-                showCollection,
-                showAchievements,
-                trackLiteral(tracks),
-                context.member.organizationId);
+            infrastructure::repositories::ProfileServiceRepository::updateMembers(transaction, context.member.id, nextBiography, nextAvatar, nextFavorite, nextVisibility, showContributions, showCollection, showAchievements, trackLiteral(tracks), context.member.organizationId);
             Json::Value payload;
             payload["profile_visibility"] = nextVisibility;
             payload["show_contributions"] = showContributions;
@@ -501,13 +409,8 @@ Json::Value ProfileService::profile(const AuthContext& context,
     if (username.empty() || username.size() > 80)
         throw web::ApiError(400, "INVALID_FIELD", "invalid username");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id FROM members "
-                "WHERE organization_id = $1 AND lower(username) = lower($2) "
-                "AND status = 'ACTIVE'",
-                context.member.organizationId,
-                username);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::ProfileServiceRepository::selectMembers3(transaction, context.member.organizationId, username);
             if (rows.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
             const auto member = loadMember(transaction,
@@ -519,19 +422,7 @@ Json::Value ProfileService::profile(const AuthContext& context,
 
 Json::Value ProfileService::leaderboard(const AuthContext& context)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT m.id::text AS id, m.display_name, "
-        "COALESCE(v.total, 0) AS verified, "
-        "(SELECT COUNT(*) FROM member_mastery mm "
-        " WHERE mm.organization_id = m.organization_id AND mm.member_id = m.id) "
-        "AS mastery_count "
-        "FROM members m "
-        "LEFT JOIN verified_experience v "
-        "  ON v.organization_id = m.organization_id AND v.member_id = m.id "
-        "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' "
-        "AND m.profile_visibility = 'MEMBERS' "
-        "ORDER BY verified DESC, m.display_name LIMIT 10",
-        context.member.organizationId);
+    auto rows = infrastructure::repositories::ProfileServiceRepository::selectMemberMastery(infrastructure::Database::client(), context.member.organizationId);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -554,7 +445,7 @@ Json::Value ProfileService::awardMastery(const AuthContext& context,
 {
     requireAdministrator(context);
     const std::string memberId = web::requireString(body, "member_id", 36);
-    if (!std::regex_match(memberId, kUuidPattern))
+    if (!std::regex_match(memberId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid member id");
     const std::string trackCode = web::requireString(body, "track_code", 40);
     if (!std::regex_match(trackCode, kTrackPattern))
@@ -568,42 +459,18 @@ Json::Value ProfileService::awardMastery(const AuthContext& context,
                             "The evidence note must be at least 20 characters");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto member = transaction.execSqlSync(
-                "SELECT id::text AS id, is_system FROM members "
-                "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' "
-                "FOR UPDATE",
-                memberId,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto member = infrastructure::repositories::ProfileServiceRepository::selectMembers4(transaction, memberId, context.member.organizationId);
             if (member.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Active member not found");
             if (member[0]["is_system"].as<bool>())
                 throw web::ApiError(422, "SYSTEM_MEMBER",
                                     "System members cannot hold mastery");
-            auto track = transaction.execSqlSync(
-                "SELECT name FROM mastery_tracks WHERE code = $1", trackCode);
+            auto track = infrastructure::repositories::ProfileServiceRepository::selectMasteryTracks3(transaction, trackCode);
             if (track.empty())
                 throw web::ApiError(400, "INVALID_FIELD", "unknown mastery track");
-            auto existing = transaction.execSqlSync(
-                "SELECT stage FROM member_mastery WHERE organization_id = $1 "
-                "AND member_id = $2 AND track_code = $3",
-                context.member.organizationId,
-                memberId,
-                trackCode);
-            auto awarded = transaction.execSqlSync(
-                "INSERT INTO member_mastery "
-                "(organization_id, member_id, track_code, stage, evidence, awarded_by) "
-                "VALUES ($1, $2, $3, $4, $5, $6) "
-                "ON CONFLICT (organization_id, member_id, track_code) DO UPDATE "
-                "SET stage = EXCLUDED.stage, evidence = EXCLUDED.evidence, "
-                "awarded_by = EXCLUDED.awarded_by, awarded_at = now() "
-                "RETURNING awarded_at::text AS awarded_at",
-                context.member.organizationId,
-                memberId,
-                trackCode,
-                static_cast<int>(stage),
-                evidence,
-                context.member.id);
+            auto existing = infrastructure::repositories::ProfileServiceRepository::selectMemberMastery2(transaction, context.member.organizationId, memberId, trackCode);
+            auto awarded = infrastructure::repositories::ProfileServiceRepository::insertMemberMastery(transaction, context.member.organizationId, memberId, trackCode, static_cast<int>(stage), evidence, context.member.id);
             Json::Value payload;
             payload["member_id"] = memberId;
             payload["track_code"] = trackCode;

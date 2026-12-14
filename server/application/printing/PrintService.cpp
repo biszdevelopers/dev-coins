@@ -13,14 +13,15 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/PrintServiceRepository.h"
 
 namespace dcms::application
 {
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
 bool treasuryAdmin(const AuthContext& context)
 {
@@ -88,15 +89,6 @@ Json::Value editionJson(const drogon::orm::Row& row)
     return item;
 }
 
-std::string editionSelect()
-{
-    return "SELECT e.id::text AS id, e.card_definition_id::text AS card_definition_id, "
-           "d.code AS card_code, d.name AS card_name, d.rarity AS card_rarity, "
-           "e.code, e.name, e.status, e.price_minor, e.quantity_limit, "
-           "e.design::text AS design, e.authorization_reference, "
-           "e.created_at::text AS created_at "
-           "FROM print_editions e JOIN card_definitions d ON d.id = e.card_definition_id ";
-}
 
 Json::Value orderJson(const drogon::orm::Row& row)
 {
@@ -130,35 +122,13 @@ Json::Value orderJson(const drogon::orm::Row& row)
     return item;
 }
 
-std::string orderSelect()
-{
-    return "SELECT o.id::text AS id, o.edition_id::text AS edition_id, "
-           "e.name AS edition_name, d.name AS card_name, "
-           "o.member_id::text AS member_id, m.username, m.display_name, o.quantity, "
-           "o.unit_price_minor, o.total_minor, o.status, o.delivery_address, "
-           "o.batch_code, o.carrier, o.tracking_number, "
-           "o.external_order_reference, o.defect_note, o.resolution_note, "
-           "o.created_at::text AS created_at, o.approved_at::text AS approved_at, "
-           "o.produced_at::text AS produced_at, o.ready_at::text AS ready_at, "
-           "o.shipped_at::text AS shipped_at, "
-           "o.delivered_at::text AS delivered_at "
-           "FROM print_orders o JOIN print_editions e ON e.id = o.edition_id "
-           "JOIN card_definitions d ON d.id = e.card_definition_id "
-           "JOIN members m ON m.id = o.member_id ";
-}
 
-void refundOrder(drogon::orm::Transaction& transaction,
+void refundOrder(infrastructure::Transaction& transaction,
                  const AuthContext& context,
                  const std::string& orderId,
                  const std::string& note)
 {
-    auto orders = transaction.execSqlSync(
-        "SELECT buyer.member_id::text AS member_id, buyer.total_minor, "
-        "buyer.status, buyer.refund_transaction_id::text AS refund_id "
-        "FROM print_orders buyer WHERE buyer.id = $1 AND buyer.organization_id = $2 "
-        "FOR UPDATE",
-        orderId,
-        context.member.organizationId);
+    auto orders = infrastructure::repositories::PrintServiceRepository::selectPrintOrders(transaction, orderId, context.member.organizationId);
     if (orders.empty())
         throw web::ApiError(404, "PRINT_ORDER_NOT_FOUND", "Print order not found");
     if (!orders[0]["refund_id"].isNull())
@@ -183,12 +153,7 @@ void refundOrder(drogon::orm::Transaction& transaction,
     spec.createdBy = context.member.id;
     spec.postings = {{treasuryWallet, -total}, {memberWallet, total}};
     const std::string transactionId = postLedgerTransaction(transaction, spec);
-    transaction.execSqlSync(
-        "UPDATE print_orders SET status = 'REFUNDED', resolution_note = $2, "
-        "refund_transaction_id = $3, resolved_at = now() WHERE id = $1",
-        orderId,
-        note,
-        transactionId);
+    infrastructure::repositories::PrintServiceRepository::updatePrintOrders(transaction, orderId, note, transactionId);
 }
 
 std::string csvField(const std::string& value)
@@ -213,12 +178,7 @@ std::string csvField(const std::string& value)
 Json::Value PrintService::listEditions(const AuthContext& context)
 {
     const bool admin = treasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        editionSelect() +
-            "WHERE e.organization_id = $1 AND ($2::bool OR e.status = 'ACTIVE') "
-            "ORDER BY e.status, e.name",
-        context.member.organizationId,
-        admin);
+    auto rows = infrastructure::repositories::PrintServiceRepository::query3(infrastructure::Database::client(), context.member.organizationId, admin);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(editionJson(row));
@@ -234,7 +194,7 @@ Json::Value PrintService::createEdition(const AuthContext& context,
     requireTreasuryAdmin(context);
     const std::string cardId =
         web::requireString(body, "card_definition_id", 36);
-    if (!std::regex_match(cardId, kUuidPattern))
+    if (!std::regex_match(cardId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD",
                             "card_definition_id must be a UUID");
     const std::string code = web::requireString(body, "code", 80);
@@ -268,30 +228,14 @@ Json::Value PrintService::createEdition(const AuthContext& context,
                             "and at least 300 DPI");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto card = transaction.execSqlSync(
-                "SELECT id::text AS id, print_eligible FROM card_definitions "
-                "WHERE id = $1",
-                cardId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto card = infrastructure::repositories::PrintServiceRepository::selectCardDefinitions(transaction, cardId);
             if (card.empty())
                 throw web::ApiError(404, "CARD_NOT_FOUND", "Card definition not found");
             if (!card[0]["print_eligible"].as<bool>())
                 throw web::ApiError(422, "CARD_NOT_PRINTABLE",
                                     "This card is not eligible for printing");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO print_editions "
-                "(organization_id, card_definition_id, code, name, price_minor, "
-                " quantity_limit, design, created_by) "
-                "VALUES ($1, $2, $3, $4, $5::bigint, $6, $7::jsonb, $8) "
-                "RETURNING id::text AS id",
-                context.member.organizationId,
-                cardId,
-                code,
-                name,
-                std::to_string(price),
-                static_cast<int>(quantityLimit),
-                jsonText(design),
-                context.member.id);
+            auto inserted = infrastructure::repositories::PrintServiceRepository::insertPrintEditions(transaction, context.member.organizationId, cardId, code, name, std::to_string(price), static_cast<int>(quantityLimit), jsonText(design), context.member.id);
             if (inserted.empty())
                 throw web::ApiError(409, "PRINT_EDITION_EXISTS",
                                     "That print edition code already exists");
@@ -306,10 +250,7 @@ Json::Value PrintService::createEdition(const AuthContext& context,
                                              "print_edition",
                                              id,
                                              payload);
-            auto rows = transaction.execSqlSync(
-                editionSelect() + "WHERE e.id = $1 AND e.organization_id = $2",
-                id,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::PrintServiceRepository::query6(transaction, id, context.member.organizationId);
             return editionJson(rows[0]);
         });
 }
@@ -332,12 +273,8 @@ Json::Value PrintService::setEditionStatus(const AuthContext& context,
                             "Record the production authorization reference");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, status FROM print_editions "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                id,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::PrintServiceRepository::selectPrintEditions(transaction, id, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "PRINT_EDITION_NOT_FOUND",
                                     "Print edition not found");
@@ -351,13 +288,7 @@ Json::Value PrintService::setEditionStatus(const AuthContext& context,
             if (status == "ACTIVE" && before != "DRAFT" && before != "PAUSED")
                 throw web::ApiError(409, "INVALID_TRANSITION",
                                     "Only a draft or paused edition can be activated");
-            transaction.execSqlSync(
-                "UPDATE print_editions SET status = $2, "
-                "authorization_reference = CASE WHEN $3 = '' "
-                "  THEN authorization_reference ELSE $3 END WHERE id = $1",
-                id,
-                status,
-                authorization);
+            infrastructure::repositories::PrintServiceRepository::updatePrintEditions(transaction, id, status, authorization);
             Json::Value payload;
             payload["edition_id"] = id;
             payload["before"] = before;
@@ -371,10 +302,7 @@ Json::Value PrintService::setEditionStatus(const AuthContext& context,
                                              "print_edition",
                                              id,
                                              payload);
-            auto updated = transaction.execSqlSync(
-                editionSelect() + "WHERE e.id = $1 AND e.organization_id = $2",
-                id,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::PrintServiceRepository::query9(transaction, id, context.member.organizationId);
             return editionJson(updated[0]);
         });
 }
@@ -382,14 +310,7 @@ Json::Value PrintService::setEditionStatus(const AuthContext& context,
 Json::Value PrintService::listOrders(const AuthContext& context, int limit)
 {
     const bool admin = treasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        orderSelect() +
-            "WHERE o.organization_id = $1 AND (NOT $2::bool OR "
-            "o.member_id = $3) ORDER BY o.created_at DESC LIMIT $4::int",
-        context.member.organizationId,
-        !admin,
-        context.member.id,
-        std::max(1, std::min(limit, 200)));
+    auto rows = infrastructure::repositories::PrintServiceRepository::query10(infrastructure::Database::client(), context.member.organizationId, !admin, context.member.id, std::max(1, std::min(limit, 200)));
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(orderJson(row));
@@ -404,7 +325,7 @@ Json::Value PrintService::createOrder(const AuthContext& context,
                                       const Json::Value& body,
                                       const std::string& idempotencyKey)
 {
-    if (!std::regex_match(editionId, kUuidPattern))
+    if (!std::regex_match(editionId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid edition id");
     const std::int64_t quantity = web::requireInt64(body, "quantity", 1);
     const std::string address = web::requireString(body, "delivery_address", 1000);
@@ -413,7 +334,7 @@ Json::Value PrintService::createOrder(const AuthContext& context,
                             "A delivery address of at least 10 characters is required");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto existing = beginIdempotentOperation(
                 transaction,
                 context.member.organizationId,
@@ -422,21 +343,13 @@ Json::Value PrintService::createOrder(const AuthContext& context,
                 idempotencyKey);
             if (existing)
             {
-                auto rows = transaction.execSqlSync(
-                    orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                    *existing,
-                    context.member.organizationId);
+                auto rows = infrastructure::repositories::PrintServiceRepository::query11(transaction, *existing, context.member.organizationId);
                 if (rows.empty())
                     throw web::ApiError(404, "PRINT_ORDER_NOT_FOUND",
                                         "Print order not found");
                 return orderJson(rows[0]);
             }
-            auto editions = transaction.execSqlSync(
-                "SELECT id::text AS id, price_minor, quantity_limit, status "
-                "FROM print_editions WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                editionId,
-                context.member.organizationId);
+            auto editions = infrastructure::repositories::PrintServiceRepository::selectPrintEditions2(transaction, editionId, context.member.organizationId);
             if (editions.empty())
                 throw web::ApiError(404, "PRINT_EDITION_NOT_FOUND",
                                     "Print edition not found");
@@ -457,19 +370,7 @@ Json::Value PrintService::createOrder(const AuthContext& context,
                                     memberWallet) < total)
                 throw web::ApiError(409, "INSUFFICIENT_FUNDS",
                                     "The member does not have enough DC");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO print_orders "
-                "(organization_id, edition_id, member_id, quantity, "
-                " unit_price_minor, total_minor, delivery_address) "
-                "VALUES ($1, $2, $3, $4, $5::bigint, $6::bigint, $7) "
-                "RETURNING id::text AS id",
-                context.member.organizationId,
-                editionId,
-                context.member.id,
-                static_cast<int>(quantity),
-                std::to_string(unit),
-                std::to_string(total),
-                address);
+            auto inserted = infrastructure::repositories::PrintServiceRepository::insertPrintOrders(transaction, context.member.organizationId, editionId, context.member.id, static_cast<int>(quantity), std::to_string(unit), std::to_string(total), address);
             if (inserted.empty())
                 throw web::ApiError(500, "PRINT_ORDER_FAILED",
                                     "Could not create the print order");
@@ -483,10 +384,7 @@ Json::Value PrintService::createOrder(const AuthContext& context,
             spec.createdBy = context.member.id;
             spec.postings = {{memberWallet, -total}, {treasuryWallet, total}};
             const std::string ledgerId = postLedgerTransaction(transaction, spec);
-            transaction.execSqlSync(
-                "UPDATE print_orders SET ledger_transaction_id = $2 WHERE id = $1",
-                orderId,
-                ledgerId);
+            infrastructure::repositories::PrintServiceRepository::updatePrintOrders2(transaction, orderId, ledgerId);
             completeIdempotentOperation(transaction,
                                         context.member.organizationId,
                                         context.member.id,
@@ -503,10 +401,7 @@ Json::Value PrintService::createOrder(const AuthContext& context,
                                              "print_order",
                                              orderId,
                                              payload);
-            auto rows = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::PrintServiceRepository::query15(transaction, orderId, context.member.organizationId);
             return orderJson(rows[0]);
         });
 }
@@ -517,21 +412,12 @@ Json::Value PrintService::approveOrder(const AuthContext& context,
     requireTreasuryAdmin(context);
     web::requireVerifiedMfa(context);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE print_orders SET status = 'APPROVED', approved_by = $3, "
-                "approved_at = now() WHERE id = $1 AND organization_id = $2 "
-                "AND status = 'SUBMITTED' RETURNING id::text",
-                orderId,
-                context.member.organizationId,
-                context.member.id);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::PrintServiceRepository::updatePrintOrders3(transaction, orderId, context.member.organizationId, context.member.id);
             if (updated.empty())
                 throw web::ApiError(409, "PRINT_ORDER_NOT_SUBMITTED",
                                     "Only a submitted print order can be approved");
-            auto rows = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::PrintServiceRepository::query17(transaction, orderId, context.member.organizationId);
             return orderJson(rows[0]);
         });
 }
@@ -543,21 +429,12 @@ Json::Value PrintService::startBatch(const AuthContext& context,
     requireTreasuryAdmin(context);
     const std::string batch = web::requireString(body, "batch_code", 80);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE print_orders SET status = 'IN_PRODUCTION', batch_code = $3, "
-                "produced_at = now() WHERE id = $1 AND organization_id = $2 "
-                "AND status = 'APPROVED' RETURNING id::text",
-                orderId,
-                context.member.organizationId,
-                batch);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::PrintServiceRepository::updatePrintOrders4(transaction, orderId, context.member.organizationId, batch);
             if (updated.empty())
                 throw web::ApiError(409, "PRINT_ORDER_NOT_APPROVED",
                                     "Only an approved order can enter production");
-            auto rows = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::PrintServiceRepository::query19(transaction, orderId, context.member.organizationId);
             return orderJson(rows[0]);
         });
 }
@@ -567,20 +444,12 @@ Json::Value PrintService::markReady(const AuthContext& context,
 {
     requireTreasuryAdmin(context);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE print_orders SET status = 'READY', ready_at = now() "
-                "WHERE id = $1 AND organization_id = $2 AND status = 'IN_PRODUCTION' "
-                "RETURNING id::text",
-                orderId,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::PrintServiceRepository::updatePrintOrders5(transaction, orderId, context.member.organizationId);
             if (updated.empty())
                 throw web::ApiError(409, "PRINT_ORDER_NOT_IN_PRODUCTION",
                                     "Only an in-production order can be marked ready");
-            auto rows = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::PrintServiceRepository::query21(transaction, orderId, context.member.organizationId);
             return orderJson(rows[0]);
         });
 }
@@ -592,22 +461,12 @@ Json::Value PrintService::markDelivered(const AuthContext& context,
     requireTreasuryAdmin(context);
     const std::string note = web::optionalString(body, "note", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE print_orders SET status = 'DELIVERED', delivered_at = now(), "
-                "resolution_note = CASE WHEN $3 = '' THEN resolution_note ELSE $3 END "
-                "WHERE id = $1 AND organization_id = $2 AND status = 'READY' "
-                "RETURNING id::text",
-                orderId,
-                context.member.organizationId,
-                note);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::PrintServiceRepository::updatePrintOrders6(transaction, orderId, context.member.organizationId, note);
             if (updated.empty())
                 throw web::ApiError(409, "PRINT_ORDER_NOT_READY",
                                     "Only a ready order can be marked delivered");
-            auto rows = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::PrintServiceRepository::query23(transaction, orderId, context.member.organizationId);
             return orderJson(rows[0]);
         });
 }
@@ -616,12 +475,8 @@ Json::Value PrintService::cancelOrder(const AuthContext& context,
                                       const std::string& orderId)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT member_id::text AS member_id, status FROM print_orders "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                orderId,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::PrintServiceRepository::selectPrintOrders2(transaction, orderId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "PRINT_ORDER_NOT_FOUND",
                                     "Print order not found");
@@ -639,10 +494,7 @@ Json::Value PrintService::cancelOrder(const AuthContext& context,
                 throw web::ApiError(409, "PRINT_ORDER_NOT_CANCELLABLE",
                                     "This print order cannot be cancelled");
             refundOrder(transaction, context, orderId, "Print order cancelled");
-            auto updated = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::PrintServiceRepository::query25(transaction, orderId, context.member.organizationId);
             return orderJson(updated[0]);
         });
 }
@@ -653,22 +505,12 @@ Json::Value PrintService::requestReprint(const AuthContext& context,
 {
     const std::string note = web::requireString(body, "defect_note", 1000);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE print_orders SET status = 'REPRINT_REQUESTED', "
-                "defect_note = $3 WHERE id = $1 AND organization_id = $2 "
-                "AND member_id = $4 AND status = 'DELIVERED' RETURNING id::text",
-                orderId,
-                context.member.organizationId,
-                note,
-                context.member.id);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::PrintServiceRepository::updatePrintOrders7(transaction, orderId, context.member.organizationId, note, context.member.id);
             if (updated.empty())
                 throw web::ApiError(409, "REPRINT_NOT_AVAILABLE",
                                     "Only a delivered order can request a reprint");
-            auto rows = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::PrintServiceRepository::query27(transaction, orderId, context.member.organizationId);
             return orderJson(rows[0]);
         });
 }
@@ -683,12 +525,8 @@ Json::Value PrintService::resolveDefect(const AuthContext& context,
     if (action != "REPRINT" && action != "REFUND")
         throw web::ApiError(400, "INVALID_FIELD", "action must be REPRINT or REFUND");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT status FROM print_orders WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                orderId,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::PrintServiceRepository::selectPrintOrders3(transaction, orderId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "PRINT_ORDER_NOT_FOUND",
                                     "Print order not found");
@@ -704,17 +542,9 @@ Json::Value PrintService::resolveDefect(const AuthContext& context,
             {
                 const std::string resolution =
                     note.empty() ? std::string("Reprint authorized") : note;
-                transaction.execSqlSync(
-                    "UPDATE print_orders SET status = 'APPROVED', batch_code = '', "
-                    "produced_at = NULL, ready_at = NULL, delivered_at = NULL, "
-                    "resolution_note = $2 WHERE id = $1",
-                    orderId,
-                    resolution);
+                infrastructure::repositories::PrintServiceRepository::updatePrintOrders8(transaction, orderId, resolution);
             }
-            auto updated = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::PrintServiceRepository::query30(transaction, orderId, context.member.organizationId);
             return orderJson(updated[0]);
         });
 }
@@ -730,17 +560,8 @@ Json::Value PrintService::setShipment(const AuthContext& context,
     const std::string external =
         web::optionalString(body, "external_order_reference");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE print_orders SET carrier = $3, tracking_number = $4, "
-                "external_order_reference = $5, shipped_at = COALESCE(shipped_at, now()) "
-                "WHERE id = $1 AND organization_id = $2 "
-                "AND status IN ('READY','DELIVERED') RETURNING id::text",
-                orderId,
-                context.member.organizationId,
-                carrier,
-                tracking,
-                external);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::PrintServiceRepository::updatePrintOrders9(transaction, orderId, context.member.organizationId, carrier, tracking, external);
             if (updated.empty())
                 throw web::ApiError(409, "PRINT_ORDER_NOT_READY",
                                     "Only a ready or delivered order can carry shipment details");
@@ -755,10 +576,7 @@ Json::Value PrintService::setShipment(const AuthContext& context,
                                              "print_order",
                                              orderId,
                                              payload);
-            auto rows = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::PrintServiceRepository::query32(transaction, orderId, context.member.organizationId);
             return orderJson(rows[0]);
         });
 }
@@ -769,13 +587,7 @@ PrintService::BatchExport PrintService::exportBatch(
     requireTreasuryAdmin(context);
     if (batchCode.empty() || batchCode.size() > 80)
         throw web::ApiError(400, "INVALID_FIELD", "invalid batch code");
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        orderSelect() +
-            "WHERE o.organization_id = $1 AND o.batch_code = $2 "
-            "AND o.status NOT IN ('CANCELLED','REFUNDED') "
-            "ORDER BY o.created_at, o.id",
-        context.member.organizationId,
-        batchCode);
+    auto rows = infrastructure::repositories::PrintServiceRepository::query33(infrastructure::Database::client(), context.member.organizationId, batchCode);
     if (rows.empty())
         throw web::ApiError(404, "BATCH_NOT_FOUND",
                             "No orders are recorded for this batch");
@@ -802,7 +614,7 @@ PrintService::BatchExport PrintService::exportBatch(
     Json::Value payload;
     payload["batch_code"] = batchCode;
     payload["order_count"] = static_cast<Json::Int64>(rows.size());
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
                                          context.member.id,

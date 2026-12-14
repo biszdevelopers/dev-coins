@@ -15,6 +15,7 @@
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
 #include "application/xp/XpService.h"
+#include "infrastructure/database/repositories/MemberAdminRepository.h"
 
 namespace dcms::infrastructure
 {
@@ -79,11 +80,10 @@ void requirePassword(const std::string& password)
         throw std::runtime_error("password must be at least 12 characters");
 }
 
-OrganizationInfo resolveOrganization(drogon::orm::Transaction& transaction, bool createIfMissing)
+OrganizationInfo resolveOrganization(infrastructure::Transaction& transaction, bool createIfMissing)
 {
     const std::string configuredSlug = env("DCMS_PUBLIC_ORG_SLUG", "");
-    auto organizations = transaction.execSqlSync("SELECT id::text AS id, slug FROM organizations "
-                                                 "ORDER BY created_at ASC");
+    auto organizations = infrastructure::repositories::MemberAdminRepository::selectOrganizations(transaction);
 
     if (organizations.empty())
     {
@@ -95,9 +95,7 @@ OrganizationInfo resolveOrganization(drogon::orm::Transaction& transaction, bool
                 "organisation slug must be 3-40 lowercase letters, digits or '-'");
         const std::string name = env("DCMS_ORGANIZATION_NAME", slug == "dcms" ? "DCMS" : slug);
         auto inserted =
-            transaction.execSqlSync("INSERT INTO organizations (slug, name, deployment_profile) "
-                                    "VALUES ($1, $2, 'LIVE') RETURNING id::text",
-                                    slug, name);
+            infrastructure::repositories::MemberAdminRepository::insertOrganizations(transaction, slug, name);
         return {one(inserted, "id", "organisation"), slug, true};
     }
 
@@ -115,10 +113,10 @@ OrganizationInfo resolveOrganization(drogon::orm::Transaction& transaction, bool
     throw std::runtime_error("DCMS_PUBLIC_ORG_SLUG does not match an organisation");
 }
 
-std::set<std::string> knownRoles(drogon::orm::Transaction& transaction)
+std::set<std::string> knownRoles(infrastructure::Transaction& transaction)
 {
     std::set<std::string> roles;
-    auto rows = transaction.execSqlSync("SELECT code FROM roles");
+    auto rows = infrastructure::repositories::MemberAdminRepository::selectRoles(transaction);
     for (const auto& row : rows)
         roles.insert(row["code"].as<std::string>());
     if (roles.empty())
@@ -126,7 +124,7 @@ std::set<std::string> knownRoles(drogon::orm::Transaction& transaction)
     return roles;
 }
 
-std::set<std::string> normalizeRoles(drogon::orm::Transaction& transaction,
+std::set<std::string> normalizeRoles(infrastructure::Transaction& transaction,
                                      const std::vector<std::string>& rawRoles)
 {
     if (rawRoles.empty())
@@ -143,11 +141,9 @@ std::set<std::string> normalizeRoles(drogon::orm::Transaction& transaction,
     return roles;
 }
 
-std::vector<std::string> rolesOf(drogon::orm::Transaction& transaction, const std::string& memberId)
+std::vector<std::string> rolesOf(infrastructure::Transaction& transaction, const std::string& memberId)
 {
-    auto rows = transaction.execSqlSync("SELECT role_code FROM member_roles WHERE member_id = $1 "
-                                        "ORDER BY role_code",
-                                        memberId);
+    auto rows = infrastructure::repositories::MemberAdminRepository::selectMemberRoles(transaction, memberId);
     std::vector<std::string> roles;
     roles.reserve(rows.size());
     for (const auto& row : rows)
@@ -163,13 +159,11 @@ Json::Value rolesJson(const std::vector<std::string>& roles)
     return value;
 }
 
-drogon::orm::Row findMember(drogon::orm::Transaction& transaction,
+drogon::orm::Row findMember(infrastructure::Transaction& transaction,
                             const OrganizationInfo& organization, const std::string& username)
 {
     auto rows =
-        transaction.execSqlSync("SELECT id::text AS id, username, display_name, status, is_system "
-                                "FROM members WHERE organization_id = $1 AND lower(username) = $2",
-                                organization.id, lowerCopy(username));
+        infrastructure::repositories::MemberAdminRepository::selectMembers(transaction, organization.id, lowerCopy(username));
     if (rows.empty())
         throw std::runtime_error("member not found: " + username);
     if (rows[0]["is_system"].as<bool>())
@@ -177,24 +171,17 @@ drogon::orm::Row findMember(drogon::orm::Transaction& transaction,
     return rows[0];
 }
 
-long long otherActiveAdmins(drogon::orm::Transaction& transaction,
+long long otherActiveAdmins(infrastructure::Transaction& transaction,
                             const std::string& organizationId, const std::string& memberId)
 {
-    auto rows = transaction.execSqlSync("SELECT COUNT(*) AS total FROM members m "
-                                        "JOIN member_roles r ON r.member_id = m.id "
-                                        "WHERE m.organization_id = $1 AND r.role_code = 'ADMIN' "
-                                        "  AND m.status = 'ACTIVE' AND m.id <> $2",
-                                        organizationId, memberId);
+    auto rows = infrastructure::repositories::MemberAdminRepository::selectMembers2(transaction, organizationId, memberId);
     return rows.empty() ? 0 : rows[0]["total"].as<long long>();
 }
 
-Json::Value memberJson(drogon::orm::Transaction& transaction, const std::string& memberId)
+Json::Value memberJson(infrastructure::Transaction& transaction, const std::string& memberId)
 {
     auto rows =
-        transaction.execSqlSync("SELECT id::text AS id, username, display_name, status, is_system, "
-                                "       mfa_enabled, created_at::text AS created_at "
-                                "FROM members WHERE id = $1",
-                                memberId);
+        infrastructure::repositories::MemberAdminRepository::selectMembers3(transaction, memberId);
     if (rows.empty())
         throw std::runtime_error("member disappeared after update");
     const auto& row = rows[0];
@@ -210,38 +197,22 @@ Json::Value memberJson(drogon::orm::Transaction& transaction, const std::string&
     return item;
 }
 
-void ensureFoundation(drogon::orm::Transaction& transaction, const OrganizationInfo& organization)
+void ensureFoundation(infrastructure::Transaction& transaction, const OrganizationInfo& organization)
 {
-    transaction.execSqlSync("INSERT INTO organization_settings "
-                            "(organization_id, procurement_budget_usd_cents, "
-                            " opening_reference_usd_cents_per_dc, opening_reference_evidence) "
-                            "VALUES ($1, 50000, 100, "
-                            " 'Opening reference pending a verified index. "
-                            "Not a redemption promise.') ON CONFLICT DO NOTHING",
-                            organization.id);
+    infrastructure::repositories::MemberAdminRepository::insertOrganizationSettings(transaction, organization.id);
 
-    transaction.execSqlSync("INSERT INTO members "
-                            "(organization_id, username, display_name, password_hash, status, "
-                            " is_system) VALUES ($1, '__treasury__', 'Club Treasury', '', "
-                            " 'SYSTEM', true) ON CONFLICT (organization_id, username) DO NOTHING",
-                            organization.id);
+    infrastructure::repositories::MemberAdminRepository::insertMembers(transaction, organization.id);
     auto treasury =
-        transaction.execSqlSync("SELECT id::text AS id FROM members "
-                                "WHERE organization_id = $1 AND username = '__treasury__'",
-                                organization.id);
+        infrastructure::repositories::MemberAdminRepository::selectMembers4(transaction, organization.id);
     const std::string treasuryId = one(treasury, "id", "treasury member");
-    transaction.execSqlSync("INSERT INTO member_roles (member_id, role_code) "
-                            "VALUES ($1, 'MEMBER') ON CONFLICT DO NOTHING",
-                            treasuryId);
+    infrastructure::repositories::MemberAdminRepository::insertMemberRoles(transaction, treasuryId);
     for (const char* kind : {"TREASURY", "ESCROW", "ISSUANCE_CONTROL", "RETIREMENT_CONTROL"})
     {
-        transaction.execSqlSync("INSERT INTO wallets (organization_id, owner_member_id, kind) "
-                                "VALUES ($1, NULL, $2) ON CONFLICT DO NOTHING",
-                                organization.id, std::string(kind));
+        infrastructure::repositories::MemberAdminRepository::insertWallets(transaction, organization.id, std::string(kind));
     }
 }
 
-void audit(drogon::orm::Transaction& transaction, const std::string& organizationId,
+void audit(infrastructure::Transaction& transaction, const std::string& organizationId,
            const std::string& eventType, const std::string& memberId, const Json::Value& payload)
 {
     appendAuditEvent(transaction, organizationId, "", eventType, "member", memberId, payload);
@@ -263,31 +234,22 @@ Json::Value createMember(const Config& config, const std::string& rawUsername,
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, true);
             ensureFoundation(transaction, organization);
             const auto roles = normalizeRoles(transaction, rawRoles);
 
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO members "
-                "(organization_id, username, display_name, password_hash, status, "
-                " is_system) VALUES ($1, $2, $3, $4, 'ACTIVE', false) "
-                "ON CONFLICT DO NOTHING RETURNING id::text",
-                organization.id, username, displayName, hashPassword(password));
+            auto inserted = infrastructure::repositories::MemberAdminRepository::insertMembers2(transaction, organization.id, username, displayName, hashPassword(password));
             if (inserted.empty())
                 throw std::runtime_error("username already exists in this organisation");
             const std::string memberId = one(inserted, "id", "member");
 
             for (const auto& role : roles)
             {
-                transaction.execSqlSync("INSERT INTO member_roles (member_id, role_code) "
-                                        "VALUES ($1, $2)",
-                                        memberId, role);
+                infrastructure::repositories::MemberAdminRepository::insertMemberRoles2(transaction, memberId, role);
             }
-            transaction.execSqlSync("INSERT INTO wallets (organization_id, owner_member_id, kind) "
-                                    "VALUES ($1, $2, 'MEMBER')",
-                                    organization.id, memberId);
+            infrastructure::repositories::MemberAdminRepository::insertWallets2(transaction, organization.id, memberId);
             application::XpService::grantGenesisIfNeeded(
                 transaction, organization.id, memberId, "");
 
@@ -309,21 +271,12 @@ Json::Value listMembers(const Config& config)
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, false);
-            auto members = transaction.execSqlSync(
-                "SELECT id::text AS id, username, display_name, status, is_system, "
-                "       mfa_enabled, created_at::text AS created_at "
-                "FROM members WHERE organization_id = $1 "
-                "ORDER BY is_system ASC, lower(username) ASC",
-                organization.id);
+            auto members = infrastructure::repositories::MemberAdminRepository::selectMembers5(transaction, organization.id);
             auto roleRows =
-                transaction.execSqlSync("SELECT r.member_id::text AS member_id, r.role_code "
-                                        "FROM member_roles r "
-                                        "JOIN members m ON m.id = r.member_id "
-                                        "WHERE m.organization_id = $1 ORDER BY r.role_code",
-                                        organization.id);
+                infrastructure::repositories::MemberAdminRepository::selectMemberRoles2(transaction, organization.id);
             std::map<std::string, std::vector<std::string>> rolesByMember;
             for (const auto& row : roleRows)
                 rolesByMember[row["member_id"].as<std::string>()].push_back(
@@ -363,7 +316,7 @@ Json::Value setMemberStatus(const Config& config, const std::string& username,
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, false);
             const auto member = findMember(transaction, organization, username);
@@ -383,10 +336,9 @@ Json::Value setMemberStatus(const Config& config, const std::string& username,
                 otherActiveAdmins(transaction, organization.id, memberId) == 0)
                 throw std::runtime_error("cannot suspend the last active administrator");
 
-            transaction.execSqlSync("UPDATE members SET status = $2 WHERE id = $1", memberId,
-                                    status);
+            infrastructure::repositories::MemberAdminRepository::updateMembers(transaction, memberId, status);
             if (status == "SUSPENDED")
-                transaction.execSqlSync("DELETE FROM sessions WHERE member_id = $1", memberId);
+                infrastructure::repositories::MemberAdminRepository::deleteSessions(transaction, memberId);
 
             Json::Value payload;
             payload["username"] = member["username"].as<std::string>();
@@ -407,7 +359,7 @@ Json::Value setMemberRoles(const Config& config, const std::string& username,
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, false);
             const auto member = findMember(transaction, organization, username);
@@ -427,12 +379,10 @@ Json::Value setMemberRoles(const Config& config, const std::string& username,
                 otherActiveAdmins(transaction, organization.id, memberId) == 0)
                 throw std::runtime_error("cannot remove ADMIN from the last active administrator");
 
-            transaction.execSqlSync("DELETE FROM member_roles WHERE member_id = $1", memberId);
+            infrastructure::repositories::MemberAdminRepository::deleteMemberRoles(transaction, memberId);
             for (const auto& role : roles)
             {
-                transaction.execSqlSync("INSERT INTO member_roles (member_id, role_code) "
-                                        "VALUES ($1, $2)",
-                                        memberId, role);
+                infrastructure::repositories::MemberAdminRepository::insertMemberRoles3(transaction, memberId, role);
             }
 
             Json::Value payload;
@@ -455,15 +405,14 @@ Json::Value resetMemberPassword(const Config& config, const std::string& usernam
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, false);
             const auto member = findMember(transaction, organization, username);
             const std::string memberId = member["id"].as<std::string>();
 
-            transaction.execSqlSync("UPDATE members SET password_hash = $2 WHERE id = $1", memberId,
-                                    hashPassword(password));
-            transaction.execSqlSync("DELETE FROM sessions WHERE member_id = $1", memberId);
+            infrastructure::repositories::MemberAdminRepository::updateMembers2(transaction, memberId, hashPassword(password));
+            infrastructure::repositories::MemberAdminRepository::deleteSessions2(transaction, memberId);
 
             Json::Value payload;
             payload["username"] = member["username"].as<std::string>();

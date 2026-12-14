@@ -2,6 +2,7 @@
 
 #include <drogon/orm/DbClient.h>
 #include <drogon/orm/Row.h>
+#include <trantor/utils/Logger.h>
 
 #include <algorithm>
 #include <cctype>
@@ -16,6 +17,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/XpServiceRepository.h"
 
 namespace dcms::application
 {
@@ -23,7 +25,7 @@ namespace
 {
 
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
 constexpr std::int64_t kGenesisDcMinor = 20000;
@@ -41,19 +43,11 @@ Json::Value optionalText(const Row& row, const std::string& column)
     return Json::Value(row[column].as<std::string>());
 }
 
-std::int64_t settingsRate(drogon::orm::Transaction& transaction, const std::string& organizationId,
+std::int64_t settingsRate(infrastructure::Transaction& transaction, const std::string& organizationId,
                           std::int64_t* referenceUsdCents = nullptr)
 {
     auto rows =
-        transaction.execSqlSync("SELECT xp_rate_milli, opening_reference_usd_cents_per_dc, "
-                                "       (SELECT round(dcpi_usd_cents_per_dc)::bigint "
-                                "        FROM index_snapshots s "
-                                "        WHERE s.organization_id = settings.organization_id "
-                                "          AND s.stale = false "
-                                "          AND s.dcpi_usd_cents_per_dc IS NOT NULL "
-                                "        ORDER BY computed_at DESC LIMIT 1) AS index_reference "
-                                "FROM organization_settings settings WHERE organization_id = $1",
-                                organizationId);
+        infrastructure::repositories::XpServiceRepository::selectIndexSnapshots(transaction, organizationId);
     if (rows.empty())
         throw web::ApiError(409, "ORGANIZATION_NOT_CONFIGURED",
                             "Organization settings are not configured");
@@ -70,15 +64,7 @@ Json::Value conversionResponse(Transaction& transaction, const std::string& orga
                                const std::string& conversionId)
 {
     auto rows =
-        transaction.execSqlSync("SELECT c.id::text AS id, c.dc_amount_minor, c.rate_milli, "
-                                "       c.xp_amount, " +
-                                    web::sqlUtc("c.created_at") +
-                                    " AS created_at, b.earned, b.deterministic "
-                                    "FROM xp_conversions c "
-                                    "JOIN xp_balances b ON b.organization_id = c.organization_id "
-                                    "  AND b.member_id = c.member_id "
-                                    "WHERE c.id = $1 AND c.organization_id = $2",
-                                conversionId, organizationId);
+        infrastructure::repositories::XpServiceRepository::selectXpConversions(transaction, conversionId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "CONVERSION_NOT_FOUND", "Conversion not found");
     Json::Value result;
@@ -101,14 +87,21 @@ void XpService::appendEvent(Transaction& transaction, const std::string& organiz
                             const std::string& referenceId, const std::string& createdBy,
                             std::int64_t* eventId)
 {
-    auto rows = transaction.execSqlSync(
-        "INSERT INTO xp_events "
-        "(organization_id, member_id, earned_delta, deterministic_delta, kind, "
-        " description, reference_type, reference_id, created_by) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, "
-        "        NULLIF($9, '')::uuid) RETURNING id",
-        organizationId, memberId, earnedDelta, deterministicDelta, kind, description, referenceType,
-        referenceId, createdBy);
+    auto rows = [&]() {
+        try
+        {
+            return infrastructure::repositories::XpServiceRepository::insertXpEvents(transaction, organizationId, memberId, earnedDelta, deterministicDelta, kind, description, referenceType, referenceId, createdBy);
+        }
+        catch (const std::exception& error)
+        {
+            LOG_ERROR << "xp event rejected member=" << memberId
+                      << " earned_delta=" << earnedDelta
+                      << " deterministic_delta=" << deterministicDelta
+                      << " kind=" << kind << " reference=" << referenceType
+                      << ":" << referenceId << " :: " << error.what();
+            throw;
+        }
+    }();
     if (rows.empty())
         throw std::runtime_error("xp event insert failed");
     if (eventId != nullptr)
@@ -119,12 +112,8 @@ XpBalance XpService::lockedBalance(Transaction& transaction, const std::string& 
                                    const std::string& memberId)
 {
     // Lock the member row first so all XP spenders serialize per member.
-    transaction.execSqlSync("SELECT 1 FROM members WHERE id = $1 AND "
-                            "organization_id = $2 FOR UPDATE",
-                            memberId, organizationId);
-    auto rows = transaction.execSqlSync("SELECT earned, deterministic FROM xp_balances "
-                                        "WHERE organization_id = $1 AND member_id = $2 FOR UPDATE",
-                                        organizationId, memberId);
+    infrastructure::repositories::XpServiceRepository::selectMembers(transaction, memberId, organizationId);
+    auto rows = infrastructure::repositories::XpServiceRepository::selectXpBalances(transaction, organizationId, memberId);
     if (rows.empty())
         return {};
     XpBalance balance;
@@ -168,19 +157,11 @@ void XpService::spendEarned(Transaction& transaction, const std::string& organiz
 bool XpService::grantGenesisIfNeeded(Transaction& transaction, const std::string& organizationId,
                                      const std::string& memberId, const std::string& actorMemberId)
 {
-    auto existing = transaction.execSqlSync("SELECT 1 FROM member_activations "
-                                            "WHERE organization_id = $1 AND member_id = $2",
-                                            organizationId, memberId);
+    auto existing = infrastructure::repositories::XpServiceRepository::selectMemberActivations(transaction, organizationId, memberId);
     if (!existing.empty())
         return false;
 
-    auto member = transaction.execSqlSync(
-        "SELECT m.id::text AS id, m.username, "
-        "       (SELECT id::text FROM members "
-        "        WHERE organization_id = m.organization_id "
-        "          AND username = '__treasury__') AS treasury_member "
-        "FROM members m WHERE m.id = $1 AND m.organization_id = $2 FOR UPDATE",
-        memberId, organizationId);
+    auto member = infrastructure::repositories::XpServiceRepository::selectMembers2(transaction, memberId, organizationId);
     if (member.empty())
         throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
 
@@ -199,19 +180,7 @@ bool XpService::grantGenesisIfNeeded(Transaction& transaction, const std::string
     const std::string proposer = member[0]["treasury_member"].isNull()
                                      ? memberId
                                      : member[0]["treasury_member"].as<std::string>();
-    auto proposal = transaction.execSqlSync(
-        "INSERT INTO monetary_proposals "
-        "(organization_id, kind, category, status, title, rationale, "
-        " financial_impact, supply_change, purchasing_power_impact, amount, "
-        " recipient_wallet_id, proposer_member_id, decided_at, "
-        " executed_transaction_id, effective_date) "
-        "VALUES ($1, 'ISSUANCE', 'GENESIS', 'EXECUTED', $2, $3, $4, $5, $6, "
-        "        $7, $8, $9, now(), $10, current_date) RETURNING id::text",
-        organizationId, "Genesis allocation: " + member[0]["username"].as<std::string>(),
-        "One-time opening allocation for a verified member.",
-        "Creates the verified member opening position.", "Increases outstanding DC by 200",
-        "Reference valuation applies; not a redemption promise.", kGenesisDcMinor, memberWallet,
-        proposer, transactionId);
+    auto proposal = infrastructure::repositories::XpServiceRepository::insertMonetaryProposals(transaction, organizationId, "Genesis allocation: " + member[0]["username"].as<std::string>(), "One-time opening allocation for a verified member.", "Creates the verified member opening position.", "Increases outstanding DC by 200", "Reference valuation applies; not a redemption promise.", kGenesisDcMinor, memberWallet, proposer, transactionId);
     if (proposal.empty())
         throw std::runtime_error("genesis proposal insert failed");
 
@@ -219,11 +188,7 @@ bool XpService::grantGenesisIfNeeded(Transaction& transaction, const std::string
     appendEvent(transaction, organizationId, memberId, kGenesisXp, 0, "GENESIS",
                 "Genesis earned XP", "MEMBER_ACTIVATION", memberId, actorMemberId, &xpEventId);
 
-    transaction.execSqlSync("INSERT INTO member_activations "
-                            "(organization_id, member_id, ledger_transaction_id, xp_event_id, "
-                            " dc_amount_minor, xp_amount) VALUES ($1, $2, $3, $4, $5, $6)",
-                            organizationId, memberId, transactionId, xpEventId, kGenesisDcMinor,
-                            kGenesisXp);
+    infrastructure::repositories::XpServiceRepository::insertMemberActivations(transaction, organizationId, memberId, transactionId, xpEventId, kGenesisDcMinor, kGenesisXp);
 
     Json::Value payload;
     payload["member_id"] = memberId;
@@ -248,39 +213,13 @@ Json::Value XpService::summary(const AuthContext& context, const std::string& me
     if (!memberUsername.empty() && memberUsername != context.member.username)
     {
         web::requireAnyRole(context, {"ADMIN", "AUDITOR", "EVALUATOR"});
-        auto rows = Database::client()->execSqlSync(
-            "SELECT id::text FROM members WHERE organization_id = $1 "
-            "AND lower(username) = lower($2)",
-            context.member.organizationId, memberUsername);
+        auto rows = infrastructure::repositories::XpServiceRepository::selectMembers3(Database::client(), context.member.organizationId, memberUsername);
         if (rows.empty())
             throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
         memberId = rows[0]["id"].as<std::string>();
     }
 
-    auto rows = Database::client()->execSqlSync(
-        "SELECT COALESCE(b.earned, 0) AS earned, "
-        "       COALESCE(b.deterministic, 0) AS deterministic, "
-        "       COALESCE(v.total, 0) AS verified, "
-        "       settings.xp_rate_milli, "
-        "       settings.opening_reference_usd_cents_per_dc, "
-        "       (SELECT COUNT(*) FROM selection_vouchers sv "
-        "        WHERE sv.organization_id = $1 AND sv.member_id = $2 "
-        "          AND sv.redeemed_at IS NULL) AS vouchers, "
-        "       COALESCE((SELECT fragments FROM fragment_balances f "
-        "        WHERE f.organization_id = $1 AND f.member_id = $2), 0) "
-        "        AS fragments, "
-        "       COALESCE((SELECT ordinary_pulls FROM pull_counters pc "
-        "        WHERE pc.organization_id = $1 AND pc.member_id = $2), 0) "
-        "        AS ordinary_pulls "
-        "FROM members m "
-        "CROSS JOIN organization_settings settings "
-        "LEFT JOIN xp_balances b ON b.organization_id = m.organization_id "
-        "  AND b.member_id = m.id "
-        "LEFT JOIN verified_experience v ON v.organization_id = m.organization_id "
-        "  AND v.member_id = m.id "
-        "WHERE m.id = $2 AND m.organization_id = $1 "
-        "AND settings.organization_id = $1",
-        context.member.organizationId, memberId);
+    auto rows = infrastructure::repositories::XpServiceRepository::selectSelectionVouchers(Database::client(), context.member.organizationId, memberId);
     if (rows.empty())
         throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
 
@@ -311,14 +250,7 @@ Json::Value XpService::summary(const AuthContext& context, const std::string& me
 
 Json::Value XpService::history(const AuthContext& context, int limit, int offset)
 {
-    auto rows = Database::client()->execSqlSync(
-        "SELECT id, earned_delta, deterministic_delta, kind, description, "
-        "       reference_type, reference_id::text AS reference_id, " +
-            web::sqlUtc("created_at") +
-            " AS created_at FROM xp_events "
-            "WHERE organization_id = $1 AND member_id = $2 "
-            "ORDER BY id DESC LIMIT $3::int OFFSET $4::int",
-        context.member.organizationId, context.member.id, limit, offset);
+    auto rows = infrastructure::repositories::XpServiceRepository::selectXpEvents(Database::client(), context.member.organizationId, context.member.id, limit, offset);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -333,9 +265,7 @@ Json::Value XpService::history(const AuthContext& context, int limit, int offset
         item["created_at"] = row["created_at"].as<std::string>();
         items.append(item);
     }
-    auto totals = Database::client()->execSqlSync("SELECT COUNT(*) AS total FROM xp_events "
-                                                  "WHERE organization_id = $1 AND member_id = $2",
-                                                  context.member.organizationId, context.member.id);
+    auto totals = infrastructure::repositories::XpServiceRepository::selectXpEvents2(Database::client(), context.member.organizationId, context.member.id);
     Json::Value result;
     result["items"] = items;
     result["total"] = number(totals.empty() ? 0 : totals[0]["total"].as<std::int64_t>());
@@ -346,16 +276,7 @@ Json::Value XpService::history(const AuthContext& context, int limit, int offset
 
 Json::Value XpService::conversionQuote(const AuthContext& context, std::int64_t dcAmountMinor)
 {
-    auto rates = Database::client()->execSqlSync(
-        "SELECT xp_rate_milli, opening_reference_usd_cents_per_dc, "
-        "       (SELECT round(dcpi_usd_cents_per_dc)::bigint "
-        "        FROM index_snapshots s "
-        "        WHERE s.organization_id = settings.organization_id "
-        "          AND s.stale = false "
-        "          AND s.dcpi_usd_cents_per_dc IS NOT NULL "
-        "        ORDER BY computed_at DESC LIMIT 1) AS index_reference "
-        "FROM organization_settings settings WHERE organization_id = $1",
-        context.member.organizationId);
+    auto rates = infrastructure::repositories::XpServiceRepository::selectIndexSnapshots2(Database::client(), context.member.organizationId);
     if (rates.empty())
         throw web::ApiError(409, "ORGANIZATION_NOT_CONFIGURED",
                             "Organization settings are not configured");
@@ -364,11 +285,7 @@ Json::Value XpService::conversionQuote(const AuthContext& context, std::int64_t 
         rates[0]["index_reference"].isNull()
             ? rates[0]["opening_reference_usd_cents_per_dc"].as<std::int64_t>()
             : rates[0]["index_reference"].as<std::int64_t>();
-    auto rows = Database::client()->execSqlSync(
-        "SELECT COALESCE(earned, 0) AS earned, "
-        "COALESCE(deterministic, 0) AS deterministic "
-        "FROM xp_balances WHERE organization_id = $1 AND member_id = $2",
-        context.member.organizationId, context.member.id);
+    auto rows = infrastructure::repositories::XpServiceRepository::selectXpBalances2(Database::client(), context.member.organizationId, context.member.id);
     const auto earned = rows.empty() ? 0 : rows[0]["earned"].as<std::int64_t>();
     const auto deterministic = rows.empty() ? 0 : rows[0]["deterministic"].as<std::int64_t>();
     const auto xp = domain::convertDcToXp(dcAmountMinor, static_cast<int>(rateMilli));
@@ -404,9 +321,7 @@ Json::Value XpService::convert(const AuthContext& context, const std::string& id
                                          context.member.id, "xp_conversion", idempotencyKey);
             if (existing)
             {
-                auto stored = transaction.execSqlSync("SELECT dc_amount_minor, rate_milli "
-                                                      "FROM xp_conversions WHERE id = $1",
-                                                      *existing);
+                auto stored = infrastructure::repositories::XpServiceRepository::selectXpConversions2(transaction, *existing);
                 if (stored.empty() ||
                     stored[0]["dc_amount_minor"].as<std::int64_t>() != dcAmountMinor ||
                     stored[0]["rate_milli"].as<std::int64_t>() != expectedRateMilli)
@@ -427,9 +342,7 @@ Json::Value XpService::convert(const AuthContext& context, const std::string& id
 
             const std::string memberWallet =
                 memberWalletId(transaction, context.member.organizationId, context.member.id);
-            auto wallet = transaction.execSqlSync("SELECT balance FROM wallets WHERE id = $1 AND "
-                                                  "organization_id = $2 FOR UPDATE",
-                                                  memberWallet, context.member.organizationId);
+            auto wallet = infrastructure::repositories::XpServiceRepository::selectWallets(transaction, memberWallet, context.member.organizationId);
             if (wallet.empty())
                 throw web::ApiError(422, "WALLET_NOT_FOUND", "Member wallet not found");
             if (wallet[0]["balance"].as<std::int64_t>() < dcAmountMinor)
@@ -452,13 +365,7 @@ Json::Value XpService::convert(const AuthContext& context, const std::string& id
                 "Converted " + std::to_string(dcAmountMinor / 100) + " DC to XP",
                 "XP_LEDGER_TRANSACTION", ledgerTransactionId, context.member.id, &xpEventId);
 
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO xp_conversions "
-                "(organization_id, member_id, dc_amount_minor, rate_milli, "
-                " xp_amount, ledger_transaction_id, xp_event_id) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text",
-                context.member.organizationId, context.member.id, dcAmountMinor, expectedRateMilli,
-                *xp, ledgerTransactionId, xpEventId);
+            auto inserted = infrastructure::repositories::XpServiceRepository::insertXpConversions(transaction, context.member.organizationId, context.member.id, dcAmountMinor, expectedRateMilli, *xp, ledgerTransactionId, xpEventId);
             if (inserted.empty())
                 throw std::runtime_error("conversion insert failed");
             const std::string newConversionId = inserted[0]["id"].as<std::string>();
@@ -495,20 +402,7 @@ Json::Value XpService::adjustRate(const AuthContext& context, const std::string&
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
         {
-            auto settings = transaction.execSqlSync(
-                "SELECT xp_rate_milli, opening_reference_usd_cents_per_dc, "
-                "       (SELECT dcpi_usd_cents_per_dc::float8 "
-                "        FROM index_snapshots s "
-                "        WHERE s.organization_id = settings.organization_id "
-                "          AND s.stale = false "
-                "          AND s.dcpi_usd_cents_per_dc IS NOT NULL "
-                "        ORDER BY computed_at DESC LIMIT 1) AS index_reference, "
-                "       (SELECT min(created_at) FROM xp_events e "
-                "        WHERE e.organization_id = settings.organization_id) "
-                "        AS first_event "
-                "FROM organization_settings settings "
-                "WHERE organization_id = $1 FOR UPDATE",
-                context.member.organizationId);
+            auto settings = infrastructure::repositories::XpServiceRepository::selectIndexSnapshots3(transaction, context.member.organizationId);
             if (settings.empty())
                 throw web::ApiError(409, "ORGANIZATION_NOT_CONFIGURED",
                                     "Organization settings are not configured");
@@ -521,23 +415,9 @@ Json::Value XpService::adjustRate(const AuthContext& context, const std::string&
                     : settings[0]["index_reference"].as<double>();
             const double referenceUsd = referenceCents / 100.0;
 
-            auto totals = transaction.execSqlSync(
-                "SELECT "
-                "COALESCE(SUM(CASE WHEN earned_delta + deterministic_delta < 0 "
-                "  THEN -(earned_delta + deterministic_delta) ELSE 0 END), 0) "
-                "  AS consumed, "
-                "COALESCE(SUM(CASE WHEN earned_delta + deterministic_delta > 0 "
-                "  THEN earned_delta + deterministic_delta ELSE 0 END), 0) "
-                "  AS issued "
-                "FROM xp_events WHERE organization_id = $1 "
-                "AND created_at > now() - interval '28 days'",
-                context.member.organizationId);
+            auto totals = infrastructure::repositories::XpServiceRepository::selectXpEvents3(transaction, context.member.organizationId);
             auto age =
-                transaction.execSqlSync("SELECT (min(created_at) IS NOT NULL AND "
-                                        "        min(created_at) <= now() - interval '7 days') "
-                                        "       AS has_history "
-                                        "FROM xp_events WHERE organization_id = $1",
-                                        context.member.organizationId);
+                infrastructure::repositories::XpServiceRepository::selectXpEvents4(transaction, context.member.organizationId);
             const double consumed =
                 totals.empty() ? 0.0
                                : static_cast<double>(totals[0]["consumed"].as<std::int64_t>());
@@ -548,21 +428,9 @@ Json::Value XpService::adjustRate(const AuthContext& context, const std::string&
                                                          referenceUsd, consumed, issued, reliable);
             if (reliable && nextRate != currentRate)
             {
-                transaction.execSqlSync("UPDATE organization_settings SET xp_rate_milli = $2, "
-                                        "xp_rate_updated_at = now() WHERE organization_id = $1",
-                                        context.member.organizationId, nextRate);
+                infrastructure::repositories::XpServiceRepository::updateOrganizationSettings(transaction, context.member.organizationId, nextRate);
             }
-            transaction.execSqlSync(
-                "INSERT INTO xp_rate_history "
-                "(organization_id, previous_rate_milli, rate_milli, "
-                " reference_usd_micro, consumed_xp_28, issued_xp_28, "
-                " reliable_data, method_version, approved_by, note) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, '1', $8, $9) "
-                "RETURNING id",
-                context.member.organizationId, currentRate, nextRate,
-                static_cast<std::int64_t>(std::llround(referenceUsd * 1000000.0)),
-                static_cast<std::int64_t>(consumed), static_cast<std::int64_t>(issued), reliable,
-                context.member.id, note);
+            infrastructure::repositories::XpServiceRepository::insertXpRateHistory(transaction, context.member.organizationId, currentRate, nextRate, static_cast<std::int64_t>(std::llround(referenceUsd * 1000000.0)), static_cast<std::int64_t>(consumed), static_cast<std::int64_t>(issued), reliable, context.member.id, note);
             Json::Value payload;
             payload["previous_rate_milli"] = number(currentRate);
             payload["rate_milli"] = number(nextRate);

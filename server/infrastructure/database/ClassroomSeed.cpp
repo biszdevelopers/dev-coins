@@ -12,6 +12,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
+#include "infrastructure/database/repositories/ClassroomSeedRepository.h"
 
 namespace dcms::infrastructure {
 namespace {
@@ -25,7 +26,7 @@ std::string requireOne(const drogon::orm::Result& result,
     return result[0][column].as<std::string>();
 }
 
-std::string createMember(drogon::orm::Transaction& tx,
+std::string createMember(infrastructure::Transaction& tx,
                          const std::string& organizationId,
                          const std::string& username,
                          const std::string& displayName,
@@ -35,44 +36,25 @@ std::string createMember(drogon::orm::Transaction& tx,
                          const std::vector<std::string>& roles,
                          const std::string& grantedBy)
 {
-    auto member = tx.execSqlSync(
-        "INSERT INTO members "
-        "(organization_id, username, display_name, password_hash, status, is_system) "
-        "VALUES ($1, $2, $3, $4, $5, $6) RETURNING id::text",
-        organizationId,
-        username,
-        displayName,
-        password.empty() ? "" : hashPassword(password),
-        status,
-        system);
+    auto member = infrastructure::repositories::ClassroomSeedRepository::insertMembers(tx, organizationId, username, displayName, password.empty() ? "" : hashPassword(password), status, system);
     const std::string memberId = requireOne(member, "id", "member " + username);
     for (const auto& role : roles)
     {
-        tx.execSqlSync(
-            "INSERT INTO member_roles (member_id, role_code, granted_by) "
-            "VALUES ($1, $2, NULLIF($3, '')::uuid) ON CONFLICT DO NOTHING",
-            memberId,
-            role,
-            grantedBy);
+        infrastructure::repositories::ClassroomSeedRepository::insertMemberRoles(tx, memberId, role, grantedBy);
     }
     return memberId;
 }
 
-std::string wallet(drogon::orm::Transaction& tx,
+std::string wallet(infrastructure::Transaction& tx,
                    const std::string& organizationId,
                    const std::string& kind,
                    const std::string& ownerId)
 {
-    auto result = tx.execSqlSync(
-        "INSERT INTO wallets (organization_id, owner_member_id, kind) "
-        "VALUES ($1, NULLIF($2, '')::uuid, $3) RETURNING id::text",
-        organizationId,
-        ownerId,
-        kind);
+    auto result = infrastructure::repositories::ClassroomSeedRepository::insertWallets(tx, organizationId, ownerId, kind);
     return requireOne(result, "id", "wallet " + kind);
 }
 
-void simulateIssuance(drogon::orm::Transaction& tx,
+void simulateIssuance(infrastructure::Transaction& tx,
                       const std::string& organizationId,
                       const std::string& actorId,
                       const std::string& recipientWallet,
@@ -91,31 +73,9 @@ void simulateIssuance(drogon::orm::Transaction& tx,
          actorId,
          {{issuanceWallet, -amount}, {recipientWallet, amount}}});
 
-    auto proposal = tx.execSqlSync(
-        "INSERT INTO monetary_proposals "
-        "(organization_id, kind, category, status, title, rationale, "
-        " financial_impact, supply_change, purchasing_power_impact, amount, "
-        " recipient_wallet_id, proposer_member_id, decided_at, "
-        " executed_transaction_id, effective_date) "
-        "VALUES ($1, 'ISSUANCE', 'GENESIS', 'EXECUTED', $2, "
-        "        'Simulated classroom genesis allocation', "
-        "        'Simulation only', 'Simulated supply increase', "
-        "        'Simulation only', $3, $4, $5, now(), $6, current_date) "
-        "RETURNING id::text",
-        organizationId,
-        title,
-        amount,
-        recipientWallet,
-        actorId,
-        transactionId);
+    auto proposal = infrastructure::repositories::ClassroomSeedRepository::insertMonetaryProposals(tx, organizationId, title, amount, recipientWallet, actorId, transactionId);
     const std::string proposalId = requireOne(proposal, "id", "proposal");
-    tx.execSqlSync(
-        "INSERT INTO governance_votes "
-        "(organization_id, proposal_id, voter_id, vote, reason) "
-        "VALUES ($1, $2, $3, 'APPROVE', 'Simulated classroom setup')",
-        organizationId,
-        proposalId,
-        actorId);
+    infrastructure::repositories::ClassroomSeedRepository::insertGovernanceVotes(tx, organizationId, proposalId, actorId);
 
     Json::Value payload;
     payload["proposal_id"] = proposalId;
@@ -154,27 +114,15 @@ Json::Value createClassroomOrganization(const Config& config,
     const std::string teacherPassword = randomHex(12);
     const std::string studentPassword = randomHex(12);
 
-    auto summary = inTransaction([&](drogon::orm::Transaction& tx) {
-        auto duplicate = tx.execSqlSync(
-            "SELECT 1 FROM organizations WHERE slug = $1", slug);
+    auto summary = inTransaction([&](infrastructure::Transaction& tx) {
+        auto duplicate = infrastructure::repositories::ClassroomSeedRepository::selectOrganizations(tx, slug);
         if (!duplicate.empty())
             throw std::runtime_error("organisation slug already exists");
 
-        auto organization = tx.execSqlSync(
-            "INSERT INTO organizations (slug, name, deployment_profile) "
-            "VALUES ($1, $2, 'GAME_SIMULATION') RETURNING id::text",
-            slug,
-            name);
+        auto organization = infrastructure::repositories::ClassroomSeedRepository::insertOrganizations(tx, slug, name);
         const std::string organizationId =
             requireOne(organization, "id", "organisation");
-        tx.execSqlSync(
-            "INSERT INTO organization_settings "
-            "(organization_id, procurement_budget_usd_cents, "
-            " opening_reference_usd_cents_per_dc, opening_reference_evidence, "
-            " index_min_trades, index_min_categories, index_min_members) "
-            "VALUES ($1, 0, 100, "
-            " 'Simulation-only classroom opening reference', 2, 1, 2)",
-            organizationId);
+        infrastructure::repositories::ClassroomSeedRepository::insertOrganizationSettings(tx, organizationId);
 
         const std::string treasuryMember = createMember(
             tx,
@@ -235,36 +183,12 @@ Json::Value createClassroomOrganization(const Config& config,
                          10000,
                          "Classroom demo student simulated allocation");
 
-        auto market = tx.execSqlSync(
-            "INSERT INTO markets "
-            "(organization_id, code, title, category, unit, reference_usd_cents) "
-            "VALUES ($1, 'sim-notebook', 'Simulated notebook', 'Stationery', "
-            "        'notebook', 500) RETURNING id::text",
-            organizationId);
+        auto market = infrastructure::repositories::ClassroomSeedRepository::insertMarkets(tx, organizationId);
         const std::string marketId = requireOne(market, "id", "market");
-        tx.execSqlSync(
-            "INSERT INTO market_holdings "
-            "(organization_id, market_id, member_id, quantity) "
-            "VALUES ($1, $2, $3, 0)",
-            organizationId,
-            marketId,
-            treasuryMember);
-        tx.execSqlSync(
-            "INSERT INTO orders "
-            "(organization_id, market_id, member_id, wallet_id, side, price, quantity, remaining) "
-            "VALUES ($1, $2, $3, $4, 'SELL', 500, 5, 5)",
-            organizationId,
-            marketId,
-            treasuryMember,
-            treasuryWallet);
-        tx.execSqlSync(
-            "INSERT INTO disclosures "
-            "(organization_id, version, title, body, created_by) "
-            "VALUES ($1, 1, 'Simulation notice', $2, $3)",
-            organizationId,
-            "This classroom economy is a simulation. Its currency, goods and "
-            "transactions are fictional and do not represent money or property.",
-            teacher);
+        infrastructure::repositories::ClassroomSeedRepository::insertMarketHoldings(tx, organizationId, marketId, treasuryMember);
+        infrastructure::repositories::ClassroomSeedRepository::insertOrders(tx, organizationId, marketId, treasuryMember, treasuryWallet);
+        infrastructure::repositories::ClassroomSeedRepository::insertDisclosures(tx, organizationId, "This classroom economy is a simulation. Its currency, goods and "
+            "transactions are fictional and do not represent money or property.", teacher);
 
         Json::Value payload;
         payload["slug"] = slug;

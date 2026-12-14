@@ -11,6 +11,7 @@
 
 #include "domain/game/BuildLab.h"
 #include "infrastructure/database/Database.h"
+#include "infrastructure/database/repositories/GameContentRepository.h"
 
 namespace dcms::infrastructure {
 namespace {
@@ -123,26 +124,7 @@ void upsertScenario(const Json::Value& item)
     const std::string code = item["code"].asString();
     const auto& definition = item["definition"].isObject() ? item["definition"]
                                                             : item;
-    auto result = Database::client()->execSqlSync(
-        "INSERT INTO game_scenarios "
-        "(code, title, mode, difficulty, description, content_version, "
-        " definition, reward_xp, published) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, true) "
-        "ON CONFLICT (code) DO UPDATE SET "
-        "title = EXCLUDED.title, mode = EXCLUDED.mode, "
-        "difficulty = EXCLUDED.difficulty, "
-        "description = EXCLUDED.description, "
-        "content_version = EXCLUDED.content_version, "
-        "definition = EXCLUDED.definition, reward_xp = EXCLUDED.reward_xp, "
-        "published = true RETURNING id::text",
-        code,
-        item["title"].asString(),
-        item["mode"].asString(),
-        item["difficulty"].asString(),
-        item.get("description", "").asString(),
-        item.get("content_version", 1).asInt(),
-        jsonText(definition),
-        item.get("reward_xp", 0).asInt());
+    auto result = infrastructure::repositories::GameContentRepository::insertGameScenarios(Database::client(), code, item["title"].asString(), item["mode"].asString(), item["difficulty"].asString(), item.get("description", "").asString(), item.get("content_version", 1).asInt(), jsonText(definition), item.get("reward_xp", 0).asInt());
     (void)result;
 }
 

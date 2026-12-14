@@ -9,6 +9,7 @@
 
 #include "infrastructure/database/Database.h"
 #include "infrastructure/realtime/RealtimeHub.h"
+#include "infrastructure/database/repositories/OutboxRepository.h"
 
 namespace dcms::infrastructure {
 namespace {
@@ -24,11 +25,8 @@ struct Delivery
 void processOutboxOnce()
 {
     std::vector<Delivery> deliveries;
-    inTransaction([&](drogon::orm::Transaction& transaction) {
-        auto rows = transaction.execSqlSync(
-            "SELECT id, organization_id::text AS organization_id, topic "
-            "FROM outbox_events WHERE processed_at IS NULL "
-            "ORDER BY id ASC LIMIT 100 FOR UPDATE SKIP LOCKED");
+    inTransaction([&](infrastructure::Transaction& transaction) {
+        auto rows = infrastructure::repositories::OutboxRepository::selectOutboxEvents(transaction);
         for (const auto& row : rows)
         {
             // Clients only need a hint to refresh their own authorisation-
@@ -40,9 +38,7 @@ void processOutboxOnce()
             deliveries.push_back(Delivery{
                 row["organization_id"].as<std::string>(), message});
 
-            transaction.execSqlSync(
-                "UPDATE outbox_events SET processed_at = now() WHERE id = $1",
-                row["id"].as<long long>());
+            infrastructure::repositories::OutboxRepository::updateOutboxEvents(transaction, row["id"].as<long long>());
         }
     });
 

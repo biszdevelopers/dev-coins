@@ -23,6 +23,7 @@
 #include "infrastructure/outbox/Outbox.h"
 #include "infrastructure/security/Security.h"
 #include "application/treasury/AuctionService.h"
+#include "application/admin/FeatureService.h"
 #include "application/ai/AiSubsidyService.h"
 #include "application/auth/AuthContext.h"
 #include "application/game/BuildLabService.h"
@@ -33,6 +34,7 @@
 #include "application/evidence/EvidenceService.h"
 #include "application/sanction/SanctionService.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/MaintenanceRepository.h"
 
 namespace {
 
@@ -126,8 +128,10 @@ dcms::infrastructure::Config databaseOnlyConfig()
 {
     dcms::infrastructure::Config config;
     config.databaseUrl = envOr("DCMS_DATABASE_URL", "");
-    if (config.databaseUrl.empty())
-        throw std::runtime_error("DCMS_DATABASE_URL is not set");
+    config.databasePath = envOr("DCMS_DATABASE_PATH", "");
+    if (config.databaseUrl.empty() && config.databasePath.empty())
+        throw std::runtime_error(
+            "Set DCMS_DATABASE_URL or DCMS_DATABASE_PATH");
     config.databasePoolSize =
         std::max(1, std::stoi(envOr("DCMS_DATABASE_POOL_SIZE", "4")));
     config.environment = envOr("DCMS_ENV", "development");
@@ -179,7 +183,8 @@ drogon::HttpResponsePtr healthHandler(const drogon::HttpRequestPtr&)
         checked = true;
         try
         {
-            dcms::infrastructure::Database::client()->execSqlSync("SELECT 1");
+            dcms::infrastructure::repositories::MaintenanceRepository::probe(
+                dcms::infrastructure::Database::client());
             healthy = true;
         }
         catch (const std::exception& error)
@@ -231,12 +236,11 @@ int runServer()
                 }
                 try
                 {
-                    auto client = dcms::infrastructure::Database::client();
-                    client->execSqlSync(
-                        "DELETE FROM sessions WHERE expires_at < now()");
-                    client->execSqlSync(
-                        "DELETE FROM idempotency_keys "
-                        "WHERE created_at < now() - interval '30 days'");
+                    auto& client = dcms::infrastructure::Database::client();
+                    dcms::infrastructure::repositories::MaintenanceRepository::
+                        deleteExpiredSessions(client);
+                    dcms::infrastructure::repositories::MaintenanceRepository::
+                        deleteStaleIdempotencyKeys(client);
                     dcms::application::EvidenceService::collectGarbage();
                 }
                 catch (const std::exception& error)
@@ -361,9 +365,14 @@ int runServer()
     };
     auto requestWindows = std::make_shared<std::unordered_map<std::string, ApiWindow>>();
     auto requestMutex = std::make_shared<std::mutex>();
+    const bool rateLimitDisabled =
+        envOr("DCMS_DISABLE_RATE_LIMIT", "") == "1" &&
+        config.environment != "production";
     drogon::app().registerSyncAdvice(
-        [requestWindows, requestMutex](const drogon::HttpRequestPtr& request)
+        [requestWindows, requestMutex, rateLimitDisabled](const drogon::HttpRequestPtr& request)
             -> drogon::HttpResponsePtr {
+            if (rateLimitDisabled)
+                return nullptr;
             const std::string path = request->path();
             if (path.rfind("/api/", 0) != 0)
                 return nullptr;
@@ -402,6 +411,27 @@ int runServer()
                     "TOO_MANY_REQUESTS",
                     "Too many requests; retry later");
             return nullptr;
+        });
+
+    drogon::app().registerPreRoutingAdvice(
+        [](const drogon::HttpRequestPtr& request,
+           drogon::AdviceCallback&& callback,
+           drogon::AdviceChainCallback&& chain) {
+            if (dcms::application::FeatureService::allows(request->path()))
+            {
+                chain();
+                return;
+            }
+            if (dcms::application::FeatureService::maintenanceMode())
+                callback(dcms::web::errorResponse(
+                    503,
+                    "SERVICE_UNAVAILABLE",
+                    "The deployment is in maintenance mode"));
+            else
+                callback(dcms::web::errorResponse(
+                    403,
+                    "FEATURE_DISABLED",
+                    "This feature is disabled for this deployment"));
         });
 
     drogon::app().registerPostHandlingAdvice(
@@ -594,9 +624,11 @@ int main(int argc, char* argv[])
         if (migrate)
         {
             const auto config = databaseOnlyConfig();
-            const std::string directory =
-                envOr("DCMS_MIGRATIONS_DIR", "database/migrations");
-            dcms::infrastructure::runMigrations(config.databaseUrl, directory);
+            const std::string directory = envOr(
+                "DCMS_MIGRATIONS_DIR",
+                config.databasePath.empty() ? "database/migrations-postgres"
+                                            : "database/migrations-sqlite");
+            dcms::infrastructure::runMigrations(config, directory);
             std::cout << "Migrations complete.\n";
             return 0;
         }
@@ -668,13 +700,10 @@ int main(int argc, char* argv[])
                 std::cerr << "AI price file must be an array or {models: []}\n";
                 return 2;
             }
-            auto adminRows = dcms::infrastructure::Database::client()->execSqlSync(
-                "SELECT m.id::text AS member_id, m.organization_id::text "
-                "AS organization_id FROM members m "
-                "WHERE m.status = 'ACTIVE' AND EXISTS ("
-                "  SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
-                "  AND r.role_code = 'ADMIN') "
-                "ORDER BY m.created_at LIMIT 1");
+            auto adminRows =
+                dcms::infrastructure::repositories::MaintenanceRepository::
+                    firstActiveAdministrator(
+                        dcms::infrastructure::Database::client());
             if (adminRows.empty())
             {
                 std::cerr << "No active administrator is available for the import\n";

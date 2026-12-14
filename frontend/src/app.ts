@@ -1,4 +1,6 @@
-import { initApplication } from "./core/application";
+import { initApplication, setEnabledFeatures } from "./core/application";
+import { get } from "./core/api-client";
+import { isRecord } from "./core/json";
 import { refreshActiveSection, registerSection, startNavigation } from "./core/navigation";
 import { onRealtime, startRealtime } from "./core/realtime";
 import { renderDashboard } from "./features/account";
@@ -8,7 +10,7 @@ import { renderBounties } from "./features/bounty";
 import { renderGovernance } from "./features/governance";
 import { renderAssets } from "./features/assets";
 import { renderReports } from "./features/reports";
-import { renderAdmin } from "./features/utilities";
+import { renderAdmin } from "./features/admin";
 import { renderSecurity } from "./features/security";
 import { renderWallet } from "./features/wallet";
 import { renderArchive } from "./features/archive";
@@ -29,11 +31,13 @@ initApplication(function () {
   });
   registerSection({
     id: "profile",
+    feature: "profiles",
     label: "Profile",
     load: renderProfile,
   });
   registerSection({
     id: "bounties",
+    feature: "bounty",
     label: "Bounties",
     load: renderBounties,
   });
@@ -44,67 +48,80 @@ initApplication(function () {
   });
   registerSection({
     id: "archive",
+    feature: "archive",
     label: "Archive",
     load: renderArchive,
   });
   registerSection({
     id: "build-lab",
+    feature: "build_lab",
     label: "Build Lab",
     load: renderBuildLab,
   });
   registerSection({
     id: "atlas",
+    feature: "atlas",
     label: "Atlas",
     load: renderAtlas,
   });
   registerSection({
     id: "evidence",
+    feature: "evidence",
     label: "Evidence",
     load: renderEvidence,
   });
   registerSection({
     id: "ai-subsidy",
+    feature: "ai_subsidy",
     label: "AI subsidy",
     load: renderSubsidy,
   });
   registerSection({
     id: "markets",
+    feature: "exchange",
     label: "Markets",
     load: renderMarkets,
     leave: leaveMarkets,
   });
   registerSection({
     id: "treasury",
+    feature: "treasury_shop",
     label: "Treasury",
     load: renderTreasury,
   });
   registerSection({
     id: "printing",
+    feature: "printing",
     label: "Printing",
     load: renderPrinting,
   });
   registerSection({
     id: "services",
+    feature: "services",
     label: "Services",
     load: renderServices,
   });
   registerSection({
     id: "governance",
+    feature: "governance",
     label: "Governance",
     load: renderGovernance,
   });
   registerSection({
     id: "assets",
+    feature: "assets",
     label: "Assets",
     load: renderAssets,
   });
   registerSection({
     id: "analytics",
+    feature: "reports",
     label: "Analytics",
     load: renderReports,
   });
   registerSection({
     id: "notifications",
+    feature: "notifications",
     label: "Notifications",
     load: renderNotifications,
   });
@@ -120,7 +137,12 @@ initApplication(function () {
     load: renderAdmin,
   });
 
-  startNavigation();
+  get<unknown>("/features", function (error, data) {
+    if (!error && isRecord(data) && isRecord(data["features"])) {
+      setEnabledFeatures(data["features"]);
+    }
+    startNavigation();
+  });
   onRealtime(function () {
     refreshActiveSection();
   });

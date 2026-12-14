@@ -1,8 +1,10 @@
 #include "infrastructure/database/Migrations.h"
 
 #include <libpq-fe.h>
+#include <sqlite3.h>
 
 #include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -66,11 +68,25 @@ std::string readFile(const std::filesystem::path& path)
     return buffer.str();
 }
 
-}  // namespace
-
-void runMigrations(const std::string& databaseUrl,
-                   const std::string& migrationsDirectory)
+std::vector<std::filesystem::path> migrationFiles(const std::string& directory)
 {
+    std::vector<std::filesystem::path> files;
+    for (const auto& entry : std::filesystem::directory_iterator(directory))
+    {
+        if (entry.is_regular_file() && entry.path().extension() == ".sql")
+            files.push_back(entry.path());
+    }
+    std::sort(files.begin(), files.end());
+    if (files.empty())
+        throw std::runtime_error("no migrations found in " + directory);
+    return files;
+}
+
+void runPostgresMigrations(const std::string& databaseUrl,
+                           const std::string& migrationsDirectory)
+{
+    if (databaseUrl.empty())
+        throw std::runtime_error("DCMS_DATABASE_URL is empty");
     auto connection = connect(databaseUrl);
     executeRaw(connection.get(),
                "CREATE TABLE IF NOT EXISTS schema_migrations ("
@@ -80,25 +96,11 @@ void runMigrations(const std::string& databaseUrl,
                "ALTER TABLE schema_migrations "
                "ADD COLUMN IF NOT EXISTS checksum text",
                "add schema_migrations checksum");
-    // Two replicas starting at once must not apply the same migration twice.
     executeRaw(connection.get(),
                "SELECT pg_advisory_lock(hashtext('dcms_migrations'))",
                "lock migrations");
 
-    std::vector<std::filesystem::path> files;
-    for (const auto& entry :
-         std::filesystem::directory_iterator(migrationsDirectory))
-    {
-        if (entry.is_regular_file() && entry.path().extension() == ".sql")
-            files.push_back(entry.path());
-    }
-    std::sort(files.begin(), files.end());
-
-    if (files.empty())
-        throw std::runtime_error("no migrations found in " +
-                                 migrationsDirectory);
-
-    for (const auto& file : files)
+    for (const auto& file : migrationFiles(migrationsDirectory))
     {
         const std::string version = file.filename().string();
         const std::string contents = readFile(file);
@@ -202,6 +204,152 @@ void runMigrations(const std::string& databaseUrl,
     executeRaw(connection.get(),
                "SELECT pg_advisory_unlock(hashtext('dcms_migrations'))",
                "unlock migrations");
+}
+
+struct SqliteCloser
+{
+    void operator()(sqlite3* database) const
+    {
+        if (database != nullptr)
+            sqlite3_close(database);
+    }
+};
+
+using Sqlite = std::unique_ptr<sqlite3, SqliteCloser>;
+
+void executeSqlite(sqlite3* database, const std::string& sql,
+                   const std::string& context)
+{
+    char* message = nullptr;
+    const int code =
+        sqlite3_exec(database, sql.c_str(), nullptr, nullptr, &message);
+    if (code != SQLITE_OK)
+    {
+        const std::string error =
+            message != nullptr ? message : sqlite3_errmsg(database);
+        sqlite3_free(message);
+        throw std::runtime_error(context + ": " + error);
+    }
+}
+
+std::string sqliteChecksum(sqlite3* database, const std::string& version,
+                           bool& applied)
+{
+    sqlite3_stmt* statement = nullptr;
+    const char* sql = "SELECT checksum FROM schema_migrations WHERE version = ?";
+    if (sqlite3_prepare_v2(database, sql, -1, &statement, nullptr) != SQLITE_OK)
+        throw std::runtime_error(std::string("migration lookup: ") +
+                                 sqlite3_errmsg(database));
+    sqlite3_bind_text(statement, 1, version.c_str(), -1, SQLITE_TRANSIENT);
+    const int code = sqlite3_step(statement);
+    std::string checksum;
+    if (code == SQLITE_ROW)
+    {
+        applied = true;
+        const unsigned char* text = sqlite3_column_text(statement, 0);
+        if (text != nullptr)
+            checksum = reinterpret_cast<const char*>(text);
+    }
+    else if (code != SQLITE_DONE)
+    {
+        const std::string error = sqlite3_errmsg(database);
+        sqlite3_finalize(statement);
+        throw std::runtime_error("migration lookup: " + error);
+    }
+    sqlite3_finalize(statement);
+    return checksum;
+}
+
+void runSqliteMigrations(const std::string& path,
+                         const std::string& migrationsDirectory)
+{
+    sqlite3* raw = nullptr;
+    const int openCode = sqlite3_open_v2(
+        path.c_str(), &raw, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
+    Sqlite database(raw);
+    if (openCode != SQLITE_OK)
+        throw std::runtime_error(std::string("cannot open SQLite database: ") +
+                                 (raw != nullptr ? sqlite3_errmsg(raw) : "allocation failed"));
+    sqlite3_busy_timeout(raw, 5000);
+
+    const bool fresh =
+        std::filesystem::exists(path) &&
+        std::filesystem::file_size(path) == 0;
+    if (fresh)
+        executeSqlite(raw, "PRAGMA page_size=16384", "set page_size");
+    executeSqlite(raw, "PRAGMA foreign_keys=OFF", "disable foreign keys");
+    executeSqlite(raw,
+                  "CREATE TABLE IF NOT EXISTS schema_migrations ("
+                  "version TEXT PRIMARY KEY, checksum TEXT, "
+                  "applied_at TEXT NOT NULL DEFAULT "
+                  "(strftime('%Y-%m-%dT%H:%M:%fZ','now')))",
+                  "create schema_migrations");
+
+    for (const auto& file : migrationFiles(migrationsDirectory))
+    {
+        const std::string version = file.filename().string();
+        const std::string contents = readFile(file);
+        const std::string checksum = sha256Hex(contents);
+
+        executeSqlite(raw, "BEGIN IMMEDIATE", "begin " + version);
+        try
+        {
+            bool applied = false;
+            const std::string stored = sqliteChecksum(raw, version, applied);
+            if (applied)
+            {
+                if (!stored.empty() && stored != checksum)
+                    throw std::runtime_error(
+                        "migration " + version +
+                        " changed after it was applied; add a new migration "
+                        "instead of editing history");
+                executeSqlite(raw, "COMMIT", "commit " + version);
+                std::cout << "skip     " << version << '\n';
+                continue;
+            }
+            std::cout << "apply    " << version << '\n';
+            executeSqlite(raw, contents, "apply " + version);
+            sqlite3_stmt* record = nullptr;
+            if (sqlite3_prepare_v2(raw,
+                                   "INSERT INTO schema_migrations(version, checksum) VALUES (?, ?)",
+                                   -1, &record, nullptr) != SQLITE_OK)
+                throw std::runtime_error(std::string("record migration: ") +
+                                         sqlite3_errmsg(raw));
+            sqlite3_bind_text(record, 1, version.c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(record, 2, checksum.c_str(), -1, SQLITE_TRANSIENT);
+            if (sqlite3_step(record) != SQLITE_DONE)
+            {
+                const std::string error = sqlite3_errmsg(raw);
+                sqlite3_finalize(record);
+                throw std::runtime_error("record migration: " + error);
+            }
+            sqlite3_finalize(record);
+            executeSqlite(raw, "COMMIT", "commit " + version);
+        }
+        catch (...)
+        {
+            try
+            {
+                executeSqlite(raw, "ROLLBACK", "rollback " + version);
+            }
+            catch (...)
+            {
+            }
+            throw;
+        }
+    }
+    executeSqlite(raw, "ANALYZE", "analyze");
+    executeSqlite(raw, "PRAGMA foreign_keys=ON", "enable foreign keys");
+}
+
+}  // namespace
+
+void runMigrations(const Config& config, const std::string& migrationsDirectory)
+{
+    if (!config.databasePath.empty())
+        runSqliteMigrations(config.databasePath, migrationsDirectory);
+    else
+        runPostgresMigrations(config.databaseUrl, migrationsDirectory);
 }
 
 }  // namespace dcms::infrastructure

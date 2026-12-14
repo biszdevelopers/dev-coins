@@ -11,14 +11,15 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/ContentProposalServiceRepository.h"
 
 namespace dcms::application
 {
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::set<std::string> kKinds = {
     "CARD_ART", "ARTWORK", "EDUCATIONAL_ENTRY", "CAMPAIGN_CHAPTER",
     "GAME_SCENARIO", "MECHANIC", "COSMETIC", "CHALLENGE", "BALANCE_CHANGE"};
@@ -65,31 +66,13 @@ Json::Value proposalJson(const drogon::orm::Row& row)
     return item;
 }
 
-std::string proposalSelect()
-{
-    return "SELECT p.id::text AS id, p.kind, p.title, p.description, p.license, "
-           "p.attribution, p.status, p.decision_note, p.created_at::text AS created_at, "
-           "p.decided_at::text AS decided_at, p.member_id::text AS author_id, "
-           "author.username AS author, reviewer.username AS reviewer, "
-           "b.id::text AS bounty_id, b.status AS bounty_status "
-           "FROM content_proposals p "
-           "JOIN members author ON author.id = p.member_id "
-           "LEFT JOIN members reviewer ON reviewer.id = p.reviewer_id "
-           "LEFT JOIN bounties b ON b.source_proposal_id = p.id ";
-}
 
 }  // namespace
 
 Json::Value ContentProposalService::list(const AuthContext& context)
 {
     const bool canReview = reviewer(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        proposalSelect() +
-            "WHERE p.organization_id = $1 AND ($2::bool OR p.member_id = $3) "
-            "ORDER BY (p.status = 'PROPOSED') DESC, p.created_at DESC LIMIT 200",
-        context.member.organizationId,
-        canReview,
-        context.member.id);
+    auto rows = infrastructure::repositories::ContentProposalServiceRepository::query1(infrastructure::Database::client(), context.member.organizationId, canReview, context.member.id);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(proposalJson(row));
@@ -116,19 +99,8 @@ Json::Value ContentProposalService::create(const AuthContext& context,
                             "license and attribution are limited to 200 characters");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO content_proposals "
-                "(organization_id, member_id, kind, title, description, license, "
-                " attribution) VALUES ($1, $2, $3, $4, $5, $6, $7) "
-                "RETURNING id::text AS id",
-                context.member.organizationId,
-                context.member.id,
-                kind,
-                title,
-                description,
-                license,
-                attribution);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto inserted = infrastructure::repositories::ContentProposalServiceRepository::insertContentProposals(transaction, context.member.organizationId, context.member.id, kind, title, description, license, attribution);
             if (inserted.empty())
                 throw web::ApiError(500, "PROPOSAL_FAILED",
                                     "Could not record the proposal");
@@ -142,9 +114,7 @@ Json::Value ContentProposalService::create(const AuthContext& context,
                                              "content_proposal",
                                              inserted[0]["id"].as<std::string>(),
                                              payload);
-            auto rows = transaction.execSqlSync(
-                proposalSelect() + "WHERE p.id = $1",
-                inserted[0]["id"].as<std::string>());
+            auto rows = infrastructure::repositories::ContentProposalServiceRepository::query3(transaction, inserted[0]["id"].as<std::string>());
             return proposalJson(rows[0]);
         });
 }
@@ -156,7 +126,7 @@ Json::Value ContentProposalService::review(const AuthContext& context,
     if (!reviewer(context))
         throw web::ApiError(403, "FORBIDDEN",
                             "A bounty reviewer or administrator may review proposals");
-    if (!std::regex_match(id, kUuidPattern))
+    if (!std::regex_match(id, kIdPattern))
         throw web::ApiError(404, "PROPOSAL_NOT_FOUND", "Proposal not found");
     const std::string decision =
         upperCopy(web::requireString(body, "decision", 20));
@@ -187,9 +157,7 @@ Json::Value ContentProposalService::review(const AuthContext& context,
         deadline = web::optionalString(body, "deadline");
         if (!deadline.empty())
         {
-            auto check = infrastructure::Database::client()->execSqlSync(
-                "SELECT (NULLIF($1, '')::timestamptz > now()) AS is_future",
-                deadline);
+            auto check = infrastructure::repositories::ContentProposalServiceRepository::selectQuery4(infrastructure::Database::client(), deadline);
             if (check.empty() || !check[0]["is_future"].as<bool>())
                 throw web::ApiError(400, "INVALID_FIELD",
                                     "deadline must be in the future");
@@ -197,14 +165,8 @@ Json::Value ContentProposalService::review(const AuthContext& context,
     }
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto existing = transaction.execSqlSync(
-                "SELECT id::text AS id, kind, title, description, status, "
-                "member_id::text AS member_id "
-                "FROM content_proposals WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                id,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto existing = infrastructure::repositories::ContentProposalServiceRepository::selectContentProposals(transaction, id, context.member.organizationId);
             if (existing.empty())
                 throw web::ApiError(404, "PROPOSAL_NOT_FOUND", "Proposal not found");
             if (existing[0]["status"].as<std::string>() != "PROPOSED")
@@ -214,42 +176,13 @@ Json::Value ContentProposalService::review(const AuthContext& context,
                 throw web::ApiError(403, "SELF_REVIEW_FORBIDDEN",
                                     "A member may not review their own proposal");
 
-            transaction.execSqlSync(
-                "UPDATE content_proposals SET status = $2, reviewer_id = $3, "
-                "decision_note = $4, decided_at = now() "
-                "WHERE id = $1 AND status = 'PROPOSED'",
-                id,
-                decision,
-                context.member.id,
-                note);
+            infrastructure::repositories::ContentProposalServiceRepository::updateContentProposals(transaction, id, decision, context.member.id, note);
 
             std::string bountyId;
             if (decision == "ACCEPTED")
             {
-                auto bounty = transaction.execSqlSync(
-                    "INSERT INTO bounties "
-                    "(organization_id, title, description, objective, deliverables, "
-                    " acceptance_criteria, category, difficulty, reward_min, "
-                    " reward_max, deadline, reviewer_id, envelope_id, status, rubric, "
-                    " created_by, source_proposal_id) "
-                    "VALUES ($1, $2, $3, $4, $5, $6, 'MEMBER_CONTENT', $7, "
-                    "        $8::bigint, $9::bigint, NULLIF($10, '')::timestamptz, "
-                    "        $11, NULL, 'OPEN', '{}'::jsonb, $12, $13) "
-                    "RETURNING id::text AS id",
-                    context.member.organizationId,
-                    existing[0]["title"].as<std::string>(),
-                    existing[0]["description"].as<std::string>(),
-                    "Bring the accepted " + existing[0]["kind"].as<std::string>() +
-                        " proposal to a reviewed deliverable.",
-                    existing[0]["description"].as<std::string>(),
-                    "Accepted by the bounty reviewer against the proposal and its stated license.",
-                    difficulty,
-                    std::to_string(rewardMin),
-                    std::to_string(rewardMax),
-                    deadline,
-                    context.member.id,
-                    context.member.id,
-                    id);
+                auto bounty = infrastructure::repositories::ContentProposalServiceRepository::insertBounties(transaction, context.member.organizationId, existing[0]["title"].as<std::string>(), existing[0]["description"].as<std::string>(), "Bring the accepted " + existing[0]["kind"].as<std::string>() +
+                        " proposal to a reviewed deliverable.", existing[0]["description"].as<std::string>(), "Accepted by the bounty reviewer against the proposal and its stated license.", difficulty, std::to_string(rewardMin), std::to_string(rewardMax), deadline, context.member.id, context.member.id, id);
                 if (bounty.empty())
                     throw std::runtime_error("bounty insert failed");
                 bountyId = bounty[0]["id"].as<std::string>();
@@ -280,8 +213,7 @@ Json::Value ContentProposalService::review(const AuthContext& context,
                                              "content_proposal",
                                              id,
                                              payload);
-            auto rows = transaction.execSqlSync(
-                proposalSelect() + "WHERE p.id = $1", id);
+            auto rows = infrastructure::repositories::ContentProposalServiceRepository::query8(transaction, id);
             return proposalJson(rows[0]);
         });
 }

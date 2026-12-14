@@ -14,6 +14,7 @@
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/AuthServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -28,10 +29,7 @@ std::string trimTo(const std::string& value, std::size_t maximum)
 std::vector<std::string> loadRoles(const std::string& memberId)
 {
     std::vector<std::string> roles;
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT role_code FROM member_roles WHERE member_id = $1 "
-        "ORDER BY role_code",
-        memberId);
+    auto rows = infrastructure::repositories::AuthServiceRepository::selectMemberRoles(infrastructure::Database::client(), memberId);
     for (const auto& row : rows)
         roles.push_back(row["role_code"].as<std::string>());
     return roles;
@@ -57,20 +55,7 @@ LoginSession AuthService::login(const std::string& username,
                                 const std::string& userAgent,
                                 const std::string& previousSessionId)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT m.id::text AS id, m.organization_id::text AS organization_id, "
-        "       m.username, m.display_name, m.password_hash, m.mfa_enabled, "
-        "       m.mfa_secret, o.name AS organization_name, "
-        "       o.slug AS organization_slug, o.deployment_profile "
-        "FROM members m "
-        "JOIN organizations o ON o.id = m.organization_id "
-        "WHERE lower(m.username) = lower($1) "
-        "  AND m.status = 'ACTIVE' AND m.is_system = false "
-        "  AND ($2 = '' OR lower(o.slug) = lower($2)) "
-        "ORDER BY o.created_at ASC, m.created_at ASC, m.id ASC "
-        "LIMIT 2",
-        username,
-        organizationSlug);
+    auto rows = infrastructure::repositories::AuthServiceRepository::selectMembers(infrastructure::Database::client(), username, organizationSlug);
     if (rows.empty())
         throw web::ApiError(401, "INVALID_CREDENTIALS",
                             "Invalid username or password");
@@ -181,40 +166,22 @@ LoginSession AuthService::login(const std::string& username,
         std::max(1, infrastructure::runtimeConfig().sessionTtlHours);
     const std::string safeUserAgent = trimTo(userAgent, kMaximumUserAgentLength);
 
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
         if (mfaVerified)
         {
-            auto locked = transaction.execSqlSync(
-                "SELECT last_totp_step FROM members WHERE id = $1 FOR UPDATE",
-                member.id);
+            auto locked = infrastructure::repositories::AuthServiceRepository::selectMembers2(transaction, member.id);
             const long long lastStep =
                 locked.empty() ? 0 : locked[0]["last_totp_step"].as<long long>();
             if (matchedStep <= lastStep)
                 throw web::ApiError(401, "INVALID_CREDENTIALS",
                                     "Invalid username or password");
-            transaction.execSqlSync(
-                "UPDATE members SET last_totp_step = $2 WHERE id = $1",
-                member.id,
-                matchedStep);
+            infrastructure::repositories::AuthServiceRepository::updateMembers(transaction, member.id, matchedStep);
         }
         if (!previousSessionId.empty())
         {
-            transaction.execSqlSync("DELETE FROM sessions WHERE id = $1",
-                                    previousSessionId);
+            infrastructure::repositories::AuthServiceRepository::deleteSessions(transaction, previousSessionId);
         }
-        transaction.execSqlSync(
-            "INSERT INTO sessions "
-            "(member_id, token_hash, csrf_token, expires_at, ip_address, "
-            " user_agent, mfa_verified, mfa_verified_at) "
-            "VALUES ($1, $2, $3, now() + ($4::int * interval '1 hour'), "
-            "        $5, $6, $7, CASE WHEN $7 THEN now() ELSE NULL END)",
-            member.id,
-            tokenHash,
-            csrfToken,
-            ttlHours,
-            ipAddress,
-            safeUserAgent,
-            mfaVerified);
+        infrastructure::repositories::AuthServiceRepository::insertSessions(transaction, member.id, tokenHash, csrfToken, ttlHours, ipAddress, safeUserAgent, mfaVerified);
         infrastructure::appendAuditEvent(transaction,
                                          member.organizationId,
                                          member.id,
@@ -233,11 +200,8 @@ LoginSession AuthService::login(const std::string& username,
 
 void AuthService::logout(const AuthContext& context)
 {
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
-        transaction.execSqlSync(
-            "DELETE FROM sessions WHERE id = $1 AND member_id = $2",
-            context.sessionId,
-            context.member.id);
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
+        infrastructure::repositories::AuthServiceRepository::deleteSessions2(transaction, context.sessionId, context.member.id);
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
                                          context.member.id,
@@ -259,14 +223,8 @@ void AuthService::changePassword(const AuthContext& context,
 
     const std::string newHash = infrastructure::hashPassword(newPassword);
 
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
-        auto rows = transaction.execSqlSync(
-            "SELECT password_hash, mfa_enabled, mfa_secret, last_totp_step "
-            "FROM members "
-            "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' "
-            "FOR UPDATE",
-            context.member.id,
-            context.member.organizationId);
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
+        auto rows = infrastructure::repositories::AuthServiceRepository::selectMembers3(transaction, context.member.id, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(401, "UNAUTHENTICATED",
                                 "A valid session is required");
@@ -309,17 +267,8 @@ void AuthService::changePassword(const AuthContext& context,
                                     "The verification code has already been used");
         }
 
-        transaction.execSqlSync(
-            "UPDATE members SET password_hash = $3, last_totp_step = $4 "
-            "WHERE id = $1 AND organization_id = $2",
-            context.member.id,
-            context.member.organizationId,
-            newHash,
-            matchedStep);
-        transaction.execSqlSync(
-            "DELETE FROM sessions WHERE member_id = $1 AND id <> $2",
-            context.member.id,
-            context.sessionId);
+        infrastructure::repositories::AuthServiceRepository::updateMembers2(transaction, context.member.id, context.member.organizationId, newHash, matchedStep);
+        infrastructure::repositories::AuthServiceRepository::deleteSessions3(transaction, context.member.id, context.sessionId);
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
                                          context.member.id,
@@ -334,12 +283,8 @@ MfaEnrollment AuthService::beginMfaEnrollment(const AuthContext& context,
                                              const std::string& currentPassword)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> MfaEnrollment {
-            auto rows = transaction.execSqlSync(
-                "SELECT password_hash, mfa_enabled FROM members "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                context.member.id,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> MfaEnrollment {
+            auto rows = infrastructure::repositories::AuthServiceRepository::selectMembers4(transaction, context.member.id, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(401, "UNAUTHENTICATED",
                                     "A valid session is required");
@@ -354,12 +299,7 @@ MfaEnrollment AuthService::beginMfaEnrollment(const AuthContext& context,
             const std::string secret = infrastructure::generateTotpSecret();
             const std::string encrypted = infrastructure::encryptMfaSecret(
                 secret, infrastructure::runtimeConfig().mfaKeyHex);
-            transaction.execSqlSync(
-                "UPDATE members SET mfa_secret = $3, mfa_enabled = false "
-                "WHERE id = $1 AND organization_id = $2",
-                context.member.id,
-                context.member.organizationId,
-                encrypted);
+            infrastructure::repositories::AuthServiceRepository::updateMembers3(transaction, context.member.id, context.member.organizationId, encrypted);
             infrastructure::appendAuditEvent(transaction,
                                              context.member.organizationId,
                                              context.member.id,
@@ -381,12 +321,8 @@ MfaEnrollment AuthService::beginMfaEnrollment(const AuthContext& context,
 void AuthService::confirmMfaEnrollment(const AuthContext& context,
                                        const std::string& code)
 {
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
-        auto rows = transaction.execSqlSync(
-            "SELECT mfa_enabled, mfa_secret, last_totp_step FROM members "
-            "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-            context.member.id,
-            context.member.organizationId);
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
+        auto rows = infrastructure::repositories::AuthServiceRepository::selectMembers5(transaction, context.member.id, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(401, "UNAUTHENTICATED",
                                 "A valid session is required");
@@ -430,21 +366,9 @@ void AuthService::confirmMfaEnrollment(const AuthContext& context,
             throw web::ApiError(401, "INVALID_CODE",
                                 "The verification code has already been used");
 
-        transaction.execSqlSync(
-            "UPDATE members SET mfa_enabled = true, last_totp_step = $3 "
-            "WHERE id = $1 AND organization_id = $2",
-            context.member.id,
-            context.member.organizationId,
-            matchedStep);
-        transaction.execSqlSync(
-            "UPDATE sessions SET mfa_verified = true, mfa_verified_at = now() "
-            "WHERE id = $1 AND member_id = $2",
-            context.sessionId,
-            context.member.id);
-        transaction.execSqlSync(
-            "DELETE FROM sessions WHERE member_id = $1 AND id <> $2",
-            context.member.id,
-            context.sessionId);
+        infrastructure::repositories::AuthServiceRepository::updateMembers4(transaction, context.member.id, context.member.organizationId, matchedStep);
+        infrastructure::repositories::AuthServiceRepository::updateSessions(transaction, context.sessionId, context.member.id);
+        infrastructure::repositories::AuthServiceRepository::deleteSessions4(transaction, context.member.id, context.sessionId);
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
                                          context.member.id,
@@ -459,13 +383,8 @@ void AuthService::disableMfa(const AuthContext& context,
                              const std::string& currentPassword,
                              const std::string& code)
 {
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
-        auto rows = transaction.execSqlSync(
-            "SELECT password_hash, mfa_enabled, mfa_secret, last_totp_step "
-            "FROM members "
-            "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-            context.member.id,
-            context.member.organizationId);
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
+        auto rows = infrastructure::repositories::AuthServiceRepository::selectMembers6(transaction, context.member.id, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(401, "UNAUTHENTICATED",
                                 "A valid session is required");
@@ -503,21 +422,9 @@ void AuthService::disableMfa(const AuthContext& context,
             throw web::ApiError(401, "INVALID_CODE",
                                 "The verification code has already been used");
 
-        transaction.execSqlSync(
-            "UPDATE members SET mfa_enabled = false, mfa_secret = NULL, "
-            "last_totp_step = $3 WHERE id = $1 AND organization_id = $2",
-            context.member.id,
-            context.member.organizationId,
-            matchedStep);
-        transaction.execSqlSync(
-            "UPDATE sessions SET mfa_verified = false, mfa_verified_at = NULL "
-            "WHERE id = $1 AND member_id = $2",
-            context.sessionId,
-            context.member.id);
-        transaction.execSqlSync(
-            "DELETE FROM sessions WHERE member_id = $1 AND id <> $2",
-            context.member.id,
-            context.sessionId);
+        infrastructure::repositories::AuthServiceRepository::updateMembers5(transaction, context.member.id, context.member.organizationId, matchedStep);
+        infrastructure::repositories::AuthServiceRepository::updateSessions2(transaction, context.sessionId, context.member.id);
+        infrastructure::repositories::AuthServiceRepository::deleteSessions5(transaction, context.member.id, context.sessionId);
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
                                          context.member.id,

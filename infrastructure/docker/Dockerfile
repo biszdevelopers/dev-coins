@@ -30,6 +30,7 @@ RUN apt-get update \
         pkg-config \
         ca-certificates \
         libpq-dev \
+        libsqlite3-dev \
         libsodium-dev \
         libssl-dev \
         libjsoncpp-dev \
@@ -55,6 +56,7 @@ RUN apt-get update \
         postgresql-client \
         libstdc++6 \
         libpq5 \
+        libsqlite3-0 \
         libsodium23 \
         libssl3t64 \
         libjsoncpp25 \
@@ -70,7 +72,8 @@ RUN useradd --system --uid 10001 --create-home --home-dir /var/lib/dcms dcms \
 
 WORKDIR /app
 COPY --from=build /src/build/release/dcms-server /usr/local/bin/dcms-server
-COPY --from=build /src/database/migrations /app/database/migrations
+COPY --from=build /src/database/migrations-postgres /app/database/migrations-postgres
+COPY --from=build /src/database/migrations-sqlite /app/database/migrations-sqlite
 COPY --from=frontend /src/frontend/public /app/frontend/public
 COPY infrastructure/docker/entrypoint.sh /usr/local/bin/dcms-entrypoint
 RUN chmod 0755 /usr/local/bin/dcms-entrypoint /usr/local/bin/dcms-server \
@@ -82,7 +85,7 @@ ENV DCMS_ENV=production \
     DCMS_LISTEN_PORT=8080 \
     DCMS_RUN_MIGRATIONS=0
 EXPOSE 8080
-VOLUME ["/backups"]
+VOLUME ["/backups", "/var/lib/dcms"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${DCMS_LISTEN_PORT}/api/v1/health" || exit 1
 ENTRYPOINT ["/usr/local/bin/dcms-entrypoint"]

@@ -448,6 +448,20 @@ retained for legal or audit purposes.
 | POST | `/members/{id}/reactivate` | Reactivate a member (`ADMIN`) |
 | POST | `/members/{id}/revoke-sessions` | Revoke a member's sessions (`ADMIN`) |
 | POST | `/members/{id}/anonymize` | Anonymize with `{confirmation:"ANONYMIZE"}` (`ADMIN`) |
+| GET | `/features` | Public map of enabled modules and the maintenance state |
+| GET | `/admin/features` | Full feature catalogue with live state (`ADMIN`/`AUDITOR`) |
+| PUT | `/admin/features/{code}` | `{enabled, reason}`; requires `ADMIN` and a verified second factor |
+| GET | `/admin/overview` | Engine, database size, counts, integrity, recent audit (`ADMIN`/`AUDITOR`) |
+| GET | `/admin/audit` | Audit events, paginated (`ADMIN`/`AUDITOR`) |
+| GET | `/admin/settings` | Organization thresholds, index window, budget, XP rate (`ADMIN`/`AUDITOR`) |
+| PUT | `/admin/settings` | Update settings; requires `ADMIN` and a verified second factor |
+| GET | `/admin/members` | Search/filter/paginate members with roles (`ADMIN`/`AUDITOR`) |
+| PUT | `/admin/members/{id}/roles` | Replace roles with `{roles:[...]}`; requires `ADMIN` and a verified second factor |
+
+Module flags are enforced before routing. A disabled module returns
+`403 FEATURE_DISABLED` from every handler; `maintenance_mode` returns
+`503 SERVICE_UNAVAILABLE` for non-administrative API traffic. Every change is
+written to the audit chain with the actor, reason, and before/after state.
 
 Administrators cannot suspend, reactivate, revoke sessions for, or anonymize
 their own account through these routes. System members cannot be changed here.

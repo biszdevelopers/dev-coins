@@ -7,6 +7,7 @@ namespace dcms::infrastructure {
 struct Config
 {
     std::string databaseUrl;
+    std::string databasePath;
     std::string listenAddress{"127.0.0.1"};
     int listenPort{8080};
     std::string mfaKeyHex;

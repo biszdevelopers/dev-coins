@@ -26,7 +26,7 @@ include(FetchContent)
 find_package(Drogon CONFIG QUIET)
 if(NOT Drogon_FOUND AND DCMS_FETCH_DROGON)
     set(BUILD_POSTGRESQL ON CACHE BOOL "" FORCE)
-    set(BUILD_SQLITE OFF CACHE BOOL "" FORCE)
+    set(BUILD_SQLITE ON CACHE BOOL "" FORCE)
     set(BUILD_MYSQL OFF CACHE BOOL "" FORCE)
     set(BUILD_REDIS OFF CACHE BOOL "" FORCE)
     set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
@@ -52,6 +52,14 @@ endif()
 
 find_package(OpenSSL REQUIRED)
 find_package(PostgreSQL REQUIRED)
+find_package(SQLite3 REQUIRED)
+if(TARGET SQLite3::SQLite3)
+    set(DCMS_SQLITE_TARGET SQLite3::SQLite3)
+elseif(TARGET SQLite::SQLite3)
+    set(DCMS_SQLITE_TARGET SQLite::SQLite3)
+else()
+    message(FATAL_ERROR "SQLite3 library target was not found")
+endif()
 find_package(Threads REQUIRED)
 find_library(SODIUM_LIBRARY sodium REQUIRED)
 find_path(SODIUM_INCLUDE_DIR sodium.h REQUIRED)
@@ -70,6 +78,7 @@ target_link_libraries(dcms_core PUBLIC
     OpenSSL::SSL
     OpenSSL::Crypto
     PostgreSQL::PostgreSQL
+    ${DCMS_SQLITE_TARGET}
     Threads::Threads
     ${SODIUM_LIBRARY}
 )
@@ -139,7 +148,8 @@ if(DCMS_BUILD_TESTS)
 endif()
 
 install(TARGETS dcms-server dcms-sim RUNTIME DESTINATION bin COMPONENT dcms)
-install(DIRECTORY database/migrations/ DESTINATION share/dcms/migrations COMPONENT dcms)
+install(DIRECTORY database/migrations-postgres/ DESTINATION share/dcms/migrations-postgres COMPONENT dcms)
+install(DIRECTORY database/migrations-sqlite/ DESTINATION share/dcms/migrations-sqlite COMPONENT dcms)
 install(DIRECTORY frontend/public/ DESTINATION share/dcms/frontend COMPONENT dcms)
 install(DIRECTORY content/ DESTINATION share/dcms/content COMPONENT dcms)
 

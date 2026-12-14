@@ -14,6 +14,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
+#include "infrastructure/database/repositories/DevelopmentSeedRepository.h"
 
 namespace dcms::infrastructure {
 namespace {
@@ -27,7 +28,7 @@ std::string one(const drogon::orm::Result& result,
     return result[0][column].as<std::string>();
 }
 
-std::string insertMember(drogon::orm::Transaction& tx,
+std::string insertMember(infrastructure::Transaction& tx,
                          const std::string& organizationId,
                          const std::string& username,
                          const std::string& displayName,
@@ -36,54 +37,35 @@ std::string insertMember(drogon::orm::Transaction& tx,
                          bool isSystem)
 {
     const std::string hash = password.empty() ? "" : hashPassword(password);
-    auto result = tx.execSqlSync(
-        "INSERT INTO members "
-        "(organization_id, username, display_name, password_hash, status, is_system) "
-        "VALUES ($1, $2, $3, $4, $5, $6) RETURNING id::text",
-        organizationId,
-        username,
-        displayName,
-        hash,
-        status,
-        isSystem);
+    auto result = infrastructure::repositories::DevelopmentSeedRepository::insertMembers(tx, organizationId, username, displayName, hash, status, isSystem);
     return one(result, "id", "member " + username);
 }
 
-void grantRole(drogon::orm::Transaction& tx,
+void grantRole(infrastructure::Transaction& tx,
                const std::string& memberId,
                const std::string& role,
                const std::string& grantedBy)
 {
-    tx.execSqlSync(
-        "INSERT INTO member_roles (member_id, role_code, granted_by) "
-        "VALUES ($1, $2, NULLIF($3, '')::uuid) ON CONFLICT DO NOTHING",
-        memberId,
-        role,
-        grantedBy);
+    infrastructure::repositories::DevelopmentSeedRepository::insertMemberRoles(tx, memberId, role, grantedBy);
 }
 
-std::string createWallet(drogon::orm::Transaction& tx,
+std::string createWallet(infrastructure::Transaction& tx,
                          const std::string& organizationId,
                          const std::string& kind,
                          const std::string& ownerMemberId)
 {
-    auto result = tx.execSqlSync(
-        "INSERT INTO wallets (organization_id, owner_member_id, kind) "
-        "VALUES ($1, NULLIF($2, '')::uuid, $3) RETURNING id::text",
-        organizationId,
-        ownerMemberId,
-        kind);
+    auto result = infrastructure::repositories::DevelopmentSeedRepository::insertWallets(tx, organizationId, ownerMemberId, kind);
     return one(result, "id", "wallet " + kind);
 }
 
-std::string memberWallet(drogon::orm::Transaction& tx,
+std::string memberWallet(infrastructure::Transaction& tx,
                          const std::string& organizationId,
                          const std::string& memberId)
 {
     return application::memberWalletId(tx, organizationId, memberId);
 }
 
-std::string executeIssuance(drogon::orm::Transaction& tx,
+std::string executeIssuance(infrastructure::Transaction& tx,
                             const std::string& organizationId,
                             const std::string& adminId,
                             const std::vector<std::string>& voterIds,
@@ -105,35 +87,11 @@ std::string executeIssuance(drogon::orm::Transaction& tx,
          adminId,
          {{issuanceWallet, -amount}, {recipientWallet, amount}}});
 
-    auto proposal = tx.execSqlSync(
-        "INSERT INTO monetary_proposals "
-        "(organization_id, kind, category, status, title, rationale, "
-        " financial_impact, supply_change, purchasing_power_impact, amount, "
-        " recipient_wallet_id, proposer_member_id, decided_at, "
-        " executed_transaction_id, effective_date) "
-        "VALUES ($1, 'ISSUANCE', $2, 'EXECUTED', $3, $4, $5, $6, $7, $8, $9, $10, "
-        "        now(), $11, current_date) RETURNING id::text",
-        organizationId,
-        category,
-        title,
-        rationale,
-        "Initial development seed allocation",
-        "Increases outstanding DC by " + std::to_string(amount) + " minor units",
-        "Not measured for seed data",
-        amount,
-        recipientWallet,
-        adminId,
-        transactionId);
+    auto proposal = infrastructure::repositories::DevelopmentSeedRepository::insertMonetaryProposals(tx, organizationId, category, title, rationale, "Initial development seed allocation", "Increases outstanding DC by " + std::to_string(amount) + " minor units", "Not measured for seed data", amount, recipientWallet, adminId, transactionId);
     const std::string proposalId = one(proposal, "id", "seed proposal");
     for (const auto& voterId : voterIds)
     {
-        tx.execSqlSync(
-            "INSERT INTO governance_votes "
-            "(organization_id, proposal_id, voter_id, vote, reason) "
-            "VALUES ($1, $2, $3, 'APPROVE', 'Development genesis allocation')",
-            organizationId,
-            proposalId,
-            voterId);
+        infrastructure::repositories::DevelopmentSeedRepository::insertGovernanceVotes(tx, organizationId, proposalId, voterId);
     }
 
     Json::Value payload;
@@ -160,10 +118,9 @@ Json::Value seedDevelopment(const Config& config)
         throw std::runtime_error("refusing to seed a production environment");
     Database::initialize(config);
 
-    return inTransaction([](drogon::orm::Transaction& tx) {
+    return inTransaction([](infrastructure::Transaction& tx) {
         Json::Value summary;
-        auto existing = tx.execSqlSync(
-            "SELECT id::text FROM organizations WHERE slug = 'developers-club'");
+        auto existing = infrastructure::repositories::DevelopmentSeedRepository::selectOrganizations(tx);
         if (!existing.empty())
         {
             summary["seeded"] = false;
@@ -171,20 +128,10 @@ Json::Value seedDevelopment(const Config& config)
             return summary;
         }
 
-        auto organization = tx.execSqlSync(
-            "INSERT INTO organizations (slug, name, deployment_profile) "
-            "VALUES ('developers-club', 'Developers'' Club', 'LIVE') "
-            "RETURNING id::text");
+        auto organization = infrastructure::repositories::DevelopmentSeedRepository::insertOrganizations(tx);
         const std::string organizationId =
             one(organization, "id", "organization");
-        tx.execSqlSync(
-            "INSERT INTO organization_settings "
-            "(organization_id, procurement_budget_usd_cents, "
-            " opening_reference_usd_cents_per_dc, opening_reference_evidence) "
-            "VALUES ($1, 50000, 100, "
-            " 'DMC opening valuation for the pilot: 1 DC = 1.00 USD until a "
-            " verified index exists. Not a redemption promise.')",
-            organizationId);
+        infrastructure::repositories::DevelopmentSeedRepository::insertOrganizationSettings(tx, organizationId);
 
         const std::string treasuryMember = insertMember(
             tx,
@@ -199,9 +146,7 @@ Json::Value seedDevelopment(const Config& config)
         createWallet(tx, organizationId, "ESCROW", "");
         createWallet(tx, organizationId, "ISSUANCE_CONTROL", "");
         createWallet(tx, organizationId, "RETIREMENT_CONTROL", "");
-        tx.execSqlSync(
-            "INSERT INTO member_roles (member_id, role_code) VALUES ($1, 'MEMBER')",
-            treasuryMember);
+        infrastructure::repositories::DevelopmentSeedRepository::insertMemberRoles2(tx, treasuryMember);
 
         const std::string admin = insertMember(tx,
                                                organizationId,
@@ -306,15 +251,7 @@ Json::Value seedDevelopment(const Config& config)
                 "",
                 admin,
                 &xpEventId);
-            tx.execSqlSync(
-                "INSERT INTO member_activations "
-                "(organization_id, member_id, ledger_transaction_id, "
-                " xp_event_id, dc_amount_minor, xp_amount) "
-                "VALUES ($1, $2, $3, $4, 20000, 300)",
-                organizationId,
-                memberId,
-                memberId == alice ? aliceGenesis : bobGenesis,
-                xpEventId);
+            infrastructure::repositories::DevelopmentSeedRepository::insertMemberActivations(tx, organizationId, memberId, memberId == alice ? aliceGenesis : bobGenesis, xpEventId);
         }
         for (const std::string& memberId : {admin, evaluator1, evaluator2})
         {
@@ -330,91 +267,26 @@ Json::Value seedDevelopment(const Config& config)
                                                 admin);
         }
 
-        auto envelope = tx.execSqlSync(
-            "INSERT INTO monetary_proposals "
-            "(organization_id, kind, category, status, title, rationale, "
-            " financial_impact, supply_change, purchasing_power_impact, amount, "
-            " proposer_member_id, decided_at, effective_date) "
-            "VALUES ($1, 'ISSUANCE_ENVELOPE', 'EDUCATIONAL_REWARD', 'APPROVED', "
-            " 'Term 1 educational reward envelope', "
-            " 'Pre-authorised rewards for reviewed educational contributions', "
-            " 'Up to 300 DC of new issuance within the term', "
-            " 'At most 300 DC', 'Monitored monthly by the DMC', 30000, $2, now(), current_date) "
-            "RETURNING id::text",
-            organizationId,
-            admin);
+        auto envelope = infrastructure::repositories::DevelopmentSeedRepository::insertMonetaryProposals2(tx, organizationId, admin);
         const std::string envelopeId = one(envelope, "id", "seed envelope");
         for (const auto& voterId : voters)
         {
-            tx.execSqlSync(
-                "INSERT INTO governance_votes "
-                "(organization_id, proposal_id, voter_id, vote, reason) "
-                "VALUES ($1, $2, $3, 'APPROVE', 'Pilot term reward envelope')",
-                organizationId,
-                envelopeId,
-                voterId);
+            infrastructure::repositories::DevelopmentSeedRepository::insertGovernanceVotes2(tx, organizationId, envelopeId, voterId);
         }
 
-        auto bounty = tx.execSqlSync(
-            "INSERT INTO bounties "
-            "(organization_id, title, description, objective, deliverables, "
-            " acceptance_criteria, category, difficulty, reward_min, reward_max, "
-            " deadline, reviewer_id, envelope_id, status, rubric, created_by) "
-            "VALUES ($1, $2, $3, $4, $5, $6, 'PROGRAMMING', 'STANDARD', 500, 2000, "
-            " now() + interval '30 days', $7, $8, 'OPEN', $9::jsonb, $7) "
-            "RETURNING id::text",
-            organizationId,
-            "Fix and document the club attendance form",
-            "The current attendance form loses entries when the page is refreshed.",
-            "Make attendance capture reliable and explain the fix.",
-            "Pull request, tests, and a short written explanation.",
-            "Fix reproduces as resolved, tests pass, and the explanation is accurate.",
-            evaluator1,
-            envelopeId,
-            R"({"criteria":[{"name":"Functional correctness","weight":30},{"name":"Technical understanding","weight":25},{"name":"Testing","weight":20},{"name":"Maintainability","weight":15},{"name":"Collaboration","weight":10}]})");
+        auto bounty = infrastructure::repositories::DevelopmentSeedRepository::insertBounties(tx, organizationId, "Fix and document the club attendance form", "The current attendance form loses entries when the page is refreshed.", "Make attendance capture reliable and explain the fix.", "Pull request, tests, and a short written explanation.", "Fix reproduces as resolved, tests pass, and the explanation is accurate.", evaluator1, envelopeId, R"({"criteria":[{"name":"Functional correctness","weight":30},{"name":"Technical understanding","weight":25},{"name":"Testing","weight":20},{"name":"Maintainability","weight":15},{"name":"Collaboration","weight":10}]})");
         summary["bounty_id"] = one(bounty, "id", "seed bounty");
 
-        auto market = tx.execSqlSync(
-            "INSERT INTO markets "
-            "(organization_id, code, title, category, unit, reference_usd_cents) "
-            "VALUES ($1, 'usb-c-cable-1m', 'USB-C cable, 1 m, new', "
-            " 'Computer peripherals', 'cable', 899) RETURNING id::text",
-            organizationId);
+        auto market = infrastructure::repositories::DevelopmentSeedRepository::insertMarkets(tx, organizationId);
         const std::string marketId = one(market, "id", "seed market");
 
-        auto basket = tx.execSqlSync(
-            "INSERT INTO index_baskets "
-            "(organization_id, version, name, created_by) "
-            "VALUES ($1, 1, 'Pilot reference basket', $2) RETURNING id::text",
-            organizationId,
-            admin);
+        auto basket = infrastructure::repositories::DevelopmentSeedRepository::insertIndexBaskets(tx, organizationId, admin);
         const std::string basketId = one(basket, "id", "seed basket");
-        tx.execSqlSync(
-            "INSERT INTO index_basket_items "
-            "(basket_id, market_id, weight_bps, reference_usd_cents) "
-            "VALUES ($1, $2, 10000, 899)",
-            basketId,
-            marketId);
+        infrastructure::repositories::DevelopmentSeedRepository::insertIndexBasketItems(tx, basketId, marketId);
 
-        tx.execSqlSync(
-            "INSERT INTO market_holdings (organization_id, market_id, member_id, quantity) "
-            "VALUES ($1, $2, $3, 20)",
-            organizationId,
-            marketId,
-            treasuryMember);
-        tx.execSqlSync(
-            "UPDATE market_holdings SET quantity = quantity - 10 "
-            "WHERE market_id = $1 AND member_id = $2",
-            marketId,
-            treasuryMember);
-        auto order = tx.execSqlSync(
-            "INSERT INTO orders "
-            "(organization_id, market_id, member_id, wallet_id, side, price, quantity, remaining) "
-            "VALUES ($1, $2, $3, $4, 'SELL', 900, 10, 10) RETURNING id::text",
-            organizationId,
-            marketId,
-            treasuryMember,
-            treasuryWallet);
+        infrastructure::repositories::DevelopmentSeedRepository::insertMarketHoldings(tx, organizationId, marketId, treasuryMember);
+        infrastructure::repositories::DevelopmentSeedRepository::updateMarketHoldings(tx, marketId, treasuryMember);
+        auto order = infrastructure::repositories::DevelopmentSeedRepository::insertOrders(tx, organizationId, marketId, treasuryMember, treasuryWallet);
         summary["market_id"] = marketId;
 
         Json::Value orderPayload;
@@ -432,43 +304,16 @@ Json::Value seedDevelopment(const Config& config)
                          one(order, "id", "seed order"),
                          orderPayload);
 
-        auto asset = tx.execSqlSync(
-            "INSERT INTO assets "
-            "(organization_id, name, description, category, condition_grade, "
-            " custodian, location, acquisition_cost_usd_cents, "
-            " fair_market_value_usd_cents, liquidation_value_usd_cents, status) "
-            "VALUES ($1, 'Keychron K2 mechanical keyboard', "
-            " 'Used, UK ISO layout, minor shine on keycaps.', 'Computer hardware', "
-            " 'USED_GOOD', 'Club Administrator', 'Club room cabinet A', 0, 2500, 1500, "
-            " 'IN_INVENTORY') RETURNING id::text",
-            organizationId);
+        auto asset = infrastructure::repositories::DevelopmentSeedRepository::insertAssets(tx, organizationId);
         const std::string assetId = one(asset, "id", "seed asset");
-        tx.execSqlSync(
-            "INSERT INTO inventory_movements "
-            "(organization_id, asset_id, to_owner_member_id, movement_type, notes) "
-            "VALUES ($1, $2, $3, 'ACQUISITION', 'Founding donation recorded for the pilot')",
-            organizationId,
-            assetId,
-            treasuryMember);
+        infrastructure::repositories::DevelopmentSeedRepository::insertInventoryMovements(tx, organizationId, assetId, treasuryMember);
 
-        auto auction = tx.execSqlSync(
-            "INSERT INTO auctions "
-            "(organization_id, asset_id, reserve_price, min_increment, ends_at, created_by) "
-            "VALUES ($1, $2, 1500, 100, now() + interval '7 days', $3) RETURNING id::text",
-            organizationId,
-            assetId,
-            admin);
+        auto auction = infrastructure::repositories::DevelopmentSeedRepository::insertAuctions(tx, organizationId, assetId, admin);
         summary["auction_id"] = one(auction, "id", "seed auction");
 
-        tx.execSqlSync(
-            "INSERT INTO disclosures "
-            "(organization_id, version, title, body, created_by) "
-            "VALUES ($1, 1, 'What DevCoin is', $2, $3)",
-            organizationId,
-            "DevCoin is an internally issued educational reward currency. It is not "
+        infrastructure::repositories::DevelopmentSeedRepository::insertDisclosures(tx, organizationId, "DevCoin is an internally issued educational reward currency. It is not "
             "legal tender, a security, a deposit, or a promise of redemption. Its "
-            "purchasing power floats and is reported indicatively from settled trades.",
-            admin);
+            "purchasing power floats and is reported indicatively from settled trades.", admin);
 
         Json::Value orgPayload;
         orgPayload["slug"] = "developers-club";

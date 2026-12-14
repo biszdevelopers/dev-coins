@@ -110,6 +110,45 @@ Then follow these sections in order:
 Do not start the service before migrations and the first administrator are
 complete. The workflow never performs these steps remotely.
 
+## SQLite quick start (single node)
+
+SQLite removes the database service entirely. Skip sections 3.3 and 4.
+
+```bash
+sudo mkdir -p /var/lib/dcms
+sudo chown dcms:dcms /var/lib/dcms
+# /etc/dcms/env
+DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db
+DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-sqlite
+```
+
+Apply migrations with `sudo -u dcms /opt/dcms/current/bin/dcms-server --migrate`,
+then bootstrap the first administrator and start the service as usual. Back up
+with `sqlite3 /var/lib/dcms/dcms.db "VACUUM INTO '/backups/dcms-$(date +%F).db'"`.
+PostgreSQL remains the right choice when several processes must write or when
+the database must live on a separate host.
+
+### Moving an existing PostgreSQL database
+
+The integer-keyed schema is a new lineage. To move a database created by the
+previous UUID-keyed migrations:
+
+```bash
+# 1. Apply the new schema to an empty SQLite database.
+DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db dcms-server --migrate
+# 2. Copy rows, remapping UUID keys to integer identities.
+python3 scripts/transfer-db.py \
+  --from "postgresql://dcms:secret@old-host/dcms" \
+  --to /var/lib/dcms/dcms.db
+# 3. The tool prints row counts and runs PRAGMA foreign_key_check.
+```
+
+The source and destination must use the same `DCMS_MFA_KEY`, because MFA
+secrets and audit signatures are copied unchanged. Keep the old database until
+the restored server has been verified. The tool refuses to run against a
+destination that has not been migrated. It replaces reference rows inserted by
+the migration with the source rows.
+
 ## 3. Prepare the server
 
 ### 3.1 Base operating system

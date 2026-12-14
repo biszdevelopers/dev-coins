@@ -1,4 +1,5 @@
 #pragma once
+#include "infrastructure/database/Db.h"
 
 #include <json/json.h>
 
@@ -65,13 +66,13 @@ class ArchiveService
                                         const std::string& code, const std::string& evidence);
 
     // Called inside an accepted-contribution transaction.
-    static void grantWeeklyEntitlement(drogon::orm::Transaction& transaction,
+    static void grantWeeklyEntitlement(infrastructure::Transaction& transaction,
                                        const std::string& organizationId,
                                        const std::string& memberId);
 
     // Used by neighbouring domains (market, gameplay) to unlock a card-bearing
     // achievement inside their transaction.
-    static bool grantAutomaticAchievement(drogon::orm::Transaction& transaction,
+    static bool grantAutomaticAchievement(infrastructure::Transaction& transaction,
                                           const std::string& organizationId,
                                           const std::string& memberId, const std::string& code,
                                           const std::string& evidence);

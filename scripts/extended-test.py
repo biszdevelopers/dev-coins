@@ -16,7 +16,9 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -54,6 +56,52 @@ def wait_next_step():
     time.sleep(31 - (time.time() % 30))
 
 
+def read_database_path():
+    value = os.environ.get("DCMS_DATABASE_PATH", "")
+    if value:
+        return value
+    path = os.path.join(ROOT, ".env")
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("DCMS_DATABASE_PATH="):
+                    return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+def sqlite_fixture(path, sql):
+    translated = re.sub(
+        r"now\(\)\s*([+-])\s*interval\s*'(\d+)\s+(\w+)'",
+        lambda match: "strftime('%Y-%m-%dT%H:%M:%fZ','now','"
+        + match.group(1) + match.group(2) + " " + match.group(3) + "')",
+        sql,
+    )
+    translated = translated.replace(
+        "now()", "strftime('%Y-%m-%dT%H:%M:%fZ','now')")
+    translated = re.sub(r"::\w+", "", translated)
+    connection = sqlite3.connect(path)
+    try:
+        if translated.count(";") > 1:
+            connection.executescript(translated)
+            connection.commit()
+            return ""
+        cursor = connection.execute(translated)
+        rows = cursor.fetchall()
+        connection.commit()
+    except sqlite3.Error as error:
+        raise CheckFailure("sqlite failed: " + str(error))
+    finally:
+        connection.close()
+    if not rows:
+        return ""
+    return "\n".join(
+        "|".join("" if value is None else str(value) for value in row)
+        for row in rows
+    )
+
+
 def read_database_url():
     if os.environ.get("DCMS_DATABASE_URL"):
         return os.environ["DCMS_DATABASE_URL"]
@@ -69,6 +117,9 @@ def read_database_url():
 
 
 def psql(sql):
+    database_path = read_database_path()
+    if database_path:
+        return sqlite_fixture(database_path, sql)
     database_url = read_database_url()
     if not database_url:
         raise CheckFailure("DCMS_DATABASE_URL is unavailable for SQL fixture")

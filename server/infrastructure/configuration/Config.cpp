@@ -41,6 +41,7 @@ Config Config::loadFromEnvironment()
 {
     Config config;
     config.databaseUrl = envOr("DCMS_DATABASE_URL", "");
+    config.databasePath = envOr("DCMS_DATABASE_PATH", "");
     config.listenAddress = envOr("DCMS_LISTEN_ADDRESS", "127.0.0.1");
     config.listenPort = envInt("DCMS_LISTEN_PORT", 8080);
     config.mfaKeyHex = envOr("DCMS_MFA_KEY", "");
@@ -53,10 +54,10 @@ Config Config::loadFromEnvironment()
     config.databasePoolSize = envInt("DCMS_DATABASE_POOL_SIZE", 8);
     config.httpThreads = envInt("DCMS_HTTP_THREADS", 0);
 
-    if (config.databaseUrl.empty())
+    if (config.databaseUrl.empty() && config.databasePath.empty())
         throw std::runtime_error(
-            "DCMS_DATABASE_URL is not set. Example: "
-            "postgresql://dcms:password@127.0.0.1:55432/dcms");
+            "Set DCMS_DATABASE_URL (postgresql://...) or DCMS_DATABASE_PATH "
+            "(sqlite file). Example: DCMS_DATABASE_PATH=runtime-data/dcms.db");
     if (config.mfaKeyHex.size() != 64)
         throw std::runtime_error(
             "DCMS_MFA_KEY must be 64 hexadecimal characters (32 bytes)");

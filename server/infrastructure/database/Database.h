@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "infrastructure/configuration/Config.h"
+#include "infrastructure/database/Db.h"
 
 namespace dcms::infrastructure {
 
@@ -20,26 +21,30 @@ class Database
 {
   public:
     static void initialize(const Config& config);
-    static const drogon::orm::DbClientPtr& client();
+    static Db& client();
+    static drogon::orm::DbClientPtr rawWriter();
+    static Dialect dialect();
+    static bool isSqlite();
+    static void shutdown();
 };
 
 // Commits on success, rolls back on any exception, and rethrows.
 //
-// Drogon commits a transaction when the Transaction object is destroyed. The
-// callback tells us whether that commit succeeded; we wait for it before the
-// HTTP response is sent so callers never observe a "successful" response for
-// an uncommitted transaction.
+// The transaction wrapper owns the real Drogon transaction. Releasing it
+// starts the commit; we wait for the commit callback before the HTTP
+// response is sent so callers never observe a "successful" response for an
+// uncommitted transaction.
 template <typename Function>
 auto inTransaction(Function&& function)
 {
-    using ResultType = std::invoke_result_t<Function, drogon::orm::Transaction&>;
+    using ResultType = std::invoke_result_t<Function, Transaction&>;
 
     std::mutex mutex;
     std::condition_variable condition;
     bool callbackFinished = false;
     bool commitSucceeded = false;
 
-    auto transaction = Database::client()->newTransaction(
+    auto transaction = Database::client().newTransaction(
         [&](bool ok) {
             std::lock_guard<std::mutex> lock(mutex);
             callbackFinished = true;
@@ -56,11 +61,10 @@ auto inTransaction(Function&& function)
         catch (...)
         {
             transaction->rollback();
-            transaction.reset();
             throw;
         }
 
-        transaction.reset();
+        transaction->commit();
 
         std::unique_lock<std::mutex> lock(mutex);
         if (!condition.wait_for(lock,
@@ -81,11 +85,10 @@ auto inTransaction(Function&& function)
         catch (...)
         {
             transaction->rollback();
-            transaction.reset();
             throw;
         }
 
-        transaction.reset();
+        transaction->commit();
 
         std::unique_lock<std::mutex> lock(mutex);
         if (!condition.wait_for(lock,

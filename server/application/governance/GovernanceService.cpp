@@ -18,13 +18,14 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/GovernanceServiceRepository.h"
 
 namespace dcms::application {
 namespace {
 
 using drogon::orm::Field;
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
 const std::set<std::string> kProposalKinds = {
@@ -89,6 +90,12 @@ void requireDmcMemberWithMfa(const AuthContext& context)
 
 void requireUuid(const std::string& value, const std::string& field)
 {
+    bool numeric = !value.empty() && value.size() <= 18;
+    for (const char character : value)
+        numeric = numeric &&
+                  std::isdigit(static_cast<unsigned char>(character)) != 0;
+    if (numeric)
+        return;
     bool valid = value.size() == 36;
     for (std::size_t index = 0; valid && index < value.size(); ++index)
     {
@@ -125,40 +132,6 @@ Json::Value nullableText(const Field& field)
     return Json::Value(field.as<std::string>());
 }
 
-std::string proposalSelect()
-{
-    std::string sql =
-        "SELECT p.id::text AS id, p.kind, p.category, p.status, p.title, "
-        "p.rationale, p.financial_impact, p.supply_change, "
-        "p.purchasing_power_impact, p.amount, p.envelope_consumed, "
-        "p.recipient_wallet_id::text AS recipient_wallet_id, "
-        "recipient.username AS recipient_username, "
-        "p.proposer_member_id::text AS proposer_member_id, "
-        "proposer.username AS proposer_username, "
-        "p.executed_transaction_id::text AS executed_transaction_id, "
-        "to_char(p.effective_date, 'YYYY-MM-DD') AS effective_date, ";
-    sql += web::sqlUtc("p.voting_starts_at");
-    sql += " AS voting_starts_at, ";
-    sql += web::sqlUtc("p.voting_ends_at");
-    sql += " AS voting_ends_at, ";
-    sql += web::sqlUtc("p.effective_at");
-    sql += " AS effective_at, p.decision_note, "
-           "(p.voting_starts_at <= now()) AS voting_started, "
-           "(p.voting_ends_at > now()) AS voting_open, ";
-    sql += web::sqlUtc("p.created_at");
-    sql += " AS created_at, ";
-    sql += web::sqlUtc("p.decided_at");
-    sql += " AS decided_at ";
-    sql +=
-        "FROM monetary_proposals p "
-        "JOIN members proposer ON proposer.id = p.proposer_member_id "
-        "  AND proposer.organization_id = p.organization_id "
-        "LEFT JOIN wallets rw ON rw.id = p.recipient_wallet_id "
-        "  AND rw.organization_id = p.organization_id "
-        "LEFT JOIN members recipient ON recipient.id = rw.owner_member_id "
-        "  AND recipient.organization_id = p.organization_id ";
-    return sql;
-}
 
 Json::Value proposalJson(const Row& row)
 {
@@ -220,11 +193,7 @@ Json::Value proposalJson(const Row& row)
 ProposalSettings loadSettings(Transaction& transaction,
                               const std::string& organizationId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT quorum_bps, issuance_threshold_bps, "
-        "extraordinary_threshold_bps, retirement_threshold_bps "
-        "FROM organization_settings WHERE organization_id = $1",
-        organizationId);
+    auto rows = infrastructure::repositories::GovernanceServiceRepository::selectOrganizationSettings(transaction, organizationId);
     if (rows.empty())
         throw std::runtime_error("organization settings not found");
     ProposalSettings settings;
@@ -253,16 +222,7 @@ std::vector<domain::EligibleVoter> loadEligibleVoters(
     Transaction& transaction,
     const std::string& organizationId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT m.id::text AS member_id, "
-        "EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
-        "        AND r.role_code = 'EVALUATOR') AS is_evaluator "
-        "FROM members m "
-        "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' "
-        "AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
-        "            AND r.role_code = 'DMC_MEMBER') "
-        "ORDER BY m.id",
-        organizationId);
+    auto rows = infrastructure::repositories::GovernanceServiceRepository::selectMemberRoles(transaction, organizationId);
 
     std::vector<domain::EligibleVoter> voters;
     voters.reserve(rows.size());
@@ -297,19 +257,9 @@ LoadedVotes loadVotes(Transaction& transaction,
                       const std::string& organizationId,
                       const std::string& proposalId)
 {
-    std::string sql =
-        "SELECT v.voter_id::text AS voter_id, m.username AS voter_username, "
-        "v.vote, v.reason, v.conflict_disclosed, ";
-    sql += web::sqlUtc("v.created_at");
-    sql += " AS created_at ";
-    sql +=
-        "FROM governance_votes v "
-        "JOIN members m ON m.id = v.voter_id "
-        "  AND m.organization_id = v.organization_id "
-        "WHERE v.organization_id = $1 AND v.proposal_id = $2 "
-        "ORDER BY v.created_at ASC";
-
-    auto rows = transaction.execSqlSync(sql, organizationId, proposalId);
+    auto rows =
+        infrastructure::repositories::GovernanceServiceRepository::selectVoteRows(
+            transaction, organizationId, proposalId);
     LoadedVotes votes;
     for (const auto& row : rows)
     {
@@ -376,17 +326,7 @@ LockedProposal lockProposal(Transaction& transaction,
                             const std::string& organizationId,
                             const std::string& proposalId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text AS id, kind, category, status, title, amount, "
-        "recipient_wallet_id::text AS recipient_wallet_id, "
-        "proposer_member_id::text AS proposer_member_id, "
-        "(voting_starts_at <= now()) AS voting_started, "
-        "(voting_ends_at <= now()) AS voting_closed, "
-        "(effective_at <= now()) AS effective_reached "
-        "FROM monetary_proposals "
-        "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-        proposalId,
-        organizationId);
+    auto rows = infrastructure::repositories::GovernanceServiceRepository::selectMonetaryProposals(transaction, proposalId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "PROPOSAL_NOT_FOUND", "Proposal not found");
 
@@ -416,14 +356,7 @@ void markProposalExecuted(Transaction& transaction,
                           const LockedProposal& proposal,
                           const std::string& ledgerTransactionId)
 {
-    auto updated = transaction.execSqlSync(
-        "UPDATE monetary_proposals "
-        "SET status = 'EXECUTED', decided_at = now(), "
-        "    executed_transaction_id = $3 "
-        "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-        proposal.id,
-        organizationId,
-        ledgerTransactionId);
+    auto updated = infrastructure::repositories::GovernanceServiceRepository::updateMonetaryProposals(transaction, proposal.id, organizationId, ledgerTransactionId);
     if (updated.empty())
         throw std::runtime_error("proposal execution update failed");
 }
@@ -455,12 +388,7 @@ std::string executeApprovedProposal(Transaction& transaction,
 
     if (proposal.kind == "ASSET_ACQUISITION")
     {
-        auto updated = transaction.execSqlSync(
-            "UPDATE monetary_proposals SET status = 'APPROVED', "
-            "decided_at = now() WHERE id = $1 AND organization_id = $2 "
-            "RETURNING id::text",
-            proposal.id,
-            organizationId);
+        auto updated = infrastructure::repositories::GovernanceServiceRepository::updateMonetaryProposals2(transaction, proposal.id, organizationId);
         if (updated.empty())
             throw std::runtime_error("acquisition approval update failed");
         Json::Value payload;
@@ -474,12 +402,7 @@ std::string executeApprovedProposal(Transaction& transaction,
 
     if (proposal.kind == "ISSUANCE_ENVELOPE")
     {
-        auto updated = transaction.execSqlSync(
-            "UPDATE monetary_proposals SET status = 'APPROVED', "
-            "decided_at = now() WHERE id = $1 AND organization_id = $2 "
-            "RETURNING id::text",
-            proposal.id,
-            organizationId);
+        auto updated = infrastructure::repositories::GovernanceServiceRepository::updateMonetaryProposals3(transaction, proposal.id, organizationId);
         if (updated.empty())
             throw std::runtime_error("envelope approval update failed");
 
@@ -572,11 +495,7 @@ Json::Value loadProposalDetail(Transaction& transaction,
                                const AuthContext& context,
                                const std::string& proposalId)
 {
-    auto rows = transaction.execSqlSync(
-        proposalSelect() +
-            "WHERE p.organization_id = $1 AND p.id = $2",
-        context.member.organizationId,
-        proposalId);
+    auto rows = infrastructure::repositories::GovernanceServiceRepository::query7(transaction, context.member.organizationId, proposalId);
     if (rows.empty())
         throw web::ApiError(404, "PROPOSAL_NOT_FOUND", "Proposal not found");
 
@@ -628,25 +547,13 @@ Json::Value GovernanceService::listProposals(const AuthContext& context,
 {
     validateStatusFilter(status);
 
-    auto rows = Database::client()->execSqlSync(
-        proposalSelect() +
-            "WHERE p.organization_id = $1 "
-            "AND ($2 = '' OR p.status = $2) "
-            "ORDER BY p.created_at DESC LIMIT $3::int OFFSET $4::int",
-        context.member.organizationId,
-        status,
-        limit,
-        offset);
+    auto rows = infrastructure::repositories::GovernanceServiceRepository::query8(Database::client(), context.member.organizationId, status, limit, offset);
 
     Json::Value items{Json::arrayValue};
     for (const auto& row : rows)
         items.append(proposalJson(row));
 
-    auto totals = Database::client()->execSqlSync(
-        "SELECT COUNT(*) AS total FROM monetary_proposals p "
-        "WHERE p.organization_id = $1 AND ($2 = '' OR p.status = $2)",
-        context.member.organizationId,
-        status);
+    auto totals = infrastructure::repositories::GovernanceServiceRepository::selectMonetaryProposals2(Database::client(), context.member.organizationId, status);
 
     Json::Value result;
     result["items"] = items;
@@ -715,12 +622,7 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
     return infrastructure::inTransaction([&](Transaction& transaction) {
         if (needsEvaluatorSeats(category))
         {
-            auto evaluators = transaction.execSqlSync(
-                "SELECT COUNT(*) AS seats FROM members m "
-                "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' "
-                "AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
-                "            AND r.role_code = 'EVALUATOR')",
-                context.member.organizationId);
+            auto evaluators = infrastructure::repositories::GovernanceServiceRepository::selectMembers(transaction, context.member.organizationId);
             if (evaluators.empty() || evaluators[0]["seats"].as<int>() < 2)
                 throw web::ApiError(
                     422,
@@ -729,11 +631,7 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
         }
         if (category == "GENESIS")
         {
-            auto existingGenesis = transaction.execSqlSync(
-                "SELECT 1 FROM monetary_proposals "
-                "WHERE organization_id = $1 AND category = 'GENESIS' "
-                "AND status IN ('OPEN', 'APPROVED', 'EXECUTED') LIMIT 1",
-                context.member.organizationId);
+            auto existingGenesis = infrastructure::repositories::GovernanceServiceRepository::selectMonetaryProposals3(transaction, context.member.organizationId);
             if (!existingGenesis.empty())
                 throw web::ApiError(
                     409,
@@ -749,16 +647,7 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
         {
             const std::string username =
                 web::requireString(body, "recipient_username", 100);
-            auto recipients = transaction.execSqlSync(
-                "SELECT m.id::text AS member_id, w.id::text AS wallet_id "
-                "FROM members m "
-                "LEFT JOIN wallets w ON w.organization_id = m.organization_id "
-                "  AND w.owner_member_id = m.id AND w.kind = 'MEMBER' "
-                "WHERE m.organization_id = $1 "
-                "  AND lower(m.username) = lower($2) "
-                "  AND m.status = 'ACTIVE' AND m.is_system = false",
-                context.member.organizationId,
-                username);
+            auto recipients = infrastructure::repositories::GovernanceServiceRepository::selectMembers2(transaction, context.member.organizationId, username);
             if (recipients.empty())
                 throw web::ApiError(422,
                                     "RECIPIENT_NOT_ELIGIBLE",
@@ -784,11 +673,7 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
 
         if (kind == "RETIREMENT")
         {
-            auto treasury = transaction.execSqlSync(
-                "SELECT balance FROM wallets "
-                "WHERE organization_id = $1 AND kind = 'TREASURY' "
-                "AND owner_member_id IS NULL",
-                context.member.organizationId);
+            auto treasury = infrastructure::repositories::GovernanceServiceRepository::selectWallets(transaction, context.member.organizationId);
             if (treasury.empty())
                 throw web::ApiError(409,
                                     "TREASURY_UNAVAILABLE",
@@ -814,13 +699,7 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
                                     "INVALID_FIELD",
                                     "date-time fields must use ISO 8601");
         }
-        auto window = transaction.execSqlSync(
-            "SELECT (COALESCE(NULLIF($1, '')::timestamptz, now() + interval '7 days') > now()) AS ends_future, "
-            "       (COALESCE(NULLIF($2, '')::timestamptz, now()) >= COALESCE(NULLIF($3, '')::timestamptz, now())) AS effective_ok, "
-            "       (COALESCE(NULLIF($3, '')::timestamptz, now()) <= COALESCE(NULLIF($1, '')::timestamptz, now() + interval '7 days')) AS starts_before_ends",
-            votingEnds,
-            effectiveAt,
-            votingStarts);
+        auto window = infrastructure::repositories::GovernanceServiceRepository::selectQuery14(transaction, votingEnds, effectiveAt, votingStarts);
         if (window.empty() || !window[0]["ends_future"].as<bool>() ||
             !window[0]["effective_ok"].as<bool>() ||
             !window[0]["starts_before_ends"].as<bool>())
@@ -828,32 +707,7 @@ Json::Value GovernanceService::createProposal(const AuthContext& context,
                                 "INVALID_FIELD",
                                 "voting and effective dates are inconsistent");
 
-        auto inserted = transaction.execSqlSync(
-            "INSERT INTO monetary_proposals "
-            "(organization_id, kind, category, status, title, rationale, "
-            " financial_impact, supply_change, purchasing_power_impact, "
-            " amount, recipient_wallet_id, proposer_member_id, "
-            " voting_starts_at, voting_ends_at, effective_at) "
-            "VALUES ($1, $2, $3, 'OPEN', $4, $5, $6, $7, $8, $9, "
-            "        NULLIF($10, '')::uuid, $11, "
-            "        COALESCE(NULLIF($12, '')::timestamptz, now()), "
-            "        COALESCE(NULLIF($13, '')::timestamptz, now() + interval '7 days'), "
-            "        COALESCE(NULLIF($14, '')::timestamptz, now())) "
-            "RETURNING id::text",
-            context.member.organizationId,
-            kind,
-            category,
-            title,
-            rationale,
-            financialImpact,
-            supplyChange,
-            purchasingPowerImpact,
-            amount,
-            recipientWalletId,
-            context.member.id,
-            votingStarts,
-            votingEnds,
-            effectiveAt);
+        auto inserted = infrastructure::repositories::GovernanceServiceRepository::insertMonetaryProposals(transaction, context.member.organizationId, kind, category, title, rationale, financialImpact, supplyChange, purchasingPowerImpact, amount, recipientWalletId, context.member.id, votingStarts, votingEnds, effectiveAt);
         if (inserted.empty())
             throw std::runtime_error("proposal insert failed");
         const std::string proposalId =
@@ -919,11 +773,7 @@ Json::Value GovernanceService::castVote(const AuthContext& context,
 
         if (!proposal.recipientWalletId.empty())
         {
-            auto owner = transaction.execSqlSync(
-                "SELECT owner_member_id::text AS owner_member_id FROM wallets "
-                "WHERE id = $1 AND organization_id = $2",
-                proposal.recipientWalletId,
-                context.member.organizationId);
+            auto owner = infrastructure::repositories::GovernanceServiceRepository::selectWallets2(transaction, proposal.recipientWalletId, context.member.organizationId);
             if (!owner.empty() && !owner[0]["owner_member_id"].isNull() &&
                 owner[0]["owner_member_id"].as<std::string>() ==
                     context.member.id &&
@@ -935,29 +785,14 @@ Json::Value GovernanceService::castVote(const AuthContext& context,
                     "must recuse");
         }
 
-        auto existing = transaction.execSqlSync(
-            "SELECT 1 FROM governance_votes "
-            "WHERE proposal_id = $1 AND organization_id = $2 "
-            "AND voter_id = $3",
-            proposalId,
-            context.member.organizationId,
-            context.member.id);
+        auto existing = infrastructure::repositories::GovernanceServiceRepository::selectGovernanceVotes(transaction, proposalId, context.member.organizationId, context.member.id);
         if (!existing.empty())
             throw web::ApiError(409,
                                 "ALREADY_VOTED",
                                 "This member has already voted on the "
                                 "proposal");
 
-        transaction.execSqlSync(
-            "INSERT INTO governance_votes "
-            "(organization_id, proposal_id, voter_id, vote, reason, "
-            " conflict_disclosed) VALUES ($1, $2, $3, $4, $5, $6)",
-            context.member.organizationId,
-            proposalId,
-            context.member.id,
-            voteText,
-            reason,
-            conflictDisclosed);
+        infrastructure::repositories::GovernanceServiceRepository::insertGovernanceVotes(transaction, context.member.organizationId, proposalId, context.member.id, voteText, reason, conflictDisclosed);
 
         Json::Value votePayload;
         votePayload["vote"] = voteText;
@@ -995,13 +830,7 @@ Json::Value GovernanceService::castVote(const AuthContext& context,
                                     proposal.kind == "RETIREMENT";
             if (executable && !proposal.effectiveReached)
             {
-                auto updated = transaction.execSqlSync(
-                    "UPDATE monetary_proposals SET status = 'SCHEDULED', "
-                    "decided_at = now(), "
-                    "decision_note = 'Approved; waiting for the effective date' "
-                    "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-                    proposalId,
-                    context.member.organizationId);
+                auto updated = infrastructure::repositories::GovernanceServiceRepository::updateMonetaryProposals4(transaction, proposalId, context.member.organizationId);
                 if (updated.empty())
                     throw std::runtime_error("proposal scheduling failed");
                 Json::Value payload;
@@ -1021,13 +850,7 @@ Json::Value GovernanceService::castVote(const AuthContext& context,
         }
         else if (result.rejected)
         {
-            auto updated = transaction.execSqlSync(
-                "UPDATE monetary_proposals "
-                "SET status = 'REJECTED', decided_at = now(), "
-                "decision_note = 'Rejected by the recorded vote' "
-                "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-                proposalId,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::GovernanceServiceRepository::updateMonetaryProposals5(transaction, proposalId, context.member.organizationId);
             if (updated.empty())
                 throw std::runtime_error("proposal rejection update failed");
 
@@ -1055,14 +878,7 @@ Json::Value GovernanceService::cancelProposal(const AuthContext& context,
     const std::string reason = web::optionalString(body, "reason");
 
     return infrastructure::inTransaction([&](Transaction& transaction) {
-        auto rows = transaction.execSqlSync(
-            "SELECT id::text AS id, kind, category, status, title, amount, "
-            "recipient_wallet_id::text AS recipient_wallet_id, "
-            "proposer_member_id::text AS proposer_member_id "
-            "FROM monetary_proposals "
-            "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-            proposalId,
-            context.member.organizationId);
+        auto rows = infrastructure::repositories::GovernanceServiceRepository::selectMonetaryProposals4(transaction, proposalId, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(
                 404, "PROPOSAL_NOT_FOUND", "Proposal not found");
@@ -1081,12 +897,7 @@ Json::Value GovernanceService::cancelProposal(const AuthContext& context,
                                 "Only the proposer or an administrator may "
                                 "cancel this proposal");
 
-        auto updated = transaction.execSqlSync(
-            "UPDATE monetary_proposals "
-            "SET status = 'CANCELLED', decided_at = now() "
-            "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-            proposalId,
-            context.member.organizationId);
+        auto updated = infrastructure::repositories::GovernanceServiceRepository::updateMonetaryProposals6(transaction, proposalId, context.member.organizationId);
         if (updated.empty())
             throw std::runtime_error("proposal cancellation update failed");
 
@@ -1114,24 +925,11 @@ Json::Value GovernanceService::cancelProposal(const AuthContext& context,
 
 Json::Value GovernanceService::thresholds(const AuthContext& context)
 {
-    auto settings = Database::client()->execSqlSync(
-        "SELECT quorum_bps, issuance_threshold_bps, "
-        "extraordinary_threshold_bps, retirement_threshold_bps "
-        "FROM organization_settings WHERE organization_id = $1",
-        context.member.organizationId);
+    auto settings = infrastructure::repositories::GovernanceServiceRepository::selectOrganizationSettings2(Database::client(), context.member.organizationId);
     if (settings.empty())
         throw std::runtime_error("organization settings not found");
 
-    auto counts = Database::client()->execSqlSync(
-        "SELECT COUNT(*) AS dmc_member_count, "
-        "COUNT(*) FILTER (WHERE EXISTS ("
-        "  SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
-        "  AND r.role_code = 'EVALUATOR')) AS evaluator_count "
-        "FROM members m "
-        "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' "
-        "AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
-        "            AND r.role_code = 'DMC_MEMBER')",
-        context.member.organizationId);
+    auto counts = infrastructure::repositories::GovernanceServiceRepository::selectMemberRoles2(Database::client(), context.member.organizationId);
     if (counts.empty())
         throw std::runtime_error("member counts unavailable");
 
@@ -1152,12 +950,7 @@ Json::Value GovernanceService::thresholds(const AuthContext& context)
 
 int GovernanceService::settleDueProposals()
 {
-    auto due = infrastructure::Database::client()->execSqlSync(
-        "SELECT id::text AS id, organization_id::text AS organization_id, status "
-        "FROM monetary_proposals "
-        "WHERE (status = 'OPEN' AND voting_ends_at <= now()) "
-        "   OR (status = 'SCHEDULED' AND effective_at <= now()) "
-        "ORDER BY voting_ends_at LIMIT 50");
+    auto due = infrastructure::repositories::GovernanceServiceRepository::selectMonetaryProposals5(infrastructure::Database::client());
     int processed = 0;
     for (const auto& row : due)
     {
@@ -1173,10 +966,7 @@ int GovernanceService::settleDueProposals()
                 AuthContext actor;
                 actor.member.id = proposal.proposerMemberId;
                 actor.member.organizationId = organizationId;
-                auto treasury = transaction.execSqlSync(
-                    "SELECT id::text AS id FROM members "
-                    "WHERE organization_id = $1 AND username = '__treasury__'",
-                    organizationId);
+                auto treasury = infrastructure::repositories::GovernanceServiceRepository::selectMembers3(transaction, organizationId);
                 if (!treasury.empty())
                     actor.member.id = treasury[0]["id"].as<std::string>();
 
@@ -1210,14 +1000,7 @@ int GovernanceService::settleDueProposals()
                             proposal.kind == "RETIREMENT";
                         if (executable && !proposal.effectiveReached)
                         {
-                            auto updated = transaction.execSqlSync(
-                                "UPDATE monetary_proposals "
-                                "SET status = 'SCHEDULED', decided_at = now(), "
-                                "decision_note = 'Approved; waiting for the effective date' "
-                                "WHERE id = $1 AND organization_id = $2 "
-                                "RETURNING id::text",
-                                proposalId,
-                                organizationId);
+                            auto updated = infrastructure::repositories::GovernanceServiceRepository::updateMonetaryProposals7(transaction, proposalId, organizationId);
                             if (updated.empty())
                                 throw std::runtime_error(
                                     "proposal scheduling failed");
@@ -1239,14 +1022,7 @@ int GovernanceService::settleDueProposals()
                     }
                     else
                     {
-                        auto updated = transaction.execSqlSync(
-                            "UPDATE monetary_proposals "
-                            "SET status = 'REJECTED', decided_at = now(), "
-                            "decision_note = 'Voting period ended without approval' "
-                            "WHERE id = $1 AND organization_id = $2 "
-                            "RETURNING id::text",
-                            proposalId,
-                            organizationId);
+                        auto updated = infrastructure::repositories::GovernanceServiceRepository::updateMonetaryProposals8(transaction, proposalId, organizationId);
                         if (updated.empty())
                             throw std::runtime_error(
                                 "proposal expiry update failed");

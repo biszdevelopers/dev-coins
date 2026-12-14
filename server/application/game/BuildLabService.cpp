@@ -22,18 +22,25 @@
 #include "infrastructure/content/GameContent.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/BuildLabServiceRepository.h"
 
 namespace dcms::application {
 namespace {
 
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
 constexpr int kWeeklyGameplayXpCap = 300;
 
-bool looksLikeUuid(const std::string& value)
+bool looksLikeId(const std::string& value)
 {
+    bool numeric = !value.empty() && value.size() <= 18;
+    for (const char character : value)
+        numeric = numeric &&
+                  std::isdigit(static_cast<unsigned char>(character)) != 0;
+    if (numeric)
+        return true;
     if (value.size() != 36)
         return false;
     for (std::size_t index = 0; index < value.size(); ++index)
@@ -133,33 +140,11 @@ Json::Value sessionJson(const Row& row)
     return item;
 }
 
-std::string sessionSelect()
-{
-    return "SELECT s.id::text AS id, s.scenario_id::text AS scenario_id, "
-           "g.code, g.title, s.mode, s.status, s.max_players, s.turn_number, "
-           "s.score, s.host_member_id::text AS host_member_id, "
-           "s.turn_timeout_seconds, " +
-           web::sqlUtc("s.turn_deadline_at") + " AS turn_deadline_at, " +
-           web::sqlUtc("s.created_at") + " AS created_at, " +
-           web::sqlUtc("s.started_at") + " AS started_at, " +
-           web::sqlUtc("s.completed_at") + " AS completed_at "
-           "FROM game_sessions s "
-           "JOIN game_scenarios g ON g.id = s.scenario_id ";
-}
-
 Json::Value playersJson(Transaction& transaction,
                         const std::string& organizationId,
                         const std::string& sessionId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT p.member_id::text AS member_id, m.username AS username, "
-        "p.seat, p.status, p.ready, p.score, p.result::text AS result "
-        "FROM game_session_players p "
-        "JOIN members m ON m.id = p.member_id "
-        "WHERE p.organization_id = $1 AND p.session_id = $2 "
-        "ORDER BY p.seat",
-        organizationId,
-        sessionId);
+    auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameSessionPlayers(transaction, organizationId, sessionId);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -181,9 +166,7 @@ Json::Value buildStateResponse(Transaction& transaction,
                                const std::string& memberId,
                                const Row& session)
 {
-    auto stateRows = transaction.execSqlSync(
-        "SELECT state::text AS state FROM game_sessions WHERE id = $1",
-        session["id"].as<std::string>());
+    auto stateRows = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions(transaction, session["id"].as<std::string>());
     if (stateRows.empty())
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     Json::CharReaderBuilder builder;
@@ -213,15 +196,9 @@ Row loadSessionForMember(Transaction& transaction,
                          const std::string& sessionId,
                          bool lock)
 {
-    std::string sql =
-        sessionSelect() +
-        "WHERE s.id = $1 AND s.organization_id = $2 "
-        "AND EXISTS (SELECT 1 FROM game_session_players p "
-        "            WHERE p.session_id = s.id AND p.member_id = $3 "
-        "            AND p.status = 'JOINED')";
-    if (lock)
-        sql += " FOR UPDATE OF s";
-    auto rows = transaction.execSqlSync(sql, sessionId, organizationId, memberId);
+    auto rows =
+        infrastructure::repositories::BuildLabServiceRepository::selectMemberSession(
+            transaction, lock, sessionId, organizationId, memberId);
     if (rows.empty())
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return rows[0];
@@ -229,10 +206,7 @@ Row loadSessionForMember(Transaction& transaction,
 
 int nextActionSequence(Transaction& transaction, const std::string& sessionId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT COALESCE(MAX(sequence), 0) + 1 AS next "
-        "FROM game_actions WHERE session_id = $1",
-        sessionId);
+    auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameActions(transaction, sessionId);
     return rows.empty() ? 1 : static_cast<int>(rows[0]["next"].as<std::int64_t>());
 }
 
@@ -247,21 +221,7 @@ std::string recordAction(Transaction& transaction,
                          const std::string& note)
 {
     const int sequence = nextActionSequence(transaction, sessionId);
-    auto inserted = transaction.execSqlSync(
-        "INSERT INTO game_actions "
-        "(organization_id, session_id, actor_member_id, sequence, turn_number, "
-        " action, card_code, target_id, note) "
-        "VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9) "
-        "RETURNING public_id::text",
-        organizationId,
-        sessionId,
-        actor,
-        sequence,
-        turnNumber,
-        action,
-        cardCode,
-        targetId,
-        note);
+    auto inserted = infrastructure::repositories::BuildLabServiceRepository::insertGameActions(transaction, organizationId, sessionId, actor, sequence, turnNumber, action, cardCode, targetId, note);
     return inserted[0]["public_id"].as<std::string>();
 }
 
@@ -273,12 +233,7 @@ void awardCompletion(Transaction& transaction,
 {
     if (!state["completed"].asBool())
         return;
-    auto scenario = transaction.execSqlSync(
-        "SELECT g.id::text AS id, g.code, g.reward_xp, s.mode "
-        "FROM game_sessions s JOIN game_scenarios g ON g.id = s.scenario_id "
-        "WHERE s.id = $1 AND s.organization_id = $2",
-        sessionId,
-        organizationId);
+    auto scenario = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions2(transaction, sessionId, organizationId);
     if (scenario.empty())
         throw std::runtime_error("game scenario disappeared");
     if (scenario[0]["mode"].as<std::string>() == "SANDBOX")
@@ -291,15 +246,7 @@ void awardCompletion(Transaction& transaction,
 
     if (mode == "COMPETITIVE")
     {
-        auto contributions = transaction.execSqlSync(
-            "SELECT actor_member_id::text AS member_id, "
-            "       COALESCE(card_code, '') AS card_code, COUNT(*) AS uses "
-            "FROM game_actions "
-            "WHERE session_id = $1 AND organization_id = $2 "
-            "AND action = 'PLAY_CARD' "
-            "GROUP BY actor_member_id, card_code",
-            sessionId,
-            organizationId);
+        auto contributions = infrastructure::repositories::BuildLabServiceRepository::selectGameActions2(transaction, sessionId, organizationId);
         std::map<std::string, int> points;
         for (const auto& row : contributions)
         {
@@ -327,43 +274,19 @@ void awardCompletion(Transaction& transaction,
             Json::Value result;
             result["points"] = entry.second;
             result["session_score"] = score;
-            transaction.execSqlSync(
-                "UPDATE game_session_players SET score = $3, result = $4::jsonb "
-                "WHERE session_id = $1 AND organization_id = $2 "
-                "AND member_id = $5",
-                sessionId,
-                organizationId,
-                entry.second,
-                jsonText(result),
-                entry.first);
+            infrastructure::repositories::BuildLabServiceRepository::updateGameSessionPlayers(transaction, sessionId, organizationId, entry.second, jsonText(result), entry.first);
         }
     }
 
-    auto players = transaction.execSqlSync(
-        "SELECT member_id::text AS member_id FROM game_session_players "
-        "WHERE session_id = $1 AND organization_id = $2 AND status = 'JOINED'",
-        sessionId,
-        organizationId);
+    auto players = infrastructure::repositories::BuildLabServiceRepository::selectGameSessionPlayers2(transaction, sessionId, organizationId);
     for (const auto& player : players)
     {
         const std::string memberId = player["member_id"].as<std::string>();
-        auto prior = transaction.execSqlSync(
-            "SELECT 1 FROM game_rewards "
-            "WHERE organization_id = $1 AND member_id = $2 "
-            "AND scenario_id = $3",
-            organizationId,
-            memberId,
-            scenarioId);
+        auto prior = infrastructure::repositories::BuildLabServiceRepository::selectGameRewards(transaction, organizationId, memberId, scenarioId);
         int xp = 0;
         if (prior.empty() && rewardXp > 0)
         {
-            auto used = transaction.execSqlSync(
-                "SELECT COALESCE(SUM(earned_delta), 0) AS used FROM xp_events "
-                "WHERE organization_id = $1 AND member_id = $2 "
-                "AND kind = 'GAMEPLAY' "
-                "AND created_at >= date_trunc('week', now())",
-                organizationId,
-                memberId);
+            auto used = infrastructure::repositories::BuildLabServiceRepository::selectXpEvents(transaction, organizationId, memberId);
             const int already =
                 used.empty() ? 0 : static_cast<int>(used[0]["used"].as<std::int64_t>());
             xp = std::min(rewardXp, std::max(0, kWeeklyGameplayXpCap - already));
@@ -381,17 +304,7 @@ void awardCompletion(Transaction& transaction,
                                        memberId);
             }
         }
-        transaction.execSqlSync(
-            "INSERT INTO game_rewards "
-            "(organization_id, member_id, session_id, scenario_id, xp_awarded, "
-            " score) VALUES ($1, $2, $3, $4, $5, $6) "
-            "ON CONFLICT (organization_id, member_id, session_id) DO NOTHING",
-            organizationId,
-            memberId,
-            sessionId,
-            scenarioId,
-            xp,
-            score);
+        infrastructure::repositories::BuildLabServiceRepository::insertGameRewards(transaction, organizationId, memberId, sessionId, scenarioId, xp, score);
         NotificationService::notify(
             transaction,
             organizationId,
@@ -413,47 +326,20 @@ void updateSession(Transaction& transaction,
                    const std::string& turnMemberId,
                    const Json::Value& result)
 {
-    transaction.execSqlSync(
-        "UPDATE game_sessions SET state = $3::jsonb, status = $4, "
-        "turn_number = $5, turn_member_id = $6, score = $7, "
-        "result = $8::jsonb, "
-        "turn_deadline_at = CASE WHEN $4 = 'ACTIVE' "
-        "  THEN now() + make_interval(secs => turn_timeout_seconds) ELSE NULL END, "
-        "completed_at = CASE WHEN $4 IN ('COMPLETED','FAILED') "
-        "                    THEN COALESCE(completed_at, now()) ELSE NULL END "
-        "WHERE id = $1 AND organization_id = $2",
-        sessionId,
-        organizationId,
-        jsonText(state),
-        status,
-        state["turn"].asInt(),
-        turnMemberId,
-        state["score"].asInt(),
-        jsonText(result));
+    infrastructure::repositories::BuildLabServiceRepository::updateGameSessions(transaction, sessionId, organizationId, jsonText(state), status, state["turn"].asInt(), turnMemberId, state["score"].asInt(), jsonText(result));
 }
 
 void maybeSaveCheckpoint(Transaction& transaction,
                          const std::string& organizationId,
                          const std::string& sessionId)
 {
-    auto counts = transaction.execSqlSync(
-        "SELECT COUNT(*) AS total FROM game_actions "
-        "WHERE session_id = $1 AND organization_id = $2",
-        sessionId,
-        organizationId);
+    auto counts = infrastructure::repositories::BuildLabServiceRepository::selectGameActions3(transaction, sessionId, organizationId);
     if (counts.empty())
         return;
     const int sequence = counts[0]["total"].as<int>();
     if (sequence == 0 || sequence % 25 != 0)
         return;
-    transaction.execSqlSync(
-        "INSERT INTO game_checkpoints (session_id, sequence, state) "
-        "SELECT id, $2, state FROM game_sessions "
-        "WHERE id = $1 AND organization_id = $3 "
-        "ON CONFLICT DO NOTHING",
-        sessionId,
-        sequence,
-        organizationId);
+    infrastructure::repositories::BuildLabServiceRepository::insertGameCheckpoints(transaction, sessionId, sequence, organizationId);
 }
 
 }  // namespace
@@ -478,10 +364,7 @@ Json::Value BuildLabService::cards()
 
 Json::Value BuildLabService::scenarios(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
-        "SELECT code, title, mode, difficulty, description, content_version, "
-        "reward_xp FROM game_scenarios WHERE published "
-        "ORDER BY difficulty, title");
+    auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameScenarios(Database::client());
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -504,11 +387,7 @@ Json::Value BuildLabService::scenarios(const AuthContext& context)
 Json::Value BuildLabService::scenario(const AuthContext& context,
                                       const std::string& code)
 {
-    auto rows = Database::client()->execSqlSync(
-        "SELECT definition::text AS definition, title, mode, difficulty, "
-        "description, content_version, reward_xp FROM game_scenarios "
-        "WHERE code = $1 AND published",
-        code);
+    auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameScenarios2(Database::client(), code);
     if (rows.empty())
         throw web::ApiError(404, "SCENARIO_NOT_FOUND", "Scenario not found");
     Json::CharReaderBuilder builder;
@@ -543,13 +422,7 @@ Json::Value BuildLabService::scenario(const AuthContext& context,
 
 Json::Value BuildLabService::decks(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
-        "SELECT id::text AS id, name, cards::text AS cards, valid, " +
-            web::sqlUtc("created_at") +
-            " AS created_at FROM game_decks "
-            "WHERE organization_id = $1 AND member_id = $2 ORDER BY name",
-        context.member.organizationId,
-        context.member.id);
+    auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameDecks(Database::client(), context.member.organizationId, context.member.id);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -573,15 +446,7 @@ Json::Value BuildLabService::createDeck(const AuthContext& context,
     if (!body.isMember("cards"))
         throw web::ApiError(400, "MISSING_FIELD", "cards is required");
     const auto cards = parseDeck(body["cards"]);
-    auto rows = Database::client()->execSqlSync(
-        "INSERT INTO game_decks (organization_id, member_id, name, cards, valid) "
-        "VALUES ($1, $2, $3, $4::jsonb, true) "
-        "ON CONFLICT (organization_id, member_id, name) DO UPDATE "
-        "SET cards = EXCLUDED.cards, valid = true RETURNING id::text",
-        context.member.organizationId,
-        context.member.id,
-        name,
-        jsonText(body["cards"]));
+    auto rows = infrastructure::repositories::BuildLabServiceRepository::insertGameDecks(Database::client(), context.member.organizationId, context.member.id, name, jsonText(body["cards"]));
     Json::Value result;
     result["id"] = rows[0]["id"].as<std::string>();
     result["name"] = name;
@@ -593,13 +458,7 @@ Json::Value BuildLabService::createDeck(const AuthContext& context,
 
 Json::Value BuildLabService::sessions(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
-        sessionSelect() +
-            "WHERE s.organization_id = $1 AND EXISTS ("
-            " SELECT 1 FROM game_session_players p WHERE p.session_id = s.id "
-            " AND p.member_id = $2) ORDER BY s.created_at DESC LIMIT 50",
-        context.member.organizationId,
-        context.member.id);
+    auto rows = infrastructure::repositories::BuildLabServiceRepository::query19(Database::client(), context.member.organizationId, context.member.id);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(sessionJson(row));
@@ -641,10 +500,7 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
                 idempotencyKey);
             if (existing)
             {
-                auto session = transaction.execSqlSync(
-                    sessionSelect() + "WHERE s.id = $1 AND s.organization_id = $2",
-                    *existing,
-                    context.member.organizationId);
+                auto session = infrastructure::repositories::BuildLabServiceRepository::query20(transaction, *existing, context.member.organizationId);
                 if (session.empty())
                     throw web::ApiError(404, "SESSION_NOT_FOUND",
                                         "Session not found");
@@ -654,11 +510,7 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
                                           session[0]);
             }
 
-            auto scenario = transaction.execSqlSync(
-                "SELECT id::text AS id, definition::text AS definition, "
-                "content_version, reward_xp, mode, published FROM game_scenarios "
-                "WHERE code = $1",
-                scenarioCode);
+            auto scenario = infrastructure::repositories::BuildLabServiceRepository::selectGameScenarios3(transaction, scenarioCode);
             if (scenario.empty())
                 throw web::ApiError(404, "SCENARIO_NOT_FOUND",
                                     "Scenario not found");
@@ -675,12 +527,7 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
             Json::Value deckJson;
             if (body.isMember("deck_id") && body["deck_id"].isString())
             {
-                auto deck = transaction.execSqlSync(
-                    "SELECT cards::text AS cards FROM game_decks "
-                    "WHERE id = $1 AND organization_id = $2 AND member_id = $3",
-                    body["deck_id"].asString(),
-                    context.member.organizationId,
-                    context.member.id);
+                auto deck = infrastructure::repositories::BuildLabServiceRepository::selectGameDecks2(transaction, body["deck_id"].asString(), context.member.organizationId, context.member.id);
                 if (deck.empty())
                     throw web::ApiError(404, "DECK_NOT_FOUND", "Deck not found");
                 Json::CharReaderBuilder deckBuilder;
@@ -708,36 +555,9 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
                                    : mode == "COMPETITIVE" ? 2
                                                            : 1;
             const std::string status = solo ? "ACTIVE" : "LOBBY";
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO game_sessions "
-                "(organization_id, scenario_id, scenario_version, "
-                " scenario_snapshot, host_member_id, mode, status, max_players, "
-                " state, turn_number, turn_member_id, score, started_at, "
-                " turn_timeout_seconds, turn_deadline_at) "
-                "VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9::jsonb, 1, "
-                "        $5, 0, CASE WHEN $7 = 'ACTIVE' THEN now() ELSE NULL END, "
-                "        $10::int, CASE WHEN $7 = 'ACTIVE' "
-                "             THEN now() + make_interval(secs => $10::int) ELSE NULL END) "
-                "RETURNING id::text",
-                context.member.organizationId,
-                scenario[0]["id"].as<std::string>(),
-                scenario[0]["content_version"].as<int>(),
-                scenario[0]["definition"].as<std::string>(),
-                context.member.id,
-                mode,
-                status,
-                maxPlayers,
-                jsonText(state),
-                static_cast<int>(turnTimeout));
+            auto inserted = infrastructure::repositories::BuildLabServiceRepository::insertGameSessions(transaction, context.member.organizationId, scenario[0]["id"].as<std::string>(), scenario[0]["content_version"].as<int>(), scenario[0]["definition"].as<std::string>(), context.member.id, mode, status, maxPlayers, jsonText(state), static_cast<int>(turnTimeout));
             const std::string sessionId = inserted[0]["id"].as<std::string>();
-            transaction.execSqlSync(
-                "INSERT INTO game_session_players "
-                "(session_id, organization_id, member_id, seat, status, ready) "
-                "VALUES ($1, $2, $3, 0, 'JOINED', $4)",
-                sessionId,
-                context.member.organizationId,
-                context.member.id,
-                solo);
+            infrastructure::repositories::BuildLabServiceRepository::insertGameSessionPlayers(transaction, sessionId, context.member.organizationId, context.member.id, solo);
             if (solo)
                 recordAction(transaction,
                              context.member.organizationId,
@@ -764,8 +584,7 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
                                              "game_session",
                                              sessionId,
                                              audit);
-            auto session = transaction.execSqlSync(
-                sessionSelect() + "WHERE s.id = $1", sessionId);
+            auto session = infrastructure::repositories::BuildLabServiceRepository::query25(transaction, sessionId);
             return buildStateResponse(transaction,
                                       context.member.organizationId,
                                       context.member.id,
@@ -776,7 +595,7 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
 Json::Value BuildLabService::sessionState(const AuthContext& context,
                                           const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -795,27 +614,17 @@ Json::Value BuildLabService::sessionState(const AuthContext& context,
 Json::Value BuildLabService::joinSession(const AuthContext& context,
                                          const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT s.id::text AS id, s.organization_id::text, s.mode, "
-                "s.status, s.max_players, s.state::text AS state "
-                "FROM game_sessions s "
-                "WHERE s.id = $1 AND s.organization_id = $2 FOR UPDATE",
-                sessionId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions3(transaction, sessionId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
             if (rows[0]["status"].as<std::string>() != "LOBBY")
                 throw web::ApiError(409, "SESSION_NOT_JOINABLE",
                                     "This session is not accepting players");
-            auto existing = transaction.execSqlSync(
-                "SELECT 1 FROM game_session_players "
-                "WHERE session_id = $1 AND member_id = $2",
-                sessionId,
-                context.member.id);
+            auto existing = infrastructure::repositories::BuildLabServiceRepository::selectGameSessionPlayers3(transaction, sessionId, context.member.id);
             if (!existing.empty())
                 return buildStateResponse(transaction,
                                           context.member.organizationId,
@@ -825,23 +634,12 @@ Json::Value BuildLabService::joinSession(const AuthContext& context,
                                                                context.member.id,
                                                                sessionId,
                                                                false));
-            auto count = transaction.execSqlSync(
-                "SELECT count(*) AS total, COALESCE(MAX(seat), -1) + 1 AS next "
-                "FROM game_session_players WHERE session_id = $1 "
-                "AND status = 'JOINED'",
-                sessionId);
+            auto count = infrastructure::repositories::BuildLabServiceRepository::selectGameSessionPlayers4(transaction, sessionId);
             const int total = count[0]["total"].as<int>();
             if (total >= rows[0]["max_players"].as<int>())
                 throw web::ApiError(409, "SESSION_FULL", "This session is full");
             const int seat = count[0]["next"].as<int>();
-            transaction.execSqlSync(
-                "INSERT INTO game_session_players "
-                "(session_id, organization_id, member_id, seat, status) "
-                "VALUES ($1, $2, $3, $4, 'JOINED')",
-                sessionId,
-                context.member.organizationId,
-                context.member.id,
-                seat);
+            infrastructure::repositories::BuildLabServiceRepository::insertGameSessionPlayers2(transaction, sessionId, context.member.organizationId, context.member.id, seat);
 
             Json::CharReaderBuilder builder;
             Json::Value state;
@@ -850,10 +648,7 @@ Json::Value BuildLabService::joinSession(const AuthContext& context,
             if (!Json::parseFromStream(builder, stream, &state, &errors))
                 throw std::runtime_error("stored game state is invalid");
             state["players"].append(context.member.id);
-            transaction.execSqlSync(
-                "UPDATE game_sessions SET state = $2::jsonb WHERE id = $1",
-                sessionId,
-                jsonText(state));
+            infrastructure::repositories::BuildLabServiceRepository::updateGameSessions2(transaction, sessionId, jsonText(state));
             recordAction(transaction,
                          context.member.organizationId,
                          sessionId,
@@ -877,17 +672,11 @@ Json::Value BuildLabService::joinSession(const AuthContext& context,
 Json::Value BuildLabService::startLobby(const AuthContext& context,
                                         const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT s.id::text AS id, s.host_member_id::text AS host, "
-                "s.status, s.state::text AS state, s.turn_member_id::text "
-                "AS turn_member FROM game_sessions s "
-                "WHERE s.id = $1 AND s.organization_id = $2 FOR UPDATE",
-                sessionId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions4(transaction, sessionId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
             if (rows[0]["host"].as<std::string>() != context.member.id)
@@ -896,21 +685,12 @@ Json::Value BuildLabService::startLobby(const AuthContext& context,
             if (rows[0]["status"].as<std::string>() != "LOBBY")
                 throw web::ApiError(409, "SESSION_NOT_LOBBY",
                                     "The session is not in the lobby");
-            auto players = transaction.execSqlSync(
-                "SELECT member_id::text AS member_id FROM game_session_players "
-                "WHERE session_id = $1 AND status = 'JOINED' ORDER BY seat",
-                sessionId);
+            auto players = infrastructure::repositories::BuildLabServiceRepository::selectGameSessionPlayers5(transaction, sessionId);
             if (players.empty())
                 throw web::ApiError(409, "NO_PLAYERS",
                                     "The session has no joined players");
             const std::string first = players[0]["member_id"].as<std::string>();
-            transaction.execSqlSync(
-                "UPDATE game_sessions SET status = 'ACTIVE', "
-                "started_at = now(), turn_member_id = $2, turn_number = 1, "
-                "turn_deadline_at = now() + make_interval(secs => turn_timeout_seconds) "
-                "WHERE id = $1",
-                sessionId,
-                first);
+            infrastructure::repositories::BuildLabServiceRepository::updateGameSessions3(transaction, sessionId, first);
             recordAction(transaction,
                          context.member.organizationId,
                          sessionId,
@@ -937,7 +717,7 @@ Json::Value BuildLabService::playCard(const AuthContext& context,
                                       const std::string& cardCode,
                                       const std::string& targetId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -949,10 +729,7 @@ Json::Value BuildLabService::playCard(const AuthContext& context,
                 idempotencyKey);
             if (existing)
             {
-                auto action = transaction.execSqlSync(
-                    "SELECT session_id::text AS session_id, action, card_code "
-                    "FROM game_actions WHERE public_id = $1",
-                    *existing);
+                auto action = infrastructure::repositories::BuildLabServiceRepository::selectGameActions4(transaction, *existing);
                 if (action.empty() ||
                     action[0]["session_id"].as<std::string>() != sessionId ||
                     action[0]["action"].as<std::string>() != "PLAY_CARD" ||
@@ -976,10 +753,7 @@ Json::Value BuildLabService::playCard(const AuthContext& context,
             if (session["status"].as<std::string>() != "ACTIVE")
                 throw web::ApiError(409, "SESSION_NOT_ACTIVE",
                                     "The session is not active");
-            auto rows = transaction.execSqlSync(
-                "SELECT state::text AS state, turn_member_id::text AS turn_member "
-                "FROM game_sessions WHERE id = $1",
-                sessionId);
+            auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions5(transaction, sessionId);
             Json::CharReaderBuilder builder;
             Json::Value state;
             std::string errors;
@@ -1044,7 +818,7 @@ Json::Value BuildLabService::endTurn(const AuthContext& context,
                                      const std::string& sessionId,
                                      const std::string& idempotencyKey)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -1056,10 +830,7 @@ Json::Value BuildLabService::endTurn(const AuthContext& context,
                 idempotencyKey);
             if (existing)
             {
-                auto action = transaction.execSqlSync(
-                    "SELECT session_id::text AS session_id, action "
-                    "FROM game_actions WHERE public_id = $1",
-                    *existing);
+                auto action = infrastructure::repositories::BuildLabServiceRepository::selectGameActions5(transaction, *existing);
                 if (action.empty() ||
                     action[0]["session_id"].as<std::string>() != sessionId ||
                     action[0]["action"].as<std::string>() != "END_TURN")
@@ -1082,10 +853,7 @@ Json::Value BuildLabService::endTurn(const AuthContext& context,
             if (session["status"].as<std::string>() != "ACTIVE")
                 throw web::ApiError(409, "SESSION_NOT_ACTIVE",
                                     "The session is not active");
-            auto rows = transaction.execSqlSync(
-                "SELECT state::text AS state, turn_member_id::text AS turn_member "
-                "FROM game_sessions WHERE id = $1",
-                sessionId);
+            auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions6(transaction, sessionId);
             Json::CharReaderBuilder builder;
             Json::Value state;
             std::string errors;
@@ -1154,25 +922,17 @@ Json::Value BuildLabService::endTurn(const AuthContext& context,
 Json::Value BuildLabService::abandon(const AuthContext& context,
                                      const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT s.id::text AS id, s.host_member_id::text AS host, "
-                "s.status FROM game_sessions s WHERE s.id = $1 "
-                "AND s.organization_id = $2 FOR UPDATE",
-                sessionId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions7(transaction, sessionId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
             if (rows[0]["host"].as<std::string>() != context.member.id)
                 throw web::ApiError(403, "FORBIDDEN",
                                     "Only the host may abandon this session");
-            transaction.execSqlSync(
-                "UPDATE game_sessions SET status = 'ABANDONED', "
-                "completed_at = now() WHERE id = $1",
-                sessionId);
+            infrastructure::repositories::BuildLabServiceRepository::updateGameSessions4(transaction, sessionId);
             recordAction(transaction,
                          context.member.organizationId,
                          sessionId,
@@ -1192,7 +952,7 @@ Json::Value BuildLabService::abandon(const AuthContext& context,
 Json::Value BuildLabService::replay(const AuthContext& context,
                                     const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -1201,13 +961,7 @@ Json::Value BuildLabService::replay(const AuthContext& context,
                                                      context.member.id,
                                                      sessionId,
                                                      false);
-            auto checkpointRows = transaction.execSqlSync(
-                "SELECT sequence, state::text AS state, " +
-                    web::sqlUtc("created_at") +
-                    " AS created_at FROM game_checkpoints "
-                    "WHERE session_id = $1 "
-                    "ORDER BY sequence DESC LIMIT 1",
-                sessionId);
+            auto checkpointRows = infrastructure::repositories::BuildLabServiceRepository::selectGameCheckpoints(transaction, sessionId);
             Json::Value checkpoint = Json::Value::null;
             int checkpointSequence = 0;
             if (!checkpointRows.empty())
@@ -1219,16 +973,7 @@ Json::Value BuildLabService::replay(const AuthContext& context,
                 checkpoint["created_at"] =
                     checkpointRows[0]["created_at"].as<std::string>();
             }
-            auto actions = transaction.execSqlSync(
-                "SELECT a.sequence, a.turn_number, a.action, a.card_code, "
-                "a.target_id, a.note, m.username AS actor, " +
-                    web::sqlUtc("a.created_at") +
-                    " AS created_at FROM game_actions a "
-                    "JOIN members m ON m.id = a.actor_member_id "
-                    "WHERE a.session_id = $1 AND a.organization_id = $2 "
-                    "ORDER BY a.sequence",
-                sessionId,
-                context.member.organizationId);
+            auto actions = infrastructure::repositories::BuildLabServiceRepository::selectGameActions6(transaction, sessionId, context.member.organizationId);
             Json::Value items(Json::arrayValue);
             Json::Value afterCheckpoint(Json::arrayValue);
             for (const auto& row : actions)
@@ -1260,16 +1005,7 @@ Json::Value BuildLabService::authoringScenarios(const AuthContext& context)
     if (!context.member.hasRole("ADMIN"))
         throw web::ApiError(403, "FORBIDDEN",
                             "An administrator may author scenarios");
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT g.id::text AS id, g.code, g.title, g.mode, g.difficulty, "
-        "       g.description, g.content_version, g.definition::text AS definition, "
-        "       g.reward_xp, g.published, g.created_at, g.updated_at, "
-        "       creator.username AS created_by, "
-        "       (SELECT COUNT(*) FROM game_scenario_versions v "
-        "        WHERE v.scenario_id = g.id) AS version_count "
-        "FROM game_scenarios g "
-        "LEFT JOIN members creator ON creator.id = g.created_by "
-        "ORDER BY g.updated_at DESC, g.code");
+    auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameScenarioVersions(infrastructure::Database::client());
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
     {
@@ -1342,52 +1078,15 @@ Json::Value BuildLabService::saveScenario(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
-            auto existing = transaction.execSqlSync(
-                "SELECT id::text AS id, content_version, created_by::text AS created_by "
-                "FROM game_scenarios WHERE code = $1 FOR UPDATE",
-                code);
+            auto existing = infrastructure::repositories::BuildLabServiceRepository::selectGameScenarios4(transaction, code);
             const int version =
                 existing.empty() ? 1 : existing[0]["content_version"].as<int>() + 1;
-            auto upserted = transaction.execSqlSync(
-                "INSERT INTO game_scenarios "
-                "(code, title, mode, difficulty, description, content_version, "
-                " definition, reward_xp, published, published_at, created_by, updated_at) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, false, NULL, $9, now()) "
-                "ON CONFLICT (code) DO UPDATE SET "
-                "title = EXCLUDED.title, mode = EXCLUDED.mode, "
-                "difficulty = EXCLUDED.difficulty, description = EXCLUDED.description, "
-                "content_version = EXCLUDED.content_version, "
-                "definition = EXCLUDED.definition, reward_xp = EXCLUDED.reward_xp, "
-                "published = false, published_at = NULL, updated_at = now() "
-                "RETURNING id::text AS id",
-                code,
-                title,
-                mode,
-                difficulty,
-                description,
-                version,
-                jsonText(body["definition"]),
-                std::to_string(rewardXp),
-                context.member.id);
+            auto upserted = infrastructure::repositories::BuildLabServiceRepository::insertGameScenarios(transaction, code, title, mode, difficulty, description, version, jsonText(body["definition"]), std::to_string(rewardXp), context.member.id);
             if (upserted.empty())
                 throw std::runtime_error("scenario upsert failed");
             const std::string scenarioId = upserted[0]["id"].as<std::string>();
 
-            transaction.execSqlSync(
-                "INSERT INTO game_scenario_versions "
-                "(scenario_id, content_version, title, mode, difficulty, description, "
-                " definition, reward_xp, published, created_by) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, false, $9) "
-                "ON CONFLICT (scenario_id, content_version) DO NOTHING",
-                scenarioId,
-                version,
-                title,
-                mode,
-                difficulty,
-                description,
-                jsonText(body["definition"]),
-                std::to_string(rewardXp),
-                context.member.id);
+            infrastructure::repositories::BuildLabServiceRepository::insertGameScenarioVersions(transaction, scenarioId, version, title, mode, difficulty, description, jsonText(body["definition"]), std::to_string(rewardXp), context.member.id);
 
             Json::Value payload;
             payload["code"] = code;
@@ -1422,24 +1121,14 @@ Json::Value BuildLabService::publishScenario(const AuthContext& context,
                             "An administrator may publish scenarios");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, code, title, content_version, published "
-                "FROM game_scenarios WHERE code = $1 FOR UPDATE",
-                code);
+            auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameScenarios5(transaction, code);
             if (rows.empty())
                 throw web::ApiError(404, "SCENARIO_NOT_FOUND",
                                     "Scenario not found");
             const std::string scenarioId = rows[0]["id"].as<std::string>();
             const int version = rows[0]["content_version"].as<int>();
-            transaction.execSqlSync(
-                "UPDATE game_scenarios SET published = true, published_at = now(), "
-                "updated_at = now() WHERE id = $1",
-                scenarioId);
-            transaction.execSqlSync(
-                "UPDATE game_scenario_versions SET published = true "
-                "WHERE scenario_id = $1 AND content_version = $2",
-                scenarioId,
-                version);
+            infrastructure::repositories::BuildLabServiceRepository::updateGameScenarios(transaction, scenarioId);
+            infrastructure::repositories::BuildLabServiceRepository::updateGameScenarioVersions(transaction, scenarioId, version);
             Json::Value payload;
             payload["code"] = code;
             payload["content_version"] = version;
@@ -1463,22 +1152,9 @@ Json::Value BuildLabService::publishScenario(const AuthContext& context,
 Json::Value BuildLabService::checkpoints(const AuthContext& context,
                                          const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT c.session_id::text AS session_id, c.sequence, c.state::text AS state, "
-        "       c.created_at "
-        "FROM game_checkpoints c "
-        "JOIN game_sessions s ON s.id = c.session_id "
-        "WHERE c.session_id = $1 AND s.organization_id = $2 "
-        "AND (s.host_member_id = $3 OR EXISTS ("
-        "  SELECT 1 FROM game_session_players p WHERE p.session_id = s.id "
-        "  AND p.member_id = $3 AND p.status = 'JOINED') OR $4::bool) "
-        "ORDER BY c.sequence",
-        sessionId,
-        context.member.organizationId,
-        context.member.id,
-        context.member.hasRole("ADMIN") ||
+    auto rows = infrastructure::repositories::BuildLabServiceRepository::selectGameCheckpoints2(infrastructure::Database::client(), sessionId, context.member.organizationId, context.member.id, context.member.hasRole("ADMIN") ||
             context.member.hasRole("AUDITOR"));
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -1497,11 +1173,7 @@ Json::Value BuildLabService::checkpoints(const AuthContext& context,
 
 int BuildLabService::expireGameTurns()
 {
-    auto due = infrastructure::Database::client()->execSqlSync(
-        "SELECT id::text AS id, organization_id::text AS organization_id "
-        "FROM game_sessions WHERE status = 'ACTIVE' "
-        "AND turn_deadline_at IS NOT NULL AND turn_deadline_at <= now() "
-        "ORDER BY turn_deadline_at LIMIT 20");
+    auto due = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions8(infrastructure::Database::client());
     int processed = 0;
     for (const auto& row : due)
     {
@@ -1511,12 +1183,7 @@ int BuildLabService::expireGameTurns()
         try
         {
             infrastructure::inTransaction([&](Transaction& transaction) {
-                auto sessions = transaction.execSqlSync(
-                    "SELECT state::text AS state, turn_member_id::text AS turn_member, "
-                    "status, turn_timeout_seconds FROM game_sessions "
-                    "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                    sessionId,
-                    organizationId);
+                auto sessions = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions9(transaction, sessionId, organizationId);
                 if (sessions.empty() ||
                     sessions[0]["status"].as<std::string>() != "ACTIVE")
                     return;

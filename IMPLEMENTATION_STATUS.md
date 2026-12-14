@@ -365,3 +365,15 @@ remaining gates.
 - [Known limitations](docs/development/KNOWN_LIMITATIONS.md)
 - [Next steps](docs/development/NEXT_STEPS.md)
 
+
+## Dual backend and admin control plane (2026-12-14)
+
+| Item | Status | Evidence |
+|---|---|---|
+| PostgreSQL and SQLite from one binary | Tested | Smoke 23/23, feature 12/12, and every HTTP suite on SQLite; PostgreSQL smoke, features, and archive re-run |
+| Integer identity keys with string wire ids | Tested | Both engines; existing frontend and API fixtures unchanged |
+| Feature flags enforced before routing | Tested | Disabled module returns 403 from every handler; maintenance returns 503 |
+| Admin overview, features, members, settings, audit | Tested | API suite 12/12 and Chromium render of every tab |
+| Ledger balance assertion on SQLite | Tested | Archive and extended suites; deferred-constraint check skipped in the DB integrity suite by design |
+| Reader-pool configuration and performance parity | Tested | `docs/operations/PERFORMANCE.md`; 97% of PostgreSQL reads at 32 clients, faster writes |
+| Repository extraction away from raw SQL | Not started | Remaining architecture work; the dialect seam is in place |

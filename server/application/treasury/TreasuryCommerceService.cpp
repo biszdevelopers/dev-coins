@@ -15,14 +15,15 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/TreasuryCommerceServiceRepository.h"
 
 namespace dcms::application
 {
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
 bool treasuryAdmin(const AuthContext& context)
 {
@@ -105,39 +106,11 @@ Json::Value procurementJson(const drogon::orm::Row& row)
     return item;
 }
 
-std::string procurementSelect()
-{
-    return "SELECT p.id::text AS id, p.category_code, c.name AS category_name, "
-           "p.supplier_id::text AS supplier_id, s.name AS supplier_name, "
-           "p.title, p.description, p.quantity, p.estimated_cost_usd_cents, "
-           "p.actual_cost_usd_cents, p.status, "
-           "requester.username AS requested_by_username, "
-           "approver.username AS approved_by_username, "
-           "p.receipt_reference, p.cancel_reason, "
-           "p.created_at::text AS created_at, p.decided_at::text AS decided_at, "
-           "p.ordered_at::text AS ordered_at, p.received_at::text AS received_at "
-           "FROM procurement_proposals p "
-           "JOIN procurement_categories c ON c.code = p.category_code "
-           "LEFT JOIN procurement_suppliers s ON s.id = p.supplier_id "
-           "JOIN members requester ON requester.id = p.requested_by "
-           "LEFT JOIN members approver ON approver.id = p.approved_by ";
-}
 
-Json::Value budgetJson(drogon::orm::Transaction& transaction,
+Json::Value budgetJson(infrastructure::Transaction& transaction,
                        const std::string& organizationId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT c.code, c.name, c.budget_usd_cents, "
-        "COALESCE(SUM(CASE WHEN p.status IN ('APPROVED','ORDERED') "
-        "THEN p.estimated_cost_usd_cents END), 0) AS committed, "
-        "COALESCE(SUM(CASE WHEN p.status = 'RECEIVED' "
-        "THEN COALESCE(p.actual_cost_usd_cents, p.estimated_cost_usd_cents) END), 0) AS spent "
-        "FROM procurement_categories c "
-        "LEFT JOIN procurement_proposals p ON p.category_code = c.code "
-        "  AND p.organization_id = $1 "
-        "GROUP BY c.code, c.name, c.budget_usd_cents "
-        "ORDER BY c.code",
-        organizationId);
+    auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementCategories(transaction, organizationId);
     Json::Value items(Json::arrayValue);
     std::int64_t totalBudget = 0;
     std::int64_t totalCommitted = 0;
@@ -171,24 +144,11 @@ Json::Value budgetJson(drogon::orm::Transaction& transaction,
     return result;
 }
 
-std::int64_t categoryRemaining(drogon::orm::Transaction& transaction,
+std::int64_t categoryRemaining(infrastructure::Transaction& transaction,
                                const std::string& organizationId,
                                const std::string& category)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT c.budget_usd_cents - "
-        "COALESCE(SUM(CASE WHEN p.status IN ('APPROVED','ORDERED') "
-        "THEN p.estimated_cost_usd_cents END), 0) - "
-        "COALESCE(SUM(CASE WHEN p.status = 'RECEIVED' "
-        "THEN COALESCE(p.actual_cost_usd_cents, p.estimated_cost_usd_cents) END), 0) "
-        "AS remaining "
-        "FROM procurement_categories c "
-        "LEFT JOIN procurement_proposals p ON p.category_code = c.code "
-        "  AND p.organization_id = $1 "
-        "WHERE c.code = $2 "
-        "GROUP BY c.code, c.budget_usd_cents",
-        organizationId,
-        category);
+    auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementCategories2(transaction, organizationId, category);
     if (rows.empty())
         throw web::ApiError(404, "CATEGORY_NOT_FOUND",
                             "Procurement category not found");
@@ -253,28 +213,12 @@ Json::Value orderJson(const drogon::orm::Row& row)
     return item;
 }
 
-std::string orderSelect()
-{
-    return "SELECT o.id::text AS id, o.item_id::text AS item_id, "
-           "i.title AS item_title, o.buyer_member_id::text AS buyer_member_id, "
-           "m.username AS buyer_username, o.quantity, o.unit_price_minor, "
-           "o.total_minor, o.status, o.delivery_note, o.dispute_reason, "
-           "o.resolution_note, o.created_at::text AS created_at, "
-           "o.delivered_at::text AS delivered_at, o.resolved_at::text AS resolved_at "
-           "FROM treasury_shop_orders o "
-           "JOIN treasury_shop_items i ON i.id = o.item_id "
-           "JOIN members m ON m.id = o.buyer_member_id ";
-}
 
-void deliverInventory(drogon::orm::Transaction& transaction,
+void deliverInventory(infrastructure::Transaction& transaction,
                       const std::string& organizationId,
                       const std::string& orderId)
 {
-    auto orders = transaction.execSqlSync(
-        "SELECT item_id::text AS item_id, buyer_member_id::text AS buyer, quantity, status "
-        "FROM treasury_shop_orders WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-        orderId,
-        organizationId);
+    auto orders = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders(transaction, orderId, organizationId);
     if (orders.empty())
         throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
     if (orders[0]["status"].as<std::string>() == "DELIVERED")
@@ -283,60 +227,30 @@ void deliverInventory(drogon::orm::Transaction& transaction,
     const std::string buyer = orders[0]["buyer"].as<std::string>();
     const int quantity = orders[0]["quantity"].as<int>();
 
-    transaction.execSqlSync(
-        "UPDATE treasury_shop_items SET quantity_available = quantity_available - $2, "
-        "quantity_reserved = GREATEST(0, quantity_reserved - $2) WHERE id = $1",
-        itemId,
-        quantity);
-    auto items = transaction.execSqlSync(
-        "SELECT asset_id::text AS asset_id FROM treasury_shop_items "
-        "WHERE id = $1 AND organization_id = $2",
-        itemId,
-        organizationId);
+    infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopItems(transaction, itemId, quantity);
+    auto items = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopItems(transaction, itemId, organizationId);
     if (items.empty())
         throw web::ApiError(404, "SHOP_ITEM_NOT_FOUND", "Shop item not found");
     const std::string assetId = items[0]["asset_id"].as<std::string>();
-    auto assets = transaction.execSqlSync(
-        "SELECT quantity FROM assets WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-        assetId,
-        organizationId);
+    auto assets = infrastructure::repositories::TreasuryCommerceServiceRepository::selectAssets(transaction, assetId, organizationId);
     const int assetQuantity = assets.empty() ? 0 : assets[0]["quantity"].as<int>();
     if (assetQuantity <= quantity)
     {
-        transaction.execSqlSync(
-            "UPDATE assets SET quantity = 0, status = 'MEMBER_OWNED', "
-            "ownership_status = 'MEMBER', owner_member_id = $3 WHERE id = $1 "
-            "AND organization_id = $2",
-            assetId,
-            organizationId,
-            buyer);
+        infrastructure::repositories::TreasuryCommerceServiceRepository::updateAssets(transaction, assetId, organizationId, buyer);
     }
     else
     {
-        transaction.execSqlSync(
-            "UPDATE assets SET quantity = quantity - $3 WHERE id = $1 "
-            "AND organization_id = $2",
-            assetId,
-            organizationId,
-            quantity);
+        infrastructure::repositories::TreasuryCommerceServiceRepository::updateAssets2(transaction, assetId, organizationId, quantity);
     }
-    transaction.execSqlSync(
-        "UPDATE treasury_shop_orders SET status = 'DELIVERED', "
-        "delivered_at = COALESCE(delivered_at, now()) WHERE id = $1",
-        orderId);
+    infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopOrders(transaction, orderId);
 }
 
-void refundOrder(drogon::orm::Transaction& transaction,
+void refundOrder(infrastructure::Transaction& transaction,
                  const AuthContext& context,
                  const std::string& orderId,
                  const std::string& note)
 {
-    auto orders = transaction.execSqlSync(
-        "SELECT item_id::text AS item_id, buyer_member_id::text AS buyer, "
-        "quantity, total_minor, status "
-        "FROM treasury_shop_orders WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-        orderId,
-        context.member.organizationId);
+    auto orders = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders2(transaction, orderId, context.member.organizationId);
     if (orders.empty())
         throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
     const std::string status = orders[0]["status"].as<std::string>();
@@ -366,18 +280,8 @@ void refundOrder(drogon::orm::Transaction& transaction,
     spec.postings = {{treasuryWallet, -total}, {buyerWallet, total}};
     const std::string transactionId = postLedgerTransaction(transaction, spec);
 
-    transaction.execSqlSync(
-        "UPDATE treasury_shop_items SET quantity_reserved = "
-        "GREATEST(0, quantity_reserved - $2) WHERE id = $1",
-        orders[0]["item_id"].as<std::string>(),
-        orders[0]["quantity"].as<int>());
-    transaction.execSqlSync(
-        "UPDATE treasury_shop_orders SET status = 'CANCELLED', "
-        "resolution_note = $2, refund_transaction_id = $3, resolved_at = now() "
-        "WHERE id = $1",
-        orderId,
-        note,
-        transactionId);
+    infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopItems2(transaction, orders[0]["item_id"].as<std::string>(), orders[0]["quantity"].as<int>());
+    infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopOrders2(transaction, orderId, note, transactionId);
 }
 
 }  // namespace
@@ -385,7 +289,7 @@ void refundOrder(drogon::orm::Transaction& transaction,
 Json::Value TreasuryCommerceService::budget(const AuthContext& context)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             return budgetJson(transaction, context.member.organizationId);
         });
 }
@@ -393,11 +297,7 @@ Json::Value TreasuryCommerceService::budget(const AuthContext& context)
 Json::Value TreasuryCommerceService::listSuppliers(const AuthContext& context)
 {
     requireTreasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT id::text AS id, name, contact, notes, active, "
-        "created_at::text AS created_at FROM procurement_suppliers "
-        "WHERE organization_id = $1 ORDER BY active DESC, name",
-        context.member.organizationId);
+    auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementSuppliers(infrastructure::Database::client(), context.member.organizationId);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(supplierJson(row));
@@ -414,17 +314,8 @@ Json::Value TreasuryCommerceService::createSupplier(const AuthContext& context,
     const std::string contact = web::optionalString(body, "contact", "");
     const std::string notes = web::optionalString(body, "notes", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO procurement_suppliers "
-                "(organization_id, name, contact, notes, created_by) "
-                "VALUES ($1, $2, $3, $4, $5) RETURNING id::text AS id, "
-                "created_at::text AS created_at",
-                context.member.organizationId,
-                name,
-                contact,
-                notes,
-                context.member.id);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto inserted = infrastructure::repositories::TreasuryCommerceServiceRepository::insertProcurementSuppliers(transaction, context.member.organizationId, name, contact, notes, context.member.id);
             if (inserted.empty())
                 throw web::ApiError(409, "SUPPLIER_EXISTS",
                                     "That supplier name already exists");
@@ -444,13 +335,7 @@ Json::Value TreasuryCommerceService::listProcurement(const AuthContext& context,
                                                      int limit)
 {
     requireTreasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        procurementSelect() +
-            "WHERE p.organization_id = $1 AND ($2 = '' OR p.status = $2) "
-            "ORDER BY p.created_at DESC LIMIT $3::int",
-        context.member.organizationId,
-        status,
-        std::max(1, std::min(limit, 200)));
+    auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::query15(infrastructure::Database::client(), context.member.organizationId, status, std::max(1, std::min(limit, 200)));
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(procurementJson(row));
@@ -475,38 +360,19 @@ Json::Value TreasuryCommerceService::createProcurement(
         throw web::ApiError(422, "INVALID_FIELD", "quantity or cost is too large");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto categoryRow = transaction.execSqlSync(
-                "SELECT code FROM procurement_categories WHERE code = $1",
-                category);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto categoryRow = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementCategories3(transaction, category);
             if (categoryRow.empty())
                 throw web::ApiError(404, "CATEGORY_NOT_FOUND",
                                     "Procurement category not found");
             if (!supplierId.empty())
             {
-                auto supplier = transaction.execSqlSync(
-                    "SELECT 1 FROM procurement_suppliers WHERE id = $1 "
-                    "AND organization_id = $2 AND active",
-                    supplierId,
-                    context.member.organizationId);
+                auto supplier = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementSuppliers2(transaction, supplierId, context.member.organizationId);
                 if (supplier.empty())
                     throw web::ApiError(404, "SUPPLIER_NOT_FOUND",
                                         "Supplier not found");
             }
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO procurement_proposals "
-                "(organization_id, category_code, supplier_id, title, description, "
-                " quantity, estimated_cost_usd_cents, requested_by) "
-                "VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7::bigint, $8) "
-                "RETURNING id::text AS id",
-                context.member.organizationId,
-                category,
-                supplierId,
-                title,
-                description,
-                static_cast<int>(quantity),
-                std::to_string(estimated),
-                context.member.id);
+            auto inserted = infrastructure::repositories::TreasuryCommerceServiceRepository::insertProcurementProposals(transaction, context.member.organizationId, category, supplierId, title, description, static_cast<int>(quantity), std::to_string(estimated), context.member.id);
             if (inserted.empty())
                 throw web::ApiError(500, "PROCUREMENT_FAILED",
                                     "Could not create the procurement proposal");
@@ -521,10 +387,7 @@ Json::Value TreasuryCommerceService::createProcurement(
                                              "procurement",
                                              id,
                                              payload);
-            auto rows = transaction.execSqlSync(
-                procurementSelect() + "WHERE p.id = $1 AND p.organization_id = $2",
-                id,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::query19(transaction, id, context.member.organizationId);
             return procurementJson(rows[0]);
         });
 }
@@ -533,12 +396,9 @@ Json::Value TreasuryCommerceService::procurementDetail(
     const AuthContext& context, const std::string& id)
 {
     requireTreasuryAdmin(context);
-    if (!std::regex_match(id, kUuidPattern))
+    if (!std::regex_match(id, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid procurement id");
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        procurementSelect() + "WHERE p.id = $1 AND p.organization_id = $2",
-        id,
-        context.member.organizationId);
+    auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::query20(infrastructure::Database::client(), id, context.member.organizationId);
     if (rows.empty())
         throw web::ApiError(404, "PROCUREMENT_NOT_FOUND",
                             "Procurement proposal not found");
@@ -551,13 +411,8 @@ Json::Value TreasuryCommerceService::approveProcurement(
     requireTreasuryAdminWithMfa(context);
     const std::string note = web::optionalString(body, "note", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, category_code, estimated_cost_usd_cents, status "
-                "FROM procurement_proposals WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                id,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementProposals(transaction, id, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "PROCUREMENT_NOT_FOUND",
                                     "Procurement proposal not found");
@@ -571,11 +426,7 @@ Json::Value TreasuryCommerceService::approveProcurement(
                                   rows[0]["category_code"].as<std::string>()) < estimated)
                 throw web::ApiError(409, "BUDGET_EXCEEDED",
                                     "The category has insufficient remaining budget");
-            transaction.execSqlSync(
-                "UPDATE procurement_proposals SET status = 'APPROVED', "
-                "approved_by = $2, decided_at = now() WHERE id = $1",
-                id,
-                context.member.id);
+            infrastructure::repositories::TreasuryCommerceServiceRepository::updateProcurementProposals(transaction, id, context.member.id);
             Json::Value payload;
             payload["procurement_id"] = id;
             if (!note.empty())
@@ -587,10 +438,7 @@ Json::Value TreasuryCommerceService::approveProcurement(
                                              "procurement",
                                              id,
                                              payload);
-            auto updated = transaction.execSqlSync(
-                procurementSelect() + "WHERE p.id = $1 AND p.organization_id = $2",
-                id,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::query23(transaction, id, context.member.organizationId);
             return procurementJson(updated[0]);
         });
 }
@@ -600,20 +448,12 @@ Json::Value TreasuryCommerceService::markOrdered(const AuthContext& context,
 {
     requireTreasuryAdminWithMfa(context);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE procurement_proposals SET status = 'ORDERED', "
-                "ordered_at = now() WHERE id = $1 AND organization_id = $2 "
-                "AND status = 'APPROVED' RETURNING id::text",
-                id,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::updateProcurementProposals2(transaction, id, context.member.organizationId);
             if (updated.empty())
                 throw web::ApiError(409, "PROCUREMENT_NOT_APPROVED",
                                     "Only an approved proposal can be ordered");
-            auto rows = transaction.execSqlSync(
-                procurementSelect() + "WHERE p.id = $1 AND p.organization_id = $2",
-                id,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::query25(transaction, id, context.member.organizationId);
             return procurementJson(rows[0]);
         });
 }
@@ -632,14 +472,8 @@ Json::Value TreasuryCommerceService::receiveProcurement(
         upperCopy(web::optionalString(body, "condition", "NEW"));
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, category_code, title, description, quantity, "
-                "estimated_cost_usd_cents, status "
-                "FROM procurement_proposals WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                id,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementProposals2(transaction, id, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "PROCUREMENT_NOT_FOUND",
                                     "Procurement proposal not found");
@@ -651,32 +485,11 @@ Json::Value TreasuryCommerceService::receiveProcurement(
             if (actual > estimated)
                 throw web::ApiError(422, "COST_EXCEEDS_APPROVAL",
                                     "The actual cost exceeds the approved estimate");
-            transaction.execSqlSync(
-                "UPDATE procurement_proposals SET status = 'RECEIVED', "
-                "actual_cost_usd_cents = $2::bigint, receipt_reference = $3, "
-                "received_at = now() WHERE id = $1",
-                id,
-                std::to_string(actual),
-                receipt);
+            infrastructure::repositories::TreasuryCommerceServiceRepository::updateProcurementProposals3(transaction, id, std::to_string(actual), receipt);
             std::string createdAssetId;
             if (createAsset)
             {
-                auto asset = transaction.execSqlSync(
-                    "INSERT INTO assets "
-                    "(organization_id, name, description, category, quantity, "
-                    " condition_grade, location, custodian, acquisition_cost_usd_cents, "
-                    " fair_market_value_usd_cents, status, simulated) "
-                    "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::bigint, $9::bigint, "
-                    "        'IN_INVENTORY', false) RETURNING id::text AS id",
-                    context.member.organizationId,
-                    rows[0]["title"].as<std::string>(),
-                    rows[0]["description"].as<std::string>(),
-                    rows[0]["category_code"].as<std::string>(),
-                    rows[0]["quantity"].as<int>(),
-                    condition,
-                    location,
-                    custodian,
-                    std::to_string(actual));
+                auto asset = infrastructure::repositories::TreasuryCommerceServiceRepository::insertAssets(transaction, context.member.organizationId, rows[0]["title"].as<std::string>(), rows[0]["description"].as<std::string>(), rows[0]["category_code"].as<std::string>(), rows[0]["quantity"].as<int>(), condition, location, custodian, std::to_string(actual));
                 if (!asset.empty())
                     createdAssetId = asset[0]["id"].as<std::string>();
             }
@@ -692,10 +505,7 @@ Json::Value TreasuryCommerceService::receiveProcurement(
                                              "procurement",
                                              id,
                                              payload);
-            auto updated = transaction.execSqlSync(
-                procurementSelect() + "WHERE p.id = $1 AND p.organization_id = $2",
-                id,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::query29(transaction, id, context.member.organizationId);
             Json::Value result = procurementJson(updated[0]);
             result["created_asset_id"] =
                 createdAssetId.empty() ? Json::Value::null
@@ -710,22 +520,12 @@ Json::Value TreasuryCommerceService::cancelProcurement(
     requireTreasuryAdmin(context);
     const std::string reason = web::requireString(body, "reason", 500);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE procurement_proposals SET status = 'CANCELLED', "
-                "cancel_reason = $3, decided_at = COALESCE(decided_at, now()) "
-                "WHERE id = $1 AND organization_id = $2 "
-                "AND status IN ('SUBMITTED','APPROVED','ORDERED') RETURNING id::text",
-                id,
-                context.member.organizationId,
-                reason);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::updateProcurementProposals4(transaction, id, context.member.organizationId, reason);
             if (updated.empty())
                 throw web::ApiError(409, "PROCUREMENT_NOT_CANCELLABLE",
                                     "The procurement cannot be cancelled");
-            auto rows = transaction.execSqlSync(
-                procurementSelect() + "WHERE p.id = $1 AND p.organization_id = $2",
-                id,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::query31(transaction, id, context.member.organizationId);
             return procurementJson(rows[0]);
         });
 }
@@ -735,20 +535,7 @@ Json::Value TreasuryCommerceService::listRequests(const AuthContext& context,
                                                   int limit)
 {
     const bool admin = treasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT r.id::text AS id, r.member_id::text AS member_id, m.username, "
-        "r.title, r.description, r.estimated_cost_usd_cents, r.status, "
-        "r.decision_note, r.created_at::text AS created_at, "
-        "r.decided_at::text AS decided_at "
-        "FROM procurement_requests r JOIN members m ON m.id = r.member_id "
-        "WHERE r.organization_id = $1 AND ($2 = '' OR r.status = $2) "
-        "AND (NOT $3::bool OR r.member_id = $4) "
-        "ORDER BY r.created_at DESC LIMIT $5::int",
-        context.member.organizationId,
-        status,
-        !admin,
-        context.member.id,
-        std::max(1, std::min(limit, 200)));
+    auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementRequests(infrastructure::Database::client(), context.member.organizationId, status, !admin, context.member.id, std::max(1, std::min(limit, 200)));
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(requestJson(row));
@@ -766,28 +553,12 @@ Json::Value TreasuryCommerceService::createRequest(
     const std::int64_t estimated =
         web::optionalInt64(body, "estimated_cost_usd_cents", 0);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO procurement_requests "
-                "(organization_id, member_id, title, description, "
-                " estimated_cost_usd_cents) "
-                "VALUES ($1, $2, $3, $4, $5::bigint) RETURNING id::text AS id",
-                context.member.organizationId,
-                context.member.id,
-                title,
-                description,
-                std::to_string(estimated));
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto inserted = infrastructure::repositories::TreasuryCommerceServiceRepository::insertProcurementRequests(transaction, context.member.organizationId, context.member.id, title, description, std::to_string(estimated));
             if (inserted.empty())
                 throw web::ApiError(500, "REQUEST_FAILED",
                                     "Could not create the request");
-            auto rows = transaction.execSqlSync(
-                "SELECT r.id::text AS id, r.member_id::text AS member_id, m.username, "
-                "r.title, r.description, r.estimated_cost_usd_cents, r.status, "
-                "r.decision_note, r.created_at::text AS created_at, "
-                "r.decided_at::text AS decided_at "
-                "FROM procurement_requests r JOIN members m ON m.id = r.member_id "
-                "WHERE r.id = $1",
-                inserted[0]["id"].as<std::string>());
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementRequests2(transaction, inserted[0]["id"].as<std::string>());
             return requestJson(rows[0]);
         });
 }
@@ -803,40 +574,19 @@ Json::Value TreasuryCommerceService::decideRequest(
         throw web::ApiError(400, "INVALID_FIELD", "invalid request status");
     const std::string note = web::optionalString(body, "note", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE procurement_requests SET status = $2, decision_note = $3, "
-                "decided_by = $4, decided_at = now() WHERE id = $1 "
-                "AND organization_id = $5 AND status = 'OPEN' RETURNING id::text",
-                id,
-                decision,
-                note,
-                context.member.id,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::updateProcurementRequests(transaction, id, decision, note, context.member.id, context.member.organizationId);
             if (updated.empty())
                 throw web::ApiError(409, "REQUEST_NOT_OPEN",
                                     "Only an open request can be decided");
-            auto rows = transaction.execSqlSync(
-                "SELECT r.id::text AS id, r.member_id::text AS member_id, m.username, "
-                "r.title, r.description, r.estimated_cost_usd_cents, r.status, "
-                "r.decision_note, r.created_at::text AS created_at, "
-                "r.decided_at::text AS decided_at "
-                "FROM procurement_requests r JOIN members m ON m.id = r.member_id "
-                "WHERE r.id = $1",
-                id);
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectProcurementRequests3(transaction, id);
             return requestJson(rows[0]);
         });
 }
 
 Json::Value TreasuryCommerceService::listShopItems(const AuthContext& context)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        "SELECT id::text AS id, asset_id::text AS asset_id, title, description, "
-        "condition, image_reference, price_minor, quantity_available, "
-        "quantity_reserved, status, created_at::text AS created_at "
-        "FROM treasury_shop_items WHERE organization_id = $1 AND status = 'ACTIVE' "
-        "AND quantity_available > quantity_reserved ORDER BY title",
-        context.member.organizationId);
+    auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopItems2(infrastructure::Database::client(), context.member.organizationId);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(shopItemJson(row));
@@ -850,7 +600,7 @@ Json::Value TreasuryCommerceService::createShopItem(
 {
     requireTreasuryAdmin(context);
     const std::string assetId = web::requireString(body, "asset_id", 36);
-    if (!std::regex_match(assetId, kUuidPattern))
+    if (!std::regex_match(assetId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "asset_id must be a UUID");
     const std::string title = web::requireString(body, "title", 200);
     const std::string description = web::optionalString(body, "description", "");
@@ -860,42 +610,21 @@ Json::Value TreasuryCommerceService::createShopItem(
     const std::int64_t quantity = web::requireInt64(body, "quantity", 1);
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto assets = transaction.execSqlSync(
-                "SELECT id::text AS id, quantity, status FROM assets "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                assetId,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto assets = infrastructure::repositories::TreasuryCommerceServiceRepository::selectAssets2(transaction, assetId, context.member.organizationId);
             if (assets.empty())
                 throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
             if (assets[0]["status"].as<std::string>() != "IN_INVENTORY")
                 throw web::ApiError(422, "ASSET_NOT_AVAILABLE",
                                     "Only in-inventory assets can be listed");
-            auto existing = transaction.execSqlSync(
-                "SELECT 1 FROM treasury_shop_items WHERE asset_id = $1 "
-                "AND status = 'ACTIVE'",
-                assetId);
+            auto existing = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopItems3(transaction, assetId);
             if (!existing.empty())
                 throw web::ApiError(409, "ASSET_ALREADY_LISTED",
                                     "The asset already has an active shop listing");
             if (quantity > assets[0]["quantity"].as<int>())
                 throw web::ApiError(422, "INSUFFICIENT_INVENTORY",
                                     "The listing exceeds the available asset quantity");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO treasury_shop_items "
-                "(organization_id, asset_id, title, description, condition, "
-                " image_reference, price_minor, quantity_available, created_by) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7::bigint, $8, $9) "
-                "RETURNING id::text AS id, created_at::text AS created_at",
-                context.member.organizationId,
-                assetId,
-                title,
-                description,
-                condition,
-                image,
-                std::to_string(price),
-                static_cast<int>(quantity),
-                context.member.id);
+            auto inserted = infrastructure::repositories::TreasuryCommerceServiceRepository::insertTreasuryShopItems(transaction, context.member.organizationId, assetId, title, description, condition, image, std::to_string(price), static_cast<int>(quantity), context.member.id);
             if (inserted.empty())
                 throw web::ApiError(500, "SHOP_ITEM_FAILED",
                                     "Could not create the shop item");
@@ -927,13 +656,8 @@ Json::Value TreasuryCommerceService::withdrawShopItem(
 {
     requireTreasuryAdmin(context);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto updated = transaction.execSqlSync(
-                "UPDATE treasury_shop_items SET status = 'WITHDRAWN' "
-                "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' "
-                "AND quantity_reserved = 0 RETURNING id::text",
-                id,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopItems3(transaction, id, context.member.organizationId);
             if (updated.empty())
                 throw web::ApiError(409, "SHOP_ITEM_NOT_WITHDRAWABLE",
                                     "The item has reservations or is not active");
@@ -948,14 +672,7 @@ Json::Value TreasuryCommerceService::listOrders(const AuthContext& context,
                                                 int limit)
 {
     const bool admin = treasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
-        orderSelect() +
-            "WHERE o.organization_id = $1 AND (NOT $2::bool OR "
-            "o.buyer_member_id = $3) ORDER BY o.created_at DESC LIMIT $4::int",
-        context.member.organizationId,
-        !admin,
-        context.member.id,
-        std::max(1, std::min(limit, 200)));
+    auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::query42(infrastructure::Database::client(), context.member.organizationId, !admin, context.member.id, std::max(1, std::min(limit, 200)));
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(orderJson(row));
@@ -969,11 +686,11 @@ Json::Value TreasuryCommerceService::createOrder(
     const AuthContext& context, const std::string& itemId,
     const Json::Value& body, const std::string& idempotencyKey)
 {
-    if (!std::regex_match(itemId, kUuidPattern))
+    if (!std::regex_match(itemId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid shop item id");
     const std::int64_t quantity = web::requireInt64(body, "quantity", 1);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto existing = beginIdempotentOperation(
                 transaction,
                 context.member.organizationId,
@@ -982,20 +699,12 @@ Json::Value TreasuryCommerceService::createOrder(
                 idempotencyKey);
             if (existing)
             {
-                auto rows = transaction.execSqlSync(
-                    orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                    *existing,
-                    context.member.organizationId);
+                auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::query43(transaction, *existing, context.member.organizationId);
                 if (rows.empty())
                     throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
                 return orderJson(rows[0]);
             }
-            auto items = transaction.execSqlSync(
-                "SELECT id::text AS id, title, price_minor, quantity_available, "
-                "quantity_reserved, status FROM treasury_shop_items "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                itemId,
-                context.member.organizationId);
+            auto items = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopItems4(transaction, itemId, context.member.organizationId);
             if (items.empty())
                 throw web::ApiError(404, "SHOP_ITEM_NOT_FOUND", "Shop item not found");
             if (items[0]["status"].as<std::string>() != "ACTIVE")
@@ -1017,18 +726,7 @@ Json::Value TreasuryCommerceService::createOrder(
                                     buyerWallet) < total)
                 throw web::ApiError(409, "INSUFFICIENT_FUNDS",
                                     "The buyer does not have enough DC");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO treasury_shop_orders "
-                "(organization_id, item_id, buyer_member_id, quantity, "
-                " unit_price_minor, total_minor) "
-                "VALUES ($1, $2, $3, $4, $5::bigint, $6::bigint) "
-                "RETURNING id::text AS id",
-                context.member.organizationId,
-                itemId,
-                context.member.id,
-                static_cast<int>(quantity),
-                std::to_string(unit),
-                std::to_string(total));
+            auto inserted = infrastructure::repositories::TreasuryCommerceServiceRepository::insertTreasuryShopOrders(transaction, context.member.organizationId, itemId, context.member.id, static_cast<int>(quantity), std::to_string(unit), std::to_string(total));
             if (inserted.empty())
                 throw web::ApiError(500, "ORDER_FAILED", "Could not create the order");
             const std::string orderId = inserted[0]["id"].as<std::string>();
@@ -1041,16 +739,8 @@ Json::Value TreasuryCommerceService::createOrder(
             spec.createdBy = context.member.id;
             spec.postings = {{buyerWallet, -total}, {treasuryWallet, total}};
             const std::string ledgerId = postLedgerTransaction(transaction, spec);
-            transaction.execSqlSync(
-                "UPDATE treasury_shop_orders SET ledger_transaction_id = $2 "
-                "WHERE id = $1",
-                orderId,
-                ledgerId);
-            transaction.execSqlSync(
-                "UPDATE treasury_shop_items SET quantity_reserved = "
-                "quantity_reserved + $2 WHERE id = $1",
-                itemId,
-                static_cast<int>(quantity));
+            infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopOrders3(transaction, orderId, ledgerId);
+            infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopItems4(transaction, itemId, static_cast<int>(quantity));
             completeIdempotentOperation(transaction,
                                         context.member.organizationId,
                                         context.member.id,
@@ -1067,10 +757,7 @@ Json::Value TreasuryCommerceService::createOrder(
                                              "treasury_shop_order",
                                              orderId,
                                              payload);
-            auto rows = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::query48(transaction, orderId, context.member.organizationId);
             return orderJson(rows[0]);
         });
 }
@@ -1080,13 +767,8 @@ Json::Value TreasuryCommerceService::confirmDelivery(
 {
     const std::string note = web::optionalString(body, "delivery_note", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT buyer_member_id::text AS buyer, status "
-                "FROM treasury_shop_orders WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                orderId,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders3(transaction, orderId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
             if (rows[0]["buyer"].as<std::string>() != context.member.id &&
@@ -1096,17 +778,11 @@ Json::Value TreasuryCommerceService::confirmDelivery(
             if (rows[0]["status"].as<std::string>() != "RESERVED")
                 throw web::ApiError(409, "ORDER_NOT_RESERVED",
                                     "Only a reserved order can be delivered");
-            transaction.execSqlSync(
-                "UPDATE treasury_shop_orders SET delivery_note = $2 WHERE id = $1",
-                orderId,
-                note);
+            infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopOrders4(transaction, orderId, note);
             deliverInventory(transaction,
                              context.member.organizationId,
                              orderId);
-            auto updated = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::query51(transaction, orderId, context.member.organizationId);
             return orderJson(updated[0]);
         });
 }
@@ -1115,13 +791,8 @@ Json::Value TreasuryCommerceService::cancelOrder(const AuthContext& context,
                                                  const std::string& orderId)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT buyer_member_id::text AS buyer, status "
-                "FROM treasury_shop_orders WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                orderId,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders4(transaction, orderId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
             if (rows[0]["buyer"].as<std::string>() != context.member.id &&
@@ -1132,10 +803,7 @@ Json::Value TreasuryCommerceService::cancelOrder(const AuthContext& context,
                 throw web::ApiError(409, "ORDER_NOT_CANCELLABLE",
                                     "Only a reserved order can be cancelled");
             refundOrder(transaction, context, orderId, "Cancelled before delivery");
-            auto updated = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::query53(transaction, orderId, context.member.organizationId);
             return orderJson(updated[0]);
         });
 }
@@ -1145,13 +813,8 @@ Json::Value TreasuryCommerceService::disputeOrder(
 {
     const std::string reason = web::requireString(body, "reason", 1000);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT buyer_member_id::text AS buyer, status "
-                "FROM treasury_shop_orders WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                orderId,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders5(transaction, orderId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
             if (rows[0]["buyer"].as<std::string>() != context.member.id)
@@ -1160,15 +823,8 @@ Json::Value TreasuryCommerceService::disputeOrder(
             if (rows[0]["status"].as<std::string>() != "RESERVED")
                 throw web::ApiError(409, "ORDER_NOT_DISPUTABLE",
                                     "Only a reserved order can be disputed");
-            transaction.execSqlSync(
-                "UPDATE treasury_shop_orders SET status = 'DISPUTED', "
-                "dispute_reason = $2 WHERE id = $1",
-                orderId,
-                reason);
-            auto updated = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopOrders5(transaction, orderId, reason);
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::query56(transaction, orderId, context.member.organizationId);
             return orderJson(updated[0]);
         });
 }
@@ -1182,12 +838,8 @@ Json::Value TreasuryCommerceService::resolveDispute(
     if (action != "REFUND" && action != "COMPLETE")
         throw web::ApiError(400, "INVALID_FIELD", "action must be REFUND or COMPLETE");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT status FROM treasury_shop_orders WHERE id = $1 "
-                "AND organization_id = $2 FOR UPDATE",
-                orderId,
-                context.member.organizationId);
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders6(transaction, orderId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
             if (rows[0]["status"].as<std::string>() != "DISPUTED")
@@ -1206,16 +858,9 @@ Json::Value TreasuryCommerceService::resolveDispute(
                 const std::string resolution =
                     note.empty() ? std::string("Dispute resolved by delivery")
                                  : note;
-                transaction.execSqlSync(
-                    "UPDATE treasury_shop_orders SET resolution_note = $2, "
-                    "resolved_at = now() WHERE id = $1",
-                    orderId,
-                    resolution);
+                infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopOrders6(transaction, orderId, resolution);
             }
-            auto updated = transaction.execSqlSync(
-                orderSelect() + "WHERE o.id = $1 AND o.organization_id = $2",
-                orderId,
-                context.member.organizationId);
+            auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::query59(transaction, orderId, context.member.organizationId);
             return orderJson(updated[0]);
         });
 }

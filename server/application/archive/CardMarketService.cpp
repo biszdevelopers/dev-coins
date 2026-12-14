@@ -17,6 +17,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/CardMarketServiceRepository.h"
 
 namespace dcms::application
 {
@@ -24,11 +25,17 @@ namespace
 {
 
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
-bool looksLikeUuid(const std::string& value)
+bool looksLikeId(const std::string& value)
 {
+    bool numeric = !value.empty() && value.size() <= 18;
+    for (const char character : value)
+        numeric = numeric &&
+                  std::isdigit(static_cast<unsigned char>(character)) != 0;
+    if (numeric)
+        return true;
     if (value.size() != 36)
         return false;
     for (std::size_t index = 0; index < value.size(); ++index)
@@ -58,23 +65,6 @@ Json::Value optionalText(const Row& row, const std::string& column)
     return Json::Value(row[column].as<std::string>());
 }
 
-std::string listingSelect()
-{
-    return "SELECT l.id::text AS id, l.price_xp, l.status, l.fee_xp, "
-           "l.seller_xp, l.instance_id::text AS instance_id, " +
-           web::sqlUtc("l.created_at") + " AS created_at, " + web::sqlUtc("l.sold_at") +
-           " AS sold_at, s.username AS seller_username, "
-           "b.username AS buyer_username, i.treatment, i.edition, "
-           "d.id::text AS definition_id, d.code, d.name, d.rarity, "
-           "d.art_style, d.accent_color, d.flavor_text, "
-           "c.code AS collection_code, c.name AS collection_name "
-           "FROM card_listings l "
-           "JOIN card_instances i ON i.id = l.instance_id "
-           "JOIN card_definitions d ON d.id = i.definition_id "
-           "JOIN archive_collections c ON c.id = d.collection_id "
-           "JOIN members s ON s.id = l.seller_member_id "
-           "LEFT JOIN members b ON b.id = l.buyer_member_id ";
-}
 
 Json::Value listingJson(const Row& row)
 {
@@ -105,22 +95,6 @@ Json::Value listingJson(const Row& row)
     return item;
 }
 
-std::string offerSelect()
-{
-    return "SELECT o.id::text AS id, o.instance_id::text AS instance_id, "
-           "o.buyer_member_id::text AS buyer_member_id, o.price_xp, "
-           "o.status, o.offer_type, o.counter_price_xp, "
-           "o.parent_offer_id::text AS parent_offer_id, " +
-           web::sqlUtc("o.created_at") +
-           " AS created_at, buyer.username AS buyer_username, "
-           "owner.username AS owner_username, d.name, d.rarity, d.code, "
-           "d.art_style, d.accent_color "
-           "FROM card_offers o "
-           "JOIN card_instances i ON i.id = o.instance_id "
-           "JOIN card_definitions d ON d.id = i.definition_id "
-           "JOIN members buyer ON buyer.id = o.buyer_member_id "
-           "JOIN members owner ON owner.id = i.owner_member_id ";
-}
 
 Json::Value offerJson(const Row& row)
 {
@@ -163,25 +137,6 @@ Json::Value swapJson(const Row& row)
     return item;
 }
 
-std::string swapSelect()
-{
-    return "SELECT w.id::text AS id, "
-           "w.initiator_member_id::text AS initiator_member_id, "
-           "initiator.username AS initiator_username, "
-           "w.recipient_member_id::text AS recipient_member_id, "
-           "recipient.username AS recipient_username, "
-           "w.offered_instance_id::text AS offered_instance_id, "
-           "w.requested_instance_id::text AS requested_instance_id, "
-           "od.name AS offered_card, rd.name AS requested_card, w.status, " +
-           web::sqlUtc("w.created_at") +
-           " AS created_at FROM card_swaps w "
-           "JOIN members initiator ON initiator.id = w.initiator_member_id "
-           "JOIN members recipient ON recipient.id = w.recipient_member_id "
-           "JOIN card_instances oi ON oi.id = w.offered_instance_id "
-           "JOIN card_definitions od ON od.id = oi.definition_id "
-           "JOIN card_instances ri ON ri.id = w.requested_instance_id "
-           "JOIN card_definitions rd ON rd.id = ri.definition_id ";
-}
 
 struct LockedInstance
 {
@@ -196,12 +151,7 @@ LockedInstance lockInstance(Transaction& transaction, const std::string& organiz
                             const std::string& instanceId)
 {
     auto rows =
-        transaction.execSqlSync("SELECT i.id::text AS id, i.owner_member_id::text AS owner, "
-                                "i.locked, i.destroyed_at, d.tradable "
-                                "FROM card_instances i JOIN card_definitions d "
-                                "  ON d.id = i.definition_id "
-                                "WHERE i.id = $1 AND i.organization_id = $2 FOR UPDATE OF i",
-                                instanceId, organizationId);
+        infrastructure::repositories::CardMarketServiceRepository::selectCardInstances(transaction, instanceId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
     LockedInstance instance;
@@ -234,15 +184,8 @@ Json::Value settleSale(Transaction& transaction, const std::string& organization
     XpService::appendEvent(transaction, organizationId, sellerId, 0, proceeds, "MARKET_SALE",
                            "Card sale (fee " + std::to_string(fee) + " XP)", referenceType,
                            referenceId, sellerId);
-    transaction.execSqlSync("UPDATE card_instances SET owner_member_id = $2, locked = false "
-                            "WHERE id = $1",
-                            instanceId, buyerId);
-    transaction.execSqlSync("INSERT INTO card_instance_events "
-                            "(organization_id, instance_id, event_type, actor_member_id, "
-                            " counterparty_member_id, note) "
-                            "VALUES ($1, $2, 'SOLD', $3, $4, $5)",
-                            organizationId, instanceId, sellerId, buyerId,
-                            "Sold for " + std::to_string(priceXp) + " XP");
+    infrastructure::repositories::CardMarketServiceRepository::updateCardInstances(transaction, instanceId, buyerId);
+    infrastructure::repositories::CardMarketServiceRepository::insertCardInstanceEvents(transaction, organizationId, instanceId, sellerId, buyerId, "Sold for " + std::to_string(priceXp) + " XP");
     ArchiveService::grantAutomaticAchievement(transaction, organizationId, sellerId, "FIRST_SALE",
                                               referenceId);
     Json::Value payload;
@@ -265,16 +208,12 @@ Json::Value settleSale(Transaction& transaction, const std::string& organization
 Json::Value saleResponse(Transaction& transaction, const std::string& organizationId,
                          const std::string& listingId)
 {
-    auto rows = transaction.execSqlSync(
-        listingSelect() + "WHERE l.id = $1 AND l.organization_id = $2", listingId, organizationId);
+    auto rows = infrastructure::repositories::CardMarketServiceRepository::query4(transaction, listingId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "LISTING_NOT_FOUND", "Listing not found");
     Json::Value result;
     result["listing"] = listingJson(rows[0]);
-    auto buyer = transaction.execSqlSync("SELECT u.earned, u.deterministic FROM xp_balances u "
-                                         "JOIN card_listings l ON l.buyer_member_id = u.member_id "
-                                         "WHERE l.id = $1 AND u.organization_id = $2",
-                                         listingId, organizationId);
+    auto buyer = infrastructure::repositories::CardMarketServiceRepository::selectXpBalances(transaction, listingId, organizationId);
     if (!buyer.empty())
     {
         Json::Value xp;
@@ -301,23 +240,12 @@ Json::Value CardMarketService::listings(const AuthContext& context, const std::s
             throw web::ApiError(400, "INVALID_FIELD", "rarity is not valid");
         }
     }
-    auto& client = *Database::client();
-    auto rows = client.execSqlSync(
-        listingSelect() + "WHERE l.organization_id = $1 AND l.status = 'ACTIVE' "
-                          "AND ($2 = '' OR d.rarity = $2) "
-                          "AND ($3 = '' OR c.code = $3) "
-                          "ORDER BY l.price_xp, l.created_at LIMIT $4::int OFFSET $5::int",
-        context.member.organizationId, rarity, collectionCode, limit, offset);
+    auto& client = Database::client();
+    auto rows = infrastructure::repositories::CardMarketServiceRepository::query6(client, context.member.organizationId, rarity, collectionCode, limit, offset);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(listingJson(row));
-    auto totals = client.execSqlSync("SELECT count(*) AS total FROM card_listings l "
-                                     "JOIN card_instances i ON i.id = l.instance_id "
-                                     "JOIN card_definitions d ON d.id = i.definition_id "
-                                     "JOIN archive_collections c ON c.id = d.collection_id "
-                                     "WHERE l.organization_id = $1 AND l.status = 'ACTIVE' "
-                                     "AND ($2 = '' OR d.rarity = $2) AND ($3 = '' OR c.code = $3)",
-                                     context.member.organizationId, rarity, collectionCode);
+    auto totals = infrastructure::repositories::CardMarketServiceRepository::selectCardListings(client, context.member.organizationId, rarity, collectionCode);
     Json::Value result;
     result["items"] = items;
     result["total"] = number(totals.empty() ? 0 : totals[0]["total"].as<std::int64_t>());
@@ -328,10 +256,7 @@ Json::Value CardMarketService::listings(const AuthContext& context, const std::s
 
 Json::Value CardMarketService::myListings(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
-        listingSelect() + "WHERE l.organization_id = $1 AND l.seller_member_id = $2 "
-                          "ORDER BY l.created_at DESC",
-        context.member.organizationId, context.member.id);
+    auto rows = infrastructure::repositories::CardMarketServiceRepository::query8(Database::client(), context.member.organizationId, context.member.id);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(listingJson(row));
@@ -344,7 +269,7 @@ Json::Value CardMarketService::listCard(const AuthContext& context,
                                         const std::string& idempotencyKey,
                                         const std::string& instanceId, std::int64_t priceXp)
 {
-    if (!looksLikeUuid(instanceId))
+    if (!looksLikeId(instanceId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
     if (priceXp <= 0 || priceXp > 1000000000LL)
         throw web::ApiError(400, "INVALID_FIELD", "price_xp is outside the supported range");
@@ -356,10 +281,7 @@ Json::Value CardMarketService::listCard(const AuthContext& context,
                                          context.member.id, "card_listing", idempotencyKey);
             if (existing)
             {
-                auto stored = transaction.execSqlSync(
-                    "SELECT instance_id::text AS instance_id FROM card_listings "
-                    "WHERE id = $1",
-                    *existing);
+                auto stored = infrastructure::repositories::CardMarketServiceRepository::selectCardListings2(transaction, *existing);
                 if (stored.empty() || stored[0]["instance_id"].as<std::string>() != instanceId)
                     throw web::ApiError(409, "IDEMPOTENCY_CONFLICT",
                                         "The idempotency key was already used "
@@ -373,30 +295,16 @@ Json::Value CardMarketService::listCard(const AuthContext& context,
             if (instance.locked)
                 throw web::ApiError(409, "CARD_LOCKED", "The card is already listed or reserved");
             auto listed =
-                transaction.execSqlSync("SELECT 1 FROM card_listings WHERE instance_id = $1 "
-                                        "AND status = 'ACTIVE'",
-                                        instanceId);
+                infrastructure::repositories::CardMarketServiceRepository::selectCardListings3(transaction, instanceId);
             if (!listed.empty())
                 throw web::ApiError(409, "CARD_LOCKED", "The card is already listed");
-            transaction.execSqlSync("UPDATE card_instances SET locked = true WHERE id = $1",
-                                    instanceId);
-            transaction.execSqlSync("UPDATE card_offers SET status = 'REJECTED', "
-                                    "resolved_at = now() WHERE instance_id = $1 "
-                                    "AND status = 'PENDING'",
-                                    instanceId);
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO card_listings "
-                "(organization_id, seller_member_id, instance_id, price_xp) "
-                "VALUES ($1, $2, $3, $4) RETURNING id::text",
-                context.member.organizationId, context.member.id, instanceId, priceXp);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardInstances2(transaction, instanceId);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardOffers(transaction, instanceId);
+            auto inserted = infrastructure::repositories::CardMarketServiceRepository::insertCardListings(transaction, context.member.organizationId, context.member.id, instanceId, priceXp);
             if (inserted.empty())
                 throw std::runtime_error("listing insert failed");
             const std::string listingId = inserted[0]["id"].as<std::string>();
-            transaction.execSqlSync("INSERT INTO card_instance_events "
-                                    "(organization_id, instance_id, event_type, actor_member_id, "
-                                    " note) VALUES ($1, $2, 'LISTED', $3, $4)",
-                                    context.member.organizationId, instanceId, context.member.id,
-                                    "Listed for " + std::to_string(priceXp) + " XP");
+            infrastructure::repositories::CardMarketServiceRepository::insertCardInstanceEvents2(transaction, context.member.organizationId, instanceId, context.member.id, "Listed for " + std::to_string(priceXp) + " XP");
             completeIdempotentOperation(transaction, context.member.organizationId,
                                         context.member.id, "card_listing", idempotencyKey,
                                         listingId);
@@ -407,17 +315,13 @@ Json::Value CardMarketService::listCard(const AuthContext& context,
 Json::Value CardMarketService::cancelListing(const AuthContext& context,
                                              const std::string& listingId)
 {
-    if (!looksLikeUuid(listingId))
+    if (!looksLikeId(listingId))
         throw web::ApiError(404, "LISTING_NOT_FOUND", "Listing not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
         {
             auto rows =
-                transaction.execSqlSync("SELECT id::text AS id, instance_id::text AS instance_id, "
-                                        "seller_member_id::text AS seller, status "
-                                        "FROM card_listings WHERE id = $1 AND organization_id = $2 "
-                                        "FOR UPDATE",
-                                        listingId, context.member.organizationId);
+                infrastructure::repositories::CardMarketServiceRepository::selectCardListings4(transaction, listingId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "LISTING_NOT_FOUND", "Listing not found");
             if (rows[0]["seller"].as<std::string>() != context.member.id)
@@ -426,14 +330,9 @@ Json::Value CardMarketService::cancelListing(const AuthContext& context,
                 throw web::ApiError(409, "LISTING_NOT_ACTIVE",
                                     "Only an active listing can be cancelled");
             const std::string instanceId = rows[0]["instance_id"].as<std::string>();
-            transaction.execSqlSync("UPDATE card_listings SET status = 'CANCELLED' WHERE id = $1",
-                                    listingId);
-            transaction.execSqlSync("UPDATE card_instances SET locked = false WHERE id = $1",
-                                    instanceId);
-            transaction.execSqlSync("INSERT INTO card_instance_events "
-                                    "(organization_id, instance_id, event_type, actor_member_id, "
-                                    " note) VALUES ($1, $2, 'UNLISTED', $3, 'Listing cancelled')",
-                                    context.member.organizationId, instanceId, context.member.id);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardListings(transaction, listingId);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardInstances3(transaction, instanceId);
+            infrastructure::repositories::CardMarketServiceRepository::insertCardInstanceEvents3(transaction, context.member.organizationId, instanceId, context.member.id);
             Json::Value result;
             result["listing_id"] = listingId;
             result["status"] = "CANCELLED";
@@ -445,7 +344,7 @@ Json::Value CardMarketService::buyListing(const AuthContext& context,
                                           const std::string& idempotencyKey,
                                           const std::string& listingId)
 {
-    if (!looksLikeUuid(listingId))
+    if (!looksLikeId(listingId))
         throw web::ApiError(404, "LISTING_NOT_FOUND", "Listing not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
@@ -462,11 +361,7 @@ Json::Value CardMarketService::buyListing(const AuthContext& context,
                 return saleResponse(transaction, context.member.organizationId, listingId);
             }
             auto rows =
-                transaction.execSqlSync("SELECT id::text AS id, instance_id::text AS instance_id, "
-                                        "seller_member_id::text AS seller, price_xp, status "
-                                        "FROM card_listings WHERE id = $1 AND organization_id = $2 "
-                                        "FOR UPDATE",
-                                        listingId, context.member.organizationId);
+                infrastructure::repositories::CardMarketServiceRepository::selectCardListings5(transaction, listingId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "LISTING_NOT_FOUND", "Listing not found");
             if (rows[0]["status"].as<std::string>() != "ACTIVE")
@@ -480,15 +375,8 @@ Json::Value CardMarketService::buyListing(const AuthContext& context,
                 rows[0]["instance_id"].as<std::string>(), price, "CARD_LISTING", listingId);
             const auto fee = settlement["fee_xp"].as<std::int64_t>();
             const auto proceeds = settlement["seller_xp"].as<std::int64_t>();
-            transaction.execSqlSync("UPDATE card_listings SET status = 'SOLD', buyer_member_id = "
-                                    "$2, fee_xp = $3, seller_xp = $4, sold_at = now() "
-                                    "WHERE id = $1",
-                                    listingId, context.member.id, fee, proceeds);
-            transaction.execSqlSync("UPDATE card_offers SET status = 'REJECTED', "
-                                    "resolved_at = now() WHERE instance_id = ("
-                                    " SELECT instance_id FROM card_listings WHERE id = $1) "
-                                    "AND status = 'PENDING'",
-                                    listingId);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardListings2(transaction, listingId, context.member.id, fee, proceeds);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardOffers2(transaction, listingId);
             NotificationService::notify(
                 transaction, context.member.organizationId, sellerId, "CARD_SOLD", "Card sold",
                 "Your listing sold for " + std::to_string(price) + " XP. You received " +
@@ -508,7 +396,7 @@ Json::Value CardMarketService::makeOffer(const AuthContext& context,
                                          const std::string& idempotencyKey,
                                          const std::string& instanceId, std::int64_t priceXp)
 {
-    if (!looksLikeUuid(instanceId))
+    if (!looksLikeId(instanceId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
     if (priceXp <= 0 || priceXp > 1000000000LL)
         throw web::ApiError(400, "INVALID_FIELD", "price_xp is outside the supported range");
@@ -521,15 +409,13 @@ Json::Value CardMarketService::makeOffer(const AuthContext& context,
             if (existing)
             {
                 auto stored =
-                    transaction.execSqlSync("SELECT instance_id::text AS instance_id, price_xp "
-                                            "FROM card_offers WHERE id = $1",
-                                            *existing);
+                    infrastructure::repositories::CardMarketServiceRepository::selectCardOffers(transaction, *existing);
                 if (stored.empty() || stored[0]["instance_id"].as<std::string>() != instanceId ||
                     stored[0]["price_xp"].as<std::int64_t>() != priceXp)
                     throw web::ApiError(409, "IDEMPOTENCY_CONFLICT",
                                         "The idempotency key was already used "
                                         "for a different offer");
-                auto rows = transaction.execSqlSync(offerSelect() + "WHERE o.id = $1", *existing);
+                auto rows = infrastructure::repositories::CardMarketServiceRepository::query23(transaction, *existing);
                 if (rows.empty())
                     throw web::ApiError(404, "OFFER_NOT_FOUND", "Offer not found");
                 Json::Value result;
@@ -544,11 +430,7 @@ Json::Value CardMarketService::makeOffer(const AuthContext& context,
                 throw web::ApiError(409, "CARD_LISTED",
                                     "The card is listed; buy the listing "
                                     "instead");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO card_offers "
-                "(organization_id, instance_id, buyer_member_id, price_xp) "
-                "VALUES ($1, $2, $3, $4) RETURNING id::text",
-                context.member.organizationId, instanceId, context.member.id, priceXp);
+            auto inserted = infrastructure::repositories::CardMarketServiceRepository::insertCardOffers(transaction, context.member.organizationId, instanceId, context.member.id, priceXp);
             if (inserted.empty())
                 throw std::runtime_error("offer insert failed");
             const std::string offerId = inserted[0]["id"].as<std::string>();
@@ -559,7 +441,7 @@ Json::Value CardMarketService::makeOffer(const AuthContext& context,
                                         context.member.username + " offered " +
                                             std::to_string(priceXp) + " XP for your card.",
                                         "card_offer", offerId);
-            auto rows = transaction.execSqlSync(offerSelect() + "WHERE o.id = $1", offerId);
+            auto rows = infrastructure::repositories::CardMarketServiceRepository::query25(transaction, offerId);
             Json::Value result;
             result["offer"] = rows.empty() ? Json::Value::null : offerJson(rows[0]);
             return result;
@@ -568,14 +450,8 @@ Json::Value CardMarketService::makeOffer(const AuthContext& context,
 
 Json::Value CardMarketService::offers(const AuthContext& context)
 {
-    auto received = Database::client()->execSqlSync(
-        offerSelect() + "WHERE o.organization_id = $1 AND i.owner_member_id = $2 "
-                        "AND o.status = 'PENDING' ORDER BY o.created_at DESC",
-        context.member.organizationId, context.member.id);
-    auto sent = Database::client()->execSqlSync(
-        offerSelect() + "WHERE o.organization_id = $1 AND o.buyer_member_id = $2 "
-                        "ORDER BY o.created_at DESC LIMIT 100",
-        context.member.organizationId, context.member.id);
+    auto received = infrastructure::repositories::CardMarketServiceRepository::query26(Database::client(), context.member.organizationId, context.member.id);
+    auto sent = infrastructure::repositories::CardMarketServiceRepository::query27(Database::client(), context.member.organizationId, context.member.id);
     Json::Value receivedItems(Json::arrayValue);
     for (const auto& row : received)
         receivedItems.append(offerJson(row));
@@ -593,7 +469,7 @@ Json::Value CardMarketService::respondOffer(const AuthContext& context,
                                             const std::string& offerId, const std::string& action,
                                             std::int64_t counterPriceXp)
 {
-    if (!looksLikeUuid(offerId))
+    if (!looksLikeId(offerId))
         throw web::ApiError(404, "OFFER_NOT_FOUND", "Offer not found");
     if (action != "accept" && action != "reject" && action != "counter")
         throw web::ApiError(400, "INVALID_FIELD", "action must be accept, reject, or counter");
@@ -609,18 +485,12 @@ Json::Value CardMarketService::respondOffer(const AuthContext& context,
                     throw web::ApiError(409, "IDEMPOTENCY_CONFLICT",
                                         "The idempotency key was already used "
                                         "for a different offer");
-                auto rows = transaction.execSqlSync(offerSelect() + "WHERE o.id = $1", offerId);
+                auto rows = infrastructure::repositories::CardMarketServiceRepository::query28(transaction, offerId);
                 Json::Value result;
                 result["offer"] = rows.empty() ? Json::Value::null : offerJson(rows[0]);
                 return result;
             }
-            auto rows = transaction.execSqlSync(
-                "SELECT o.id::text AS id, o.instance_id::text AS instance_id, "
-                "o.buyer_member_id::text AS buyer, o.price_xp, o.status, "
-                "o.offer_type, i.owner_member_id::text AS owner "
-                "FROM card_offers o JOIN card_instances i ON i.id = o.instance_id "
-                "WHERE o.id = $1 AND o.organization_id = $2 FOR UPDATE OF o",
-                offerId, context.member.organizationId);
+            auto rows = infrastructure::repositories::CardMarketServiceRepository::selectCardOffers2(transaction, offerId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "OFFER_NOT_FOUND", "Offer not found");
             if (rows[0]["status"].as<std::string>() != "PENDING")
@@ -641,9 +511,7 @@ Json::Value CardMarketService::respondOffer(const AuthContext& context,
 
             if (action == "reject")
             {
-                transaction.execSqlSync("UPDATE card_offers SET status = 'REJECTED', "
-                                        "resolved_at = now() WHERE id = $1",
-                                        offerId);
+                infrastructure::repositories::CardMarketServiceRepository::updateCardOffers3(transaction, offerId);
                 Json::Value result;
                 result["offer_id"] = offerId;
                 result["status"] = "REJECTED";
@@ -655,16 +523,8 @@ Json::Value CardMarketService::respondOffer(const AuthContext& context,
                     throw web::ApiError(400, "INVALID_FIELD",
                                         "counter_price_xp is outside the "
                                         "supported range");
-                transaction.execSqlSync("UPDATE card_offers SET status = 'COUNTERED', "
-                                        "counter_price_xp = $2, resolved_at = now() WHERE id = $1",
-                                        offerId, counterPriceXp);
-                auto inserted = transaction.execSqlSync(
-                    "INSERT INTO card_offers "
-                    "(organization_id, instance_id, buyer_member_id, price_xp, "
-                    " offer_type, parent_offer_id) "
-                    "VALUES ($1, $2, $3, $4, 'SELLER_COUNTER', $5) "
-                    "RETURNING id::text",
-                    context.member.organizationId, instanceId, buyerId, counterPriceXp, offerId);
+                infrastructure::repositories::CardMarketServiceRepository::updateCardOffers4(transaction, offerId, counterPriceXp);
+                auto inserted = infrastructure::repositories::CardMarketServiceRepository::insertCardOffers2(transaction, context.member.organizationId, instanceId, buyerId, counterPriceXp, offerId);
                 if (inserted.empty())
                     throw std::runtime_error("counteroffer insert failed");
                 const std::string counterId = inserted[0]["id"].as<std::string>();
@@ -687,16 +547,9 @@ Json::Value CardMarketService::respondOffer(const AuthContext& context,
             const Json::Value settlement =
                 settleSale(transaction, context.member.organizationId, buyerId, ownerId, instanceId,
                            price, "CARD_OFFER", offerId);
-            transaction.execSqlSync("UPDATE card_listings SET status = 'CANCELLED' "
-                                    "WHERE instance_id = $1 AND status = 'ACTIVE'",
-                                    instanceId);
-            transaction.execSqlSync("UPDATE card_offers SET status = 'ACCEPTED', "
-                                    "resolved_at = now() WHERE id = $1",
-                                    offerId);
-            transaction.execSqlSync("UPDATE card_offers SET status = 'REJECTED', "
-                                    "resolved_at = now() WHERE instance_id = $1 "
-                                    "AND status = 'PENDING' AND id <> $2",
-                                    instanceId, offerId);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardListings3(transaction, instanceId);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardOffers5(transaction, offerId);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardOffers6(transaction, instanceId, offerId);
             NotificationService::notify(transaction, context.member.organizationId, buyerId,
                                         "CARD_BOUGHT", "Offer accepted",
                                         "The card was added to your binder for " +
@@ -725,7 +578,7 @@ Json::Value CardMarketService::proposeSwap(const AuthContext& context,
                                            const std::string& offeredInstanceId,
                                            const std::string& requestedInstanceId)
 {
-    if (!looksLikeUuid(offeredInstanceId) || !looksLikeUuid(requestedInstanceId))
+    if (!looksLikeId(offeredInstanceId) || !looksLikeId(requestedInstanceId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
     if (offeredInstanceId == requestedInstanceId)
         throw web::ApiError(422, "INVALID_SWAP", "A swap needs two different cards");
@@ -738,16 +591,13 @@ Json::Value CardMarketService::proposeSwap(const AuthContext& context,
             if (existing)
             {
                 auto stored =
-                    transaction.execSqlSync("SELECT offered_instance_id::text AS offered, "
-                                            "       requested_instance_id::text AS requested "
-                                            "FROM card_swaps WHERE id = $1",
-                                            *existing);
+                    infrastructure::repositories::CardMarketServiceRepository::selectCardSwaps(transaction, *existing);
                 if (stored.empty() || stored[0]["offered"].as<std::string>() != offeredInstanceId ||
                     stored[0]["requested"].as<std::string>() != requestedInstanceId)
                     throw web::ApiError(409, "IDEMPOTENCY_CONFLICT",
                                         "The idempotency key was already used "
                                         "for a different swap");
-                auto rows = transaction.execSqlSync(swapSelect() + "WHERE w.id = $1", *existing);
+                auto rows = infrastructure::repositories::CardMarketServiceRepository::query37(transaction, *existing);
                 Json::Value result;
                 result["swap"] = rows.empty() ? Json::Value::null : swapJson(rows[0]);
                 return result;
@@ -778,21 +628,12 @@ Json::Value CardMarketService::proposeSwap(const AuthContext& context,
             if (offered.locked || requested.locked)
                 throw web::ApiError(409, "CARD_LOCKED", "Both cards must be unlocked");
             auto pending =
-                transaction.execSqlSync("SELECT 1 FROM card_swaps WHERE status = 'PENDING' "
-                                        "AND (offered_instance_id IN ($1, $2) "
-                                        "     OR requested_instance_id IN ($1, $2))",
-                                        offeredInstanceId, requestedInstanceId);
+                infrastructure::repositories::CardMarketServiceRepository::selectCardSwaps2(transaction, offeredInstanceId, requestedInstanceId);
             if (!pending.empty())
                 throw web::ApiError(409, "SWAP_PENDING",
                                     "One of these cards is already in a pending "
                                     "swap");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO card_swaps "
-                "(organization_id, initiator_member_id, recipient_member_id, "
-                " offered_instance_id, requested_instance_id) "
-                "VALUES ($1, $2, $3, $4, $5) RETURNING id::text",
-                context.member.organizationId, context.member.id, requested.ownerId,
-                offeredInstanceId, requestedInstanceId);
+            auto inserted = infrastructure::repositories::CardMarketServiceRepository::insertCardSwaps(transaction, context.member.organizationId, context.member.id, requested.ownerId, offeredInstanceId, requestedInstanceId);
             if (inserted.empty())
                 throw std::runtime_error("swap insert failed");
             const std::string swapId = inserted[0]["id"].as<std::string>();
@@ -802,7 +643,7 @@ Json::Value CardMarketService::proposeSwap(const AuthContext& context,
                                         requested.ownerId, "CARD_SWAP", "Swap proposal",
                                         context.member.username + " proposed a direct card swap.",
                                         "card_swap", swapId);
-            auto rows = transaction.execSqlSync(swapSelect() + "WHERE w.id = $1", swapId);
+            auto rows = infrastructure::repositories::CardMarketServiceRepository::query40(transaction, swapId);
             Json::Value result;
             result["swap"] = rows.empty() ? Json::Value::null : swapJson(rows[0]);
             return result;
@@ -811,11 +652,7 @@ Json::Value CardMarketService::proposeSwap(const AuthContext& context,
 
 Json::Value CardMarketService::swaps(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
-        swapSelect() + "WHERE w.organization_id = $1 "
-                       "AND (w.initiator_member_id = $2 OR w.recipient_member_id = $2) "
-                       "ORDER BY w.created_at DESC LIMIT 100",
-        context.member.organizationId, context.member.id);
+    auto rows = infrastructure::repositories::CardMarketServiceRepository::query41(Database::client(), context.member.organizationId, context.member.id);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(swapJson(row));
@@ -828,7 +665,7 @@ Json::Value CardMarketService::respondSwap(const AuthContext& context,
                                            const std::string& idempotencyKey,
                                            const std::string& swapId, const std::string& action)
 {
-    if (!looksLikeUuid(swapId))
+    if (!looksLikeId(swapId))
         throw web::ApiError(404, "SWAP_NOT_FOUND", "Swap not found");
     if (action != "accept" && action != "reject")
         throw web::ApiError(400, "INVALID_FIELD", "action must be accept or reject");
@@ -842,14 +679,7 @@ Json::Value CardMarketService::respondSwap(const AuthContext& context,
                 throw web::ApiError(409, "IDEMPOTENCY_CONFLICT",
                                     "The idempotency key was already used for a "
                                     "different swap");
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, initiator_member_id::text AS initiator, "
-                "recipient_member_id::text AS recipient, "
-                "offered_instance_id::text AS offered, "
-                "requested_instance_id::text AS requested, status "
-                "FROM card_swaps WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                swapId, context.member.organizationId);
+            auto rows = infrastructure::repositories::CardMarketServiceRepository::selectCardSwaps3(transaction, swapId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "SWAP_NOT_FOUND", "Swap not found");
             if (existing)
@@ -865,9 +695,7 @@ Json::Value CardMarketService::respondSwap(const AuthContext& context,
                 throw web::ApiError(403, "FORBIDDEN", "Only the recipient may answer this swap");
             if (action == "reject")
             {
-                transaction.execSqlSync("UPDATE card_swaps SET status = 'REJECTED', "
-                                        "resolved_at = now() WHERE id = $1",
-                                        swapId);
+                infrastructure::repositories::CardMarketServiceRepository::updateCardSwaps(transaction, swapId);
                 Json::Value result;
                 result["swap_id"] = swapId;
                 result["status"] = "REJECTED";
@@ -894,23 +722,14 @@ Json::Value CardMarketService::respondSwap(const AuthContext& context,
                 requestedId == first ? firstInstance.ownerId : secondInstance.ownerId;
             if (offeredOwner != initiatorId || requestedOwner != recipientId)
                 throw web::ApiError(409, "OWNERSHIP_CHANGED", "Ownership changed during the swap");
-            transaction.execSqlSync("UPDATE card_instances SET owner_member_id = $2 WHERE id = $1",
-                                    offeredId, recipientId);
-            transaction.execSqlSync("UPDATE card_instances SET owner_member_id = $2 WHERE id = $1",
-                                    requestedId, initiatorId);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardInstances4(transaction, offeredId, recipientId);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardInstances5(transaction, requestedId, initiatorId);
             for (const auto& pair : {std::pair<std::string, std::string>{offeredId, recipientId},
                                      std::pair<std::string, std::string>{requestedId, initiatorId}})
             {
-                transaction.execSqlSync("INSERT INTO card_instance_events "
-                                        "(organization_id, instance_id, event_type, "
-                                        " actor_member_id, counterparty_member_id, note) "
-                                        "VALUES ($1, $2, 'TRADED', $3, $4, 'Direct swap')",
-                                        context.member.organizationId, pair.first, initiatorId,
-                                        pair.second);
+                infrastructure::repositories::CardMarketServiceRepository::insertCardInstanceEvents4(transaction, context.member.organizationId, pair.first, initiatorId, pair.second);
             }
-            transaction.execSqlSync("UPDATE card_swaps SET status = 'ACCEPTED', "
-                                    "resolved_at = now() WHERE id = $1",
-                                    swapId);
+            infrastructure::repositories::CardMarketServiceRepository::updateCardSwaps2(transaction, swapId);
             completeIdempotentOperation(transaction, context.member.organizationId,
                                         context.member.id, "swap_respond", idempotencyKey, swapId);
             NotificationService::notify(transaction, context.member.organizationId, initiatorId,
@@ -925,19 +744,12 @@ Json::Value CardMarketService::respondSwap(const AuthContext& context,
 
 Json::Value CardMarketService::sales(const AuthContext& context, int limit, int offset)
 {
-    auto rows = Database::client()->execSqlSync(
-        listingSelect() + "WHERE l.organization_id = $1 AND l.status = 'SOLD' "
-                          "AND (l.seller_member_id = $2 OR l.buyer_member_id = $2) "
-                          "ORDER BY l.sold_at DESC LIMIT $3::int OFFSET $4::int",
-        context.member.organizationId, context.member.id, limit, offset);
+    auto rows = infrastructure::repositories::CardMarketServiceRepository::query48(Database::client(), context.member.organizationId, context.member.id, limit, offset);
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
         items.append(listingJson(row));
     auto totals =
-        Database::client()->execSqlSync("SELECT count(*) AS total FROM card_listings "
-                                        "WHERE organization_id = $1 AND status = 'SOLD' "
-                                        "AND (seller_member_id = $2 OR buyer_member_id = $2)",
-                                        context.member.organizationId, context.member.id);
+        infrastructure::repositories::CardMarketServiceRepository::selectCardListings6(Database::client(), context.member.organizationId, context.member.id);
     Json::Value result;
     result["items"] = items;
     result["total"] = number(totals.empty() ? 0 : totals[0]["total"].as<std::int64_t>());
