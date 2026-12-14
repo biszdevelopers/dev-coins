@@ -364,9 +364,14 @@ int runServer()
     };
     auto requestWindows = std::make_shared<std::unordered_map<std::string, ApiWindow>>();
     auto requestMutex = std::make_shared<std::mutex>();
+    const bool rateLimitDisabled =
+        envOr("DCMS_DISABLE_RATE_LIMIT", "") == "1" &&
+        config.environment != "production";
     drogon::app().registerSyncAdvice(
-        [requestWindows, requestMutex](const drogon::HttpRequestPtr& request)
+        [requestWindows, requestMutex, rateLimitDisabled](const drogon::HttpRequestPtr& request)
             -> drogon::HttpResponsePtr {
+            if (rateLimitDisabled)
+                return nullptr;
             const std::string path = request->path();
             if (path.rfind("/api/", 0) != 0)
                 return nullptr;

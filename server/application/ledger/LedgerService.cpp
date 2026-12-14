@@ -94,7 +94,7 @@ std::string postLedgerTransaction(infrastructure::Transaction& transaction,
         "INSERT INTO ledger_transactions "
         "(organization_id, kind, description, reference_type, reference_id, "
         " created_by, simulated) "
-        "VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, '')::uuid, "
+        "VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), "
         "        NULLIF($6, '')::uuid, $7) RETURNING id::text",
         spec.organizationId,
         spec.kind,
@@ -116,6 +116,16 @@ std::string postLedgerTransaction(infrastructure::Transaction& transaction,
             posting.walletId,
             posting.amount);
     }
+
+    // SQLite has no deferred constraint triggers. Assert the double-entry
+    // invariant inside the same transaction on both engines.
+    auto balance = transaction.execSqlSync(
+        "SELECT COUNT(*) AS entries, COALESCE(SUM(amount), 0) AS total "
+        "FROM ledger_entries WHERE transaction_id = $1",
+        transactionId);
+    if (balance.empty() || balance[0]["entries"].as<int>() < 2 ||
+        balance[0]["total"].as<std::int64_t>() != 0)
+        throw std::runtime_error("ledger transaction is unbalanced");
     return transactionId;
 }
 

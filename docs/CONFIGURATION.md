@@ -41,6 +41,7 @@ Generate the key with `openssl rand -hex 32`, `python -c "import secrets; print(
 Set `DCMS_DATABASE_PATH` to a writable file and leave `DCMS_DATABASE_URL` empty. The server opens the file in WAL mode with `synchronous=FULL`, `foreign_keys=ON`, and a 5-second busy timeout. One writer is serialized; readers run concurrently. This is the recommended single-node profile, including a club server or a classroom machine.
 
 - Migrations live in `database/migrations-sqlite` and are applied by `dcms-server --migrate`.
+- `DCMS_SQLITE_SYNCHRONOUS=FULL` (default) fsyncs every commit. `NORMAL` removes the per-commit fsync; it cannot corrupt the database, but a power loss can lose the last transactions. Use `NORMAL` when that trade is acceptable.
 - Back up with `sqlite3 <file> "VACUUM INTO '<backup>'";` while the server is running.
 - Keep the database on a local disk. WAL over NFS or SMB is not supported.
 - To move an existing PostgreSQL deployment, use the export/import path documented in `DEPLOYMENT.md`.
@@ -56,6 +57,7 @@ Set `DCMS_DATABASE_PATH` to a writable file and leave `DCMS_DATABASE_URL` empty.
 | `DCMS_TRUST_PROXY` | `false` | Enable only when a controlled proxy overwrites `X-Forwarded-For`. |
 | `DCMS_SESSION_TTL_HOURS` | `12` | Integer from 1 to 720. |
 | `DCMS_DATABASE_POOL_SIZE` | `8` | Integer from 1 to 64. Each request uses one connection while it runs. |
+| `DCMS_DISABLE_RATE_LIMIT` | `0` | Set to `1` to disable the per-IP API budget for load tests. Ignored in production. |
 | `DCMS_HTTP_THREADS` | `0` | `0` lets Drogon choose from the CPU count. |
 
 ## Paths

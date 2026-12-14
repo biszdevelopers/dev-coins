@@ -3,8 +3,11 @@
 #include <drogon/drogon.h>
 
 #include <algorithm>
+#include <condition_variable>
 #include <filesystem>
 #include <stdexcept>
+#include <thread>
+#include <vector>
 
 namespace dcms::infrastructure {
 namespace {
@@ -14,7 +17,7 @@ drogon::orm::DbClientPtr gReader;
 std::unique_ptr<Db> gDb;
 Dialect gDialect{Dialect::Postgres};
 
-    auto applySqlitePragmas(drogon::orm::DbClient& client)
+void applySqlitePragmas(drogon::orm::DbClient& client)
 {
     const char* requested = std::getenv("DCMS_SQLITE_SYNCHRONOUS");
     const std::string mode =
@@ -28,6 +31,42 @@ Dialect gDialect{Dialect::Postgres};
     client.execSqlSync("PRAGMA mmap_size=268435456");
     client.execSqlSync("PRAGMA temp_store=MEMORY");
     client.execSqlSync("PRAGMA wal_autocheckpoint=1000");
+}
+
+void warmSqliteReaders(drogon::orm::DbClient& client, std::size_t count)
+{
+    // shortcut: Drogon has no per-connection init hook for SQLite, so every
+    // pool slot is occupied concurrently and configured in place. Replace
+    // with a driver-level init option when one exists upstream.
+    std::mutex mutex;
+    std::condition_variable condition;
+    std::size_t ready = 0;
+    bool go = false;
+    std::vector<std::thread> workers;
+    workers.reserve(count);
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        workers.emplace_back([&]() {
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                ++ready;
+                condition.notify_all();
+                condition.wait(lock, [&] { return go; });
+            }
+            client.execSqlSync("PRAGMA cache_size=-65536");
+            client.execSqlSync("PRAGMA mmap_size=268435456");
+            client.execSqlSync("PRAGMA temp_store=MEMORY");
+            client.execSqlSync("PRAGMA busy_timeout=5000");
+        });
+    }
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        condition.wait(lock, [&] { return ready == count; });
+        go = true;
+        condition.notify_all();
+    }
+    for (auto& worker : workers)
+        worker.join();
 }
 
 }  // namespace
@@ -55,6 +94,7 @@ void Database::initialize(const Config& config)
         if (!gWriter || !gReader)
             throw std::runtime_error("could not create the SQLite client");
         applySqlitePragmas(*gWriter);
+        warmSqliteReaders(*gReader, readers);
         LOG_INFO << "SQLite initialised (" << config.databasePath << ", "
                  << readers << " readers)";
     }
