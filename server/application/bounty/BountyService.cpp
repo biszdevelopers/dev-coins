@@ -24,6 +24,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/BountyServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -338,37 +339,6 @@ void validateDeadlineFormat(const std::string& deadline)
                             "deadline must be an ISO-8601 timestamp");
 }
 
-std::string bountySelect()
-{
-    std::string sql =
-        "SELECT b.id::text AS id, b.title, b.description, b.objective, "
-        "b.deliverables, b.acceptance_criteria, b.category, b.difficulty, "
-        "b.reward_min, b.reward_max, b.max_team_size, ";
-    sql += web::sqlUtc("b.deadline");
-    sql += " AS deadline, ";
-    sql += web::sqlUtc("b.registration_deadline");
-    sql +=
-        " AS registration_deadline, b.reviewer_id::text AS reviewer_id, "
-        "reviewer.username AS reviewer_username, "
-        "b.envelope_id::text AS envelope_id, b.status, "
-        "b.rubric::text AS rubric, b.claimed_by::text AS claimed_by, "
-        "claimant.username AS claimed_by_username, ";
-    sql += web::sqlUtc("b.claimed_at");
-    sql +=
-        " AS claimed_at, b.created_by::text AS created_by, "
-        "creator.username AS creator_username, ";
-    sql += web::sqlUtc("b.created_at");
-    sql +=
-        " AS created_at "
-        "FROM bounties b "
-        "LEFT JOIN members reviewer ON reviewer.id = b.reviewer_id "
-        "  AND reviewer.organization_id = b.organization_id "
-        "LEFT JOIN members claimant ON claimant.id = b.claimed_by "
-        "  AND claimant.organization_id = b.organization_id "
-        "JOIN members creator ON creator.id = b.created_by "
-        "  AND creator.organization_id = b.organization_id ";
-    return sql;
-}
 
 Json::Value bountyJson(const Row& row)
 {
@@ -465,19 +435,7 @@ Json::Value teamPayload(Transaction& transaction,
                         const AuthContext& context,
                         const TeamContext& team)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT t.member_id::text AS member_id, m.username, "
-        "COALESCE(m.display_name, '') AS display_name, t.is_leader, "
-        "t.share_bps, t.status, "
-        "t.allocation_accepted_at, t.requested_at, t.joined_at "
-        "FROM bounty_team_members t "
-        "JOIN members m ON m.id = t.member_id "
-        "  AND m.organization_id = t.organization_id "
-        "WHERE t.organization_id = $1 AND t.bounty_id = $2 "
-        "ORDER BY t.is_leader DESC, t.joined_at NULLS LAST, "
-        "         t.requested_at, t.id",
-        context.member.organizationId,
-        team.bountyId);
+    auto rows = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers(transaction, context.member.organizationId, team.bountyId);
 
     Json::Value members{Json::arrayValue};
     bool viewerJoined = false;
@@ -513,11 +471,7 @@ Json::Value teamPayload(Transaction& transaction,
     const bool synthFallback = rows.empty() && !team.claimedBy.empty();
     if (synthFallback)
     {
-        auto claimant = transaction.execSqlSync(
-            "SELECT username, COALESCE(display_name, '') AS display_name "
-            "FROM members WHERE organization_id = $1 AND id = $2",
-            context.member.organizationId,
-            team.claimedBy);
+        auto claimant = infrastructure::repositories::BountyServiceRepository::selectMembers(transaction, context.member.organizationId, team.claimedBy);
         Json::Value item;
         item["member_id"] = team.claimedBy;
         item["username"] =
@@ -567,56 +521,33 @@ Json::Value loadBountyDetail(Transaction& transaction,
                              const AuthContext& context,
                              const std::string& bountyId)
 {
-    auto rows = transaction.execSqlSync(
-        bountySelect() + "WHERE b.organization_id = $1 AND b.id = $2",
-        context.member.organizationId,
-        bountyId);
+    auto rows = infrastructure::repositories::BountyServiceRepository::query3(transaction, context.member.organizationId, bountyId);
     if (rows.empty())
         throw web::ApiError(404, "BOUNTY_NOT_FOUND", "Bounty not found");
 
-    std::string submissionSql =
-        "SELECT s.id::text AS id, s.bounty_id::text AS bounty_id, "
-        "s.milestone_id::text AS milestone_id, "
-        "s.member_id::text AS member_id, m.username AS member_username, "
-        "s.content, s.status, ";
-    submissionSql += web::sqlUtc("s.created_at");
-    submissionSql +=
-        " AS created_at FROM submissions s "
-        "JOIN members m ON m.id = s.member_id "
-        "  AND m.organization_id = s.organization_id "
-        "WHERE s.organization_id = $1 AND s.bounty_id = $2 ";
-    if (!hasAnyPrivilegedRole(context))
-        submissionSql += "AND s.member_id = $3 ";
-    submissionSql += "ORDER BY s.created_at DESC";
-
+    const bool privilegedSubmissions = hasAnyPrivilegedRole(context);
     drogon::orm::Result submissions =
-        hasAnyPrivilegedRole(context)
-            ? transaction.execSqlSync(submissionSql,
-                                      context.member.organizationId,
-                                      bountyId)
-            : transaction.execSqlSync(submissionSql,
-                                      context.member.organizationId,
-                                      bountyId,
-                                      context.member.id);
+        privilegedSubmissions
+            ? infrastructure::repositories::BountyServiceRepository::selectBountySubmissions(
+                  transaction,
+                  true,
+                  context.member.organizationId,
+                  bountyId)
+            : infrastructure::repositories::BountyServiceRepository::selectBountySubmissions(
+                  transaction,
+                  false,
+                  context.member.organizationId,
+                  bountyId,
+                  context.member.id);
 
     Json::Value items{Json::arrayValue};
     for (const auto& row : submissions)
         items.append(submissionJson(row));
 
-    std::string milestoneSql =
-        "SELECT id::text AS id, bounty_id::text AS bounty_id, ordinal, "
-        "title, deliverables, acceptance_criteria, ";
-    milestoneSql += web::sqlUtc("deadline");
-    milestoneSql +=
-        " AS deadline, amount_minor, status, "
-        "submission_id::text AS submission_id, ";
-    milestoneSql += web::sqlUtc("settled_at");
-    milestoneSql +=
-        " AS settled_at FROM bounty_milestones "
-        "WHERE organization_id = $1 AND bounty_id = $2 ORDER BY ordinal";
     Json::Value milestones{Json::arrayValue};
-    for (const auto& row : transaction.execSqlSync(
-             milestoneSql, context.member.organizationId, bountyId))
+    for (const auto& row :
+         infrastructure::repositories::BountyServiceRepository::selectDetailMilestones(
+             transaction, context.member.organizationId, bountyId))
         milestones.append(milestoneJson(row));
 
     TeamContext team;
@@ -645,16 +576,7 @@ std::string resolveReviewer(Transaction& transaction,
     if (username.empty())
         return context.member.id;
 
-    auto rows = transaction.execSqlSync(
-        "SELECT m.id::text AS id, "
-        "EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
-        "        AND r.role_code IN ('BOUNTY_REVIEWER', 'ADMIN')) "
-        "        AS can_review "
-        "FROM members m "
-        "WHERE m.organization_id = $1 AND lower(m.username) = lower($2) "
-        "AND m.status = 'ACTIVE' AND m.is_system = false",
-        context.member.organizationId,
-        username);
+    auto rows = infrastructure::repositories::BountyServiceRepository::selectMemberRoles(transaction, context.member.organizationId, username);
     if (rows.empty() || !rows[0]["can_review"].as<bool>())
         throw web::ApiError(422,
                             "REVIEWER_NOT_ELIGIBLE",
@@ -675,12 +597,7 @@ EnvelopeState lockApprovedEnvelope(Transaction& transaction,
                                    const std::string& envelopeId,
                                    bool missingIsNoEnvelope)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text AS id, kind, status, amount, envelope_consumed "
-        "FROM monetary_proposals "
-        "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-        envelopeId,
-        organizationId);
+    auto rows = infrastructure::repositories::BountyServiceRepository::selectMonetaryProposals(transaction, envelopeId, organizationId);
     if (rows.empty())
     {
         if (missingIsNoEnvelope)
@@ -726,21 +643,9 @@ BountyState loadBountyState(Transaction& transaction,
                             const std::string& bountyId,
                             bool forUpdate)
 {
-    std::string sql =
-        "SELECT id::text AS id, status, claimed_by::text AS claimed_by, "
-        "reviewer_id::text AS reviewer_id, created_by::text AS created_by, "
-        "reward_min, reward_max, envelope_id::text AS envelope_id, "
-        "rubric::text AS rubric, max_team_size, ";
-    sql += web::sqlUtc("registration_deadline");
-    sql +=
-        " AS registration_deadline, "
-        "(registration_deadline IS NULL OR registration_deadline > now()) "
-        "AS registration_open "
-        "FROM bounties WHERE organization_id = $1 AND id = $2";
-    if (forUpdate)
-        sql += " FOR UPDATE";
     auto rows =
-        transaction.execSqlSync(sql, organizationId, bountyId);
+        infrastructure::repositories::BountyServiceRepository::selectBountyState(
+            transaction, forUpdate, organizationId, bountyId);
     if (rows.empty())
         throw web::ApiError(404, "BOUNTY_NOT_FOUND", "Bounty not found");
 
@@ -772,13 +677,7 @@ bool callerIsTeamLeader(Transaction& transaction,
 {
     if (context.member.hasRole("ADMIN"))
         return true;
-    auto rows = transaction.execSqlSync(
-        "SELECT 1 FROM bounty_team_members "
-        "WHERE organization_id = $1 AND bounty_id = $2 AND member_id = $3 "
-        "AND status = 'ACTIVE' AND is_leader",
-        context.member.organizationId,
-        bountyId,
-        context.member.id);
+    auto rows = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers2(transaction, context.member.organizationId, bountyId, context.member.id);
     return !rows.empty();
 }
 
@@ -792,14 +691,7 @@ std::vector<TeamRecipient> teamRecipients(Transaction& transaction,
                                           const BountyState& bounty,
                                           const std::string& organizationId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT member_id::text AS member_id, share_bps, "
-        "allocation_accepted_at "
-        "FROM bounty_team_members "
-        "WHERE organization_id = $1 AND bounty_id = $2 AND status = 'ACTIVE' "
-        "ORDER BY joined_at NULLS LAST, requested_at, id FOR UPDATE",
-        organizationId,
-        bounty.id);
+    auto rows = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers3(transaction, organizationId, bounty.id);
 
     if (rows.empty())
     {
@@ -874,13 +766,7 @@ TeamPayout payTeam(Transaction& transaction,
             totalAmount, recipient.shareBps);
         if (amount <= 0)
             continue;
-        auto duplicate = transaction.execSqlSync(
-            "SELECT 1 FROM reward_grants "
-            "WHERE organization_id = $1 AND submission_id = $2 "
-            "AND member_id = $3",
-            context.member.organizationId,
-            submissionId,
-            recipient.memberId);
+        auto duplicate = infrastructure::repositories::BountyServiceRepository::selectRewardGrants(transaction, context.member.organizationId, submissionId, recipient.memberId);
         if (!duplicate.empty())
             throw web::ApiError(
                 409,
@@ -928,13 +814,7 @@ TeamPayout payTeam(Transaction& transaction,
     const std::string ledgerTransactionId =
         postLedgerTransaction(transaction, spec);
 
-    auto envelopeUpdate = transaction.execSqlSync(
-        "UPDATE monetary_proposals "
-        "SET envelope_consumed = envelope_consumed + $3 "
-        "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-        envelope.id,
-        context.member.organizationId,
-        payable);
+    auto envelopeUpdate = infrastructure::repositories::BountyServiceRepository::updateMonetaryProposals(transaction, envelope.id, context.member.organizationId, payable);
     if (envelopeUpdate.empty())
         throw std::runtime_error("envelope update failed");
 
@@ -946,20 +826,7 @@ TeamPayout payTeam(Transaction& transaction,
     {
         const std::string& memberId = share.first;
         const std::int64_t amount = share.second;
-        auto grant = transaction.execSqlSync(
-            "INSERT INTO reward_grants "
-            "(organization_id, bounty_id, submission_id, member_id, "
-            " amount, envelope_id, ledger_transaction_id, approved_by) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8) "
-            "RETURNING id::text",
-            context.member.organizationId,
-            bounty.id,
-            submissionId,
-            memberId,
-            amount,
-            envelope.id,
-            ledgerTransactionId,
-            context.member.id);
+        auto grant = infrastructure::repositories::BountyServiceRepository::insertRewardGrants(transaction, context.member.organizationId, bounty.id, submissionId, memberId, amount, envelope.id, ledgerTransactionId, context.member.id);
         if (grant.empty())
             throw std::runtime_error("reward grant insert failed");
         const std::string grantId = grant[0]["id"].as<std::string>();
@@ -990,22 +857,8 @@ TeamPayout payTeam(Transaction& transaction,
             domain::verifiedExperienceForClass(result.rewardClass);
         if (result.verified > 0)
         {
-            transaction.execSqlSync(
-                "INSERT INTO verified_experience_events "
-                "(organization_id, member_id, delta, source, "
-                " reference_type, reference_id, description) "
-                "VALUES ($1, $2, $3, $4, 'REWARD_GRANT', $5, $6)",
-                context.member.organizationId,
-                memberId,
-                static_cast<std::int64_t>(result.verified),
-                "BOUNTY_" + result.rewardClass,
-                grantId,
-                "Accepted " + result.rewardClass + " contribution");
-            auto verifiedTotal = transaction.execSqlSync(
-                "SELECT total FROM verified_experience "
-                "WHERE organization_id = $1 AND member_id = $2",
-                context.member.organizationId,
-                memberId);
+            infrastructure::repositories::BountyServiceRepository::insertVerifiedExperienceEvents(transaction, context.member.organizationId, memberId, static_cast<std::int64_t>(result.verified), "BOUNTY_" + result.rewardClass, grantId, "Accepted " + result.rewardClass + " contribution");
+            auto verifiedTotal = infrastructure::repositories::BountyServiceRepository::selectVerifiedExperience(transaction, context.member.organizationId, memberId);
             const auto total = verifiedTotal.empty()
                                    ? 0
                                    : verifiedTotal[0]["total"]
@@ -1074,13 +927,7 @@ void rebalanceTeam(Transaction& transaction,
                    const std::string& bountyId,
                    bool keepExistingAcceptance)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT id::text AS id, is_leader, share_bps "
-        "FROM bounty_team_members "
-        "WHERE organization_id = $1 AND bounty_id = $2 AND status = 'ACTIVE' "
-        "ORDER BY joined_at NULLS LAST, requested_at, id FOR UPDATE",
-        organizationId,
-        bountyId);
+    auto rows = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers4(transaction, organizationId, bountyId);
     const std::vector<int> shares =
         domain::equalSharesBps(static_cast<int>(rows.size()));
     for (std::size_t index = 0; index < rows.size(); ++index)
@@ -1090,20 +937,10 @@ void rebalanceTeam(Transaction& transaction,
             keepExistingAcceptance && rows[index]["is_leader"].as<bool>();
         if (keepAccepted)
         {
-            transaction.execSqlSync(
-                "UPDATE bounty_team_members SET share_bps = $2 WHERE id = $1",
-                rows[index]["id"].as<std::string>(),
-                newShare);
+            infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers(transaction, rows[index]["id"].as<std::string>(), newShare);
             continue;
         }
-        transaction.execSqlSync(
-            "UPDATE bounty_team_members "
-            "SET share_bps = $2, "
-            "    allocation_accepted_at = CASE WHEN share_bps <> $2 "
-            "        THEN NULL ELSE allocation_accepted_at END "
-            "WHERE id = $1",
-            rows[index]["id"].as<std::string>(),
-            newShare);
+        infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers2(transaction, rows[index]["id"].as<std::string>(), newShare);
     }
 }
 
@@ -1223,25 +1060,13 @@ Json::Value BountyService::listBounties(const AuthContext& context,
 {
     validateStatusFilter(status);
 
-    auto rows = Database::client().execSqlSync(
-        bountySelect() +
-            "WHERE b.organization_id = $1 "
-            "AND ($2 = '' OR b.status = $2) "
-            "ORDER BY b.created_at DESC LIMIT $3::int OFFSET $4::int",
-        context.member.organizationId,
-        status,
-        limit,
-        offset);
+    auto rows = infrastructure::repositories::BountyServiceRepository::query16(Database::client(), context.member.organizationId, status, limit, offset);
 
     Json::Value items{Json::arrayValue};
     for (const auto& row : rows)
         items.append(bountyJson(row));
 
-    auto totals = Database::client().execSqlSync(
-        "SELECT COUNT(*) AS total FROM bounties b "
-        "WHERE b.organization_id = $1 AND ($2 = '' OR b.status = $2)",
-        context.member.organizationId,
-        status);
+    auto totals = infrastructure::repositories::BountyServiceRepository::selectBounties(Database::client(), context.member.organizationId, status);
 
     Json::Value result;
     result["items"] = items;
@@ -1311,9 +1136,7 @@ Json::Value BountyService::createBounty(const AuthContext& context,
     return infrastructure::inTransaction([&](Transaction& transaction) {
         if (!deadline.empty())
         {
-            auto deadlineCheck = transaction.execSqlSync(
-                "SELECT (NULLIF($1, '')::timestamptz > now()) AS is_future",
-                deadline);
+            auto deadlineCheck = infrastructure::repositories::BountyServiceRepository::selectQuery18(transaction, deadline);
             if (deadlineCheck.empty() ||
                 !deadlineCheck[0]["is_future"].as<bool>())
                 throw web::ApiError(400,
@@ -1322,9 +1145,7 @@ Json::Value BountyService::createBounty(const AuthContext& context,
         }
         if (!registrationDeadline.empty())
         {
-            auto registrationCheck = transaction.execSqlSync(
-                "SELECT (NULLIF($1, '')::timestamptz > now()) AS is_future",
-                registrationDeadline);
+            auto registrationCheck = infrastructure::repositories::BountyServiceRepository::selectQuery19(transaction, registrationDeadline);
             if (registrationCheck.empty() ||
                 !registrationCheck[0]["is_future"].as<bool>())
                 throw web::ApiError(400,
@@ -1350,34 +1171,7 @@ Json::Value BountyService::createBounty(const AuthContext& context,
         const std::string reviewerId =
             resolveReviewer(transaction, context, body);
 
-        auto inserted = transaction.execSqlSync(
-            "INSERT INTO bounties "
-            "(organization_id, title, description, objective, deliverables, "
-            " acceptance_criteria, category, difficulty, reward_min, "
-            " reward_max, deadline, reviewer_id, envelope_id, status, rubric, "
-            " created_by, max_team_size, registration_deadline) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::bigint, $10::bigint, "
-            "        NULLIF($11, '')::timestamptz, NULLIF($12, '')::uuid, "
-            "        NULLIF($13, '')::uuid, 'OPEN', $14::jsonb, $15, $16, "
-            "        NULLIF($17, '')::timestamptz) "
-            "RETURNING id::text",
-            context.member.organizationId,
-            title,
-            description,
-            objective,
-            deliverables,
-            acceptanceCriteria,
-            category,
-            difficulty,
-            std::to_string(rewardMin),
-            std::to_string(rewardMax),
-            deadline,
-            reviewerId,
-            envelopeId,
-            jsonText(rubric),
-            context.member.id,
-            static_cast<int>(maxTeamSize),
-            registrationDeadline);
+        auto inserted = infrastructure::repositories::BountyServiceRepository::insertBounties(transaction, context.member.organizationId, title, description, objective, deliverables, acceptanceCriteria, category, difficulty, std::to_string(rewardMin), std::to_string(rewardMax), deadline, reviewerId, envelopeId, jsonText(rubric), context.member.id, static_cast<int>(maxTeamSize), registrationDeadline);
         if (inserted.empty())
             throw std::runtime_error("bounty insert failed");
         const std::string bountyId =
@@ -1385,20 +1179,7 @@ Json::Value BountyService::createBounty(const AuthContext& context,
 
         for (const auto& milestone : milestones)
         {
-            transaction.execSqlSync(
-                "INSERT INTO bounty_milestones "
-                "(organization_id, bounty_id, ordinal, title, deliverables, "
-                " acceptance_criteria, deadline, amount_minor) "
-                "VALUES ($1, $2, $3, $4, $5, $6, "
-                "        NULLIF($7, '')::timestamptz, $8)",
-                context.member.organizationId,
-                bountyId,
-                milestone.ordinal,
-                milestone.title,
-                milestone.deliverables,
-                milestone.acceptanceCriteria,
-                milestone.deadline,
-                milestone.amountMinor);
+            infrastructure::repositories::BountyServiceRepository::insertBountyMilestones(transaction, context.member.organizationId, bountyId, milestone.ordinal, milestone.title, milestone.deliverables, milestone.acceptanceCriteria, milestone.deadline, milestone.amountMinor);
         }
 
         Json::Value payload;
@@ -1429,13 +1210,7 @@ Json::Value BountyService::claimBounty(const AuthContext& context,
 {
     requireUuid(bountyId, "bounty id");
     return infrastructure::inTransaction([&](Transaction& transaction) {
-        auto rows = transaction.execSqlSync(
-            "SELECT id::text AS id, status, reviewer_id::text AS reviewer_id, "
-            "       created_by::text AS created_by "
-            "FROM bounties "
-            "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-            bountyId,
-            context.member.organizationId);
+        auto rows = infrastructure::repositories::BountyServiceRepository::selectBounties2(transaction, bountyId, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(404, "BOUNTY_NOT_FOUND", "Bounty not found");
         if (rows[0]["status"].as<std::string>() != "OPEN")
@@ -1456,25 +1231,11 @@ Json::Value BountyService::claimBounty(const AuthContext& context,
                                 "CREATOR_CANNOT_CLAIM",
                                 "A bounty creator cannot claim their own bounty");
 
-        auto updated = transaction.execSqlSync(
-            "UPDATE bounties "
-            "SET status = 'CLAIMED', claimed_by = $3, claimed_at = now() "
-            "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-            bountyId,
-            context.member.organizationId,
-            context.member.id);
+        auto updated = infrastructure::repositories::BountyServiceRepository::updateBounties(transaction, bountyId, context.member.organizationId, context.member.id);
         if (updated.empty())
             throw std::runtime_error("bounty claim update failed");
 
-        transaction.execSqlSync(
-            "INSERT INTO bounty_team_members "
-            "(organization_id, bounty_id, member_id, is_leader, share_bps, "
-            " status, allocation_accepted_at, joined_at) "
-            "VALUES ($1, $2, $3, true, 10000, 'ACTIVE', now(), now()) "
-            "ON CONFLICT (bounty_id, member_id) DO NOTHING",
-            context.member.organizationId,
-            bountyId,
-            context.member.id);
+        infrastructure::repositories::BountyServiceRepository::insertBountyTeamMembers(transaction, context.member.organizationId, bountyId, context.member.id);
 
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
@@ -1526,23 +1287,9 @@ Json::Value BountyService::joinBountyTeam(const AuthContext& context,
                                 "The claimant already leads this team");
 
         // Repair legacy claims created before team rows existed.
-        transaction.execSqlSync(
-            "INSERT INTO bounty_team_members "
-            "(organization_id, bounty_id, member_id, is_leader, share_bps, "
-            " status, allocation_accepted_at, joined_at) "
-            "VALUES ($1, $2, $3, true, 10000, 'ACTIVE', now(), now()) "
-            "ON CONFLICT (bounty_id, member_id) DO NOTHING",
-            context.member.organizationId,
-            bountyId,
-            bounty.claimedBy);
+        infrastructure::repositories::BountyServiceRepository::insertBountyTeamMembers2(transaction, context.member.organizationId, bountyId, bounty.claimedBy);
 
-        auto existing = transaction.execSqlSync(
-            "SELECT id::text AS id, status FROM bounty_team_members "
-            "WHERE organization_id = $1 AND bounty_id = $2 AND member_id = $3 "
-            "FOR UPDATE",
-            context.member.organizationId,
-            bountyId,
-            context.member.id);
+        auto existing = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers5(transaction, context.member.organizationId, bountyId, context.member.id);
         if (!existing.empty())
         {
             const std::string status =
@@ -1562,11 +1309,7 @@ Json::Value BountyService::joinBountyTeam(const AuthContext& context,
             }
         }
 
-        auto active = transaction.execSqlSync(
-            "SELECT COUNT(*) AS active_count FROM bounty_team_members "
-            "WHERE organization_id = $1 AND bounty_id = $2 AND status = 'ACTIVE'",
-            context.member.organizationId,
-            bountyId);
+        auto active = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers6(transaction, context.member.organizationId, bountyId);
         const int activeCount =
             active.empty() ? 0 : active[0]["active_count"].as<int>();
         if (activeCount >= bounty.maxTeamSize)
@@ -1576,23 +1319,11 @@ Json::Value BountyService::joinBountyTeam(const AuthContext& context,
 
         if (existing.empty())
         {
-            transaction.execSqlSync(
-                "INSERT INTO bounty_team_members "
-                "(organization_id, bounty_id, member_id, status) "
-                "VALUES ($1, $2, $3, 'PENDING')",
-                context.member.organizationId,
-                bountyId,
-                context.member.id);
+            infrastructure::repositories::BountyServiceRepository::insertBountyTeamMembers3(transaction, context.member.organizationId, bountyId, context.member.id);
         }
         else
         {
-            transaction.execSqlSync(
-                "UPDATE bounty_team_members "
-                "SET status = 'PENDING', is_leader = false, share_bps = 0, "
-                "    allocation_accepted_at = NULL, requested_at = now(), "
-                "    joined_at = NULL, left_at = NULL "
-                "WHERE id = $1",
-                existing[0]["id"].as<std::string>());
+            infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers3(transaction, existing[0]["id"].as<std::string>());
         }
 
         infrastructure::appendAuditEvent(transaction,
@@ -1631,13 +1362,7 @@ Json::Value BountyService::approveTeamMember(const AuthContext& context,
                                 "TEAM_NOT_OPEN",
                                 "The bounty is not accepting team members");
 
-        auto target = transaction.execSqlSync(
-            "SELECT id::text AS id, status FROM bounty_team_members "
-            "WHERE organization_id = $1 AND bounty_id = $2 AND member_id = $3 "
-            "FOR UPDATE",
-            context.member.organizationId,
-            bountyId,
-            memberId);
+        auto target = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers7(transaction, context.member.organizationId, bountyId, memberId);
         if (target.empty())
             throw web::ApiError(404,
                                 "TEAM_MEMBER_NOT_FOUND",
@@ -1647,11 +1372,7 @@ Json::Value BountyService::approveTeamMember(const AuthContext& context,
                                 "TEAM_MEMBER_NOT_PENDING",
                                 "Only a pending request can be approved");
 
-        auto active = transaction.execSqlSync(
-            "SELECT COUNT(*) AS active_count FROM bounty_team_members "
-            "WHERE organization_id = $1 AND bounty_id = $2 AND status = 'ACTIVE'",
-            context.member.organizationId,
-            bountyId);
+        auto active = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers8(transaction, context.member.organizationId, bountyId);
         const int priorActive =
             active.empty() ? 0 : active[0]["active_count"].as<int>();
         if (priorActive >= bounty.maxTeamSize)
@@ -1659,20 +1380,12 @@ Json::Value BountyService::approveTeamMember(const AuthContext& context,
                                 "TEAM_FULL",
                                 "The team has no available seats");
 
-        transaction.execSqlSync(
-            "UPDATE bounty_team_members "
-            "SET status = 'ACTIVE', joined_at = now(), left_at = NULL, "
-            "    is_leader = false "
-            "WHERE id = $1",
-            target[0]["id"].as<std::string>());
+        infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers4(transaction, target[0]["id"].as<std::string>());
         rebalanceTeam(transaction,
                       context.member.organizationId,
                       bountyId,
                       priorActive == 1);
-        transaction.execSqlSync(
-            "UPDATE bounty_team_members SET allocation_accepted_at = now() "
-            "WHERE id = $1",
-            target[0]["id"].as<std::string>());
+        infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers5(transaction, target[0]["id"].as<std::string>());
 
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
@@ -1705,13 +1418,7 @@ Json::Value BountyService::rejectTeamMember(const AuthContext& context,
                                 "Only the team leader or an administrator may "
                                 "reject members");
 
-        auto target = transaction.execSqlSync(
-            "SELECT id::text AS id, status FROM bounty_team_members "
-            "WHERE organization_id = $1 AND bounty_id = $2 AND member_id = $3 "
-            "FOR UPDATE",
-            context.member.organizationId,
-            bountyId,
-            memberId);
+        auto target = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers9(transaction, context.member.organizationId, bountyId, memberId);
         if (target.empty())
             throw web::ApiError(404,
                                 "TEAM_MEMBER_NOT_FOUND",
@@ -1721,12 +1428,7 @@ Json::Value BountyService::rejectTeamMember(const AuthContext& context,
                                 "TEAM_MEMBER_NOT_PENDING",
                                 "Only a pending request can be rejected");
 
-        transaction.execSqlSync(
-            "UPDATE bounty_team_members "
-            "SET status = 'LEFT', left_at = now(), is_leader = false, "
-            "    share_bps = 0, allocation_accepted_at = NULL "
-            "WHERE id = $1",
-            target[0]["id"].as<std::string>());
+        infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers6(transaction, target[0]["id"].as<std::string>());
 
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
@@ -1762,13 +1464,7 @@ Json::Value BountyService::setTeamShares(const AuthContext& context,
                                 "Only the team leader or an administrator may "
                                 "set shares");
 
-        auto rows = transaction.execSqlSync(
-            "SELECT member_id::text AS member_id, id::text AS id, share_bps "
-            "FROM bounty_team_members "
-            "WHERE organization_id = $1 AND bounty_id = $2 AND status = 'ACTIVE' "
-            "FOR UPDATE",
-            context.member.organizationId,
-            bountyId);
+        auto rows = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers10(transaction, context.member.organizationId, bountyId);
         std::map<std::string, std::string> activeRowIds;
         for (const auto& row : rows)
             activeRowIds[row["member_id"].as<std::string>()] =
@@ -1813,14 +1509,7 @@ Json::Value BountyService::setTeamShares(const AuthContext& context,
 
         for (const auto& entry : requested)
         {
-            transaction.execSqlSync(
-                "UPDATE bounty_team_members "
-                "SET share_bps = $2, "
-                "    allocation_accepted_at = CASE WHEN share_bps <> $2 "
-                "        THEN NULL ELSE allocation_accepted_at END "
-                "WHERE id = $1",
-                activeRowIds[entry.first],
-                entry.second);
+            infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers7(transaction, activeRowIds[entry.first], entry.second);
         }
 
         infrastructure::appendAuditEvent(transaction,
@@ -1846,13 +1535,7 @@ Json::Value BountyService::consentTeamAllocation(const AuthContext& context,
     return infrastructure::inTransaction([&](Transaction& transaction) {
         const BountyState bounty = loadBountyState(
             transaction, context.member.organizationId, bountyId, true);
-        auto updated = transaction.execSqlSync(
-            "UPDATE bounty_team_members SET allocation_accepted_at = now() "
-            "WHERE organization_id = $1 AND bounty_id = $2 AND member_id = $3 "
-            "AND status = 'ACTIVE' RETURNING id::text",
-            context.member.organizationId,
-            bountyId,
-            context.member.id);
+        auto updated = infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers8(transaction, context.member.organizationId, bountyId, context.member.id);
         if (updated.empty())
             throw web::ApiError(409,
                                 "NOT_TEAM_MEMBER",
@@ -1874,13 +1557,7 @@ Json::Value BountyService::leaveBountyTeam(const AuthContext& context,
     return infrastructure::inTransaction([&](Transaction& transaction) {
         const BountyState bounty = loadBountyState(
             transaction, context.member.organizationId, bountyId, true);
-        auto own = transaction.execSqlSync(
-            "SELECT id::text AS id, is_leader FROM bounty_team_members "
-            "WHERE organization_id = $1 AND bounty_id = $2 AND member_id = $3 "
-            "AND status = 'ACTIVE' FOR UPDATE",
-            context.member.organizationId,
-            bountyId,
-            context.member.id);
+        auto own = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers11(transaction, context.member.organizationId, bountyId, context.member.id);
         if (own.empty())
             throw web::ApiError(409,
                                 "NOT_TEAM_MEMBER",
@@ -1890,47 +1567,24 @@ Json::Value BountyService::leaveBountyTeam(const AuthContext& context,
 
         if (leader)
         {
-            auto submissions = transaction.execSqlSync(
-                "SELECT 1 FROM submissions "
-                "WHERE organization_id = $1 AND bounty_id = $2 LIMIT 1",
-                context.member.organizationId,
-                bountyId);
+            auto submissions = infrastructure::repositories::BountyServiceRepository::selectSubmissions(transaction, context.member.organizationId, bountyId);
             if (!submissions.empty())
                 throw web::ApiError(409,
                                     "LEADER_CANNOT_LEAVE",
                                     "The team leader cannot leave after work "
                                     "has been submitted");
 
-            auto successor = transaction.execSqlSync(
-                "SELECT id::text AS id FROM bounty_team_members "
-                "WHERE organization_id = $1 AND bounty_id = $2 "
-                "AND status = 'ACTIVE' AND id <> $3 "
-                "ORDER BY joined_at NULLS LAST, requested_at, id "
-                "FOR UPDATE",
-                context.member.organizationId,
-                bountyId,
-                rowId);
+            auto successor = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers12(transaction, context.member.organizationId, bountyId, rowId);
             if (successor.empty())
                 throw web::ApiError(409,
                                     "LEADER_REQUIRED",
                                     "The team leader cannot leave without an "
                                     "active successor");
-            transaction.execSqlSync(
-                "UPDATE bounty_team_members SET is_leader = false "
-                "WHERE id = $1",
-                rowId);
-            transaction.execSqlSync(
-                "UPDATE bounty_team_members SET is_leader = true "
-                "WHERE id = $1",
-                successor[0]["id"].as<std::string>());
+            infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers9(transaction, rowId);
+            infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers10(transaction, successor[0]["id"].as<std::string>());
         }
 
-        transaction.execSqlSync(
-            "UPDATE bounty_team_members "
-            "SET status = 'LEFT', left_at = now(), is_leader = false, "
-            "    share_bps = 0, allocation_accepted_at = NULL "
-            "WHERE id = $1",
-            rowId);
+        infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers11(transaction, rowId);
         rebalanceTeam(transaction,
                       context.member.organizationId,
                       bountyId,
@@ -1965,12 +1619,7 @@ Json::Value BountyService::createSubmission(const AuthContext& context,
         requireUuid(milestoneId, "milestone_id");
 
     return infrastructure::inTransaction([&](Transaction& transaction) {
-        auto rows = transaction.execSqlSync(
-            "SELECT id::text AS id, status, claimed_by::text AS claimed_by "
-            "FROM bounties "
-            "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-            bountyId,
-            context.member.organizationId);
+        auto rows = infrastructure::repositories::BountyServiceRepository::selectBounties3(transaction, bountyId, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(404, "BOUNTY_NOT_FOUND", "Bounty not found");
 
@@ -1985,13 +1634,7 @@ Json::Value BountyService::createSubmission(const AuthContext& context,
         bool allowed = claimant == context.member.id;
         if (!allowed)
         {
-            auto member = transaction.execSqlSync(
-                "SELECT 1 FROM bounty_team_members "
-                "WHERE organization_id = $1 AND bounty_id = $2 "
-                "AND member_id = $3 AND status = 'ACTIVE'",
-                context.member.organizationId,
-                bountyId,
-                context.member.id);
+            auto member = infrastructure::repositories::BountyServiceRepository::selectBountyTeamMembers13(transaction, context.member.organizationId, bountyId, context.member.id);
             allowed = !member.empty();
         }
         if (!allowed)
@@ -2002,13 +1645,7 @@ Json::Value BountyService::createSubmission(const AuthContext& context,
 
         if (!milestoneId.empty())
         {
-            auto milestone = transaction.execSqlSync(
-                "SELECT id::text AS id, status FROM bounty_milestones "
-                "WHERE organization_id = $1 AND bounty_id = $2 AND id = $3 "
-                "FOR UPDATE",
-                context.member.organizationId,
-                bountyId,
-                milestoneId);
+            auto milestone = infrastructure::repositories::BountyServiceRepository::selectBountyMilestones(transaction, context.member.organizationId, bountyId, milestoneId);
             if (milestone.empty())
                 throw web::ApiError(
                     404, "MILESTONE_NOT_FOUND", "Milestone not found");
@@ -2022,17 +1659,7 @@ Json::Value BountyService::createSubmission(const AuthContext& context,
                     "The milestone is not accepting submissions");
         }
 
-        auto submission = transaction.execSqlSync(
-            "INSERT INTO submissions "
-            "(organization_id, bounty_id, member_id, content, status, "
-            " milestone_id) "
-            "VALUES ($1, $2, $3, $4, 'SUBMITTED', "
-            "        NULLIF($5, '')::uuid) RETURNING id::text",
-            context.member.organizationId,
-            bountyId,
-            context.member.id,
-            content,
-            milestoneId);
+        auto submission = infrastructure::repositories::BountyServiceRepository::insertSubmissions(transaction, context.member.organizationId, bountyId, context.member.id, content, milestoneId);
         if (submission.empty())
             throw std::runtime_error("submission insert failed");
         const std::string submissionId =
@@ -2040,22 +1667,12 @@ Json::Value BountyService::createSubmission(const AuthContext& context,
 
         if (!milestoneId.empty())
         {
-            auto milestoneUpdate = transaction.execSqlSync(
-                "UPDATE bounty_milestones "
-                "SET status = 'SUBMITTED', submission_id = $3 "
-                "WHERE organization_id = $1 AND id = $2 RETURNING id::text",
-                context.member.organizationId,
-                milestoneId,
-                submissionId);
+            auto milestoneUpdate = infrastructure::repositories::BountyServiceRepository::updateBountyMilestones(transaction, context.member.organizationId, milestoneId, submissionId);
             if (milestoneUpdate.empty())
                 throw std::runtime_error("milestone update failed");
         }
 
-        auto updated = transaction.execSqlSync(
-            "UPDATE bounties SET status = 'SUBMITTED' "
-            "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-            bountyId,
-            context.member.organizationId);
+        auto updated = infrastructure::repositories::BountyServiceRepository::updateBounties2(transaction, bountyId, context.member.organizationId);
         if (updated.empty())
             throw std::runtime_error("bounty submission update failed");
 
@@ -2095,18 +1712,7 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
         web::requireVerifiedMfa(context);
 
     return infrastructure::inTransaction([&](Transaction& transaction) {
-        auto rows = transaction.execSqlSync(
-            "SELECT s.id::text AS id, s.bounty_id::text AS bounty_id, "
-            "s.member_id::text AS member_id, "
-            "s.milestone_id::text AS milestone_id, "
-            "s.status AS submission_status, "
-            "b.reviewer_id::text AS reviewer_id "
-            "FROM submissions s "
-            "JOIN bounties b ON b.id = s.bounty_id "
-            "WHERE s.id = $1 AND s.organization_id = $2 "
-            "FOR UPDATE OF s",
-            submissionId,
-            context.member.organizationId);
+        auto rows = infrastructure::repositories::BountyServiceRepository::selectSubmissions2(transaction, submissionId, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(404,
                                 "SUBMISSION_NOT_FOUND",
@@ -2160,18 +1766,7 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
         storedScores["total_score"] =
             static_cast<Json::Int64>(totalScore);
 
-        auto review = transaction.execSqlSync(
-            "INSERT INTO reviews "
-            "(organization_id, submission_id, reviewer_id, scores, "
-            " total_score, decision, comments) "
-            "VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7) RETURNING id::text",
-            context.member.organizationId,
-            submissionId,
-            context.member.id,
-            jsonText(storedScores),
-            static_cast<int>(totalScore),
-            decision,
-            comments);
+        auto review = infrastructure::repositories::BountyServiceRepository::insertReviews(transaction, context.member.organizationId, submissionId, context.member.id, jsonText(storedScores), static_cast<int>(totalScore), decision, comments);
         if (review.empty())
             throw std::runtime_error("review insert failed");
         const std::string reviewId = review[0]["id"].as<std::string>();
@@ -2192,14 +1787,7 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
 
             if (!milestoneId.empty())
             {
-                auto milestone = transaction.execSqlSync(
-                    "SELECT id::text AS id, amount_minor, status "
-                    "FROM bounty_milestones "
-                    "WHERE organization_id = $1 AND bounty_id = $2 AND id = $3 "
-                    "FOR UPDATE",
-                    context.member.organizationId,
-                    bountyId,
-                    milestoneId);
+                auto milestone = infrastructure::repositories::BountyServiceRepository::selectBountyMilestones2(transaction, context.member.organizationId, bountyId, milestoneId);
                 if (milestone.empty())
                     throw web::ApiError(
                         404, "MILESTONE_NOT_FOUND", "Milestone not found");
@@ -2223,13 +1811,7 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
                                         "REWARD_OUT_OF_RANGE",
                                         "reward_amount must be within the bounty "
                                         "reward range");
-                auto settled = transaction.execSqlSync(
-                    "SELECT COALESCE(SUM(amount_minor), 0) AS settled "
-                    "FROM bounty_milestones "
-                    "WHERE organization_id = $1 AND bounty_id = $2 "
-                    "AND status = 'ACCEPTED'",
-                    context.member.organizationId,
-                    bountyId);
+                auto settled = infrastructure::repositories::BountyServiceRepository::selectBountyMilestones3(transaction, context.member.organizationId, bountyId);
                 const std::int64_t milestoneTotal =
                     settled.empty() ? 0
                                     : settled[0]["settled"].as<std::int64_t>();
@@ -2245,31 +1827,15 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
             const TeamPayout payout = payTeam(
                 transaction, context, bounty, submissionId, rewardAmount);
 
-            auto submissionUpdate = transaction.execSqlSync(
-                "UPDATE submissions SET status = 'ACCEPTED' "
-                "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-                submissionId,
-                context.member.organizationId);
+            auto submissionUpdate = infrastructure::repositories::BountyServiceRepository::updateSubmissions(transaction, submissionId, context.member.organizationId);
             if (submissionUpdate.empty())
                 throw std::runtime_error("submission acceptance failed");
-            auto bountyUpdate = transaction.execSqlSync(
-                "UPDATE bounties SET status = $3 "
-                "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-                bountyId,
-                context.member.organizationId,
-                nextBountyStatus);
+            auto bountyUpdate = infrastructure::repositories::BountyServiceRepository::updateBounties3(transaction, bountyId, context.member.organizationId, nextBountyStatus);
             if (bountyUpdate.empty())
                 throw std::runtime_error("bounty acceptance failed");
             if (!milestoneId.empty())
             {
-                auto milestoneUpdate = transaction.execSqlSync(
-                    "UPDATE bounty_milestones "
-                    "SET status = 'ACCEPTED', settled_at = now() "
-                    "WHERE organization_id = $1 AND id = $2 "
-                    "AND status IN ('PENDING', 'SUBMITTED') "
-                    "RETURNING id::text",
-                    context.member.organizationId,
-                    milestoneId);
+                auto milestoneUpdate = infrastructure::repositories::BountyServiceRepository::updateBountyMilestones2(transaction, context.member.organizationId, milestoneId);
                 if (milestoneUpdate.empty())
                     throw std::runtime_error("milestone settlement failed");
             }
@@ -2335,30 +1901,15 @@ Json::Value BountyService::reviewSubmission(const AuthContext& context,
         const std::string bountyStatus =
             decision == "REVISION_REQUESTED" ? "REVISION_REQUESTED"
                                              : "REJECTED";
-        auto submissionUpdate = transaction.execSqlSync(
-            "UPDATE submissions SET status = $3 "
-            "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-            submissionId,
-            context.member.organizationId,
-            decision);
+        auto submissionUpdate = infrastructure::repositories::BountyServiceRepository::updateSubmissions2(transaction, submissionId, context.member.organizationId, decision);
         if (submissionUpdate.empty())
             throw std::runtime_error("submission status update failed");
-        auto bountyUpdate = transaction.execSqlSync(
-            "UPDATE bounties SET status = $3 "
-            "WHERE id = $1 AND organization_id = $2 RETURNING id::text",
-            bountyId,
-            context.member.organizationId,
-            bountyStatus);
+        auto bountyUpdate = infrastructure::repositories::BountyServiceRepository::updateBounties4(transaction, bountyId, context.member.organizationId, bountyStatus);
         if (bountyUpdate.empty())
             throw std::runtime_error("bounty status update failed");
         if (!milestoneId.empty() && decision == "REVISION_REQUESTED")
         {
-            transaction.execSqlSync(
-                "UPDATE bounty_milestones SET status = 'PENDING' "
-                "WHERE organization_id = $1 AND id = $2 "
-                "AND status = 'SUBMITTED'",
-                context.member.organizationId,
-                milestoneId);
+            infrastructure::repositories::BountyServiceRepository::updateBountyMilestones3(transaction, context.member.organizationId, milestoneId);
         }
 
         infrastructure::appendAuditEvent(transaction,
@@ -2389,45 +1940,21 @@ Json::Value BountyService::listRewards(const AuthContext& context,
 {
     const bool privileged = hasAnyPrivilegedRole(context);
 
-    std::string sql =
-        "SELECT rg.id::text AS id, rg.bounty_id::text AS bounty_id, "
-        "b.title AS bounty_title, "
-        "rg.submission_id::text AS submission_id, "
-        "rg.member_id::text AS member_id, m.username AS member_username, "
-        "rg.amount, rg.envelope_id::text AS envelope_id, "
-        "e.title AS envelope_title, "
-        "rg.ledger_transaction_id::text AS ledger_transaction_id, "
-        "rg.approved_by::text AS approved_by, "
-        "a.username AS approved_by_username, ";
-    sql += web::sqlUtc("rg.created_at");
-    sql +=
-        " AS created_at "
-        "FROM reward_grants rg "
-        "JOIN bounties b ON b.id = rg.bounty_id "
-        "  AND b.organization_id = rg.organization_id "
-        "JOIN members m ON m.id = rg.member_id "
-        "  AND m.organization_id = rg.organization_id "
-        "JOIN monetary_proposals e ON e.id = rg.envelope_id "
-        "  AND e.organization_id = rg.organization_id "
-        "JOIN members a ON a.id = rg.approved_by "
-        "  AND a.organization_id = rg.organization_id "
-        "WHERE rg.organization_id = $1 ";
-    if (privileged)
-        sql += "ORDER BY rg.created_at DESC LIMIT $2::int OFFSET $3::int";
-    else
-        sql +=
-            "AND rg.member_id = $2 "
-            "ORDER BY rg.created_at DESC LIMIT $3::int OFFSET $4::int";
-
     drogon::orm::Result rows =
         privileged
-            ? Database::client().execSqlSync(
-                  sql, context.member.organizationId, limit, offset)
-            : Database::client().execSqlSync(sql,
-                                              context.member.organizationId,
-                                              context.member.id,
-                                              limit,
-                                              offset);
+            ? infrastructure::repositories::BountyServiceRepository::selectRewardGrantRows(
+                  Database::client(),
+                  true,
+                  context.member.organizationId,
+                  limit,
+                  offset)
+            : infrastructure::repositories::BountyServiceRepository::selectRewardGrantRows(
+                  Database::client(),
+                  false,
+                  context.member.organizationId,
+                  context.member.id,
+                  limit,
+                  offset);
 
     Json::Value items{Json::arrayValue};
     for (const auto& row : rows)
@@ -2453,15 +1980,8 @@ Json::Value BountyService::listRewards(const AuthContext& context,
 
     auto totals =
         privileged
-            ? Database::client().execSqlSync(
-                  "SELECT COUNT(*) AS total FROM reward_grants rg "
-                  "WHERE rg.organization_id = $1",
-                  context.member.organizationId)
-            : Database::client().execSqlSync(
-                  "SELECT COUNT(*) AS total FROM reward_grants rg "
-                  "WHERE rg.organization_id = $1 AND rg.member_id = $2",
-                  context.member.organizationId,
-                  context.member.id);
+            ? infrastructure::repositories::BountyServiceRepository::selectRewardGrants2(Database::client(), context.member.organizationId)
+            : infrastructure::repositories::BountyServiceRepository::selectRewardGrants3(Database::client(), context.member.organizationId, context.member.id);
 
     Json::Value result;
     result["items"] = items;

@@ -11,6 +11,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/DefenceServiceRepository.h"
 
 namespace dcms::application
 {
@@ -35,20 +36,6 @@ Json::Value nullable(const drogon::orm::Row& row, const std::string& column)
                                 : Json::Value(row[column].as<std::string>());
 }
 
-std::string defenceSelect()
-{
-    return "SELECT d.id::text AS id, d.bounty_id::text AS bounty_id, "
-           "d.submission_id::text AS submission_id, d.member_id::text AS member_id, "
-           "participant.username AS participant, b.title AS bounty_title, "
-           "d.requested_by::text AS requested_by, requester.username AS requester, "
-           "d.mode, d.scheduled_at::text AS scheduled_at, d.status, d.notes, "
-           "d.understanding_score, d.outcome_note, "
-           "d.created_at::text AS created_at, d.completed_at::text AS completed_at "
-           "FROM bounty_defences d "
-           "JOIN members participant ON participant.id = d.member_id "
-           "JOIN members requester ON requester.id = d.requested_by "
-           "JOIN bounties b ON b.id = d.bounty_id ";
-}
 
 Json::Value defenceJson(infrastructure::Transaction& transaction,
                         const drogon::orm::Row& row,
@@ -75,15 +62,7 @@ Json::Value defenceJson(infrastructure::Transaction& transaction,
     item["completed_at"] = nullable(row, "completed_at");
     if (includeQuestions)
     {
-        auto questions = transaction.execSqlSync(
-            "SELECT q.id::text AS id, q.question, asker.username AS asked_by, "
-            "q.created_at::text AS created_at, r.response, "
-            "r.created_at::text AS answered_at "
-            "FROM defence_questions q "
-            "JOIN members asker ON asker.id = q.asked_by "
-            "LEFT JOIN defence_responses r ON r.question_id = q.id "
-            "WHERE q.defence_id = $1 ORDER BY q.created_at",
-            item["id"].as<std::string>());
+        auto questions = infrastructure::repositories::DefenceServiceRepository::selectDefenceQuestions(transaction, item["id"].as<std::string>());
         Json::Value items(Json::arrayValue);
         for (const auto& question : questions)
         {
@@ -112,10 +91,7 @@ drogon::orm::Row loadDefence(infrastructure::Transaction& transaction,
                              const std::string& organizationId,
                              const std::string& defenceId)
 {
-    auto rows = transaction.execSqlSync(
-        defenceSelect() + "WHERE d.id = $1 AND d.organization_id = $2 FOR UPDATE",
-        defenceId,
-        organizationId);
+    auto rows = infrastructure::repositories::DefenceServiceRepository::query2(transaction, defenceId, organizationId);
     if (rows.empty())
         throw web::ApiError(404, "DEFENCE_NOT_FOUND", "Defence not found");
     return rows[0];
@@ -128,15 +104,7 @@ Json::Value DefenceService::list(const AuthContext& context)
     const bool reviewer = context.member.hasRole("ADMIN");
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                defenceSelect() +
-                    "WHERE d.organization_id = $1 AND "
-                    "(d.member_id = $2 OR b.reviewer_id = $2 OR $3::bool) "
-                    "ORDER BY (d.status = 'SCHEDULED') DESC, d.created_at DESC "
-                    "LIMIT 200",
-                context.member.organizationId,
-                context.member.id,
-                reviewer);
+            auto rows = infrastructure::repositories::DefenceServiceRepository::query3(transaction, context.member.organizationId, context.member.id, reviewer);
             Json::Value items(Json::arrayValue);
             for (const auto& row : rows)
                 items.append(defenceJson(transaction, row, true));
@@ -164,14 +132,7 @@ Json::Value DefenceService::schedule(const AuthContext& context,
     const std::string notes = web::optionalString(body, "notes");
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto submissions = transaction.execSqlSync(
-                "SELECT s.id::text AS id, s.bounty_id::text AS bounty_id, "
-                "s.member_id::text AS member_id, "
-                "b.reviewer_id::text AS reviewer_id, b.title "
-                "FROM submissions s JOIN bounties b ON b.id = s.bounty_id "
-                "WHERE s.id = $1 AND s.organization_id = $2 FOR UPDATE OF s",
-                submissionId,
-                context.member.organizationId);
+            auto submissions = infrastructure::repositories::DefenceServiceRepository::selectSubmissions(transaction, submissionId, context.member.organizationId);
             if (submissions.empty())
                 throw web::ApiError(404, "SUBMISSION_NOT_FOUND",
                                     "Submission not found");
@@ -179,28 +140,12 @@ Json::Value DefenceService::schedule(const AuthContext& context,
             if (!canReview(context, submission["reviewer_id"].as<std::string>()))
                 throw web::ApiError(403, "FORBIDDEN",
                                     "Only the assigned reviewer may schedule a defence");
-            auto timing = transaction.execSqlSync(
-                "SELECT ($1::timestamptz > now()) AS future, "
-                "($1::timestamptz <= now() + interval '5 days') AS within_five_days",
-                scheduledAt);
+            auto timing = infrastructure::repositories::DefenceServiceRepository::selectQuery5(transaction, scheduledAt);
             if (timing.empty() || !timing[0]["future"].as<bool>() ||
                 !timing[0]["within_five_days"].as<bool>())
                 throw web::ApiError(422, "INVALID_FIELD",
                                     "A defence is ordinarily scheduled within five days");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO bounty_defences "
-                "(organization_id, bounty_id, submission_id, member_id, requested_by, "
-                " mode, scheduled_at, notes) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8) "
-                "RETURNING id::text AS id",
-                context.member.organizationId,
-                submission["bounty_id"].as<std::string>(),
-                submissionId,
-                submission["member_id"].as<std::string>(),
-                context.member.id,
-                mode,
-                scheduledAt,
-                notes);
+            auto inserted = infrastructure::repositories::DefenceServiceRepository::insertBountyDefences(transaction, context.member.organizationId, submission["bounty_id"].as<std::string>(), submissionId, submission["member_id"].as<std::string>(), context.member.id, mode, scheduledAt, notes);
             if (inserted.empty())
                 throw web::ApiError(500, "DEFENCE_FAILED",
                                     "Could not schedule the defence");
@@ -223,9 +168,7 @@ Json::Value DefenceService::schedule(const AuthContext& context,
                 submission["title"].as<std::string>() + " on " + scheduledAt,
                 "bounty_defence",
                 inserted[0]["id"].as<std::string>());
-            auto rows = transaction.execSqlSync(
-                defenceSelect() + "WHERE d.id = $1",
-                inserted[0]["id"].as<std::string>());
+            auto rows = infrastructure::repositories::DefenceServiceRepository::query7(transaction, inserted[0]["id"].as<std::string>());
             return defenceJson(transaction, rows[0], true);
         });
 }
@@ -250,14 +193,7 @@ Json::Value DefenceService::ask(const AuthContext& context,
             if (defence["status"].as<std::string>() != "SCHEDULED")
                 throw web::ApiError(409, "DEFENCE_NOT_SCHEDULED",
                                     "The defence is not open");
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO defence_questions "
-                "(organization_id, defence_id, asked_by, question) "
-                "VALUES ($1, $2, $3, $4) RETURNING id::text AS id",
-                context.member.organizationId,
-                defenceId,
-                context.member.id,
-                question);
+            auto inserted = infrastructure::repositories::DefenceServiceRepository::insertDefenceQuestions(transaction, context.member.organizationId, defenceId, context.member.id, question);
             Json::Value payload;
             payload["defence_id"] = defenceId;
             payload["question_id"] = inserted[0]["id"].as<std::string>();
@@ -304,22 +240,11 @@ Json::Value DefenceService::respond(const AuthContext& context,
             if (defence["status"].as<std::string>() != "SCHEDULED")
                 throw web::ApiError(409, "DEFENCE_NOT_SCHEDULED",
                                     "The defence is not open");
-            auto question = transaction.execSqlSync(
-                "SELECT 1 FROM defence_questions WHERE id = $1 AND defence_id = $2",
-                questionId,
-                defenceId);
+            auto question = infrastructure::repositories::DefenceServiceRepository::selectDefenceQuestions2(transaction, questionId, defenceId);
             if (question.empty())
                 throw web::ApiError(404, "QUESTION_NOT_FOUND",
                                     "Question not found");
-            transaction.execSqlSync(
-                "INSERT INTO defence_responses "
-                "(organization_id, question_id, member_id, response) "
-                "VALUES ($1, $2, $3, $4) "
-                "ON CONFLICT (question_id) DO UPDATE SET response = EXCLUDED.response",
-                context.member.organizationId,
-                questionId,
-                context.member.id,
-                response);
+            infrastructure::repositories::DefenceServiceRepository::insertDefenceResponses(transaction, context.member.organizationId, questionId, context.member.id, response);
             Json::Value payload;
             payload["defence_id"] = defenceId;
             payload["question_id"] = questionId;
@@ -359,13 +284,7 @@ Json::Value DefenceService::complete(const AuthContext& context,
             if (defence["status"].as<std::string>() != "SCHEDULED")
                 throw web::ApiError(409, "DEFENCE_NOT_SCHEDULED",
                                     "The defence is not open");
-            transaction.execSqlSync(
-                "UPDATE bounty_defences SET status = 'COMPLETED', "
-                "understanding_score = $2::int, outcome_note = $3::text, "
-                "completed_at = now() WHERE id = $1",
-                defenceId,
-                static_cast<int>(score),
-                note);
+            infrastructure::repositories::DefenceServiceRepository::updateBountyDefences(transaction, defenceId, static_cast<int>(score), note);
             Json::Value payload;
             payload["defence_id"] = defenceId;
             payload["understanding_score"] = static_cast<Json::Int64>(score);
@@ -385,8 +304,7 @@ Json::Value DefenceService::complete(const AuthContext& context,
                 "Understanding score: " + std::to_string(score) + ".",
                 "bounty_defence",
                 defenceId);
-            auto rows = transaction.execSqlSync(
-                defenceSelect() + "WHERE d.id = $1", defenceId);
+            auto rows = infrastructure::repositories::DefenceServiceRepository::query12(transaction, defenceId);
             return defenceJson(transaction, rows[0], true);
         });
 }
@@ -406,12 +324,7 @@ Json::Value DefenceService::decline(const AuthContext& context,
             if (defence["status"].as<std::string>() != "SCHEDULED")
                 throw web::ApiError(409, "DEFENCE_NOT_SCHEDULED",
                                     "The defence is not open");
-            transaction.execSqlSync(
-                "UPDATE bounty_defences SET status = 'DECLINED', "
-                "understanding_score = 0, outcome_note = "
-                "'Participant declined the required defence.', completed_at = now() "
-                "WHERE id = $1",
-                defenceId);
+            infrastructure::repositories::DefenceServiceRepository::updateBountyDefences2(transaction, defenceId);
             Json::Value payload;
             payload["defence_id"] = defenceId;
             infrastructure::appendAuditEvent(transaction,
@@ -430,8 +343,7 @@ Json::Value DefenceService::decline(const AuthContext& context,
                 defence["bounty_title"].as<std::string>(),
                 "bounty_defence",
                 defenceId);
-            auto rows = transaction.execSqlSync(
-                defenceSelect() + "WHERE d.id = $1", defenceId);
+            auto rows = infrastructure::repositories::DefenceServiceRepository::query14(transaction, defenceId);
             return defenceJson(transaction, rows[0], true);
         });
 }

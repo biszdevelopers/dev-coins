@@ -18,6 +18,7 @@
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/EvidenceServiceRepository.h"
 
 namespace dcms::application
 {
@@ -166,12 +167,7 @@ std::int64_t tableSize(infrastructure::Transaction& transaction,
                        const std::string& organizationId,
                        const std::string& memberId)
 {
-    auto rows = transaction.execSqlSync(
-        "SELECT COALESCE(SUM(size_bytes), 0) AS total "
-        "FROM evidence_items WHERE organization_id = $1 AND uploader_member_id = $2 "
-        "AND status <> 'DELETED'",
-        organizationId,
-        memberId);
+    auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems(transaction, organizationId, memberId);
     return rows.empty() ? 0 : rows[0]["total"].as<std::int64_t>();
 }
 
@@ -199,16 +195,7 @@ void requireAssociationAccess(infrastructure::Transaction& transaction,
 
     if (type == "SUBMISSION")
     {
-        auto rows = transaction.execSqlSync(
-            "SELECT s.member_id::text AS member_id, b.claimed_by::text AS claimed_by, "
-            "       EXISTS (SELECT 1 FROM bounty_team_members t "
-            "               WHERE t.bounty_id = b.id AND t.member_id = $3 "
-            "               AND t.status = 'ACTIVE') AS is_team "
-            "FROM submissions s JOIN bounties b ON b.id = s.bounty_id "
-            "WHERE s.id = $1 AND s.organization_id = $2",
-            id,
-            context.member.organizationId,
-            context.member.id);
+        auto rows = infrastructure::repositories::EvidenceServiceRepository::selectBountyTeamMembers(transaction, id, context.member.organizationId, context.member.id);
         if (rows.empty())
             throw web::ApiError(404, "SUBMISSION_NOT_FOUND",
                                 "Submission not found");
@@ -225,11 +212,7 @@ void requireAssociationAccess(infrastructure::Transaction& transaction,
 
     if (type == "AI_CLAIM")
     {
-        auto rows = transaction.execSqlSync(
-            "SELECT member_id::text AS member_id, reviewer_member_id::text AS reviewer_id "
-            "FROM ai_claims WHERE id = $1 AND organization_id = $2",
-            id,
-            context.member.organizationId);
+        auto rows = infrastructure::repositories::EvidenceServiceRepository::selectAiClaims(transaction, id, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
         const bool allowed =
@@ -245,11 +228,7 @@ void requireAssociationAccess(infrastructure::Transaction& transaction,
 
     if (type == "COMPLAINT")
     {
-        auto rows = transaction.execSqlSync(
-            "SELECT member_id::text AS member_id FROM complaints "
-            "WHERE id = $1 AND organization_id = $2",
-            id,
-            context.member.organizationId);
+        auto rows = infrastructure::repositories::EvidenceServiceRepository::selectComplaints(transaction, id, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(404, "COMPLAINT_NOT_FOUND",
                                 "Complaint not found");
@@ -262,11 +241,7 @@ void requireAssociationAccess(infrastructure::Transaction& transaction,
 
     if (type == "ATLAS_SUBMISSION")
     {
-        auto rows = transaction.execSqlSync(
-            "SELECT member_id::text AS member_id FROM atlas_challenge_submissions "
-            "WHERE id = $1 AND organization_id = $2",
-            id,
-            context.member.organizationId);
+        auto rows = infrastructure::repositories::EvidenceServiceRepository::selectAtlasChallengeSubmissions(transaction, id, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(404, "SUBMISSION_NOT_FOUND",
                                 "Challenge submission not found");
@@ -284,10 +259,7 @@ void requireAssociationAccess(infrastructure::Transaction& transaction,
             !context.member.hasRole("AUDITOR"))
             throw web::ApiError(403, "FORBIDDEN",
                                 "A monetary or audit role is required");
-        auto rows = transaction.execSqlSync(
-            "SELECT 1 FROM assets WHERE id = $1 AND organization_id = $2",
-            id,
-            context.member.organizationId);
+        auto rows = infrastructure::repositories::EvidenceServiceRepository::selectAssets(transaction, id, context.member.organizationId);
         if (rows.empty())
             throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
         return;
@@ -377,10 +349,7 @@ Json::Value EvidenceService::createUpload(const AuthContext& context,
             if (used + expectedSize > 500LL * 1024 * 1024)
                 throw web::ApiError(413, "MEMBER_QUOTA_EXCEEDED",
                                     "The member evidence quota would be exceeded");
-            auto organizationUse = transaction.execSqlSync(
-                "SELECT COALESCE(SUM(size_bytes), 0) AS total FROM evidence_items "
-                "WHERE organization_id = $1 AND status <> 'DELETED'",
-                context.member.organizationId);
+            auto organizationUse = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems2(transaction, context.member.organizationId);
             const std::int64_t organizationUsed =
                 organizationUse.empty() ? 0
                                         : organizationUse[0]["total"].as<std::int64_t>();
@@ -394,25 +363,7 @@ Json::Value EvidenceService::createUpload(const AuthContext& context,
                 throw web::ApiError(503, "INSUFFICIENT_STORAGE",
                                     "The evidence store does not have enough space");
 
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO evidence_uploads "
-                "(organization_id, member_id, filename, content_type, category, "
-                " visibility, association_type, association_id, expected_size, "
-                " chunk_size, total_chunks) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, "
-                "        $9::bigint, $10::int, $11::int) "
-                "RETURNING id::text AS id, expires_at",
-                context.member.organizationId,
-                context.member.id,
-                filename,
-                contentType,
-                category,
-                visibility,
-                associationType,
-                associationId,
-                std::to_string(expectedSize),
-                static_cast<int>(chunkSize),
-                static_cast<int>(totalChunks));
+            auto inserted = infrastructure::repositories::EvidenceServiceRepository::insertEvidenceUploads(transaction, context.member.organizationId, context.member.id, filename, contentType, category, visibility, associationType, associationId, std::to_string(expectedSize), static_cast<int>(chunkSize), static_cast<int>(totalChunks));
             if (inserted.empty())
                 throw web::ApiError(500, "UPLOAD_FAILED",
                                     "Could not create the upload");
@@ -452,14 +403,7 @@ Json::Value EvidenceService::uploadChunk(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, member_id::text AS member_id, "
-                "       expected_size, chunk_size, total_chunks, status, "
-                "       (expires_at <= now()) AS is_expired "
-                "FROM evidence_uploads WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                uploadId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceUploads(transaction, uploadId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "UPLOAD_NOT_FOUND", "Upload not found");
             const auto& row = rows[0];
@@ -487,10 +431,7 @@ Json::Value EvidenceService::uploadChunk(const AuthContext& context,
             std::filesystem::create_directories(directory);
             writeFile(directory / (std::to_string(index) + ".chunk"), bytes);
             const std::size_t received = receivedChunks(directory);
-            transaction.execSqlSync(
-                "UPDATE evidence_uploads SET received_chunks = $2 WHERE id = $1",
-                uploadId,
-                static_cast<int>(received));
+            infrastructure::repositories::EvidenceServiceRepository::updateEvidenceUploads(transaction, uploadId, static_cast<int>(received));
 
             Json::Value result;
             result["upload_id"] = uploadId;
@@ -508,16 +449,7 @@ Json::Value EvidenceService::completeUpload(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, member_id::text AS member_id, filename, "
-                "       content_type, category, visibility, association_type, "
-                "       association_id::text AS association_id, expected_size, "
-                "       chunk_size, total_chunks, status, "
-                "       (expires_at <= now()) AS is_expired "
-                "FROM evidence_uploads WHERE id = $1 AND organization_id = $2 "
-                "FOR UPDATE",
-                uploadId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceUploads2(transaction, uploadId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "UPLOAD_NOT_FOUND", "Upload not found");
             const auto& row = rows[0];
@@ -575,35 +507,14 @@ Json::Value EvidenceService::completeUpload(const AuthContext& context,
             if (error)
                 throw std::runtime_error("evidence object could not be stored");
 
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO evidence_items "
-                "(organization_id, uploader_member_id, filename, content_type, "
-                " category, visibility, size_bytes, sha256, storage_key, "
-                " association_type, association_id) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7::bigint, $8::text, $8::text, $9, "
-                "        NULLIF($10, '')::uuid) "
-                "RETURNING id::text AS id, created_at",
-                context.member.organizationId,
-                context.member.id,
-                row["filename"].as<std::string>(),
-                row["content_type"].as<std::string>(),
-                row["category"].as<std::string>(),
-                row["visibility"].as<std::string>(),
-                std::to_string(row["expected_size"].as<std::int64_t>()),
-                sha256,
-                row["association_type"].as<std::string>(),
-                row["association_id"].isNull()
+            auto inserted = infrastructure::repositories::EvidenceServiceRepository::insertEvidenceItems(transaction, context.member.organizationId, context.member.id, row["filename"].as<std::string>(), row["content_type"].as<std::string>(), row["category"].as<std::string>(), row["visibility"].as<std::string>(), std::to_string(row["expected_size"].as<std::int64_t>()), sha256, row["association_type"].as<std::string>(), row["association_id"].isNull()
                     ? std::string()
                     : row["association_id"].as<std::string>());
             if (inserted.empty())
                 throw web::ApiError(500, "UPLOAD_FAILED",
                                     "Could not record the evidence");
 
-            transaction.execSqlSync(
-                "UPDATE evidence_uploads SET status = 'COMPLETED', "
-                "completed_at = now(), received_chunks = $2 WHERE id = $1",
-                uploadId,
-                total);
+            infrastructure::repositories::EvidenceServiceRepository::updateEvidenceUploads2(transaction, uploadId, total);
             std::filesystem::remove_all(directory, error);
 
             const std::string evidenceId = inserted[0]["id"].as<std::string>();
@@ -642,20 +553,14 @@ Json::Value EvidenceService::cancelUpload(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT member_id::text AS member_id, status FROM evidence_uploads "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                uploadId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceUploads3(transaction, uploadId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "UPLOAD_NOT_FOUND", "Upload not found");
             if (rows[0]["member_id"].as<std::string>() != context.member.id)
                 throw web::ApiError(403, "FORBIDDEN",
                                     "This upload belongs to another member");
             if (rows[0]["status"].as<std::string>() == "UPLOADING")
-                transaction.execSqlSync(
-                    "UPDATE evidence_uploads SET status = 'CANCELLED' WHERE id = $1",
-                    uploadId);
+                infrastructure::repositories::EvidenceServiceRepository::updateEvidenceUploads3(transaction, uploadId);
             std::error_code error;
             std::filesystem::remove_all(uploadDirectory(uploadId), error);
 
@@ -687,30 +592,7 @@ Json::Value EvidenceService::list(const AuthContext& context,
 
     const bool canReview = reviewer(context);
     const bool privilegedUser = privileged(context);
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT e.id::text AS id, e.filename, e.content_type, e.category, "
-        "       e.visibility, e.size_bytes, e.sha256, e.association_type, "
-        "       e.association_id::text AS association_id, e.status, e.scan_status, "
-        "       e.rejection_reason, e.uploader_member_id::text AS uploader_member_id, "
-        "       m.username AS uploader_username, e.created_at, e.reviewed_at "
-        "FROM evidence_items e JOIN members m ON m.id = e.uploader_member_id "
-        "WHERE e.organization_id = $1 AND e.status <> 'DELETED' "
-        "AND ($2 = '' OR e.association_type = $2) "
-        "AND ($3 = '' OR e.association_id = NULLIF($3, '')) "
-        "AND (e.uploader_member_id = $4 OR $5::bool OR "
-        "     (e.status = 'VERIFIED' AND "
-        "      (e.visibility = 'ORGANIZATION' OR "
-        "       (e.visibility = 'REVIEWERS' AND $6::bool))) ) "
-        "AND (e.category <> 'AI_EVIDENCE' OR e.uploader_member_id = $4 "
-        "     OR $5::bool OR $6::bool) "
-        "ORDER BY e.created_at DESC LIMIT $7::int",
-        context.member.organizationId,
-        type,
-        associationId,
-        context.member.id,
-        privilegedUser,
-        canReview,
-        std::max(1, std::min(limit, 200)));
+    auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems3(infrastructure::Database::client(), context.member.organizationId, type, associationId, context.member.id, privilegedUser, canReview, std::max(1, std::min(limit, 200)));
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -725,13 +607,7 @@ EvidenceService::Download EvidenceService::download(
 {
     if (!std::regex_match(evidenceId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid evidence id");
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT id::text AS id, uploader_member_id::text AS uploader_member_id, "
-        "       filename, content_type, category, visibility, status, sha256 "
-        "FROM evidence_items WHERE id = $1 AND organization_id = $2 "
-        "AND status <> 'DELETED'",
-        evidenceId,
-        context.member.organizationId);
+    auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems4(infrastructure::Database::client(), evidenceId, context.member.organizationId);
     if (rows.empty())
         throw web::ApiError(404, "EVIDENCE_NOT_FOUND", "Evidence not found");
     const auto& row = rows[0];
@@ -796,28 +672,14 @@ Json::Value EvidenceService::review(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, uploader_member_id::text AS member_id, "
-                "       filename, status FROM evidence_items "
-                "WHERE id = $1 AND organization_id = $2 AND status <> 'DELETED' "
-                "FOR UPDATE",
-                evidenceId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems5(transaction, evidenceId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "EVIDENCE_NOT_FOUND",
                                     "Evidence not found");
 
             const std::string storedReason =
                 decision == "VERIFIED" ? std::string() : reason;
-            transaction.execSqlSync(
-                "UPDATE evidence_items SET status = $2, rejection_reason = $3, "
-                "reviewer_id = $4, reviewed_at = now(), "
-                "deleted_at = CASE WHEN $2 = 'DELETED' THEN COALESCE(deleted_at, now()) "
-                "                  ELSE deleted_at END WHERE id = $1",
-                evidenceId,
-                decision,
-                storedReason,
-                context.member.id);
+            infrastructure::repositories::EvidenceServiceRepository::updateEvidenceItems(transaction, evidenceId, decision, storedReason, context.member.id);
 
             Json::Value payload;
             payload["evidence_id"] = evidenceId;
@@ -877,26 +739,11 @@ Json::Value EvidenceService::setRetention(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id FROM evidence_items "
-                "WHERE id = $1 AND organization_id = $2 AND status <> 'DELETED' "
-                "FOR UPDATE",
-                evidenceId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems6(transaction, evidenceId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "EVIDENCE_NOT_FOUND",
                                     "Evidence not found");
-            transaction.execSqlSync(
-                "UPDATE evidence_items SET "
-                "retention_hold = CASE WHEN $2::bool THEN $3::boolean "
-                "                       ELSE retention_hold END, "
-                "retention_until = COALESCE(NULLIF($4, '')::timestamptz, "
-                "                           retention_until) "
-                "WHERE id = $1",
-                evidenceId,
-                hasHold,
-                hasHold ? body["retention_hold"].asBool() : false,
-                until);
+            infrastructure::repositories::EvidenceServiceRepository::updateEvidenceItems2(transaction, evidenceId, hasHold, hasHold ? body["retention_hold"].asBool() : false, until);
             Json::Value payload;
             payload["evidence_id"] = evidenceId;
             payload["retention_hold"] = hasHold
@@ -912,10 +759,7 @@ Json::Value EvidenceService::setRetention(const AuthContext& context,
                                              "evidence",
                                              evidenceId,
                                              payload);
-            auto updated = transaction.execSqlSync(
-                "SELECT retention_hold, retention_until::text AS retention_until "
-                "FROM evidence_items WHERE id = $1",
-                evidenceId);
+            auto updated = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems7(transaction, evidenceId);
             Json::Value result;
             result["id"] = evidenceId;
             result["retention_hold"] = updated[0]["retention_hold"].as<bool>();
@@ -933,11 +777,7 @@ int EvidenceService::scanPending(const std::string& command, int limit)
         return 0;
     std::vector<std::pair<std::string, std::string>> items;
     {
-        auto rows = infrastructure::Database::client().execSqlSync(
-            "SELECT id::text AS id, sha256 FROM evidence_items "
-            "WHERE scan_status = 'NOT_SCANNED' AND status <> 'DELETED' "
-            "ORDER BY created_at LIMIT $1::int",
-            std::max(1, std::min(limit, 100)));
+        auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems8(infrastructure::Database::client(), std::max(1, std::min(limit, 100)));
         for (const auto& row : rows)
             items.emplace_back(row["id"].as<std::string>(),
                                row["sha256"].as<std::string>());
@@ -949,22 +789,15 @@ int EvidenceService::scanPending(const std::string& command, int limit)
         const auto path = objectPath(item.second);
         if (!std::filesystem::exists(path))
         {
-            infrastructure::Database::client().execSqlSync(
-                "UPDATE evidence_items SET scan_status = 'FAILED' WHERE id = $1",
-                id);
+            infrastructure::repositories::EvidenceServiceRepository::updateEvidenceItems3(infrastructure::Database::client(), id);
             ++scanned;
             continue;
         }
-        infrastructure::Database::client().execSqlSync(
-            "UPDATE evidence_items SET scan_status = 'PENDING' WHERE id = $1",
-            id);
+        infrastructure::repositories::EvidenceServiceRepository::updateEvidenceItems4(infrastructure::Database::client(), id);
         const std::string fullCommand =
             command + " \"" + path.string() + "\"";
         const int exitCode = std::system(fullCommand.c_str());
-        infrastructure::Database::client().execSqlSync(
-            "UPDATE evidence_items SET scan_status = $2 WHERE id = $1",
-            id,
-            exitCode == 0 ? "PASSED" : "FAILED");
+        infrastructure::repositories::EvidenceServiceRepository::updateEvidenceItems5(infrastructure::Database::client(), id, exitCode == 0 ? "PASSED" : "FAILED");
         ++scanned;
     }
     return scanned;
@@ -975,10 +808,7 @@ Json::Value EvidenceService::collectGarbage()
     auto client = infrastructure::Database::client();
     Json::Value result;
 
-    auto expiredUploads = client.execSqlSync(
-        "UPDATE evidence_uploads SET status = 'EXPIRED' "
-        "WHERE status = 'UPLOADING' AND expires_at <= now() "
-        "RETURNING id::text AS id");
+    auto expiredUploads = infrastructure::repositories::EvidenceServiceRepository::updateEvidenceUploads4(client);
     for (const auto& row : expiredUploads)
     {
         std::error_code error;
@@ -986,36 +816,19 @@ Json::Value EvidenceService::collectGarbage()
                                     error);
     }
 
-    client.execSqlSync(
-        "UPDATE members SET avatar_evidence_id = NULL "
-        "WHERE avatar_evidence_id IN ("
-        "  SELECT id FROM evidence_items "
-        "  WHERE status <> 'DELETED' AND NOT retention_hold "
-        "  AND retention_until <= now())");
+    infrastructure::repositories::EvidenceServiceRepository::updateMembers(client);
 
-    auto deleted = client.execSqlSync(
-        "UPDATE evidence_items SET status = 'DELETED', deleted_at = now() "
-        "WHERE status <> 'DELETED' AND NOT retention_hold "
-        "AND retention_until <= now() RETURNING id::text AS id");
+    auto deleted = infrastructure::repositories::EvidenceServiceRepository::updateEvidenceItems6(client);
     result["uploads_expired"] = static_cast<Json::Int64>(expiredUploads.size());
     result["items_marked_deleted"] = static_cast<Json::Int64>(deleted.size());
 
-    auto purgeHashes = client.execSqlSync(
-        "SELECT sha256 FROM evidence_items "
-        "WHERE status = 'DELETED' AND deleted_at <= now() - interval '30 days' "
-        "AND NOT EXISTS (SELECT 1 FROM evidence_items live "
-        "                WHERE live.sha256 = evidence_items.sha256 "
-        "                AND live.status <> 'DELETED') "
-        "GROUP BY sha256");
+    auto purgeHashes = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems9(client);
     for (const auto& row : purgeHashes)
     {
         const std::string sha = row["sha256"].as<std::string>();
         std::error_code error;
         std::filesystem::remove(objectPath(sha), error);
-        client.execSqlSync(
-            "DELETE FROM evidence_items WHERE sha256 = $1 "
-            "AND status = 'DELETED' AND deleted_at <= now() - interval '30 days'",
-            sha);
+        infrastructure::repositories::EvidenceServiceRepository::deleteEvidenceItems(client, sha);
     }
     result["objects_purged"] = static_cast<Json::Int64>(purgeHashes.size());
     return result;
