@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "infrastructure/database/Database.h"
+#include "infrastructure/database/repositories/RealtimeHubRepository.h"
 
 namespace dcms::infrastructure {
 namespace {
@@ -56,12 +57,7 @@ bool liveSessions(const std::vector<std::string>& sessionIds,
     }
     try
     {
-        auto rows = Database::client().execSqlSync(
-            "SELECT s.id::text AS id FROM sessions s "
-            "JOIN members m ON m.id = s.member_id "
-            "WHERE s.expires_at > now() AND m.status = 'ACTIVE' "
-            "  AND s.id::text = ANY(string_to_array($1, ','))",
-            joined);
+        auto rows = infrastructure::repositories::RealtimeHubRepository::selectSessions(Database::client(), joined);
         for (const auto& row : rows)
             live.insert(row["id"].as<std::string>());
         return true;

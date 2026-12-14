@@ -85,15 +85,6 @@ Json::Value complaintJson(const drogon::orm::Row& row)
     return item;
 }
 
-const char* complaintSelect()
-{
-    return "SELECT c.id::text AS id, c.member_id::text AS member_id, "
-           "       m.username AS member_username, c.subject, c.body, c.status, "
-           "       c.resolution, c.resolved_by::text AS resolved_by, "
-           "       ru.username AS resolved_by_username, ";
-}
-
-
 // Public endpoints have no session. They serve the configured public
 // organisation, or the only organisation when exactly one exists.
 std::string publicOrganizationId()

@@ -34,6 +34,7 @@
 #include "application/evidence/EvidenceService.h"
 #include "application/sanction/SanctionService.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/MaintenanceRepository.h"
 
 namespace {
 
@@ -182,7 +183,8 @@ drogon::HttpResponsePtr healthHandler(const drogon::HttpRequestPtr&)
         checked = true;
         try
         {
-            dcms::infrastructure::Database::client().execSqlSync("SELECT 1");
+            dcms::infrastructure::repositories::MaintenanceRepository::probe(
+                dcms::infrastructure::Database::client());
             healthy = true;
         }
         catch (const std::exception& error)
@@ -235,11 +237,10 @@ int runServer()
                 try
                 {
                     auto& client = dcms::infrastructure::Database::client();
-                    client.execSqlSync(
-                        "DELETE FROM sessions WHERE expires_at < now()");
-                    client.execSqlSync(
-                        "DELETE FROM idempotency_keys "
-                        "WHERE created_at < now() - interval '30 days'");
+                    dcms::infrastructure::repositories::MaintenanceRepository::
+                        deleteExpiredSessions(client);
+                    dcms::infrastructure::repositories::MaintenanceRepository::
+                        deleteStaleIdempotencyKeys(client);
                     dcms::application::EvidenceService::collectGarbage();
                 }
                 catch (const std::exception& error)
@@ -699,13 +700,10 @@ int main(int argc, char* argv[])
                 std::cerr << "AI price file must be an array or {models: []}\n";
                 return 2;
             }
-            auto adminRows = dcms::infrastructure::Database::client().execSqlSync(
-                "SELECT m.id::text AS member_id, m.organization_id::text "
-                "AS organization_id FROM members m "
-                "WHERE m.status = 'ACTIVE' AND EXISTS ("
-                "  SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
-                "  AND r.role_code = 'ADMIN') "
-                "ORDER BY m.created_at LIMIT 1");
+            auto adminRows =
+                dcms::infrastructure::repositories::MaintenanceRepository::
+                    firstActiveAdministrator(
+                        dcms::infrastructure::Database::client());
             if (adminRows.empty())
             {
                 std::cerr << "No active administrator is available for the import\n";
