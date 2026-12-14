@@ -110,6 +110,24 @@ Then follow these sections in order:
 Do not start the service before migrations and the first administrator are
 complete. The workflow never performs these steps remotely.
 
+## SQLite quick start (single node)
+
+SQLite removes the database service entirely. Skip sections 3.3 and 4.
+
+```bash
+sudo mkdir -p /var/lib/dcms
+sudo chown dcms:dcms /var/lib/dcms
+# /etc/dcms/env
+DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db
+DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-sqlite
+```
+
+Apply migrations with `sudo -u dcms /opt/dcms/current/bin/dcms-server --migrate`,
+then bootstrap the first administrator and start the service as usual. Back up
+with `sqlite3 /var/lib/dcms/dcms.db "VACUUM INTO '/backups/dcms-$(date +%F).db'"`.
+PostgreSQL remains the right choice when several processes must write or when
+the database must live on a separate host.
+
 ## 3. Prepare the server
 
 ### 3.1 Base operating system

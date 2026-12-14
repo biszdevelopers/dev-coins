@@ -1,0 +1,27 @@
+name: dcms-sqlite
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DCMS_ENV: ${DCMS_ENV:-production}
+      DCMS_COOKIE_SECURE: ${DCMS_COOKIE_SECURE:-true}
+      DCMS_DATABASE_PATH: /var/lib/dcms/dcms.db
+      DCMS_LISTEN_ADDRESS: 0.0.0.0
+      DCMS_LISTEN_PORT: ${DCMS_LISTEN_PORT:-8080}
+      DCMS_RUN_MIGRATIONS: ${DCMS_RUN_MIGRATIONS:-1}
+      DCMS_BACKUP_DIR: /backups
+    ports:
+      - "${DCMS_APP_BIND_ADDRESS:-127.0.0.1}:${DCMS_HOST_PORT:-8080}:${DCMS_LISTEN_PORT:-8080}"
+    volumes:
+      - dcms-sqlite:/var/lib/dcms
+      - dcms-backups:/backups
+
+volumes:
+  dcms-sqlite:
+  dcms-backups:

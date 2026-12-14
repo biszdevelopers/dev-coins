@@ -29,10 +29,21 @@ and MFA key. It never overwrites an existing `.env`.
 | Variable | Meaning |
 |---|---|
 | `DCMS_DATABASE_URL` | PostgreSQL URI, for example `postgresql://dcms:secret@127.0.0.1:55433/dcms`. Percent-encode reserved characters in the password. |
+| `DCMS_DATABASE_PATH` | SQLite database file, for example `/var/lib/dcms/dcms.db`. When set it takes precedence over `DCMS_DATABASE_URL`. |
+| `DCMS_SQLITE_SYNCHRONOUS` | `FULL` (default) or `NORMAL`. `NORMAL` can lose recent commits on power loss; use it only when that trade is acceptable. |
 | `DCMS_MFA_KEY` | Exactly 64 hexadecimal characters (32 bytes). Encrypts TOTP secrets. Rotating it invalidates existing enrollments. |
 | `DCMS_AUDIT_SIGNING_KEY` | Optional, exactly 64 hexadecimal characters (32 bytes). Ed25519 seed for audit snapshot signatures. Defaults to a key derived from `DCMS_MFA_KEY`. |
 
 Generate the key with `openssl rand -hex 32`, `python -c "import secrets; print(secrets.token_hex(32))"`, or `make setup`.
+
+## SQLite deployments
+
+Set `DCMS_DATABASE_PATH` to a writable file and leave `DCMS_DATABASE_URL` empty. The server opens the file in WAL mode with `synchronous=FULL`, `foreign_keys=ON`, and a 5-second busy timeout. One writer is serialized; readers run concurrently. This is the recommended single-node profile, including a club server or a classroom machine.
+
+- Migrations live in `database/migrations-sqlite` and are applied by `dcms-server --migrate`.
+- Back up with `sqlite3 <file> "VACUUM INTO '<backup>'";` while the server is running.
+- Keep the database on a local disk. WAL over NFS or SMB is not supported.
+- To move an existing PostgreSQL deployment, use the export/import path documented in `DEPLOYMENT.md`.
 
 ## Runtime
 
@@ -51,7 +62,7 @@ Generate the key with `openssl rand -hex 32`, `python -c "import secrets; print(
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DCMS_MIGRATIONS_DIR` | `database/migrations` | Used by `dcms-server --migrate` and `make migrate`. A release install uses `/opt/dcms/current/share/dcms/migrations`. |
+| `DCMS_MIGRATIONS_DIR` | per engine | `database/migrations-postgres` or `database/migrations-sqlite` by default. A release install uses `/opt/dcms/current/share/dcms/migrations-<engine>`. |
 | `DCMS_STATIC_DIR` | `frontend/public` | Frontend document root. A release install uses `/opt/dcms/current/share/dcms/frontend`. |
 | `DCMS_CONTENT_DIR` | `content` | Build Lab and Atlas content. A release install uses `/opt/dcms/current/share/dcms/content`. |
 | `DCMS_EVIDENCE_ROOT` | `runtime-data` | Evidence object store, quarantine, and temporary chunks. Must be writable and outside the static directory. A service install uses `/var/lib/dcms/runtime-data`. |

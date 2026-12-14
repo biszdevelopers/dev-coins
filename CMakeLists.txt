@@ -141,7 +141,8 @@ if(DCMS_BUILD_TESTS)
 endif()
 
 install(TARGETS dcms-server dcms-sim RUNTIME DESTINATION bin COMPONENT dcms)
-install(DIRECTORY database/migrations/ DESTINATION share/dcms/migrations COMPONENT dcms)
+install(DIRECTORY database/migrations-postgres/ DESTINATION share/dcms/migrations-postgres COMPONENT dcms)
+install(DIRECTORY database/migrations-sqlite/ DESTINATION share/dcms/migrations-sqlite COMPONENT dcms)
 install(DIRECTORY frontend/public/ DESTINATION share/dcms/frontend COMPONENT dcms)
 install(DIRECTORY content/ DESTINATION share/dcms/content COMPONENT dcms)
 

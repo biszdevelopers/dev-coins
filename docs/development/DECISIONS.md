@@ -18,6 +18,7 @@ implemented, tested, partially tested, not tested, and deferred.
 | ADR-009 | Hash-chain audit | Accepted; implemented and tested; bounded scan and no signed snapshots |
 | ADR-010 | No DC/USD market | Accepted; implemented |
 | ADR-011 | Organization-level simulation isolation | Accepted; API scoping tested; classroom CLI implemented, not in the recorded suites |
+| ADR-012 | Dual PostgreSQL and SQLite backends with integer identities | Accepted; both engines pass the smoke and admin suites; repository extraction is incomplete |
 
 ## ADR-001: C++17 with Drogon
 
@@ -376,6 +377,31 @@ and findings before claiming compliance.
 
 **Consequences:** This repository can be technically complete while those
 reviews remain open. They are not represented as passed.
+
+## ADR-012: Dual PostgreSQL and SQLite backends
+
+**Status:** Accepted. Both engines pass the smoke and admin suites. The
+repository extraction described below is incomplete.
+
+**Context:** A club or classroom deployment should not need a database service,
+a database password, or a dump/restore toolchain. PostgreSQL remains the right
+choice when several processes write or the database lives on another host.
+
+**Decision:** The server supports both engines through one binary, chosen by
+`DCMS_DATABASE_PATH` (SQLite) or `DCMS_DATABASE_URL` (PostgreSQL). Both schemas
+are generated from one catalog and use `bigint` identity primary keys,
+serialized as strings on the wire. A `Db` facade translates PostgreSQL SQL into
+SQLite, binds parameters by their original `$n` number, and caches the
+translation. Polymorphic reference columns stay text because they point at
+entities with different key types. Migrations live in
+`database/migrations-postgres` and `database/migrations-sqlite`.
+
+**Consequences:** SQLite serializes writers; the PostgreSQL pool remains the
+multi-writer path. The ledger's deferred balance assertion is enforced in the
+service layer on SQLite, backed by the integrity suite. Existing UUID-keyed
+PostgreSQL databases need the export/import path rather than an in-place
+conversion. SQL is still concentrated in services; extracting repositories is
+the remaining architecture work.
 
 ## Related documents
 

@@ -31,8 +31,14 @@ migration_applied() {
 }
 
 run_migrations() {
+    if [ -n "${DCMS_DATABASE_PATH:-}" ]; then
+        echo "Applying SQLite migrations..."
+        mkdir -p "$(dirname "$DCMS_DATABASE_PATH")"
+        "$SERVER_BIN" --migrate
+        return
+    fi
     [ -n "${DCMS_DATABASE_URL:-}" ] || {
-        echo "DCMS_DATABASE_URL is required when DCMS_RUN_MIGRATIONS is enabled." >&2
+        echo "DCMS_DATABASE_URL or DCMS_DATABASE_PATH is required when DCMS_RUN_MIGRATIONS is enabled." >&2
         exit 1
     }
     echo "Waiting for the database..."

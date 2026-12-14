@@ -22,6 +22,7 @@ administrative action enters a hash-chained audit log.
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C">
   <img alt="Drogon" src="https://img.shields.io/badge/server-Drogon-2E8B57">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/database-PostgreSQL-336791">
+  <img alt="SQLite" src="https://img.shields.io/badge/database-SQLite-003B57">
   <img alt="TypeScript 5.9.3" src="https://img.shields.io/badge/frontend-TypeScript%205.9.3-3178C6">
   <img alt="ES5 output" src="https://img.shields.io/badge/output-ES5-orange">
 </p>
@@ -284,9 +285,10 @@ deployed to a production server. These are real limitations, not footnotes.
 
 - Windows 11, Linux, or macOS.
 - GCC/Clang with C++17, CMake 3.24+, Ninja.
-- PostgreSQL 18 client and server binaries. `initdb`, `pg_ctl`, and `psql`
-  must be available; `make db-init` creates a project-local cluster with no
-  Docker required.
+- PostgreSQL 18 client and server binaries, or SQLite for a single-node
+  deployment (see below). `initdb`, `pg_ctl`, and `psql` must be available
+  for the PostgreSQL path; `make db-init` creates a project-local cluster with
+  no Docker required.
 - Node.js 20+ and pnpm 10+ for the ES5 frontend and documentation.
 - GNU Make 4+ for the short commands (optional; every step has a CMake
   equivalent).
@@ -315,6 +317,19 @@ For SSH, a release tag checkout, a source archive, update commands, and clone
 troubleshooting, see [Source checkout](docs/development/SOURCE_CHECKOUT.md).
 
 ### Build and run
+
+#### SQLite (no database service)
+
+```bash
+export DCMS_DATABASE_PATH=runtime-data/dcms.db
+./build/dev/dcms-server --migrate
+./build/dev/dcms-server --seed-dev
+./build/dev/dcms-server
+```
+
+The same binary also runs on PostgreSQL: set `DCMS_DATABASE_URL` instead of
+`DCMS_DATABASE_PATH`. For containers, use `docker-compose.yml` (PostgreSQL) or
+`docker-compose.sqlite.yml` (SQLite).
 
 For the GitHub Actions build and downloadable Linux release, see
 [BUILDING.md](BUILDING.md).

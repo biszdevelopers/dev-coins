@@ -14,10 +14,14 @@ drogon::orm::DbClientPtr gReader;
 std::unique_ptr<Db> gDb;
 Dialect gDialect{Dialect::Postgres};
 
-void applySqlitePragmas(drogon::orm::DbClient& client)
+    auto applySqlitePragmas(drogon::orm::DbClient& client)
 {
+    const char* requested = std::getenv("DCMS_SQLITE_SYNCHRONOUS");
+    const std::string mode =
+        requested != nullptr && std::string(requested) == "NORMAL" ? "NORMAL"
+                                                                   : "FULL";
     client.execSqlSync("PRAGMA journal_mode=WAL");
-    client.execSqlSync("PRAGMA synchronous=FULL");
+    client.execSqlSync("PRAGMA synchronous=" + mode);
     client.execSqlSync("PRAGMA foreign_keys=ON");
     client.execSqlSync("PRAGMA busy_timeout=5000");
     client.execSqlSync("PRAGMA cache_size=-65536");

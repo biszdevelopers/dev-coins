@@ -58,6 +58,8 @@
     "test:defence": "python scripts/defence-test.py",
     "test:verification": "python scripts/verification-test.py",
     "test:load": "python scripts/load-test.py",
+    "test:features": "python scripts/features-test.py",
+    "bench": "python scripts/bench.py",
     "test:restore": "python scripts/restore-drill.py",
     "db:tui": "node scripts/db-tui.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs"
