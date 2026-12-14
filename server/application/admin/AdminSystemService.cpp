@@ -9,6 +9,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/AdminSystemServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -105,16 +106,7 @@ Json::Value AdminSystemService::overview(const AuthContext& context)
     web::requireAnyRole(context, {"ADMIN", "AUDITOR"});
     const bool sqlite = infrastructure::Database::isSqlite();
 
-    auto counts = infrastructure::Database::client().execSqlSync(
-        "SELECT "
-        " (SELECT COUNT(*) FROM members WHERE organization_id = $1) AS members, "
-        " (SELECT COUNT(*) FROM members WHERE organization_id = $1 AND status = 'ACTIVE') AS active_members, "
-        " (SELECT COUNT(*) FROM wallets WHERE organization_id = $1) AS wallets, "
-        " (SELECT COUNT(*) FROM ledger_transactions WHERE organization_id = $1) AS ledger_transactions, "
-        " (SELECT COUNT(*) FROM sessions s JOIN members m ON m.id = s.member_id "
-        "   WHERE m.organization_id = $1 AND s.expires_at > now()) AS active_sessions, "
-        " (SELECT COUNT(*) FROM audit_events WHERE organization_id = $1) AS audit_events",
-        context.member.organizationId);
+    auto counts = infrastructure::repositories::AdminSystemServiceRepository::selectMembers(infrastructure::Database::client(), context.member.organizationId);
 
     Json::Value value;
     value["engine"] =
@@ -140,8 +132,7 @@ Json::Value AdminSystemService::overview(const AuthContext& context)
             static_cast<Json::Int64>(row["audit_events"].as<std::int64_t>());
     }
 
-    auto migrations = infrastructure::Database::client().execSqlSync(
-        "SELECT COUNT(*) AS applied FROM schema_migrations");
+    auto migrations = infrastructure::repositories::AdminSystemServiceRepository::selectSchemaMigrations(infrastructure::Database::client());
     value["migrations_applied"] = migrations.empty()
                                       ? 0
                                       : migrations[0]["applied"].as<int>();
@@ -149,26 +140,23 @@ Json::Value AdminSystemService::overview(const AuthContext& context)
     std::int64_t size = 0;
     if (sqlite)
     {
-        auto pages = infrastructure::Database::client().execSqlSync(
-            "PRAGMA page_count");
-        auto pageSize = infrastructure::Database::client().execSqlSync(
-            "PRAGMA page_size");
+        auto pages = infrastructure::repositories::AdminSystemServiceRepository::query3(infrastructure::Database::client());
+        auto pageSize = infrastructure::repositories::AdminSystemServiceRepository::query4(infrastructure::Database::client());
         if (!pages.empty() && !pageSize.empty())
             size = pages[0]["page_count"].as<std::int64_t>() *
                    pageSize[0]["page_size"].as<std::int64_t>();
     }
     else
     {
-        auto sizes = infrastructure::Database::client().execSqlSync(
-            "SELECT pg_database_size(current_database()) AS bytes");
+        auto sizes = infrastructure::repositories::AdminSystemServiceRepository::selectQuery5(infrastructure::Database::client());
         if (!sizes.empty())
             size = sizes[0]["bytes"].as<std::int64_t>();
     }
     value["database_bytes"] = static_cast<Json::Int64>(size);
 
-    auto integrity = infrastructure::Database::client().execSqlSync(
-        sqlite ? "PRAGMA integrity_check"
-               : "SELECT 'ok' AS integrity_check");
+    auto integrity =
+        infrastructure::repositories::AdminSystemServiceRepository::pragmaIntegrity(
+            infrastructure::Database::client());
     value["integrity"] =
         integrity.empty() ? "unknown"
                           : integrity[0]["integrity_check"].as<std::string>();
@@ -196,18 +184,7 @@ Json::Value AdminSystemService::auditEvents(const AuthContext& context,
 {
     web::requireAnyRole(context, {"ADMIN", "AUDITOR"});
     const int capped = std::max(1, std::min(limit, 200));
-    auto rows = infrastructure::Database::client().execSqlSync(
-        std::string("SELECT a.id::text AS id, a.seq, a.event_type, "
-                    "       a.reference_type, a.reference_id::text AS reference_id, "
-                    "       a.payload::text AS payload, m.username AS actor_username, ") +
-        web::sqlUtc("a.created_at") +
-        " AS created_at "
-        "FROM audit_events a LEFT JOIN members m ON m.id = a.actor_member_id "
-        "WHERE a.organization_id = $1 "
-        "ORDER BY a.seq DESC LIMIT $2 OFFSET $3",
-        context.member.organizationId,
-        static_cast<std::int64_t>(capped),
-        static_cast<std::int64_t>(std::max(0, offset)));
+    auto rows = infrastructure::repositories::AdminSystemServiceRepository::selectAuditEvents(infrastructure::Database::client(), context.member.organizationId, static_cast<std::int64_t>(capped), static_cast<std::int64_t>(std::max(0, offset)));
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -239,9 +216,7 @@ Json::Value AdminSystemService::auditEvents(const AuthContext& context,
 Json::Value AdminSystemService::settings(const AuthContext& context)
 {
     web::requireAnyRole(context, {"ADMIN", "AUDITOR"});
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT * FROM organization_settings WHERE organization_id = $1",
-        context.member.organizationId);
+    auto rows = infrastructure::repositories::AdminSystemServiceRepository::selectOrganizationSettings(infrastructure::Database::client(), context.member.organizationId);
     if (rows.empty())
         throw web::ApiError(404, "SETTINGS_NOT_FOUND",
                             "Organization settings not found");
@@ -255,9 +230,7 @@ Json::Value AdminSystemService::updateSettings(const AuthContext& context,
     web::requireVerifiedMfa(context);
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT * FROM organization_settings WHERE organization_id = $1 FOR UPDATE",
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::AdminSystemServiceRepository::selectOrganizationSettings2(transaction, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "SETTINGS_NOT_FOUND",
                                     "Organization settings not found");
@@ -293,25 +266,7 @@ Json::Value AdminSystemService::updateSettings(const AuthContext& context,
                 body, "xp_rate_milli", 1, 1000000,
                 before["xp_rate_milli"].asInt()));
 
-            transaction.execSqlSync(
-                "UPDATE organization_settings SET "
-                "procurement_budget_usd_cents = $2, index_window_days = $3, "
-                "index_min_trades = $4, index_min_categories = $5, "
-                "index_min_members = $6, quorum_bps = $7, "
-                "issuance_threshold_bps = $8, extraordinary_threshold_bps = $9, "
-                "retirement_threshold_bps = $10, xp_rate_milli = $11, "
-                "updated_at = now() WHERE organization_id = $1",
-                context.member.organizationId,
-                budget,
-                window,
-                minTrades,
-                minCategories,
-                minMembers,
-                quorum,
-                issuance,
-                extraordinary,
-                retirement,
-                xpRate);
+            infrastructure::repositories::AdminSystemServiceRepository::updateOrganizationSettings(transaction, context.member.organizationId, budget, window, minTrades, minCategories, minMembers, quorum, issuance, extraordinary, retirement, xpRate);
 
             Json::Value after;
             after["procurement_budget_usd_cents"] = static_cast<Json::Int64>(budget);
@@ -350,29 +305,20 @@ Json::Value AdminSystemService::members(const AuthContext& context,
     web::requireAnyRole(context, {"ADMIN", "AUDITOR"});
     const int capped = std::max(1, std::min(limit, 200));
     const int start = std::max(0, offset);
-    const std::string filter =
-        " FROM members m WHERE m.organization_id = $1 "
-        " AND ($2 = '' OR lower(m.username) LIKE '%' || lower($2) || '%' "
-        "      OR lower(m.display_name) LIKE '%' || lower($2) || '%') "
-        " AND ($3 = '' OR m.status = $3) "
-        " AND ($4 = '' OR EXISTS (SELECT 1 FROM member_roles r "
-        "      WHERE r.member_id = m.id AND r.role_code = $4)) ";
 
-    auto totals = infrastructure::Database::client().execSqlSync(
-        "SELECT COUNT(*) AS total" + filter,
-        context.member.organizationId, query, status, role);
-    auto rows = infrastructure::Database::client().execSqlSync(
-        std::string("SELECT m.id::text AS id, m.username, m.display_name, "
-                    "       m.status, m.mfa_enabled, ") +
-        web::sqlUtc("m.created_at") +
-        " AS created_at, "
-        " (SELECT string_agg(r.role_code, ',' ORDER BY r.role_code) "
-        "  FROM member_roles r WHERE r.member_id = m.id) AS roles" +
-        filter +
-        " ORDER BY m.created_at, m.id LIMIT $5 OFFSET $6",
-        context.member.organizationId, query, status, role,
-        static_cast<std::int64_t>(capped),
-        static_cast<std::int64_t>(start));
+    auto& database = infrastructure::Database::client();
+    auto totals =
+        infrastructure::repositories::AdminSystemServiceRepository::countMembers(
+            database, context.member.organizationId, query, status, role);
+    auto rows =
+        infrastructure::repositories::AdminSystemServiceRepository::pageMembers(
+            database,
+            context.member.organizationId,
+            query,
+            status,
+            role,
+            static_cast<std::int64_t>(capped),
+            static_cast<std::int64_t>(start));
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -424,17 +370,11 @@ Json::Value AdminSystemService::setMemberRoles(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto target = transaction.execSqlSync(
-                "SELECT id::text AS id, username FROM members "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                memberId, context.member.organizationId);
+            auto target = infrastructure::repositories::AdminSystemServiceRepository::selectMembers2(transaction, memberId, context.member.organizationId);
             if (target.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
 
-            auto current = transaction.execSqlSync(
-                "SELECT role_code FROM member_roles WHERE member_id = $1 "
-                "ORDER BY role_code",
-                memberId);
+            auto current = infrastructure::repositories::AdminSystemServiceRepository::selectMemberRoles(transaction, memberId);
             Json::Value before(Json::arrayValue);
             bool hadAdmin = false;
             for (const auto& row : current)
@@ -447,26 +387,17 @@ Json::Value AdminSystemService::setMemberRoles(const AuthContext& context,
                 std::find(roles.begin(), roles.end(), "ADMIN") != roles.end();
             if (hadAdmin && !keepsAdmin)
             {
-                auto admins = transaction.execSqlSync(
-                    "SELECT COUNT(*) AS admins FROM member_roles r "
-                    "JOIN members m ON m.id = r.member_id "
-                    "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' "
-                    "AND r.role_code = 'ADMIN'",
-                    context.member.organizationId);
+                auto admins = infrastructure::repositories::AdminSystemServiceRepository::selectMemberRoles2(transaction, context.member.organizationId);
                 const int count = admins.empty() ? 0 : admins[0]["admins"].as<int>();
                 if (count <= 1)
                     throw web::ApiError(409, "LAST_ADMIN",
                                         "The last active administrator cannot lose the ADMIN role");
             }
 
-            transaction.execSqlSync(
-                "DELETE FROM member_roles WHERE member_id = $1", memberId);
+            infrastructure::repositories::AdminSystemServiceRepository::deleteMemberRoles(transaction, memberId);
             for (const auto& code : roles)
             {
-                transaction.execSqlSync(
-                    "INSERT INTO member_roles (member_id, role_code, granted_by) "
-                    "VALUES ($1, $2, $3)",
-                    memberId, code, context.member.id);
+                infrastructure::repositories::AdminSystemServiceRepository::insertMemberRoles(transaction, memberId, code, context.member.id);
             }
 
             Json::Value after(Json::arrayValue);

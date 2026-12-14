@@ -10,6 +10,7 @@
 #include "infrastructure/audit/AuditLog.h"
 #include "infrastructure/database/Database.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/FeatureServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -37,8 +38,7 @@ void loadLocked()
     for (const auto& definition : featureDefinitions())
         next.enabled[definition.code] = definition.enabledByDefault;
 
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT code, enabled FROM feature_flags");
+    auto rows = infrastructure::repositories::FeatureServiceRepository::selectFeatureFlags(infrastructure::Database::client());
     for (const auto& row : rows)
         next.enabled[row["code"].as<std::string>()] = row["enabled"].as<bool>();
     next.loaded = std::chrono::steady_clock::now();
@@ -77,11 +77,7 @@ Json::Value FeatureService::publicMap()
 Json::Value FeatureService::list()
 {
     const Snapshot state = snapshot();
-    auto rows = infrastructure::Database::client().execSqlSync(
-        std::string("SELECT f.code, f.enabled, f.reason, ") +
-        web::sqlUtc("f.updated_at") +
-        " AS updated_at, m.username AS updated_by "
-        "FROM feature_flags f LEFT JOIN members m ON m.id = f.updated_by");
+    auto rows = infrastructure::repositories::FeatureServiceRepository::selectFeatureFlags2(infrastructure::Database::client());
 
     struct Stored
     {
@@ -151,16 +147,7 @@ Json::Value FeatureService::update(const AuthContext& context,
 
     infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) {
-            transaction.execSqlSync(
-                "INSERT INTO feature_flags (code, enabled, updated_by, "
-                "updated_at, reason) VALUES ($1, $2, $3, now(), $4) "
-                "ON CONFLICT (code) DO UPDATE SET "
-                "enabled = EXCLUDED.enabled, updated_by = EXCLUDED.updated_by, "
-                "updated_at = EXCLUDED.updated_at, reason = EXCLUDED.reason",
-                code,
-                enabled,
-                context.member.id,
-                reason);
+            infrastructure::repositories::FeatureServiceRepository::insertFeatureFlags(transaction, code, enabled, context.member.id, reason);
             Json::Value payload;
             payload["enabled"] = enabled;
             payload["reason"] = reason;

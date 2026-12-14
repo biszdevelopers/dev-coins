@@ -17,6 +17,7 @@
 #include "infrastructure/security/Security.h"
 #include "application/xp/XpService.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/AdminServiceRepository.h"
 
 namespace dcms::application {
 namespace {
@@ -92,15 +93,6 @@ const char* complaintSelect()
            "       ru.username AS resolved_by_username, ";
 }
 
-std::string complaintSelectSql()
-{
-    return std::string(complaintSelect()) + web::sqlUtc("c.created_at") +
-           " AS created_at, " + web::sqlUtc("c.resolved_at") +
-           " AS resolved_at "
-           "FROM complaints c "
-           "JOIN members m ON m.id = c.member_id "
-           "LEFT JOIN members ru ON ru.id = c.resolved_by ";
-}
 
 // Public endpoints have no session. They serve the configured public
 // organisation, or the only organisation when exactly one exists.
@@ -109,17 +101,14 @@ std::string publicOrganizationId()
     const char* configured = std::getenv("DCMS_PUBLIC_ORG_SLUG");
     if (configured != nullptr && *configured != '\0')
     {
-        auto rows = infrastructure::Database::client().execSqlSync(
-            "SELECT id::text FROM organizations WHERE slug = $1",
-            std::string(configured));
+        auto rows = infrastructure::repositories::AdminServiceRepository::selectOrganizations(infrastructure::Database::client(), std::string(configured));
         if (rows.empty())
             throw web::ApiError(404, "ORGANIZATION_NOT_FOUND",
                                 "Public organisation is not configured");
         return rows[0]["id"].as<std::string>();
     }
 
-    auto rows = infrastructure::Database::client().execSqlSync(
-        "SELECT id::text FROM organizations ORDER BY created_at ASC LIMIT 2");
+    auto rows = infrastructure::repositories::AdminServiceRepository::selectOrganizations2(infrastructure::Database::client());
     if (rows.size() != 1)
         throw web::ApiError(
             409,
@@ -135,23 +124,9 @@ Json::Value AdminService::listMembers(const AuthContext& context)
     web::requireAnyRole(context,
                         {"ADMIN", "DMC_MEMBER", "EVALUATOR", "AUDITOR"});
 
-    auto members = infrastructure::Database::client().execSqlSync(
-        std::string("SELECT m.id::text AS id, m.username, m.display_name, "
-                    "       m.status, m.is_system, m.mfa_enabled, ") +
-            web::sqlUtc("m.created_at") +
-            " AS created_at "
-            "FROM members m "
-            "WHERE m.organization_id = $1 AND m.is_system = false "
-            "ORDER BY lower(m.username)",
-        context.member.organizationId);
+    auto members = infrastructure::repositories::AdminServiceRepository::selectMembers(infrastructure::Database::client(), context.member.organizationId);
 
-    auto roleRows = infrastructure::Database::client().execSqlSync(
-        "SELECT mr.member_id::text AS member_id, mr.role_code "
-        "FROM member_roles mr "
-        "JOIN members m ON m.id = mr.member_id "
-        "WHERE m.organization_id = $1 "
-        "ORDER BY mr.role_code",
-        context.member.organizationId);
+    auto roleRows = infrastructure::repositories::AdminServiceRepository::selectMemberRoles(infrastructure::Database::client(), context.member.organizationId);
 
     std::map<std::string, std::vector<std::string>> rolesByMember;
     for (const auto& row : roleRows)
@@ -228,18 +203,7 @@ Json::Value AdminService::createMember(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto inserted = transaction.execSqlSync(
-                std::string(
-                    "INSERT INTO members "
-                    "(organization_id, username, display_name, password_hash, "
-                    " status, is_system) "
-                    "VALUES ($1, $2, $3, $4, 'ACTIVE', false) "
-                    "ON CONFLICT DO NOTHING RETURNING id::text, ") +
-                    web::sqlUtc("created_at") + " AS created_at",
-                context.member.organizationId,
-                username,
-                displayName,
-                passwordHash);
+            auto inserted = infrastructure::repositories::AdminServiceRepository::insertMembers(transaction, context.member.organizationId, username, displayName, passwordHash);
             if (inserted.empty())
                 throw web::ApiError(409, "USERNAME_TAKEN",
                                     "That username is already in use");
@@ -248,20 +212,10 @@ Json::Value AdminService::createMember(const AuthContext& context,
 
             for (const auto& role : roles)
             {
-                transaction.execSqlSync(
-                    "INSERT INTO member_roles "
-                    "(member_id, role_code, granted_by) "
-                    "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-                    memberId,
-                    role,
-                    context.member.id);
+                infrastructure::repositories::AdminServiceRepository::insertMemberRoles(transaction, memberId, role, context.member.id);
             }
 
-            transaction.execSqlSync(
-                "INSERT INTO wallets (organization_id, owner_member_id, kind) "
-                "VALUES ($1, $2, 'MEMBER')",
-                context.member.organizationId,
-                memberId);
+            infrastructure::repositories::AdminServiceRepository::insertWallets(transaction, context.member.organizationId, memberId);
             XpService::grantGenesisIfNeeded(transaction,
                                             context.member.organizationId,
                                             memberId,
@@ -298,15 +252,7 @@ Json::Value AdminService::createMember(const AuthContext& context,
 Json::Value AdminService::listDisclosures()
 {
     const std::string organizationId = publicOrganizationId();
-    auto rows = infrastructure::Database::client().execSqlSync(
-        std::string("SELECT d.id::text AS id, d.version, d.title, d.body, ") +
-        web::sqlUtc("d.effective_at") + " AS effective_at, " +
-        web::sqlUtc("d.created_at") +
-        " AS created_at "
-        "FROM disclosures d "
-        "WHERE d.organization_id = $1 "
-        "ORDER BY d.created_at DESC, d.id DESC",
-        organizationId);
+    auto rows = infrastructure::repositories::AdminServiceRepository::selectDisclosures(infrastructure::Database::client(), organizationId);
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -342,35 +288,14 @@ Json::Value AdminService::publishDisclosure(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto organization = transaction.execSqlSync(
-                "SELECT id FROM organizations WHERE id = $1 FOR UPDATE",
-                context.member.organizationId);
+            auto organization = infrastructure::repositories::AdminServiceRepository::selectOrganizations3(transaction, context.member.organizationId);
             if (organization.empty())
                 throw std::runtime_error("organisation not found");
 
-            auto versions = transaction.execSqlSync(
-                "SELECT COALESCE(MAX(version), 0) + 1 AS version "
-                "FROM disclosures WHERE organization_id = $1",
-                context.member.organizationId);
+            auto versions = infrastructure::repositories::AdminServiceRepository::selectDisclosures2(transaction, context.member.organizationId);
             const int version = versions[0]["version"].as<int>();
 
-            auto inserted = transaction.execSqlSync(
-                std::string(
-                    "INSERT INTO disclosures "
-                    "(organization_id, version, title, body, effective_at, "
-                    " created_by) "
-                    "VALUES ($1, $2, $3, $4, "
-                    "        CASE WHEN $5::text = '' THEN now() "
-                    "        ELSE $5::text::timestamptz END, $6) "
-                    "RETURNING id::text, ") +
-                    web::sqlUtc("effective_at") + " AS effective_at, " +
-                    web::sqlUtc("created_at") + " AS created_at",
-                context.member.organizationId,
-                version,
-                title,
-                text,
-                effectiveAt,
-                context.member.id);
+            auto inserted = infrastructure::repositories::AdminServiceRepository::insertDisclosures(transaction, context.member.organizationId, version, title, text, effectiveAt, context.member.id);
             if (inserted.empty())
                 throw std::runtime_error("disclosure insert failed");
 
@@ -409,17 +334,7 @@ Json::Value AdminService::fileComplaint(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto inserted = transaction.execSqlSync(
-                std::string(
-                    "INSERT INTO complaints "
-                    "(organization_id, member_id, subject, body) "
-                    "VALUES ($1, $2, $3, $4) "
-                    "RETURNING id::text, ") +
-                    web::sqlUtc("created_at") + " AS created_at",
-                context.member.organizationId,
-                context.member.id,
-                subject,
-                text);
+            auto inserted = infrastructure::repositories::AdminServiceRepository::insertComplaints(transaction, context.member.organizationId, context.member.id, subject, text);
             if (inserted.empty())
                 throw std::runtime_error("complaint insert failed");
 
@@ -459,12 +374,7 @@ Json::Value AdminService::listComplaints(const AuthContext& context,
 {
     web::requireAnyRole(context, {"ADMIN", "EVALUATOR", "AUDITOR"});
 
-    auto rows = infrastructure::Database::client().execSqlSync(
-        complaintSelectSql() + "WHERE c.organization_id = $1 "
-        "ORDER BY c.created_at DESC, c.id DESC LIMIT $2::int OFFSET $3::int",
-        context.member.organizationId,
-        limit,
-        offset);
+    auto rows = infrastructure::repositories::AdminServiceRepository::query13(infrastructure::Database::client(), context.member.organizationId, limit, offset);
 
     Json::Value items(Json::arrayValue);
     for (const auto& row : rows)
@@ -474,9 +384,7 @@ Json::Value AdminService::listComplaints(const AuthContext& context,
     result["items"] = items;
     result["limit"] = static_cast<Json::Int64>(limit);
     result["offset"] = static_cast<Json::Int64>(offset);
-    auto totals = infrastructure::Database::client().execSqlSync(
-        "SELECT COUNT(*) AS total FROM complaints WHERE organization_id = $1",
-        context.member.organizationId);
+    auto totals = infrastructure::repositories::AdminServiceRepository::selectComplaints(infrastructure::Database::client(), context.member.organizationId);
     result["total"] = static_cast<Json::Int64>(
         totals.empty() ? 0 : totals[0]["total"].as<std::int64_t>());
     return result;
@@ -496,11 +404,7 @@ Json::Value AdminService::resolveComplaint(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto existing = transaction.execSqlSync(
-                "SELECT status FROM complaints "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                complaintId,
-                context.member.organizationId);
+            auto existing = infrastructure::repositories::AdminServiceRepository::selectComplaints2(transaction, complaintId, context.member.organizationId);
             if (existing.empty())
                 throw web::ApiError(404, "COMPLAINT_NOT_FOUND",
                                     "Complaint not found");
@@ -508,14 +412,7 @@ Json::Value AdminService::resolveComplaint(const AuthContext& context,
                 throw web::ApiError(409, "COMPLAINT_ALREADY_RESOLVED",
                                     "The complaint is already resolved");
 
-            transaction.execSqlSync(
-                "UPDATE complaints SET status = 'RESOLVED', resolution = $3, "
-                "resolved_by = $4, resolved_at = now() "
-                "WHERE id = $1 AND organization_id = $2",
-                complaintId,
-                context.member.organizationId,
-                resolution,
-                context.member.id);
+            infrastructure::repositories::AdminServiceRepository::updateComplaints(transaction, complaintId, context.member.organizationId, resolution, context.member.id);
 
             infrastructure::appendAuditEvent(transaction,
                                              context.member.organizationId,
@@ -525,11 +422,7 @@ Json::Value AdminService::resolveComplaint(const AuthContext& context,
                                              complaintId,
                                              Json::Value(Json::objectValue));
 
-            auto rows = transaction.execSqlSync(
-                complaintSelectSql() +
-                    "WHERE c.id = $1 AND c.organization_id = $2",
-                complaintId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::AdminServiceRepository::query17(transaction, complaintId, context.member.organizationId);
             if (rows.empty())
                 throw std::runtime_error("complaint not found after update");
             return complaintJson(rows[0]);
@@ -561,12 +454,7 @@ Json::Value AdminService::updateMemberState(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto members = transaction.execSqlSync(
-                "SELECT id::text AS id, username, display_name, status, "
-                "       is_system FROM members "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                memberId,
-                context.member.organizationId);
+            auto members = infrastructure::repositories::AdminServiceRepository::selectMembers2(transaction, memberId, context.member.organizationId);
             if (members.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
             if (members[0]["is_system"].as<bool>())
@@ -576,38 +464,24 @@ Json::Value AdminService::updateMemberState(const AuthContext& context,
             std::string eventType;
             if (action == "SUSPEND")
             {
-                transaction.execSqlSync(
-                    "UPDATE members SET status = 'SUSPENDED' WHERE id = $1",
-                    memberId);
-                transaction.execSqlSync(
-                    "DELETE FROM sessions WHERE member_id = $1", memberId);
+                infrastructure::repositories::AdminServiceRepository::updateMembers(transaction, memberId);
+                infrastructure::repositories::AdminServiceRepository::deleteSessions(transaction, memberId);
                 eventType = "MEMBER_SUSPENDED";
             }
             else if (action == "REACTIVATE")
             {
-                transaction.execSqlSync(
-                    "UPDATE members SET status = 'ACTIVE' WHERE id = $1",
-                    memberId);
+                infrastructure::repositories::AdminServiceRepository::updateMembers2(transaction, memberId);
                 eventType = "MEMBER_REACTIVATED";
             }
             else if (action == "REVOKE_SESSIONS")
             {
-                transaction.execSqlSync(
-                    "DELETE FROM sessions WHERE member_id = $1", memberId);
+                infrastructure::repositories::AdminServiceRepository::deleteSessions2(transaction, memberId);
                 eventType = "MEMBER_SESSIONS_REVOKED";
             }
             else
             {
-                transaction.execSqlSync(
-                    "UPDATE members SET "
-                    "username = 'deleted-' || substr(id::text, 1, 8), "
-                    "display_name = 'Deleted member', password_hash = '', "
-                    "status = 'SUSPENDED', mfa_enabled = false, "
-                    "mfa_secret = NULL, last_totp_step = 0 "
-                    "WHERE id = $1",
-                    memberId);
-                transaction.execSqlSync(
-                    "DELETE FROM sessions WHERE member_id = $1", memberId);
+                infrastructure::repositories::AdminServiceRepository::updateMembers3(transaction, memberId);
+                infrastructure::repositories::AdminServiceRepository::deleteSessions3(transaction, memberId);
                 eventType = "MEMBER_ANONYMIZED";
             }
 
@@ -622,12 +496,7 @@ Json::Value AdminService::updateMemberState(const AuthContext& context,
                                              memberId,
                                              payload);
 
-            auto updated = transaction.execSqlSync(
-                "SELECT id::text AS id, username, display_name, status, "
-                "       is_system, mfa_enabled, " +
-                    web::sqlUtc("created_at") +
-                    " AS created_at FROM members WHERE id = $1",
-                memberId);
+            auto updated = infrastructure::repositories::AdminServiceRepository::selectMembers3(transaction, memberId);
             Json::Value result;
             result["id"] = updated[0]["id"].as<std::string>();
             result["username"] = updated[0]["username"].as<std::string>();
