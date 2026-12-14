@@ -7,6 +7,7 @@
 #include <sstream>
 
 #include "infrastructure/configuration/Config.h"
+#include "infrastructure/database/Dialect.h"
 #include "infrastructure/security/Security.h"
 
 namespace dcms::web {
@@ -370,8 +371,7 @@ std::string clientIp(const drogon::HttpRequestPtr& request)
 
 std::string sqlUtc(const std::string& column)
 {
-    return "to_char(" + column +
-           " AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')";
+    return infrastructure::sqlUtc(column);
 }
 
 void setSessionCookie(drogon::HttpResponsePtr& response,

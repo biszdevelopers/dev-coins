@@ -255,6 +255,12 @@ const char* dialectName(Dialect dialect)
     return dialect == Dialect::Postgres ? "postgresql" : "sqlite";
 }
 
+std::string sqlUtc(const std::string& column)
+{
+    return "to_char(" + column +
+           " AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')";
+}
+
 TranslatedSql translateSql(const std::string& sql, Dialect dialect)
 {
     if (dialect == Dialect::Postgres)

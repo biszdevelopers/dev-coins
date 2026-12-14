@@ -15,6 +15,7 @@
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
 #include "web/HttpSupport.h"
+#include "infrastructure/database/repositories/MemberLifecycleServiceRepository.h"
 
 namespace dcms::application
 {
@@ -119,16 +120,7 @@ Json::Value MemberLifecycleService::listInvitations(const AuthContext& context)
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT i.id::text AS id, i.roles::text AS roles, i.created_at, "
-                "       i.expires_at, i.used_at, i.used_member_id::text AS used_member_id, "
-                "       i.revoked_at, (i.expires_at <= now()) AS is_expired, "
-                "       creator.username AS created_by_username "
-                "FROM member_invitations i "
-                "JOIN members creator ON creator.id = i.created_by "
-                "WHERE i.organization_id = $1 "
-                "ORDER BY i.created_at DESC LIMIT 100",
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::MemberLifecycleServiceRepository::selectMemberInvitations(transaction, context.member.organizationId);
 
             Json::Value items(Json::arrayValue);
             for (const auto& row : rows)
@@ -181,16 +173,7 @@ Json::Value MemberLifecycleService::createInvitation(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO member_invitations "
-                "(organization_id, token_hash, roles, expires_at, created_by) "
-                "VALUES ($1, $2, $3::jsonb, now() + make_interval(hours => $4), $5) "
-                "RETURNING id::text AS id, created_at, expires_at",
-                context.member.organizationId,
-                tokenHash,
-                jsonText(roleList),
-                static_cast<int>(hours),
-                context.member.id);
+            auto inserted = infrastructure::repositories::MemberLifecycleServiceRepository::insertMemberInvitations(transaction, context.member.organizationId, tokenHash, jsonText(roleList), static_cast<int>(hours), context.member.id);
             if (inserted.empty())
                 throw web::ApiError(500, "INVITATION_FAILED",
                                     "Could not create the invitation");
@@ -206,15 +189,7 @@ Json::Value MemberLifecycleService::createInvitation(const AuthContext& context,
                                              inserted[0]["id"].as<std::string>(),
                                              payload);
 
-            auto row = transaction.execSqlSync(
-                "SELECT i.id::text AS id, i.roles::text AS roles, i.created_at, "
-                "       i.expires_at, i.used_at, i.used_member_id::text AS used_member_id, "
-                "       i.revoked_at, false AS is_expired, "
-                "       creator.username AS created_by_username "
-                "FROM member_invitations i "
-                "JOIN members creator ON creator.id = i.created_by "
-                "WHERE i.id = $1",
-                inserted[0]["id"].as<std::string>());
+            auto row = infrastructure::repositories::MemberLifecycleServiceRepository::selectMemberInvitations2(transaction, inserted[0]["id"].as<std::string>());
 
             Json::Value result;
             result["invitation"] = invitationJson(row[0]);
@@ -232,12 +207,7 @@ Json::Value MemberLifecycleService::revokeInvitation(
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = transaction.execSqlSync(
-                "SELECT id::text AS id, used_at, revoked_at "
-                "FROM member_invitations "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                invitationId,
-                context.member.organizationId);
+            auto rows = infrastructure::repositories::MemberLifecycleServiceRepository::selectMemberInvitations3(transaction, invitationId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "INVITATION_NOT_FOUND",
                                     "Invitation not found");
@@ -246,9 +216,7 @@ Json::Value MemberLifecycleService::revokeInvitation(
                                     "A used invitation cannot be revoked");
             if (rows[0]["revoked_at"].isNull())
             {
-                transaction.execSqlSync(
-                    "UPDATE member_invitations SET revoked_at = now() WHERE id = $1",
-                    invitationId);
+                infrastructure::repositories::MemberLifecycleServiceRepository::updateMemberInvitations(transaction, invitationId);
                 Json::Value payload;
                 payload["invitation_id"] = invitationId;
                 infrastructure::appendAuditEvent(transaction,
@@ -293,11 +261,7 @@ Json::Value MemberLifecycleService::createRecovery(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto members = transaction.execSqlSync(
-                "SELECT id::text AS id, username, is_system "
-                "FROM members WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                memberId,
-                context.member.organizationId);
+            auto members = infrastructure::repositories::MemberLifecycleServiceRepository::selectMembers(transaction, memberId, context.member.organizationId);
             if (members.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
             if (members[0]["is_system"].as<bool>())
@@ -306,17 +270,7 @@ Json::Value MemberLifecycleService::createRecovery(const AuthContext& context,
 
             const std::string token = infrastructure::randomHex(32);
             const std::string tokenHash = infrastructure::sha256Hex(token);
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO account_recovery_tokens "
-                "(organization_id, member_id, token_hash, reset_mfa, expires_at, created_by) "
-                "VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5), $6) "
-                "RETURNING id::text AS id, expires_at",
-                context.member.organizationId,
-                memberId,
-                tokenHash,
-                resetMfa,
-                static_cast<int>(minutes),
-                context.member.id);
+            auto inserted = infrastructure::repositories::MemberLifecycleServiceRepository::insertAccountRecoveryTokens(transaction, context.member.organizationId, memberId, tokenHash, resetMfa, static_cast<int>(minutes), context.member.id);
             if (inserted.empty())
                 throw web::ApiError(500, "RECOVERY_FAILED",
                                     "Could not create the recovery code");
@@ -375,16 +329,7 @@ Json::Value MemberLifecycleService::registerMember(const Json::Value& body)
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto invitations = transaction.execSqlSync(
-                "SELECT i.id::text AS id, i.organization_id::text AS organization_id, "
-                "       i.roles::text AS roles, i.created_by::text AS created_by, "
-                "       i.created_at, i.expires_at, i.used_at, i.revoked_at, "
-                "       (i.expires_at <= now()) AS is_expired, "
-                "       o.slug AS organization_slug "
-                "FROM member_invitations i "
-                "JOIN organizations o ON o.id = i.organization_id "
-                "WHERE i.token_hash = $1 FOR UPDATE OF i",
-                tokenHash);
+            auto invitations = infrastructure::repositories::MemberLifecycleServiceRepository::selectMemberInvitations4(transaction, tokenHash);
             if (invitations.empty())
                 throw web::ApiError(400, "INVALID_INVITATION",
                                     "The invitation code is not valid");
@@ -397,15 +342,7 @@ Json::Value MemberLifecycleService::registerMember(const Json::Value& body)
 
             const std::string organizationId =
                 invitation["organization_id"].as<std::string>();
-            auto inserted = transaction.execSqlSync(
-                "INSERT INTO members "
-                "(organization_id, username, display_name, password_hash, status, is_system) "
-                "VALUES ($1, $2, $3, $4, 'ACTIVE', false) "
-                "ON CONFLICT DO NOTHING RETURNING id::text AS id",
-                organizationId,
-                username,
-                displayName,
-                passwordHash);
+            auto inserted = infrastructure::repositories::MemberLifecycleServiceRepository::insertMembers(transaction, organizationId, username, displayName, passwordHash);
             if (inserted.empty())
                 throw web::ApiError(409, "USERNAME_TAKEN",
                                     "That username is already in use");
@@ -422,37 +359,20 @@ Json::Value MemberLifecycleService::registerMember(const Json::Value& body)
                     continue;
                 if (code == "MEMBER")
                     hasMember = true;
-                transaction.execSqlSync(
-                    "INSERT INTO member_roles (member_id, role_code, granted_by) "
-                    "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-                    memberId,
-                    code,
-                    invitation["created_by"].as<std::string>());
+                infrastructure::repositories::MemberLifecycleServiceRepository::insertMemberRoles(transaction, memberId, code, invitation["created_by"].as<std::string>());
             }
             if (!hasMember)
             {
-                transaction.execSqlSync(
-                    "INSERT INTO member_roles (member_id, role_code, granted_by) "
-                    "VALUES ($1, 'MEMBER', $2) ON CONFLICT DO NOTHING",
-                    memberId,
-                    invitation["created_by"].as<std::string>());
+                infrastructure::repositories::MemberLifecycleServiceRepository::insertMemberRoles2(transaction, memberId, invitation["created_by"].as<std::string>());
             }
 
-            transaction.execSqlSync(
-                "INSERT INTO wallets (organization_id, owner_member_id, kind) "
-                "VALUES ($1, $2, 'MEMBER')",
-                organizationId,
-                memberId);
+            infrastructure::repositories::MemberLifecycleServiceRepository::insertWallets(transaction, organizationId, memberId);
             XpService::grantGenesisIfNeeded(transaction,
                                             organizationId,
                                             memberId,
                                             invitation["created_by"].as<std::string>());
 
-            transaction.execSqlSync(
-                "UPDATE member_invitations "
-                "SET used_at = now(), used_member_id = $2 WHERE id = $1",
-                invitation["id"].as<std::string>(),
-                memberId);
+            infrastructure::repositories::MemberLifecycleServiceRepository::updateMemberInvitations2(transaction, invitation["id"].as<std::string>(), memberId);
 
             Json::Value payload;
             payload["member_id"] = memberId;
@@ -496,12 +416,7 @@ Json::Value MemberLifecycleService::recoverAccount(const Json::Value& body)
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto tokens = transaction.execSqlSync(
-                "SELECT id::text AS id, organization_id::text AS organization_id, "
-                "       member_id::text AS member_id, created_by::text AS created_by, "
-                "       reset_mfa, used_at, expires_at, (expires_at <= now()) AS is_expired "
-                "FROM account_recovery_tokens WHERE token_hash = $1 FOR UPDATE",
-                tokenHash);
+            auto tokens = infrastructure::repositories::MemberLifecycleServiceRepository::selectAccountRecoveryTokens(transaction, tokenHash);
             if (tokens.empty())
                 throw web::ApiError(400, "INVALID_RECOVERY",
                                     "The recovery code is not valid");
@@ -515,28 +430,13 @@ Json::Value MemberLifecycleService::recoverAccount(const Json::Value& body)
                 recovery["organization_id"].as<std::string>();
             const bool resetMfa = recovery["reset_mfa"].as<bool>();
 
-            auto members = transaction.execSqlSync(
-                "SELECT id::text AS id, username FROM members "
-                "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-                memberId,
-                organizationId);
+            auto members = infrastructure::repositories::MemberLifecycleServiceRepository::selectMembers2(transaction, memberId, organizationId);
             if (members.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
 
-            transaction.execSqlSync(
-                "UPDATE members SET password_hash = $2, "
-                "  mfa_enabled = CASE WHEN $3 THEN false ELSE mfa_enabled END, "
-                "  mfa_secret = CASE WHEN $3 THEN NULL ELSE mfa_secret END, "
-                "  last_totp_step = 0 "
-                "WHERE id = $1",
-                memberId,
-                passwordHash,
-                resetMfa);
-            transaction.execSqlSync("DELETE FROM sessions WHERE member_id = $1",
-                                    memberId);
-            transaction.execSqlSync(
-                "UPDATE account_recovery_tokens SET used_at = now() WHERE id = $1",
-                recovery["id"].as<std::string>());
+            infrastructure::repositories::MemberLifecycleServiceRepository::updateMembers(transaction, memberId, passwordHash, resetMfa);
+            infrastructure::repositories::MemberLifecycleServiceRepository::deleteSessions(transaction, memberId);
+            infrastructure::repositories::MemberLifecycleServiceRepository::updateAccountRecoveryTokens(transaction, recovery["id"].as<std::string>());
 
             Json::Value payload;
             payload["member_id"] = memberId;

@@ -24,6 +24,10 @@ struct TranslatedSql
 Dialect detectDialect(const std::string& urlOrPath);
 const char* dialectName(Dialect dialect);
 
+// PostgreSQL expression formatting a timestamp column as ISO-8601 UTC text.
+// The SQLite translation rewrites it to the stored text value.
+std::string sqlUtc(const std::string& column);
+
 // PostgreSQL SQL passes through untouched. SQLite receives a translated
 // statement: casts removed, engine functions rewritten, `$n` replaced with
 // `?`. Results are cached because the statement set is small.

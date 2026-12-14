@@ -6,6 +6,7 @@
 
 #include "infrastructure/database/Database.h"
 #include "infrastructure/security/Security.h"
+#include "infrastructure/database/repositories/AuthContextRepository.h"
 
 namespace dcms::application {
 
@@ -25,18 +26,7 @@ std::optional<AuthContext> findAuthContext(
     const std::string tokenHash =
         infrastructure::sha256Hex(token);
 
-    auto result = infrastructure::Database::client().execSqlSync(
-        "SELECT s.id::text AS session_id, s.csrf_token, s.mfa_verified, "
-        "       m.id::text AS member_id, m.organization_id::text, "
-        "       m.username, m.display_name, m.mfa_enabled, "
-        "       o.name AS organization_name, o.slug AS organization_slug, "
-        "       o.deployment_profile "
-        "FROM sessions s "
-        "JOIN members m ON m.id = s.member_id "
-        "JOIN organizations o ON o.id = m.organization_id "
-        "WHERE s.token_hash = $1 AND s.expires_at > now() "
-        "  AND m.status = 'ACTIVE'",
-        tokenHash);
+    auto result = infrastructure::repositories::AuthContextRepository::selectSessions(infrastructure::Database::client(), tokenHash);
     if (result.empty())
         return std::nullopt;
 
@@ -57,10 +47,7 @@ std::optional<AuthContext> findAuthContext(
     context.member.deploymentProfile =
         row["deployment_profile"].as<std::string>();
 
-    auto roles = infrastructure::Database::client().execSqlSync(
-        "SELECT role_code FROM member_roles WHERE member_id = $1 "
-        "ORDER BY role_code",
-        context.member.id);
+    auto roles = infrastructure::repositories::AuthContextRepository::selectMemberRoles(infrastructure::Database::client(), context.member.id);
     for (const auto& roleRow : roles)
         context.member.roles.push_back(roleRow["role_code"].as<std::string>());
 
