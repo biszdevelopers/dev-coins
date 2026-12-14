@@ -56,7 +56,7 @@ bool liveSessions(const std::vector<std::string>& sessionIds,
     }
     try
     {
-        auto rows = Database::client()->execSqlSync(
+        auto rows = Database::client().execSqlSync(
             "SELECT s.id::text AS id FROM sessions s "
             "JOIN members m ON m.id = s.member_id "
             "WHERE s.expires_at > now() AND m.status = 'ACTIVE' "

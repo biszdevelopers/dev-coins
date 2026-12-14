@@ -24,7 +24,7 @@ struct Delivery
 void processOutboxOnce()
 {
     std::vector<Delivery> deliveries;
-    inTransaction([&](drogon::orm::Transaction& transaction) {
+    inTransaction([&](infrastructure::Transaction& transaction) {
         auto rows = transaction.execSqlSync(
             "SELECT id, organization_id::text AS organization_id, topic "
             "FROM outbox_events WHERE processed_at IS NULL "

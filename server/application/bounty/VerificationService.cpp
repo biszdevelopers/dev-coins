@@ -14,8 +14,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
 Json::Value nullable(const drogon::orm::Row& row, const std::string& column)
 {
@@ -56,7 +56,7 @@ std::string selectSql()
            "JOIN members m ON m.id = v.recorded_by ";
 }
 
-drogon::orm::Row loadSubmission(drogon::orm::Transaction& transaction,
+drogon::orm::Row loadSubmission(infrastructure::Transaction& transaction,
                                 const std::string& organizationId,
                                 const std::string& submissionId)
 {
@@ -77,9 +77,9 @@ drogon::orm::Row loadSubmission(drogon::orm::Transaction& transaction,
 Json::Value VerificationService::get(const AuthContext& context,
                                      const std::string& submissionId)
 {
-    if (!std::regex_match(submissionId, kUuidPattern))
+    if (!std::regex_match(submissionId, kIdPattern))
         throw web::ApiError(404, "SUBMISSION_NOT_FOUND", "Submission not found");
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         selectSql() + "WHERE v.organization_id = $1 AND v.submission_id = $2",
         context.member.organizationId,
         submissionId);
@@ -92,7 +92,7 @@ Json::Value VerificationService::save(const AuthContext& context,
                                       const std::string& submissionId,
                                       const Json::Value& body)
 {
-    if (!std::regex_match(submissionId, kUuidPattern))
+    if (!std::regex_match(submissionId, kIdPattern))
         throw web::ApiError(404, "SUBMISSION_NOT_FOUND", "Submission not found");
     const std::string manual = web::optionalString(body, "manual_test_record");
     const std::string checklist =
@@ -106,7 +106,7 @@ Json::Value VerificationService::save(const AuthContext& context,
         web::optionalString(body, "isolated_execution");
     const std::string evidenceId =
         web::optionalString(body, "report_evidence_id");
-    if (!evidenceId.empty() && !std::regex_match(evidenceId, kUuidPattern))
+    if (!evidenceId.empty() && !std::regex_match(evidenceId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid report evidence id");
     for (const auto* value : {&manual, &checklist, &source, &benchmark,
                               &reproducibility, &isolated})
@@ -115,7 +115,7 @@ Json::Value VerificationService::save(const AuthContext& context,
                                 "verification fields are limited to 20000 characters");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto submission =
                 loadSubmission(transaction,
                                context.member.organizationId,

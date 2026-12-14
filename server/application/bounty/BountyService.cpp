@@ -30,7 +30,7 @@ namespace {
 
 using drogon::orm::Field;
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
 const std::set<std::string> kBountyStatuses = {
@@ -53,6 +53,12 @@ bool hasAnyPrivilegedRole(const AuthContext& context)
 
 void requireUuid(const std::string& value, const std::string& field)
 {
+    bool numeric = !value.empty() && value.size() <= 18;
+    for (const char character : value)
+        numeric = numeric &&
+                  std::isdigit(static_cast<unsigned char>(character)) != 0;
+    if (numeric)
+        return;
     bool valid = value.size() == 36;
     for (std::size_t index = 0; valid && index < value.size(); ++index)
     {
@@ -1217,7 +1223,7 @@ Json::Value BountyService::listBounties(const AuthContext& context,
 {
     validateStatusFilter(status);
 
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         bountySelect() +
             "WHERE b.organization_id = $1 "
             "AND ($2 = '' OR b.status = $2) "
@@ -1231,7 +1237,7 @@ Json::Value BountyService::listBounties(const AuthContext& context,
     for (const auto& row : rows)
         items.append(bountyJson(row));
 
-    auto totals = Database::client()->execSqlSync(
+    auto totals = Database::client().execSqlSync(
         "SELECT COUNT(*) AS total FROM bounties b "
         "WHERE b.organization_id = $1 AND ($2 = '' OR b.status = $2)",
         context.member.organizationId,
@@ -2415,9 +2421,9 @@ Json::Value BountyService::listRewards(const AuthContext& context,
 
     drogon::orm::Result rows =
         privileged
-            ? Database::client()->execSqlSync(
+            ? Database::client().execSqlSync(
                   sql, context.member.organizationId, limit, offset)
-            : Database::client()->execSqlSync(sql,
+            : Database::client().execSqlSync(sql,
                                               context.member.organizationId,
                                               context.member.id,
                                               limit,
@@ -2447,11 +2453,11 @@ Json::Value BountyService::listRewards(const AuthContext& context,
 
     auto totals =
         privileged
-            ? Database::client()->execSqlSync(
+            ? Database::client().execSqlSync(
                   "SELECT COUNT(*) AS total FROM reward_grants rg "
                   "WHERE rg.organization_id = $1",
                   context.member.organizationId)
-            : Database::client()->execSqlSync(
+            : Database::client().execSqlSync(
                   "SELECT COUNT(*) AS total FROM reward_grants rg "
                   "WHERE rg.organization_id = $1 AND rg.member_id = $2",
                   context.member.organizationId,

@@ -79,7 +79,7 @@ void requirePassword(const std::string& password)
         throw std::runtime_error("password must be at least 12 characters");
 }
 
-OrganizationInfo resolveOrganization(drogon::orm::Transaction& transaction, bool createIfMissing)
+OrganizationInfo resolveOrganization(infrastructure::Transaction& transaction, bool createIfMissing)
 {
     const std::string configuredSlug = env("DCMS_PUBLIC_ORG_SLUG", "");
     auto organizations = transaction.execSqlSync("SELECT id::text AS id, slug FROM organizations "
@@ -115,7 +115,7 @@ OrganizationInfo resolveOrganization(drogon::orm::Transaction& transaction, bool
     throw std::runtime_error("DCMS_PUBLIC_ORG_SLUG does not match an organisation");
 }
 
-std::set<std::string> knownRoles(drogon::orm::Transaction& transaction)
+std::set<std::string> knownRoles(infrastructure::Transaction& transaction)
 {
     std::set<std::string> roles;
     auto rows = transaction.execSqlSync("SELECT code FROM roles");
@@ -126,7 +126,7 @@ std::set<std::string> knownRoles(drogon::orm::Transaction& transaction)
     return roles;
 }
 
-std::set<std::string> normalizeRoles(drogon::orm::Transaction& transaction,
+std::set<std::string> normalizeRoles(infrastructure::Transaction& transaction,
                                      const std::vector<std::string>& rawRoles)
 {
     if (rawRoles.empty())
@@ -143,7 +143,7 @@ std::set<std::string> normalizeRoles(drogon::orm::Transaction& transaction,
     return roles;
 }
 
-std::vector<std::string> rolesOf(drogon::orm::Transaction& transaction, const std::string& memberId)
+std::vector<std::string> rolesOf(infrastructure::Transaction& transaction, const std::string& memberId)
 {
     auto rows = transaction.execSqlSync("SELECT role_code FROM member_roles WHERE member_id = $1 "
                                         "ORDER BY role_code",
@@ -163,7 +163,7 @@ Json::Value rolesJson(const std::vector<std::string>& roles)
     return value;
 }
 
-drogon::orm::Row findMember(drogon::orm::Transaction& transaction,
+drogon::orm::Row findMember(infrastructure::Transaction& transaction,
                             const OrganizationInfo& organization, const std::string& username)
 {
     auto rows =
@@ -177,7 +177,7 @@ drogon::orm::Row findMember(drogon::orm::Transaction& transaction,
     return rows[0];
 }
 
-long long otherActiveAdmins(drogon::orm::Transaction& transaction,
+long long otherActiveAdmins(infrastructure::Transaction& transaction,
                             const std::string& organizationId, const std::string& memberId)
 {
     auto rows = transaction.execSqlSync("SELECT COUNT(*) AS total FROM members m "
@@ -188,7 +188,7 @@ long long otherActiveAdmins(drogon::orm::Transaction& transaction,
     return rows.empty() ? 0 : rows[0]["total"].as<long long>();
 }
 
-Json::Value memberJson(drogon::orm::Transaction& transaction, const std::string& memberId)
+Json::Value memberJson(infrastructure::Transaction& transaction, const std::string& memberId)
 {
     auto rows =
         transaction.execSqlSync("SELECT id::text AS id, username, display_name, status, is_system, "
@@ -210,7 +210,7 @@ Json::Value memberJson(drogon::orm::Transaction& transaction, const std::string&
     return item;
 }
 
-void ensureFoundation(drogon::orm::Transaction& transaction, const OrganizationInfo& organization)
+void ensureFoundation(infrastructure::Transaction& transaction, const OrganizationInfo& organization)
 {
     transaction.execSqlSync("INSERT INTO organization_settings "
                             "(organization_id, procurement_budget_usd_cents, "
@@ -241,7 +241,7 @@ void ensureFoundation(drogon::orm::Transaction& transaction, const OrganizationI
     }
 }
 
-void audit(drogon::orm::Transaction& transaction, const std::string& organizationId,
+void audit(infrastructure::Transaction& transaction, const std::string& organizationId,
            const std::string& eventType, const std::string& memberId, const Json::Value& payload)
 {
     appendAuditEvent(transaction, organizationId, "", eventType, "member", memberId, payload);
@@ -263,7 +263,7 @@ Json::Value createMember(const Config& config, const std::string& rawUsername,
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, true);
             ensureFoundation(transaction, organization);
@@ -309,7 +309,7 @@ Json::Value listMembers(const Config& config)
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, false);
             auto members = transaction.execSqlSync(
@@ -363,7 +363,7 @@ Json::Value setMemberStatus(const Config& config, const std::string& username,
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, false);
             const auto member = findMember(transaction, organization, username);
@@ -407,7 +407,7 @@ Json::Value setMemberRoles(const Config& config, const std::string& username,
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, false);
             const auto member = findMember(transaction, organization, username);
@@ -455,7 +455,7 @@ Json::Value resetMemberPassword(const Config& config, const std::string& usernam
     Database::initialize(config);
 
     return inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value
+        [&](infrastructure::Transaction& transaction) -> Json::Value
         {
             const auto organization = resolveOrganization(transaction, false);
             const auto member = findMember(transaction, organization, username);

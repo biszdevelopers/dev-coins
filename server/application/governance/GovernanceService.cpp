@@ -24,7 +24,7 @@ namespace {
 
 using drogon::orm::Field;
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
 const std::set<std::string> kProposalKinds = {
@@ -89,6 +89,12 @@ void requireDmcMemberWithMfa(const AuthContext& context)
 
 void requireUuid(const std::string& value, const std::string& field)
 {
+    bool numeric = !value.empty() && value.size() <= 18;
+    for (const char character : value)
+        numeric = numeric &&
+                  std::isdigit(static_cast<unsigned char>(character)) != 0;
+    if (numeric)
+        return;
     bool valid = value.size() == 36;
     for (std::size_t index = 0; valid && index < value.size(); ++index)
     {
@@ -628,7 +634,7 @@ Json::Value GovernanceService::listProposals(const AuthContext& context,
 {
     validateStatusFilter(status);
 
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         proposalSelect() +
             "WHERE p.organization_id = $1 "
             "AND ($2 = '' OR p.status = $2) "
@@ -642,7 +648,7 @@ Json::Value GovernanceService::listProposals(const AuthContext& context,
     for (const auto& row : rows)
         items.append(proposalJson(row));
 
-    auto totals = Database::client()->execSqlSync(
+    auto totals = Database::client().execSqlSync(
         "SELECT COUNT(*) AS total FROM monetary_proposals p "
         "WHERE p.organization_id = $1 AND ($2 = '' OR p.status = $2)",
         context.member.organizationId,
@@ -1114,7 +1120,7 @@ Json::Value GovernanceService::cancelProposal(const AuthContext& context,
 
 Json::Value GovernanceService::thresholds(const AuthContext& context)
 {
-    auto settings = Database::client()->execSqlSync(
+    auto settings = Database::client().execSqlSync(
         "SELECT quorum_bps, issuance_threshold_bps, "
         "extraordinary_threshold_bps, retirement_threshold_bps "
         "FROM organization_settings WHERE organization_id = $1",
@@ -1122,11 +1128,11 @@ Json::Value GovernanceService::thresholds(const AuthContext& context)
     if (settings.empty())
         throw std::runtime_error("organization settings not found");
 
-    auto counts = Database::client()->execSqlSync(
+    auto counts = Database::client().execSqlSync(
         "SELECT COUNT(*) AS dmc_member_count, "
-        "COUNT(*) FILTER (WHERE EXISTS ("
+        "SUM(CASE WHEN EXISTS ("
         "  SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
-        "  AND r.role_code = 'EVALUATOR')) AS evaluator_count "
+        "  AND r.role_code = 'EVALUATOR') THEN 1 ELSE 0 END) AS evaluator_count "
         "FROM members m "
         "WHERE m.organization_id = $1 AND m.status = 'ACTIVE' "
         "AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_id = m.id "
@@ -1152,7 +1158,7 @@ Json::Value GovernanceService::thresholds(const AuthContext& context)
 
 int GovernanceService::settleDueProposals()
 {
-    auto due = infrastructure::Database::client()->execSqlSync(
+    auto due = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, organization_id::text AS organization_id, status "
         "FROM monetary_proposals "
         "WHERE (status = 'OPEN' AND voting_ends_at <= now()) "

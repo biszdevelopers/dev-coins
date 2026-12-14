@@ -20,8 +20,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::regex kIsoTimestampPattern(
     R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 
@@ -69,7 +69,7 @@ void requireAtlasAuthor(const AuthContext& context)
                             "An administrator may author Atlas content");
 }
 
-Json::Value versionSnapshot(drogon::orm::Transaction& transaction,
+Json::Value versionSnapshot(infrastructure::Transaction& transaction,
                              const std::string& organizationId,
                              const std::string& contentType,
                              const std::string& code,
@@ -144,7 +144,7 @@ std::string requirementText(const drogon::orm::Row& row)
 Json::Value AtlasService::overview(const AuthContext& context)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT c.code, c.region_code, r.name AS region_name, "
                 "       c.title, c.description, c.knowledge_entry, "
@@ -277,7 +277,7 @@ Json::Value AtlasService::completeChapter(const AuthContext& context,
         throw web::ApiError(400, "INVALID_FIELD", "invalid chapter code");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto chapters = transaction.execSqlSync(
                 "SELECT c.code, c.title, c.prerequisite_code, c.scenario_code, "
                 "       c.challenge_code, c.xp_reward, c.published, "
@@ -422,18 +422,18 @@ Json::Value AtlasService::completeChapter(const AuthContext& context,
 
 Json::Value AtlasService::listChallenges(const AuthContext& context)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT c.code, c.title, c.prompt, c.kind, c.difficulty, c.xp_reward, "
         "       c.evidence_required, c.rubric::text AS rubric, "
         "       s.id::text AS submission_id, s.status, s.score, s.feedback, "
         "       s.created_at AS submitted_at "
         "FROM atlas_challenges c "
-        "LEFT JOIN LATERAL ("
-        "  SELECT a.id, a.status, a.score, a.feedback, a.created_at "
+        "LEFT JOIN ("
+        "  SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.challenge_code "
+        "         ORDER BY a.created_at DESC) AS row_number "
         "  FROM atlas_challenge_submissions a "
-        "  WHERE a.organization_id = $1 AND a.member_id = $2 "
-        "  AND a.challenge_code = c.code "
-        "  ORDER BY a.created_at DESC LIMIT 1) s ON true "
+        "  WHERE a.organization_id = $1 AND a.member_id = $2) s "
+        "  ON s.challenge_code = c.code AND s.row_number = 1 "
         "WHERE c.published "
         "ORDER BY CASE c.difficulty WHEN 'INTRO' THEN 1 WHEN 'STANDARD' THEN 2 "
         "         WHEN 'ADVANCED' THEN 3 ELSE 4 END, c.title",
@@ -487,7 +487,7 @@ Json::Value AtlasService::submitChallenge(const AuthContext& context,
                             "Submit at least 20 characters of evidence");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto challenge = transaction.execSqlSync(
                 "SELECT code, title, xp_reward FROM atlas_challenges "
                 "WHERE code = $1 AND published FOR UPDATE",
@@ -553,7 +553,7 @@ Json::Value AtlasService::listSubmissions(const AuthContext& context,
 {
     const bool canReview = reviewer(context);
     const bool ownOnly = mineOnly || !canReview;
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT a.id::text AS id, a.challenge_code, c.title AS challenge_title, "
         "       a.member_id::text AS member_id, m.username, a.content, a.status, "
         "       a.score, a.feedback, a.created_at, a.decided_at "
@@ -584,7 +584,7 @@ Json::Value AtlasService::reviewSubmission(const AuthContext& context,
     if (!reviewer(context))
         throw web::ApiError(403, "FORBIDDEN",
                             "A reviewer role is required");
-    if (!std::regex_match(submissionId, kUuidPattern))
+    if (!std::regex_match(submissionId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid submission id");
 
     const std::string decision =
@@ -599,7 +599,7 @@ Json::Value AtlasService::reviewSubmission(const AuthContext& context,
     const std::string feedback = web::optionalString(body, "feedback");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT a.id::text AS id, a.organization_id::text AS organization_id, "
                 "       a.member_id::text AS member_id, a.challenge_code, "
@@ -741,7 +741,7 @@ Json::Value AtlasService::reviewSubmission(const AuthContext& context,
 Json::Value AtlasService::authoring(const AuthContext& context)
 {
     requireAtlasAuthor(context);
-    auto regions = infrastructure::Database::client()->execSqlSync(
+    auto regions = infrastructure::Database::client().execSqlSync(
         "SELECT r.code, r.name, r.description, r.sort_order, r.published, "
         "r.season_code, r.starts_at::text AS starts_at, "
         "r.ends_at::text AS ends_at, "
@@ -751,14 +751,14 @@ Json::Value AtlasService::authoring(const AuthContext& context)
         "(SELECT COUNT(*) FROM atlas_content_versions v "
         " WHERE v.content_type = 'REGION' AND v.code = r.code) AS version_count "
         "FROM atlas_regions r ORDER BY r.sort_order, r.code");
-    auto chapters = infrastructure::Database::client()->execSqlSync(
+    auto chapters = infrastructure::Database::client().execSqlSync(
         "SELECT c.code, c.region_code, c.title, c.description, c.knowledge_entry, "
         "c.sort_order, c.prerequisite_code, c.scenario_code, c.challenge_code, "
         "c.xp_reward, c.published, c.updated_at::text AS updated_at, "
         "(SELECT COUNT(*) FROM atlas_content_versions v "
         " WHERE v.content_type = 'CHAPTER' AND v.code = c.code) AS version_count "
         "FROM atlas_chapters c ORDER BY c.region_code, c.sort_order, c.code");
-    auto challenges = infrastructure::Database::client()->execSqlSync(
+    auto challenges = infrastructure::Database::client().execSqlSync(
         "SELECT c.code, c.title, c.prompt, c.kind, c.difficulty, c.xp_reward, "
         "c.evidence_required, c.rubric::text AS rubric, c.published, "
         "c.updated_at::text AS updated_at, "
@@ -858,7 +858,7 @@ Json::Value AtlasService::saveRegion(const AuthContext& context,
                                 "season dates must use ISO 8601");
     }
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto existing = transaction.execSqlSync(
                 "SELECT 1 FROM atlas_regions WHERE code = $1 FOR UPDATE",
                 code);
@@ -948,7 +948,7 @@ Json::Value AtlasService::saveChallenge(const AuthContext& context,
                              ? body["rubric"]
                              : Json::Value(Json::objectValue);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             transaction.execSqlSync(
                 "INSERT INTO atlas_challenges "
                 "(code, title, prompt, kind, difficulty, xp_reward, "
@@ -1017,7 +1017,7 @@ Json::Value AtlasService::saveChapter(const AuthContext& context,
                             "a chapter cannot require itself");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto regionRow = transaction.execSqlSync(
                 "SELECT 1 FROM atlas_regions WHERE code = $1", region);
             if (regionRow.empty())
@@ -1124,7 +1124,7 @@ Json::Value AtlasService::publish(const AuthContext& context,
     if (type != "REGION" && type != "CHAPTER" && type != "CHALLENGE")
         throw web::ApiError(400, "INVALID_FIELD", "unknown Atlas content type");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             if (type == "REGION")
             {
                 auto updated = transaction.execSqlSync(

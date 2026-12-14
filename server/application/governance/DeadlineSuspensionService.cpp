@@ -17,8 +17,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::regex kIsoTimestampPattern(
     R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 const std::set<std::string> kScopes = {
@@ -72,7 +72,7 @@ std::string suspensionSelect()
 
 Json::Value DeadlineSuspensionService::list(const AuthContext& context)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         suspensionSelect() +
             "WHERE s.organization_id = $1 ORDER BY s.created_at DESC LIMIT 200",
         context.member.organizationId);
@@ -99,7 +99,7 @@ Json::Value DeadlineSuspensionService::create(const AuthContext& context,
     if (scope == "INDIVIDUAL")
     {
         memberId = web::requireString(body, "member_id", 36);
-        if (!std::regex_match(memberId, kUuidPattern))
+        if (!std::regex_match(memberId, kIdPattern))
             throw web::ApiError(400, "INVALID_FIELD", "invalid member id");
     }
     std::string referenceType;
@@ -108,7 +108,7 @@ Json::Value DeadlineSuspensionService::create(const AuthContext& context,
     {
         referenceType = scope;
         referenceId = web::requireString(body, "reference_id", 36);
-        if (!std::regex_match(referenceId, kUuidPattern))
+        if (!std::regex_match(referenceId, kIdPattern))
             throw web::ApiError(400, "INVALID_FIELD",
                                 "invalid obligation reference");
     }
@@ -125,7 +125,7 @@ Json::Value DeadlineSuspensionService::create(const AuthContext& context,
         throw web::ApiError(422, "INVALID_FIELD",
                             "The reason must be at least 20 characters");
 
-    auto check = infrastructure::Database::client()->execSqlSync(
+    auto check = infrastructure::Database::client().execSqlSync(
         "SELECT ($2::timestamptz > $1::timestamptz) AS ordered, "
         "($2::timestamptz > now()) AS future",
         original,
@@ -136,7 +136,7 @@ Json::Value DeadlineSuspensionService::create(const AuthContext& context,
                             "revised_deadline must be after the original and in the future");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             if (!memberId.empty())
             {
                 auto member = transaction.execSqlSync(

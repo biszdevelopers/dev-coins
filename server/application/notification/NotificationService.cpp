@@ -33,7 +33,7 @@ Json::Value notificationJson(const drogon::orm::Row& row)
     return item;
 }
 
-bool looksLikeUuid(const std::string& value)
+bool looksLikeId(const std::string& value)
 {
     if (value.size() != 36)
         return false;
@@ -54,7 +54,7 @@ bool looksLikeUuid(const std::string& value)
 
 } // namespace
 
-void NotificationService::notify(drogon::orm::Transaction& transaction,
+void NotificationService::notify(infrastructure::Transaction& transaction,
                                  const std::string& organizationId, const std::string& memberId,
                                  const std::string& kind, const std::string& title,
                                  const std::string& body, const std::string& referenceType,
@@ -72,7 +72,7 @@ Json::Value NotificationService::list(const std::string& organizationId,
                                       const std::string& memberId, bool unreadOnly, int limit,
                                       int offset)
 {
-    auto& client = *infrastructure::Database::client();
+    auto& client = infrastructure::Database::client();
     auto rows = client.execSqlSync("SELECT id::text AS id, kind, title, body, reference_type, "
                                    "       reference_id::text AS reference_id, " +
                                        web::sqlUtc("read_at") + " AS read_at, " +
@@ -90,7 +90,7 @@ Json::Value NotificationService::list(const std::string& organizationId,
 
     auto totals =
         client.execSqlSync("SELECT COUNT(*) AS total, "
-                           "       COUNT(*) FILTER (WHERE read_at IS NULL) AS unread "
+                           "       SUM(CASE WHEN read_at IS NULL THEN 1 ELSE 0 END) AS unread "
                            "FROM notifications WHERE organization_id = $1 AND member_id = $2",
                            organizationId, memberId);
 
@@ -109,9 +109,9 @@ Json::Value NotificationService::markRead(const std::string& organizationId,
                                           const std::string& memberId,
                                           const std::string& notificationId)
 {
-    if (!looksLikeUuid(notificationId))
+    if (!looksLikeId(notificationId))
         throw web::ApiError(404, "NOTIFICATION_NOT_FOUND", "Notification not found");
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "UPDATE notifications SET read_at = COALESCE(read_at, now()) "
         "WHERE id = $1 AND organization_id = $2 AND member_id = $3 "
         "RETURNING id::text AS id",
@@ -127,7 +127,7 @@ Json::Value NotificationService::markRead(const std::string& organizationId,
 Json::Value NotificationService::markAllRead(const std::string& organizationId,
                                              const std::string& memberId)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "UPDATE notifications SET read_at = now() "
         "WHERE organization_id = $1 AND member_id = $2 AND read_at IS NULL "
         "RETURNING id",

@@ -18,8 +18,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
 bool reviewer(const AuthContext& context)
 {
@@ -110,7 +110,7 @@ std::string orderSelect()
            "JOIN members provider ON provider.id = o.provider_member_id ";
 }
 
-std::string settleOrder(drogon::orm::Transaction& transaction,
+std::string settleOrder(infrastructure::Transaction& transaction,
                         const AuthContext& context,
                         const std::string& orderId,
                         bool release)
@@ -205,7 +205,7 @@ std::string settleOrder(drogon::orm::Transaction& transaction,
 Json::Value ServiceMarketplaceService::listings(const AuthContext& context)
 {
     const bool canSeeAll = reviewer(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         listingSelect() +
             "WHERE l.organization_id = $1 AND "
             "(l.status = 'OPEN' OR l.provider_member_id = $2 OR $3::bool) "
@@ -238,7 +238,7 @@ Json::Value ServiceMarketplaceService::createListing(
         throw web::ApiError(422, "POLICY_ATTESTATION_REQUIRED",
                             "The provider must attest that the service does not complete graded schoolwork and is not unsafe or harassing");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto inserted = transaction.execSqlSync(
                 "INSERT INTO service_listings "
                 "(organization_id, provider_member_id, title, scope, deliverable, "
@@ -275,11 +275,11 @@ Json::Value ServiceMarketplaceService::createListing(
 Json::Value ServiceMarketplaceService::cancelListing(
     const AuthContext& context, const std::string& listingId)
 {
-    if (!std::regex_match(listingId, kUuidPattern))
+    if (!std::regex_match(listingId, kIdPattern))
         throw web::ApiError(404, "SERVICE_LISTING_NOT_FOUND",
                             "Service listing not found");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE service_listings SET status = 'CANCELLED' "
                 "WHERE id = $1 AND organization_id = $2 "
@@ -309,11 +309,11 @@ Json::Value ServiceMarketplaceService::cancelListing(
 Json::Value ServiceMarketplaceService::openOrder(
     const AuthContext& context, const std::string& listingId)
 {
-    if (!std::regex_match(listingId, kUuidPattern))
+    if (!std::regex_match(listingId, kIdPattern))
         throw web::ApiError(404, "SERVICE_LISTING_NOT_FOUND",
                             "Service listing not found");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto listings = transaction.execSqlSync(
                 "SELECT id::text AS id, provider_member_id::text AS provider_id, "
                 "title, price_minor, status FROM service_listings "
@@ -413,7 +413,7 @@ Json::Value ServiceMarketplaceService::openOrder(
 Json::Value ServiceMarketplaceService::orders(const AuthContext& context)
 {
     const bool canSeeAll = reviewer(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         orderSelect() +
             "WHERE o.organization_id = $1 AND "
             "(o.buyer_member_id = $2 OR o.provider_member_id = $2 OR $3::bool) "
@@ -435,12 +435,12 @@ Json::Value ServiceMarketplaceService::deliver(
     const std::string& orderId,
     const Json::Value& body)
 {
-    if (!std::regex_match(orderId, kUuidPattern))
+    if (!std::regex_match(orderId, kIdPattern))
         throw web::ApiError(404, "SERVICE_ORDER_NOT_FOUND",
                             "Service order not found");
     const std::string note = web::optionalString(body, "note");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE service_orders SET status = 'DELIVERED', "
                 "delivered_at = now(), completion_note = $3 "
@@ -472,11 +472,11 @@ Json::Value ServiceMarketplaceService::deliver(
 Json::Value ServiceMarketplaceService::complete(
     const AuthContext& context, const std::string& orderId)
 {
-    if (!std::regex_match(orderId, kUuidPattern))
+    if (!std::regex_match(orderId, kIdPattern))
         throw web::ApiError(404, "SERVICE_ORDER_NOT_FOUND",
                             "Service order not found");
     const std::string ledgerId = infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) {
+        [&](infrastructure::Transaction& transaction) {
             return settleOrder(transaction, context, orderId, true);
         });
     Json::Value result;
@@ -491,7 +491,7 @@ Json::Value ServiceMarketplaceService::dispute(
     const std::string& orderId,
     const Json::Value& body)
 {
-    if (!std::regex_match(orderId, kUuidPattern))
+    if (!std::regex_match(orderId, kIdPattern))
         throw web::ApiError(404, "SERVICE_ORDER_NOT_FOUND",
                             "Service order not found");
     const std::string reason = web::requireString(body, "reason", 5000);
@@ -499,7 +499,7 @@ Json::Value ServiceMarketplaceService::dispute(
         throw web::ApiError(422, "INVALID_FIELD",
                             "The dispute reason must be at least 20 characters");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE service_orders SET status = 'DISPUTED', dispute_reason = $3 "
                 "WHERE id = $1 AND organization_id = $2 "
@@ -539,7 +539,7 @@ Json::Value ServiceMarketplaceService::resolve(
     if (!resolver(context))
         throw web::ApiError(403, "FORBIDDEN",
                             "An administrator or evaluator may resolve service disputes");
-    if (!std::regex_match(orderId, kUuidPattern))
+    if (!std::regex_match(orderId, kIdPattern))
         throw web::ApiError(404, "SERVICE_ORDER_NOT_FOUND",
                             "Service order not found");
     const std::string decision =
@@ -552,7 +552,7 @@ Json::Value ServiceMarketplaceService::resolve(
         throw web::ApiError(422, "INVALID_FIELD",
                             "The resolution note must be at least 10 characters");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const std::string ledgerId =
                 settleOrder(transaction, context, orderId, decision == "RELEASE");
             transaction.execSqlSync(

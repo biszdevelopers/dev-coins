@@ -181,7 +181,7 @@ Json::Value basketJson(const Basket& basket)
 std::optional<Basket> loadActiveBasket(const std::string& organizationId)
 {
     const auto client = infrastructure::Database::client();
-    auto rows = client->execSqlSync(
+    auto rows = client.execSqlSync(
         "SELECT id::text AS id, version, name, active, " +
             web::sqlUtc("effective_from") +
             " AS effective_from FROM index_baskets "
@@ -198,7 +198,7 @@ std::optional<Basket> loadActiveBasket(const std::string& organizationId)
     basket.active = rows[0]["active"].as<bool>();
     basket.effectiveFrom = rows[0]["effective_from"].as<std::string>();
 
-    auto itemRows = client->execSqlSync(
+    auto itemRows = client.execSqlSync(
         "SELECT i.market_id::text AS market_id, m.title AS market_title, "
         "       m.category, i.weight_bps, i.reference_usd_cents "
         "FROM index_basket_items i JOIN markets m ON m.id = i.market_id "
@@ -219,7 +219,7 @@ std::optional<Basket> loadActiveBasket(const std::string& organizationId)
 
 int windowDaysFor(const std::string& organizationId)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT index_window_days FROM organization_settings "
         "WHERE organization_id = $1",
         organizationId);
@@ -410,7 +410,7 @@ PublicOrganization resolvePublicOrganization()
     const char* configured = std::getenv("DCMS_PUBLIC_ORG_SLUG");
     if (configured != nullptr && *configured != '\0')
     {
-        auto rows = client->execSqlSync(
+        auto rows = client.execSqlSync(
             "SELECT id::text AS id, slug, name, deployment_profile "
             "FROM organizations WHERE slug = $1",
             std::string(configured));
@@ -429,7 +429,7 @@ PublicOrganization resolvePublicOrganization()
         return organization;
     }
 
-    auto rows = client->execSqlSync(
+    auto rows = client.execSqlSync(
         "SELECT id::text AS id, slug, name, deployment_profile "
         "FROM organizations ORDER BY created_at ASC LIMIT 2");
     if (rows.size() != 1)
@@ -468,7 +468,7 @@ Json::Value currentIndex(const PublicOrganization& organization)
     const auto client = infrastructure::Database::client();
     const int windowDays = windowDaysFor(organization.id);
 
-    auto snapshotRows = client->execSqlSync(
+    auto snapshotRows = client.execSqlSync(
         "SELECT id::text AS id, " + web::sqlUtc("computed_at") +
             " AS computed_at, observation_count, category_count, member_count, "
             "       stale, dcpi_usd_cents_per_dc::text AS dcpi_usd_cents_per_dc, "
@@ -497,9 +497,9 @@ Json::Value currentIndex(const PublicOrganization& organization)
     summary["excluded"] = Json::Int64{0};
     Json::Value reasons(Json::objectValue);
 
-    auto countRows = client->execSqlSync(
-        "SELECT COUNT(*) FILTER (WHERE included) AS included_count, "
-        "       COUNT(*) FILTER (WHERE NOT included) AS excluded_count "
+    auto countRows = client.execSqlSync(
+        "SELECT SUM(CASE WHEN included THEN 1 ELSE 0 END) AS included_count, "
+        "       SUM(CASE WHEN NOT included THEN 1 ELSE 0 END) AS excluded_count "
         "FROM index_observations WHERE organization_id = $1 "
         "AND basket_id = $2 "
         "AND observed_at >= now() - make_interval(days => $3::int)",
@@ -514,7 +514,7 @@ Json::Value currentIndex(const PublicOrganization& organization)
             countRows[0]["excluded_count"].as<std::int64_t>());
     }
 
-    auto reasonRows = client->execSqlSync(
+    auto reasonRows = client.execSqlSync(
         "SELECT exclusion_reason, COUNT(*) AS count FROM index_observations "
         "WHERE organization_id = $1 AND basket_id = $2 "
         "AND observed_at >= now() - make_interval(days => $3::int) "
@@ -529,7 +529,7 @@ Json::Value currentIndex(const PublicOrganization& organization)
     response["observation_summary"] = summary;
 
     Json::Value observations(Json::arrayValue);
-    auto observationRows = client->execSqlSync(
+    auto observationRows = client.execSqlSync(
         "SELECT t.market_id::text AS market_id, "
         "       m.title AS market_title, m.category, o.usd_value_cents, "
         "       o.dc_price_minor, o.ratio::text AS ratio, o.weight_bps, "
@@ -573,7 +573,7 @@ Json::Value currentIndex(const PublicOrganization& organization)
 Json::Value indexHistory(const std::string& organizationId, int limit)
 {
     const int boundedLimit = limit < 1 ? 30 : (limit > 200 ? 200 : limit);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT s.id::text AS id, b.version AS basket_version, " +
             web::sqlUtc("s.computed_at") +
             " AS computed_at, s.observation_count, s.category_count, "
@@ -607,7 +607,7 @@ Json::Value indexHistory(const std::string& organizationId, int limit)
 Json::Value listBaskets(const std::string& organizationId)
 {
     const auto client = infrastructure::Database::client();
-    auto rows = client->execSqlSync(
+    auto rows = client.execSqlSync(
         "SELECT id::text AS id, version, name, active, " +
             web::sqlUtc("effective_from") +
             " AS effective_from FROM index_baskets "
@@ -615,7 +615,7 @@ Json::Value listBaskets(const std::string& organizationId)
         organizationId);
 
     std::map<std::string, Json::Value> itemsByBasket;
-    auto itemRows = client->execSqlSync(
+    auto itemRows = client.execSqlSync(
         "SELECT b.id::text AS basket_id, i.market_id::text AS market_id, "
         "       m.title AS market_title, m.category, i.weight_bps, "
         "       i.reference_usd_cents "
@@ -704,7 +704,7 @@ Json::Value createBasket(const std::string& organizationId,
                             "Basket weights must sum to exactly 10000 bps");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto organization = transaction.execSqlSync(
                 "SELECT id FROM organizations WHERE id = $1 FOR UPDATE",
                 organizationId);
@@ -819,7 +819,7 @@ Json::Value computeSnapshot(const std::string& organizationId,
                             const std::string& actorMemberId)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto basketRows = transaction.execSqlSync(
                 "SELECT id::text AS id, version, name FROM index_baskets "
                 "WHERE organization_id = $1 AND active "

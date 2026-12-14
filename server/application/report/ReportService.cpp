@@ -46,7 +46,7 @@ Json::Value parseJsonObject(const std::string& text)
 template <typename... Args>
 std::int64_t scalarInt64(const std::string& sql, Args... args)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(sql, args...);
+    auto rows = infrastructure::Database::client().execSqlSync(sql, args...);
     if (rows.empty())
         return 0;
     return rows[0][0].template as<std::int64_t>();
@@ -71,7 +71,7 @@ Json::Value supplyReport(const std::string& organizationId)
     std::int64_t issuanceControl = 0;
     std::int64_t retirementControl = 0;
 
-    auto balanceRows = client->execSqlSync(
+    auto balanceRows = client.execSqlSync(
         "SELECT kind, COALESCE(SUM(balance), 0)::bigint AS total "
         "FROM wallets WHERE organization_id = $1 GROUP BY kind",
         organizationId);
@@ -93,7 +93,7 @@ Json::Value supplyReport(const std::string& organizationId)
 
     std::int64_t issuance30d = 0;
     std::int64_t retirement30d = 0;
-    auto flowRows = client->execSqlSync(
+    auto flowRows = client.execSqlSync(
         "SELECT lt.kind, "
         "       COALESCE(SUM(CASE WHEN le.amount > 0 THEN le.amount ELSE 0 END), 0)::bigint AS positive_total, "
         "       COALESCE(SUM(CASE WHEN le.amount < 0 THEN -le.amount ELSE 0 END), 0)::bigint AS negative_total "
@@ -201,7 +201,7 @@ Json::Value analyticsReport(const std::string& organizationId)
     const std::int64_t outstanding = report["supply"]["outstanding_dc_minor"]
                                          .asInt64();
 
-    auto tradeRows = client->execSqlSync(
+    auto tradeRows = client.execSqlSync(
         "SELECT COUNT(*) AS trade_count, "
         "       COALESCE(SUM(price::numeric * quantity), 0)::bigint AS volume, "
         "       COALESCE(SUM(quantity), 0)::bigint AS quantity "
@@ -223,7 +223,7 @@ Json::Value analyticsReport(const std::string& organizationId)
     report["trade_volume_30d_minor"] =
         static_cast<Json::Int64>(tradeVolume);
 
-    auto balanceRows = client->execSqlSync(
+    auto balanceRows = client.execSqlSync(
         "SELECT COALESCE(w.balance, 0)::bigint AS balance "
         "FROM members m "
         "LEFT JOIN wallets w ON w.owner_member_id = m.id "
@@ -310,13 +310,13 @@ Json::Value analyticsReport(const std::string& organizationId)
     else
         market["vwap_30d"] = Json::Value::null;
 
-    auto bidRows = client->execSqlSync(
+    auto bidRows = client.execSqlSync(
         "SELECT price, SUM(remaining)::bigint AS quantity FROM orders "
         "WHERE organization_id = $1 AND side = 'BUY' "
         "AND status IN ('OPEN', 'PARTIAL') AND remaining > 0 "
         "GROUP BY price ORDER BY price DESC LIMIT 1",
         organizationId);
-    auto askRows = client->execSqlSync(
+    auto askRows = client.execSqlSync(
         "SELECT price, SUM(remaining)::bigint AS quantity FROM orders "
         "WHERE organization_id = $1 AND side = 'SELL' "
         "AND status IN ('OPEN', 'PARTIAL') AND remaining > 0 "
@@ -367,7 +367,7 @@ Json::Value analyticsReport(const std::string& organizationId)
     }
     report["market"] = market;
 
-    auto assetRows = client->execSqlSync(
+    auto assetRows = client.execSqlSync(
         "SELECT COUNT(*) AS asset_count, "
         "       COALESCE(SUM(fair_market_value_usd_cents), 0)::bigint AS fmv, "
         "       COALESCE(SUM(liquidation_value_usd_cents), 0)::bigint AS liquidation "
@@ -407,7 +407,7 @@ Json::Value analyticsReport(const std::string& organizationId)
         "units: completed auctions plus acquisitions over current inventory";
     report["inventory"] = inventory;
 
-    auto snapshotRows = client->execSqlSync(
+    auto snapshotRows = client.execSqlSync(
         "SELECT s.id::text AS id, b.version AS basket_version, " +
             web::sqlUtc("s.computed_at") +
             " AS computed_at, s.observation_count, s.category_count, "
@@ -471,7 +471,7 @@ Json::Value analyticsReport(const std::string& organizationId)
         !snapshotRows.empty() && snapshotRows[0]["stale"].as<bool>();
 
     std::optional<std::string> openingReference;
-    auto openingRows = client->execSqlSync(
+    auto openingRows = client.execSqlSync(
         "SELECT opening_reference_usd_cents_per_dc::text AS reference "
         "FROM organization_settings WHERE organization_id = $1",
         organizationId);
@@ -555,7 +555,7 @@ Json::Value auditReport(const std::string& organizationId,
         "SELECT COUNT(*) FROM audit_events WHERE organization_id = $1",
         organizationId);
 
-    auto rows = client->execSqlSync(
+    auto rows = client.execSqlSync(
         "SELECT e.seq, e.event_type, e.reference_type, "
         "       e.reference_id::text AS reference_id, "
         "       e.payload::text AS payload, e.prev_hash, e.hash, "
@@ -636,7 +636,7 @@ Json::Value publicStatistics(const PublicOrganization& organization)
         "SELECT COUNT(*) FROM disclosures WHERE organization_id = $1",
         organization.id));
 
-    auto snapshotRows = client->execSqlSync(
+    auto snapshotRows = client.execSqlSync(
         "SELECT s.id::text AS id, b.version AS basket_version, " +
             web::sqlUtc("s.computed_at") +
             " AS computed_at, s.observation_count, s.category_count, "

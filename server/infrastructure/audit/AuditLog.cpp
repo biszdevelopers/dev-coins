@@ -42,7 +42,7 @@ std::string computeHash(const std::string& prevHash,
 
 }  // namespace
 
-void appendAuditEvent(drogon::orm::Transaction& transaction,
+void appendAuditEvent(infrastructure::Transaction& transaction,
                       const std::string& organizationId,
                       const std::string& actorMemberId,
                       const std::string& eventType,
@@ -137,7 +137,7 @@ Json::Value verifyAuditChain(const std::string& organizationId, int limit)
     std::lock_guard<std::mutex> lock(cursorMutex);
     ChainCursor& cursor = cursors[organizationId];
 
-    auto headRows = Database::client()->execSqlSync(
+    auto headRows = Database::client().execSqlSync(
         "SELECT last_seq, last_hash FROM audit_heads WHERE organization_id = $1",
         organizationId);
     long long headSeq = 0;
@@ -159,7 +159,7 @@ Json::Value verifyAuditChain(const std::string& organizationId, int limit)
         cursor = ChainCursor{};
     }
 
-    auto result = Database::client()->execSqlSync(
+    auto result = Database::client().execSqlSync(
         "SELECT seq, actor_member_id::text AS actor_id, event_type, "
         "reference_type, reference_id::text AS reference_id, payload_text, "
         "occurred_at_text, prev_hash, hash "

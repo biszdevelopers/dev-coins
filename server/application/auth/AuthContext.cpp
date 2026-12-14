@@ -25,7 +25,7 @@ std::optional<AuthContext> findAuthContext(
     const std::string tokenHash =
         infrastructure::sha256Hex(token);
 
-    auto result = infrastructure::Database::client()->execSqlSync(
+    auto result = infrastructure::Database::client().execSqlSync(
         "SELECT s.id::text AS session_id, s.csrf_token, s.mfa_verified, "
         "       m.id::text AS member_id, m.organization_id::text, "
         "       m.username, m.display_name, m.mfa_enabled, "
@@ -57,7 +57,7 @@ std::optional<AuthContext> findAuthContext(
     context.member.deploymentProfile =
         row["deployment_profile"].as<std::string>();
 
-    auto roles = infrastructure::Database::client()->execSqlSync(
+    auto roles = infrastructure::Database::client().execSqlSync(
         "SELECT role_code FROM member_roles WHERE member_id = $1 "
         "ORDER BY role_code",
         context.member.id);

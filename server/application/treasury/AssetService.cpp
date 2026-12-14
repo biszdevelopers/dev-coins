@@ -40,6 +40,12 @@ bool isPrivileged(const AuthContext& context)
 
 bool isUuid(const std::string& value)
 {
+    bool numeric = !value.empty() && value.size() <= 18;
+    for (const char character : value)
+        numeric = numeric &&
+                  std::isdigit(static_cast<unsigned char>(character)) != 0;
+    if (numeric)
+        return true;
     if (value.size() != 36)
         return false;
     for (std::size_t index = 0; index < value.size(); ++index)
@@ -148,7 +154,7 @@ Json::Value assetJson(const drogon::orm::Row& row, bool privileged)
     return asset;
 }
 
-std::string treasuryMemberId(drogon::orm::Transaction& transaction,
+std::string treasuryMemberId(infrastructure::Transaction& transaction,
                              const std::string& organizationId)
 {
     auto rows = transaction.execSqlSync(
@@ -161,7 +167,7 @@ std::string treasuryMemberId(drogon::orm::Transaction& transaction,
     return rows[0]["id"].as<std::string>();
 }
 
-std::string requireMemberWallet(drogon::orm::Transaction& transaction,
+std::string requireMemberWallet(infrastructure::Transaction& transaction,
                                 const std::string& organizationId,
                                 const std::string& memberId)
 {
@@ -183,7 +189,7 @@ struct ReferencePrice
     std::string source;
 };
 
-ReferencePrice resolveReferencePrice(drogon::orm::Transaction& transaction,
+ReferencePrice resolveReferencePrice(infrastructure::Transaction& transaction,
                                      const std::string& organizationId,
                                      std::int64_t explicitReference,
                                      std::int64_t openingReference)
@@ -229,7 +235,7 @@ Json::Value listAssets(const AuthContext& context,
         throw web::ApiError(400, "INVALID_FIELD", "category is too long");
 
     const std::string organizationId = context.member.organizationId;
-    auto& client = *infrastructure::Database::client();
+    auto& client = infrastructure::Database::client();
 
     auto totals = client.execSqlSync(
         "SELECT count(*)::bigint AS total FROM assets "
@@ -273,7 +279,7 @@ Json::Value getAsset(const AuthContext& context, const std::string& assetId)
     requireAssetId(assetId);
     const std::string organizationId = context.member.organizationId;
     const bool privileged = isPrivileged(context);
-    auto& client = *infrastructure::Database::client();
+    auto& client = infrastructure::Database::client();
 
     auto rows = client.execSqlSync(assetSelectSql(), assetId, organizationId);
     if (rows.empty())
@@ -384,7 +390,7 @@ Json::Value registerAsset(const AuthContext& context,
     const bool simulated =
         context.member.deploymentProfile == "GAME_SIMULATION";
 
-    return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+    return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
         auto inserted = tx.execSqlSync(
             "INSERT INTO assets "
             "(organization_id, name, description, category, owner_member_id, "
@@ -461,7 +467,7 @@ Json::Value recordValuation(const AuthContext& context,
 
     const std::string organizationId = context.member.organizationId;
 
-    return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+    return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
         auto assets = tx.execSqlSync(
             "SELECT fair_market_value_usd_cents FROM assets "
             "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -546,7 +552,7 @@ Json::Value acquireAsset(const AuthContext& context,
     const bool simulated =
         context.member.deploymentProfile == "GAME_SIMULATION";
 
-    return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+    return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
         const auto existing = beginIdempotentOperation(
             tx,
             organizationId,
@@ -860,7 +866,7 @@ Json::Value inventorySummary(const AuthContext& context)
 {
     const std::string organizationId = context.member.organizationId;
     const bool privileged = isPrivileged(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT category, count(*)::bigint AS asset_count, "
         "COALESCE(sum(quantity), 0)::bigint AS total_quantity, "
         "COALESCE(sum(acquisition_cost_usd_cents), 0)::bigint "

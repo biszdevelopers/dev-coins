@@ -2,30 +2,101 @@
 
 #include <drogon/drogon.h>
 
+#include <algorithm>
+#include <filesystem>
 #include <stdexcept>
 
 namespace dcms::infrastructure {
 namespace {
-drogon::orm::DbClientPtr gClient;
+
+drogon::orm::DbClientPtr gWriter;
+drogon::orm::DbClientPtr gReader;
+std::unique_ptr<Db> gDb;
+Dialect gDialect{Dialect::Postgres};
+
+void applySqlitePragmas(drogon::orm::DbClient& client)
+{
+    client.execSqlSync("PRAGMA journal_mode=WAL");
+    client.execSqlSync("PRAGMA synchronous=FULL");
+    client.execSqlSync("PRAGMA foreign_keys=ON");
+    client.execSqlSync("PRAGMA busy_timeout=5000");
+    client.execSqlSync("PRAGMA cache_size=-65536");
+    client.execSqlSync("PRAGMA mmap_size=268435456");
+    client.execSqlSync("PRAGMA temp_store=MEMORY");
+    client.execSqlSync("PRAGMA wal_autocheckpoint=1000");
 }
+
+}  // namespace
 
 void Database::initialize(const Config& config)
 {
-    if (gClient)
+    if (gDb)
         return;
-    gClient = drogon::orm::DbClient::newPgClient(
-        config.databaseUrl, static_cast<std::size_t>(config.databasePoolSize));
-    if (!gClient)
-        throw std::runtime_error("could not create the PostgreSQL client");
-    LOG_INFO << "PostgreSQL pool initialized (" << config.databasePoolSize
-             << " connections)";
+
+    if (!config.databasePath.empty())
+    {
+        gDialect = Dialect::Sqlite;
+        const std::filesystem::path path(config.databasePath);
+        if (path.has_parent_path())
+            std::filesystem::create_directories(path.parent_path());
+        if (config.databasePath.find(';') != std::string::npos)
+            throw std::runtime_error(
+                "DCMS_DATABASE_PATH must not contain ';'");
+
+        const std::string connection = "filename=" + config.databasePath;
+        const std::size_t readers = static_cast<std::size_t>(
+            std::max(2, config.databasePoolSize));
+        gWriter = drogon::orm::DbClient::newSqlite3Client(connection, 1);
+        gReader = drogon::orm::DbClient::newSqlite3Client(connection, readers);
+        if (!gWriter || !gReader)
+            throw std::runtime_error("could not create the SQLite client");
+        applySqlitePragmas(*gWriter);
+        LOG_INFO << "SQLite initialised (" << config.databasePath << ", "
+                 << readers << " readers)";
+    }
+    else
+    {
+        gDialect = Dialect::Postgres;
+        gWriter = drogon::orm::DbClient::newPgClient(
+            config.databaseUrl,
+            static_cast<std::size_t>(config.databasePoolSize));
+        gReader = gWriter;
+        if (!gWriter)
+            throw std::runtime_error("could not create the PostgreSQL client");
+        LOG_INFO << "PostgreSQL pool initialized ("
+                 << config.databasePoolSize << " connections)";
+    }
+
+    gDb = std::make_unique<Db>(gWriter.get(), gReader.get(), gDialect);
 }
 
-const drogon::orm::DbClientPtr& Database::client()
+Db& Database::client()
 {
-    if (!gClient)
+    if (!gDb)
         throw std::runtime_error("Database::initialize must be called first");
-    return gClient;
+    return *gDb;
+}
+
+drogon::orm::DbClientPtr Database::rawWriter()
+{
+    return gWriter;
+}
+
+Dialect Database::dialect()
+{
+    return gDialect;
+}
+
+bool Database::isSqlite()
+{
+    return gDialect == Dialect::Sqlite;
+}
+
+void Database::shutdown()
+{
+    gDb.reset();
+    gReader.reset();
+    gWriter.reset();
 }
 
 }  // namespace dcms::infrastructure

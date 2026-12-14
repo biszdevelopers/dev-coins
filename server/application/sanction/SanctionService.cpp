@@ -18,8 +18,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
 bool privileged(const AuthContext& context)
 {
@@ -89,7 +89,7 @@ std::string sanctionSelect()
            "LEFT JOIN members approver ON approver.id = s.approved_by ";
 }
 
-void reactivateIfClear(drogon::orm::Transaction& transaction,
+void reactivateIfClear(infrastructure::Transaction& transaction,
                        const std::string& organizationId,
                        const std::string& memberId)
 {
@@ -112,7 +112,7 @@ void reactivateIfClear(drogon::orm::Transaction& transaction,
 Json::Value SanctionService::list(const AuthContext& context)
 {
     const bool admin = privileged(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         sanctionSelect() +
             "WHERE s.organization_id = $1 AND (NOT $2::bool OR "
             "s.member_id = $3) ORDER BY s.created_at DESC LIMIT 100",
@@ -135,7 +135,7 @@ Json::Value SanctionService::propose(const AuthContext& context,
         throw web::ApiError(403, "FORBIDDEN",
                             "An evaluator or administrator role is required");
     const std::string memberId = web::requireString(body, "member_id", 36);
-    if (!std::regex_match(memberId, kUuidPattern))
+    if (!std::regex_match(memberId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid member id");
     const std::string kind = upperCopy(web::requireString(body, "kind", 20));
     if (kind != "WARNING" && kind != "RESTRICTION" && kind != "SUSPENSION")
@@ -149,7 +149,7 @@ Json::Value SanctionService::propose(const AuthContext& context,
     minutes = std::max<std::int64_t>(1, std::min<std::int64_t>(minutes, 525600));
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto member = transaction.execSqlSync(
                 "SELECT id::text AS id, is_system FROM members "
                 "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE'",
@@ -216,7 +216,7 @@ Json::Value SanctionService::approve(const AuthContext& context,
     const std::int64_t requestedPenalty =
         web::optionalInt64(body, "penalty_minor", 0);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, member_id::text AS member_id, kind, "
                 "status, proposed_minutes "
@@ -337,7 +337,7 @@ Json::Value SanctionService::reject(const AuthContext& context,
                             "A reviewer role is required");
     const std::string note = web::requireString(body, "note", 5000);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE member_sanctions SET status = 'REJECTED', "
                 "decision_note = $2, decided_at = now() WHERE id = $1 "
@@ -361,7 +361,7 @@ Json::Value SanctionService::appeal(const AuthContext& context,
     const std::string reason = web::requireString(body, "reason", 5000);
     const std::string evidence = web::optionalString(body, "evidence", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE member_sanctions SET status = 'APPEALED', "
                 "appeal_reason = $2, appeal_evidence = $3 WHERE id = $1 "
@@ -397,7 +397,7 @@ Json::Value SanctionService::decideAppeal(const AuthContext& context,
         throw web::ApiError(400, "INVALID_FIELD", "invalid appeal decision");
     const std::string note = web::requireString(body, "note", 5000);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, member_id::text AS member_id, kind, "
                 "status, proposed_by::text AS proposed_by, penalty_minor, "
@@ -472,7 +472,7 @@ Json::Value SanctionService::decideAppeal(const AuthContext& context,
 
 int SanctionService::expireSanctions()
 {
-    auto due = infrastructure::Database::client()->execSqlSync(
+    auto due = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, organization_id::text AS organization_id, "
         "member_id::text AS member_id FROM member_sanctions "
         "WHERE status = 'ACTIVE' AND ends_at IS NOT NULL AND ends_at <= now() "
@@ -482,7 +482,7 @@ int SanctionService::expireSanctions()
     {
         try
         {
-            infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+            infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
                 transaction.execSqlSync(
                     "UPDATE member_sanctions SET status = 'EXPIRED' "
                     "WHERE id = $1 AND status = 'ACTIVE'",

@@ -18,8 +18,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::set<std::string> kKinds = {
     "INSPECTION", "CUSTODY_TRANSFER", "CONDITION_CHANGE", "DAMAGE",
     "LOSS", "RECONCILIATION", "DEPRECIATION"};
@@ -117,9 +117,9 @@ std::string disposalSelect()
 Json::Value AssetLifecycleService::events(const AuthContext& context,
                                           const std::string& assetId)
 {
-    if (!std::regex_match(assetId, kUuidPattern))
+    if (!std::regex_match(assetId, kIdPattern))
         throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         eventSelect() +
             "WHERE e.organization_id = $1 AND e.asset_id = $2 "
             "ORDER BY e.created_at DESC LIMIT 200",
@@ -139,7 +139,7 @@ Json::Value AssetLifecycleService::recordEvent(
     const Json::Value& body)
 {
     requireTreasuryAdmin(context);
-    if (!std::regex_match(assetId, kUuidPattern))
+    if (!std::regex_match(assetId, kIdPattern))
         throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
     const std::string kind = upperCopy(web::requireString(body, "kind", 40));
     if (kKinds.count(kind) == 0)
@@ -153,7 +153,7 @@ Json::Value AssetLifecycleService::recordEvent(
                             "The note must be at least 10 characters");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, condition_grade, custodian, location, "
                 "quantity, fair_market_value_usd_cents, status, ownership_status "
@@ -274,7 +274,7 @@ Json::Value AssetLifecycleService::recordEvent(
 Json::Value AssetLifecycleService::disposals(const AuthContext& context)
 {
     requireTreasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         disposalSelect() +
             "WHERE d.organization_id = $1 "
             "ORDER BY (d.status = 'PROPOSED') DESC, d.created_at DESC LIMIT 200",
@@ -293,7 +293,7 @@ Json::Value AssetLifecycleService::proposeDisposal(
     const Json::Value& body)
 {
     requireTreasuryAdmin(context);
-    if (!std::regex_match(assetId, kUuidPattern))
+    if (!std::regex_match(assetId, kIdPattern))
         throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
     const std::string reason = web::requireString(body, "reason", 5000);
     if (reason.size() < 20)
@@ -305,7 +305,7 @@ Json::Value AssetLifecycleService::proposeDisposal(
         throw web::ApiError(422, "INVALID_FIELD",
                             "expected proceeds cannot be negative");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto asset = transaction.execSqlSync(
                 "SELECT id::text AS id, ownership_status, status "
                 "FROM assets WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -359,7 +359,7 @@ Json::Value AssetLifecycleService::decideDisposal(
         throw web::ApiError(403, "FORBIDDEN",
                             "An administrator may authorize disposal");
     web::requireVerifiedMfa(context);
-    if (!std::regex_match(disposalId, kUuidPattern))
+    if (!std::regex_match(disposalId, kIdPattern))
         throw web::ApiError(404, "DISPOSAL_NOT_FOUND",
                             "Disposal proposal not found");
     const std::string decision =
@@ -372,7 +372,7 @@ Json::Value AssetLifecycleService::decideDisposal(
         throw web::ApiError(422, "INVALID_FIELD",
                             "The decision note must be at least 10 characters");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, asset_id::text AS asset_id, "
                 "proposed_by::text AS proposed_by, status "

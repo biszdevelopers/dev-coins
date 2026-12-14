@@ -123,7 +123,7 @@ void upsertScenario(const Json::Value& item)
     const std::string code = item["code"].asString();
     const auto& definition = item["definition"].isObject() ? item["definition"]
                                                             : item;
-    auto result = Database::client()->execSqlSync(
+    auto result = Database::client().execSqlSync(
         "INSERT INTO game_scenarios "
         "(code, title, mode, difficulty, description, content_version, "
         " definition, reward_xp, published) "

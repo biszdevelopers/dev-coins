@@ -24,10 +24,10 @@ namespace
 {
 
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
-bool looksLikeUuid(const std::string& value)
+bool looksLikeId(const std::string& value)
 {
     if (value.size() != 36)
         return false;
@@ -301,7 +301,7 @@ Json::Value CardMarketService::listings(const AuthContext& context, const std::s
             throw web::ApiError(400, "INVALID_FIELD", "rarity is not valid");
         }
     }
-    auto& client = *Database::client();
+    auto& client = Database::client();
     auto rows = client.execSqlSync(
         listingSelect() + "WHERE l.organization_id = $1 AND l.status = 'ACTIVE' "
                           "AND ($2 = '' OR d.rarity = $2) "
@@ -328,7 +328,7 @@ Json::Value CardMarketService::listings(const AuthContext& context, const std::s
 
 Json::Value CardMarketService::myListings(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         listingSelect() + "WHERE l.organization_id = $1 AND l.seller_member_id = $2 "
                           "ORDER BY l.created_at DESC",
         context.member.organizationId, context.member.id);
@@ -344,7 +344,7 @@ Json::Value CardMarketService::listCard(const AuthContext& context,
                                         const std::string& idempotencyKey,
                                         const std::string& instanceId, std::int64_t priceXp)
 {
-    if (!looksLikeUuid(instanceId))
+    if (!looksLikeId(instanceId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
     if (priceXp <= 0 || priceXp > 1000000000LL)
         throw web::ApiError(400, "INVALID_FIELD", "price_xp is outside the supported range");
@@ -407,7 +407,7 @@ Json::Value CardMarketService::listCard(const AuthContext& context,
 Json::Value CardMarketService::cancelListing(const AuthContext& context,
                                              const std::string& listingId)
 {
-    if (!looksLikeUuid(listingId))
+    if (!looksLikeId(listingId))
         throw web::ApiError(404, "LISTING_NOT_FOUND", "Listing not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
@@ -445,7 +445,7 @@ Json::Value CardMarketService::buyListing(const AuthContext& context,
                                           const std::string& idempotencyKey,
                                           const std::string& listingId)
 {
-    if (!looksLikeUuid(listingId))
+    if (!looksLikeId(listingId))
         throw web::ApiError(404, "LISTING_NOT_FOUND", "Listing not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
@@ -508,7 +508,7 @@ Json::Value CardMarketService::makeOffer(const AuthContext& context,
                                          const std::string& idempotencyKey,
                                          const std::string& instanceId, std::int64_t priceXp)
 {
-    if (!looksLikeUuid(instanceId))
+    if (!looksLikeId(instanceId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
     if (priceXp <= 0 || priceXp > 1000000000LL)
         throw web::ApiError(400, "INVALID_FIELD", "price_xp is outside the supported range");
@@ -568,11 +568,11 @@ Json::Value CardMarketService::makeOffer(const AuthContext& context,
 
 Json::Value CardMarketService::offers(const AuthContext& context)
 {
-    auto received = Database::client()->execSqlSync(
+    auto received = Database::client().execSqlSync(
         offerSelect() + "WHERE o.organization_id = $1 AND i.owner_member_id = $2 "
                         "AND o.status = 'PENDING' ORDER BY o.created_at DESC",
         context.member.organizationId, context.member.id);
-    auto sent = Database::client()->execSqlSync(
+    auto sent = Database::client().execSqlSync(
         offerSelect() + "WHERE o.organization_id = $1 AND o.buyer_member_id = $2 "
                         "ORDER BY o.created_at DESC LIMIT 100",
         context.member.organizationId, context.member.id);
@@ -593,7 +593,7 @@ Json::Value CardMarketService::respondOffer(const AuthContext& context,
                                             const std::string& offerId, const std::string& action,
                                             std::int64_t counterPriceXp)
 {
-    if (!looksLikeUuid(offerId))
+    if (!looksLikeId(offerId))
         throw web::ApiError(404, "OFFER_NOT_FOUND", "Offer not found");
     if (action != "accept" && action != "reject" && action != "counter")
         throw web::ApiError(400, "INVALID_FIELD", "action must be accept, reject, or counter");
@@ -725,7 +725,7 @@ Json::Value CardMarketService::proposeSwap(const AuthContext& context,
                                            const std::string& offeredInstanceId,
                                            const std::string& requestedInstanceId)
 {
-    if (!looksLikeUuid(offeredInstanceId) || !looksLikeUuid(requestedInstanceId))
+    if (!looksLikeId(offeredInstanceId) || !looksLikeId(requestedInstanceId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
     if (offeredInstanceId == requestedInstanceId)
         throw web::ApiError(422, "INVALID_SWAP", "A swap needs two different cards");
@@ -811,7 +811,7 @@ Json::Value CardMarketService::proposeSwap(const AuthContext& context,
 
 Json::Value CardMarketService::swaps(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         swapSelect() + "WHERE w.organization_id = $1 "
                        "AND (w.initiator_member_id = $2 OR w.recipient_member_id = $2) "
                        "ORDER BY w.created_at DESC LIMIT 100",
@@ -828,7 +828,7 @@ Json::Value CardMarketService::respondSwap(const AuthContext& context,
                                            const std::string& idempotencyKey,
                                            const std::string& swapId, const std::string& action)
 {
-    if (!looksLikeUuid(swapId))
+    if (!looksLikeId(swapId))
         throw web::ApiError(404, "SWAP_NOT_FOUND", "Swap not found");
     if (action != "accept" && action != "reject")
         throw web::ApiError(400, "INVALID_FIELD", "action must be accept or reject");
@@ -925,7 +925,7 @@ Json::Value CardMarketService::respondSwap(const AuthContext& context,
 
 Json::Value CardMarketService::sales(const AuthContext& context, int limit, int offset)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         listingSelect() + "WHERE l.organization_id = $1 AND l.status = 'SOLD' "
                           "AND (l.seller_member_id = $2 OR l.buyer_member_id = $2) "
                           "ORDER BY l.sold_at DESC LIMIT $3::int OFFSET $4::int",
@@ -934,7 +934,7 @@ Json::Value CardMarketService::sales(const AuthContext& context, int limit, int 
     for (const auto& row : rows)
         items.append(listingJson(row));
     auto totals =
-        Database::client()->execSqlSync("SELECT count(*) AS total FROM card_listings "
+        Database::client().execSqlSync("SELECT count(*) AS total FROM card_listings "
                                         "WHERE organization_id = $1 AND status = 'SOLD' "
                                         "AND (seller_member_id = $2 OR buyer_member_id = $2)",
                                         context.member.organizationId, context.member.id);

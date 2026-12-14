@@ -18,12 +18,12 @@
 namespace dcms::application {
 namespace {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
-bool looksLikeUuid(const std::string& value)
+bool looksLikeId(const std::string& value)
 {
-    return std::regex_match(value, kUuidPattern);
+    return std::regex_match(value, kIdPattern);
 }
 
 std::string lowerCopy(std::string value)
@@ -71,7 +71,7 @@ Json::Value transactionJson(const drogon::orm::Row& row)
     return item;
 }
 
-Json::Value transferResponse(drogon::orm::Transaction& transaction,
+Json::Value transferResponse(infrastructure::Transaction& transaction,
                              const std::string& organizationId,
                              const std::string& transactionId)
 {
@@ -110,7 +110,7 @@ Json::Value AccountService::listWallets(const AuthContext& context,
     {
         web::requireAnyRole(context,
                             {"AUDITOR", "EVALUATOR", "DMC_MEMBER", "ADMIN"});
-        auto members = infrastructure::Database::client()->execSqlSync(
+        auto members = infrastructure::Database::client().execSqlSync(
             "SELECT id::text FROM members "
             "WHERE organization_id = $1 AND lower(username) = lower($2) "
             "LIMIT 1",
@@ -121,7 +121,7 @@ Json::Value AccountService::listWallets(const AuthContext& context,
         targetMemberId = members[0]["id"].as<std::string>();
     }
 
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, kind, balance, currency FROM wallets "
         "WHERE organization_id = $1 AND owner_member_id = $2 "
         "  AND kind = 'MEMBER'",
@@ -154,10 +154,10 @@ Json::Value AccountService::listWalletTransactions(const AuthContext& context,
                                                    int limit,
                                                    int offset)
 {
-    if (!looksLikeUuid(walletId))
+    if (!looksLikeId(walletId))
         throw web::ApiError(404, "WALLET_NOT_FOUND", "Wallet not found");
 
-    auto wallet = infrastructure::Database::client()->execSqlSync(
+    auto wallet = infrastructure::Database::client().execSqlSync(
         "SELECT owner_member_id::text AS owner_member_id FROM wallets "
         "WHERE id = $1 AND organization_id = $2",
         walletId,
@@ -172,7 +172,7 @@ Json::Value AccountService::listWalletTransactions(const AuthContext& context,
         throw web::ApiError(403, "FORBIDDEN",
                             "You may not view this wallet");
 
-    auto transactions = infrastructure::Database::client()->execSqlSync(
+    auto transactions = infrastructure::Database::client().execSqlSync(
         transactionSelect() +
             "WHERE t.organization_id = $1 "
             "AND EXISTS (SELECT 1 FROM ledger_entries e "
@@ -184,7 +184,7 @@ Json::Value AccountService::listWalletTransactions(const AuthContext& context,
         limit,
         offset);
 
-    auto entries = infrastructure::Database::client()->execSqlSync(
+    auto entries = infrastructure::Database::client().execSqlSync(
         "SELECT e.transaction_id::text AS transaction_id, "
         "       e.wallet_id::text AS wallet_id, e.amount "
         "FROM ledger_entries e "
@@ -231,7 +231,7 @@ Json::Value AccountService::listWalletTransactions(const AuthContext& context,
     result["items"] = items;
     result["limit"] = static_cast<Json::Int64>(limit);
     result["offset"] = static_cast<Json::Int64>(offset);
-    auto totals = infrastructure::Database::client()->execSqlSync(
+    auto totals = infrastructure::Database::client().execSqlSync(
         "SELECT COUNT(*) AS total FROM ledger_transactions t "
         "WHERE t.organization_id = $1 "
         "AND EXISTS (SELECT 1 FROM ledger_entries e "
@@ -255,7 +255,7 @@ Json::Value AccountService::createTransfer(const AuthContext& context,
         throw web::ApiError(400, "INVALID_FIELD", "description is too long");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto existing = beginIdempotentOperation(
                 transaction,
                 context.member.organizationId,
@@ -340,11 +340,11 @@ Json::Value AccountService::createTransfer(const AuthContext& context,
 Json::Value AccountService::getTransaction(const AuthContext& context,
                                            const std::string& transactionId)
 {
-    if (!looksLikeUuid(transactionId))
+    if (!looksLikeId(transactionId))
         throw web::ApiError(404, "TRANSACTION_NOT_FOUND",
                             "Transaction not found");
 
-    auto transactions = infrastructure::Database::client()->execSqlSync(
+    auto transactions = infrastructure::Database::client().execSqlSync(
         transactionSelect() +
             "WHERE t.id = $1 AND t.organization_id = $2",
         transactionId,
@@ -353,7 +353,7 @@ Json::Value AccountService::getTransaction(const AuthContext& context,
         throw web::ApiError(404, "TRANSACTION_NOT_FOUND",
                             "Transaction not found");
 
-    auto entries = infrastructure::Database::client()->execSqlSync(
+    auto entries = infrastructure::Database::client().execSqlSync(
         "SELECT e.wallet_id::text AS wallet_id, e.amount, "
         "       w.owner_member_id::text AS owner_member_id "
         "FROM ledger_entries e "

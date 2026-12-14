@@ -17,8 +17,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::set<std::string> kKinds = {
     "CARD_ART", "ARTWORK", "EDUCATIONAL_ENTRY", "CAMPAIGN_CHAPTER",
     "GAME_SCENARIO", "MECHANIC", "COSMETIC", "CHALLENGE", "BALANCE_CHANGE"};
@@ -83,7 +83,7 @@ std::string proposalSelect()
 Json::Value ContentProposalService::list(const AuthContext& context)
 {
     const bool canReview = reviewer(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         proposalSelect() +
             "WHERE p.organization_id = $1 AND ($2::bool OR p.member_id = $3) "
             "ORDER BY (p.status = 'PROPOSED') DESC, p.created_at DESC LIMIT 200",
@@ -116,7 +116,7 @@ Json::Value ContentProposalService::create(const AuthContext& context,
                             "license and attribution are limited to 200 characters");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto inserted = transaction.execSqlSync(
                 "INSERT INTO content_proposals "
                 "(organization_id, member_id, kind, title, description, license, "
@@ -156,7 +156,7 @@ Json::Value ContentProposalService::review(const AuthContext& context,
     if (!reviewer(context))
         throw web::ApiError(403, "FORBIDDEN",
                             "A bounty reviewer or administrator may review proposals");
-    if (!std::regex_match(id, kUuidPattern))
+    if (!std::regex_match(id, kIdPattern))
         throw web::ApiError(404, "PROPOSAL_NOT_FOUND", "Proposal not found");
     const std::string decision =
         upperCopy(web::requireString(body, "decision", 20));
@@ -187,7 +187,7 @@ Json::Value ContentProposalService::review(const AuthContext& context,
         deadline = web::optionalString(body, "deadline");
         if (!deadline.empty())
         {
-            auto check = infrastructure::Database::client()->execSqlSync(
+            auto check = infrastructure::Database::client().execSqlSync(
                 "SELECT (NULLIF($1, '')::timestamptz > now()) AS is_future",
                 deadline);
             if (check.empty() || !check[0]["is_future"].as<bool>())
@@ -197,7 +197,7 @@ Json::Value ContentProposalService::review(const AuthContext& context,
     }
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto existing = transaction.execSqlSync(
                 "SELECT id::text AS id, kind, title, description, status, "
                 "member_id::text AS member_id "

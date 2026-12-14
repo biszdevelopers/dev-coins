@@ -110,7 +110,7 @@ Json::Value createForOrganization(const std::string& organizationId,
                                   const std::optional<std::string>& actorId)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) {
+        [&](infrastructure::Transaction& transaction) {
             auto head = transaction.execSqlSync(
                 "SELECT last_seq, last_hash FROM audit_heads "
                 "WHERE organization_id = $1 FOR UPDATE",
@@ -212,7 +212,7 @@ Json::Value createAuditSnapshot(const AuthContext& context)
 Json::Value listAuditSnapshots(const AuthContext& context, int limit)
 {
     requireSnapshotRole(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, through_seq, head_hash, message, signature, "
         "       public_key, anchor, " +
             web::sqlUtc("created_at") +
@@ -233,7 +233,7 @@ Json::Value verifyAuditSnapshot(const AuthContext& context,
                                 const std::string& snapshotId)
 {
     requireSnapshotRole(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, organization_id::text AS organization_id, "
         "       through_seq, head_hash, message, signature, "
         "       public_key, anchor, " +
@@ -282,7 +282,7 @@ void createDueAuditSnapshots()
     const int hours = std::stoi(env("DCMS_AUDIT_SNAPSHOT_HOURS", "24"));
     if (hours <= 0)
         return;
-    auto organizations = infrastructure::Database::client()->execSqlSync(
+    auto organizations = infrastructure::Database::client().execSqlSync(
         "SELECT o.id::text AS id FROM organizations o "
         "WHERE NOT EXISTS ("
         "  SELECT 1 FROM audit_snapshots s "

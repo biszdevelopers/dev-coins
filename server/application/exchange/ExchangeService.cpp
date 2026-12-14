@@ -46,6 +46,12 @@ struct BookOrder
 
 bool isUuid(const std::string& value)
 {
+    bool numeric = !value.empty() && value.size() <= 18;
+    for (const char character : value)
+        numeric = numeric &&
+                  std::isdigit(static_cast<unsigned char>(character)) != 0;
+    if (numeric)
+        return true;
     if (value.size() != 36)
         return false;
     for (std::size_t index = 0; index < value.size(); ++index)
@@ -169,7 +175,7 @@ std::string orderSelectColumns()
            web::sqlUtc("o.updated_at") + " AS updated_at";
 }
 
-Json::Value loadOrderJson(drogon::orm::Transaction& transaction,
+Json::Value loadOrderJson(infrastructure::Transaction& transaction,
                           const std::string& organizationId,
                           const std::string& memberId,
                           const std::string& orderId)
@@ -188,7 +194,7 @@ Json::Value loadOrderJson(drogon::orm::Transaction& transaction,
     return orderRowToJson(rows[0]);
 }
 
-MarketState lockMarket(drogon::orm::Transaction& transaction,
+MarketState lockMarket(infrastructure::Transaction& transaction,
                        const std::string& organizationId,
                        const std::string& marketId,
                        bool requireActive)
@@ -214,7 +220,7 @@ MarketState lockMarket(drogon::orm::Transaction& transaction,
 void requireMarketExists(const std::string& organizationId,
                          const std::string& marketId)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT 1 FROM markets WHERE id = $1 AND organization_id = $2",
         marketId,
         organizationId);
@@ -237,7 +243,7 @@ BookOrder bookOrderFromRow(const drogon::orm::Row& row)
     return order;
 }
 
-BookOrder lockOrder(drogon::orm::Transaction& transaction,
+BookOrder lockOrder(infrastructure::Transaction& transaction,
                     const std::string& organizationId,
                     const std::string& orderId)
 {
@@ -252,7 +258,7 @@ BookOrder lockOrder(drogon::orm::Transaction& transaction,
     return bookOrderFromRow(rows[0]);
 }
 
-void updateOrder(drogon::orm::Transaction& transaction,
+void updateOrder(infrastructure::Transaction& transaction,
                  const std::string& organizationId,
                  const BookOrder& order)
 {
@@ -269,7 +275,7 @@ void updateOrder(drogon::orm::Transaction& transaction,
         throw std::runtime_error("order update did not affect one row");
 }
 
-void addHolding(drogon::orm::Transaction& transaction,
+void addHolding(infrastructure::Transaction& transaction,
                 const std::string& organizationId,
                 const std::string& marketId,
                 const std::string& memberId,
@@ -289,7 +295,7 @@ void addHolding(drogon::orm::Transaction& transaction,
         quantity);
 }
 
-void reserveHolding(drogon::orm::Transaction& transaction,
+void reserveHolding(infrastructure::Transaction& transaction,
                     const std::string& organizationId,
                     const std::string& marketId,
                     const std::string& memberId,
@@ -319,7 +325,7 @@ void reserveHolding(drogon::orm::Transaction& transaction,
         throw std::runtime_error("holding reservation did not affect one row");
 }
 
-std::string insertOrder(drogon::orm::Transaction& transaction,
+std::string insertOrder(infrastructure::Transaction& transaction,
                         const std::string& organizationId,
                         const std::string& marketId,
                         const std::string& memberId,
@@ -349,7 +355,7 @@ std::string insertOrder(drogon::orm::Transaction& transaction,
 }
 
 std::vector<BookOrder> lockRestingOrders(
-    drogon::orm::Transaction& transaction,
+    infrastructure::Transaction& transaction,
     const std::string& organizationId,
     const std::string& marketId,
     bool incomingIsBuy)
@@ -375,7 +381,7 @@ std::vector<BookOrder> lockRestingOrders(
     return orders;
 }
 
-void releaseFilledBuyEscrow(drogon::orm::Transaction& transaction,
+void releaseFilledBuyEscrow(infrastructure::Transaction& transaction,
                             const std::string& organizationId,
                             const std::string& escrowWalletId,
                             const std::string& actorId,
@@ -398,7 +404,7 @@ void releaseFilledBuyEscrow(drogon::orm::Transaction& transaction,
     updateOrder(transaction, organizationId, order);
 }
 
-void applyFill(drogon::orm::Transaction& transaction,
+void applyFill(infrastructure::Transaction& transaction,
                const std::string& organizationId,
                const MarketState& market,
                const std::string& escrowWalletId,
@@ -482,7 +488,7 @@ void applyFill(drogon::orm::Transaction& transaction,
                                      payload);
 }
 
-void matchIncoming(drogon::orm::Transaction& transaction,
+void matchIncoming(infrastructure::Transaction& transaction,
                    const std::string& organizationId,
                    const MarketState& market,
                    const std::string& actorId,
@@ -546,7 +552,7 @@ void matchIncoming(drogon::orm::Transaction& transaction,
     }
 }
 
-Json::Value placeBuyOrder(drogon::orm::Transaction& transaction,
+Json::Value placeBuyOrder(infrastructure::Transaction& transaction,
                           const AuthContext& auth,
                           const MarketState& market,
                           std::int64_t price,
@@ -599,7 +605,7 @@ Json::Value placeBuyOrder(drogon::orm::Transaction& transaction,
                          orderId);
 }
 
-Json::Value placeSellOrder(drogon::orm::Transaction& transaction,
+Json::Value placeSellOrder(infrastructure::Transaction& transaction,
                            const AuthContext& auth,
                            const MarketState& market,
                            std::int64_t price,
@@ -649,7 +655,7 @@ Json::Value placeSellOrder(drogon::orm::Transaction& transaction,
 
 Json::Value ExchangeService::listMarkets(const AuthContext& auth)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT m.id::text AS id, m.code, m.title, m.category, m.unit, "
         "m.reference_usd_cents, m.active, "
         "(SELECT t.price FROM trades t "
@@ -688,21 +694,21 @@ Json::Value ExchangeService::marketBook(const AuthContext& auth,
     const std::string& organizationId = auth.member.organizationId;
     requireMarketExists(organizationId, marketId);
 
-    auto bids = infrastructure::Database::client()->execSqlSync(
+    auto bids = infrastructure::Database::client().execSqlSync(
         "SELECT price, SUM(remaining)::bigint AS quantity FROM orders "
         "WHERE organization_id = $1 AND market_id = $2 AND side = 'BUY' "
         "AND status IN ('OPEN', 'PARTIAL') AND remaining > 0 "
         "GROUP BY price ORDER BY price DESC",
         organizationId,
         marketId);
-    auto asks = infrastructure::Database::client()->execSqlSync(
+    auto asks = infrastructure::Database::client().execSqlSync(
         "SELECT price, SUM(remaining)::bigint AS quantity FROM orders "
         "WHERE organization_id = $1 AND market_id = $2 AND side = 'SELL' "
         "AND status IN ('OPEN', 'PARTIAL') AND remaining > 0 "
         "GROUP BY price ORDER BY price ASC",
         organizationId,
         marketId);
-    auto stats = infrastructure::Database::client()->execSqlSync(
+    auto stats = infrastructure::Database::client().execSqlSync(
         "SELECT "
         "(SELECT t.price FROM trades t "
         " WHERE t.organization_id = $1 AND t.market_id = $2 "
@@ -757,7 +763,7 @@ Json::Value ExchangeService::marketTrades(const AuthContext& auth,
         "WHERE t.organization_id = $1 AND t.market_id = $2 "
         "ORDER BY t.created_at DESC, t.id DESC LIMIT $3::int";
 
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         query,
         organizationId,
         marketId,
@@ -788,7 +794,7 @@ Json::Value ExchangeService::marketHoldings(const AuthContext& auth,
     const std::string& organizationId = auth.member.organizationId;
     requireMarketExists(organizationId, marketId);
 
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT quantity FROM market_holdings "
         "WHERE organization_id = $1 AND market_id = $2 AND member_id = $3",
         organizationId,
@@ -811,7 +817,7 @@ Json::Value ExchangeService::memberOrders(const AuthContext& auth)
         "WHERE o.organization_id = $1 AND o.member_id = $2 "
         "ORDER BY o.created_at DESC, o.id DESC";
 
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         query,
         auth.member.organizationId,
         auth.member.id);
@@ -845,7 +851,7 @@ Json::Value ExchangeService::placeOrder(const AuthContext& auth,
 
     const std::string& organizationId = auth.member.organizationId;
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto existing = beginIdempotentOperation(
                 transaction,
                 organizationId,
@@ -879,7 +885,7 @@ Json::Value ExchangeService::cancelOrder(const AuthContext& auth,
     requireUuid(orderId, "id");
     const std::string& organizationId = auth.member.organizationId;
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto marketRows = transaction.execSqlSync(
                 "SELECT market_id::text AS market_id FROM orders "
                 "WHERE id = $1 AND organization_id = $2",
@@ -995,7 +1001,7 @@ Json::Value ExchangeService::placeTreasuryOrder(const AuthContext& auth,
 
     const std::string& organizationId = auth.member.organizationId;
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const MarketState market =
                 lockMarket(transaction, organizationId, marketId, true);
             auto referenceRows = transaction.execSqlSync(
@@ -1134,7 +1140,7 @@ Json::Value ExchangeService::allocateHoldings(const AuthContext& auth,
 
     const std::string& organizationId = auth.member.organizationId;
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const MarketState market =
                 lockMarket(transaction, organizationId, marketId, false);
             auto memberRows = transaction.execSqlSync(
@@ -1249,7 +1255,7 @@ Json::Value ExchangeService::tradeDetail(const AuthContext& auth,
         " AND seller.organization_id = t.organization_id "
         "WHERE t.organization_id = $1 AND t.id = $2";
 
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         query,
         organizationId,
         tradeId);

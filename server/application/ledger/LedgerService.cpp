@@ -1,4 +1,5 @@
 #include "application/ledger/LedgerService.h"
+#include "infrastructure/database/Db.h"
 
 #include <drogon/orm/DbClient.h>
 
@@ -35,7 +36,7 @@ std::string requireId(const drogon::orm::Result& result,
 
 }  // namespace
 
-std::string postLedgerTransaction(drogon::orm::Transaction& transaction,
+std::string postLedgerTransaction(infrastructure::Transaction& transaction,
                                   const LedgerTransactionSpec& spec)
 {
     if (kLedgerKinds.find(spec.kind) == kLedgerKinds.end())
@@ -118,7 +119,7 @@ std::string postLedgerTransaction(drogon::orm::Transaction& transaction,
     return transactionId;
 }
 
-std::string memberWalletId(drogon::orm::Transaction& transaction,
+std::string memberWalletId(infrastructure::Transaction& transaction,
                            const std::string& organizationId,
                            const std::string& memberId)
 {
@@ -132,7 +133,7 @@ std::string memberWalletId(drogon::orm::Transaction& transaction,
     return rows[0]["id"].as<std::string>();
 }
 
-std::string systemWalletId(drogon::orm::Transaction& transaction,
+std::string systemWalletId(infrastructure::Transaction& transaction,
                            const std::string& organizationId,
                            const std::string& kind)
 {
@@ -146,7 +147,7 @@ std::string systemWalletId(drogon::orm::Transaction& transaction,
     return rows[0]["id"].as<std::string>();
 }
 
-std::int64_t lockedWalletBalance(drogon::orm::Transaction& transaction,
+std::int64_t lockedWalletBalance(infrastructure::Transaction& transaction,
                                  const std::string& organizationId,
                                  const std::string& walletId)
 {
@@ -161,7 +162,7 @@ std::int64_t lockedWalletBalance(drogon::orm::Transaction& transaction,
 }
 
 std::optional<std::string> beginIdempotentOperation(
-    drogon::orm::Transaction& transaction,
+    infrastructure::Transaction& transaction,
     const std::string& organizationId,
     const std::string& memberId,
     const std::string& scope,
@@ -195,7 +196,7 @@ std::optional<std::string> beginIdempotentOperation(
     return existing[0]["resource_id"].as<std::string>();
 }
 
-void completeIdempotentOperation(drogon::orm::Transaction& transaction,
+void completeIdempotentOperation(infrastructure::Transaction& transaction,
                                  const std::string& organizationId,
                                  const std::string& memberId,
                                  const std::string& scope,

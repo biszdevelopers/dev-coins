@@ -19,8 +19,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::regex kIsoTimestampPattern(
     R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 
@@ -49,7 +49,7 @@ std::string progressSql(const std::string& sourceType)
     if (sourceType == "BOUNTY_ACCEPTED")
         return "SELECT COUNT(*) AS total, "
                "COUNT(DISTINCT rg.member_id) AS contributors, "
-               "COUNT(*) FILTER (WHERE rg.member_id = $4) AS own "
+               "SUM(CASE WHEN rg.member_id = $4 THEN 1 ELSE 0 END) AS own "
                "FROM reward_grants rg "
                "JOIN bounties b ON b.id = rg.bounty_id "
                "WHERE rg.organization_id = $1 "
@@ -60,7 +60,7 @@ std::string progressSql(const std::string& sourceType)
     if (sourceType == "ATLAS_CHALLENGE")
         return "SELECT COUNT(*) AS total, "
                "COUNT(DISTINCT s.member_id) AS contributors, "
-               "COUNT(*) FILTER (WHERE s.member_id = $4) AS own "
+               "SUM(CASE WHEN s.member_id = $4 THEN 1 ELSE 0 END) AS own "
                "FROM atlas_challenge_submissions s "
                "JOIN atlas_challenges c ON c.code = s.challenge_code "
                "WHERE s.organization_id = $1 AND s.status = 'ACCEPTED' "
@@ -71,7 +71,7 @@ std::string progressSql(const std::string& sourceType)
                "AND ($5 = '' OR c.kind = $5)";
     return "SELECT COUNT(*) AS total, "
            "COUNT(DISTINCT p.member_id) AS contributors, "
-           "COUNT(*) FILTER (WHERE p.member_id = $4) AS own "
+           "SUM(CASE WHEN p.member_id = $4 THEN 1 ELSE 0 END) AS own "
            "FROM game_session_players p "
            "JOIN game_sessions gs ON gs.id = p.session_id "
            "WHERE gs.organization_id = $1 AND gs.status = 'COMPLETED' "
@@ -116,7 +116,7 @@ std::string contributorSql(const std::string& sourceType)
            "AND ($4 = '' OR gs.mode = $4)";
 }
 
-Progress calculateProgress(drogon::orm::Transaction& transaction,
+Progress calculateProgress(infrastructure::Transaction& transaction,
                            const drogon::orm::Row& objective,
                            const std::string& memberId)
 {
@@ -137,7 +137,7 @@ Progress calculateProgress(drogon::orm::Transaction& transaction,
     return progress;
 }
 
-std::vector<std::string> contributors(drogon::orm::Transaction& transaction,
+std::vector<std::string> contributors(infrastructure::Transaction& transaction,
                                       const drogon::orm::Row& objective)
 {
     auto rows = transaction.execSqlSync(
@@ -152,7 +152,7 @@ std::vector<std::string> contributors(drogon::orm::Transaction& transaction,
     return members;
 }
 
-Json::Value objectiveJson(drogon::orm::Transaction& transaction,
+Json::Value objectiveJson(infrastructure::Transaction& transaction,
                           const drogon::orm::Row& row,
                           const std::string& memberId)
 {
@@ -215,7 +215,7 @@ std::string objectiveSelect()
            "JOIN members creator ON creator.id = o.created_by ";
 }
 
-drogon::orm::Row loadObjective(drogon::orm::Transaction& transaction,
+drogon::orm::Row loadObjective(infrastructure::Transaction& transaction,
                                const std::string& organizationId,
                                const std::string& id,
                                bool lock)
@@ -238,7 +238,7 @@ void requireAdministrator(const AuthContext& context)
     web::requireVerifiedMfa(context);
 }
 
-Json::Value completeObjective(drogon::orm::Transaction& transaction,
+Json::Value completeObjective(infrastructure::Transaction& transaction,
                               const std::string& organizationId,
                               const std::string& objectiveId,
                               const std::string& actorId)
@@ -317,7 +317,7 @@ Json::Value completeObjective(drogon::orm::Transaction& transaction,
 Json::Value CommunityObjectiveService::list(const AuthContext& context)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 objectiveSelect() +
                     "WHERE o.organization_id = $1 "
@@ -370,7 +370,7 @@ Json::Value CommunityObjectiveService::create(const AuthContext& context,
     }
     if (!endsAt.empty())
     {
-        auto checks = infrastructure::Database::client()->execSqlSync(
+        auto checks = infrastructure::Database::client().execSqlSync(
             "SELECT ($1::timestamptz > now()) AS future, "
             "($2 = '' OR $1::timestamptz > $2::timestamptz) AS ordered",
             endsAt,
@@ -382,7 +382,7 @@ Json::Value CommunityObjectiveService::create(const AuthContext& context,
     }
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto inserted = transaction.execSqlSync(
                 "INSERT INTO community_objectives "
                 "(organization_id, code, title, description, source_type, "
@@ -432,10 +432,10 @@ Json::Value CommunityObjectiveService::cancel(const AuthContext& context,
                                               const std::string& id)
 {
     requireAdministrator(context);
-    if (!std::regex_match(id, kUuidPattern))
+    if (!std::regex_match(id, kIdPattern))
         throw web::ApiError(404, "OBJECTIVE_NOT_FOUND", "Objective not found");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE community_objectives SET status = 'CANCELLED' "
                 "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' "
@@ -468,10 +468,10 @@ Json::Value CommunityObjectiveService::settle(const AuthContext& context,
                                               const std::string& id)
 {
     requireAdministrator(context);
-    if (!std::regex_match(id, kUuidPattern))
+    if (!std::regex_match(id, kIdPattern))
         throw web::ApiError(404, "OBJECTIVE_NOT_FOUND", "Objective not found");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto objective =
                 loadObjective(transaction, context.member.organizationId, id, true);
             const std::string status = objective["status"].as<std::string>();
@@ -505,10 +505,10 @@ Json::Value CommunityObjectiveService::settle(const AuthContext& context,
 int CommunityObjectiveService::settleDue()
 {
     auto client = infrastructure::Database::client();
-    client->execSqlSync(
+    client.execSqlSync(
         "UPDATE community_objectives SET status = 'EXPIRED' "
         "WHERE status = 'ACTIVE' AND ends_at IS NOT NULL AND ends_at <= now()");
-    auto due = client->execSqlSync(
+    auto due = client.execSqlSync(
         "SELECT id::text AS id, organization_id::text AS organization_id, "
         "created_by::text AS created_by FROM community_objectives "
         "WHERE status = 'ACTIVE' AND (ends_at IS NULL OR ends_at > now()) "
@@ -518,7 +518,7 @@ int CommunityObjectiveService::settleDue()
     {
         try
         {
-            infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+            infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
                 const auto before =
                     loadObjective(transaction,
                                   row["organization_id"].as<std::string>(),

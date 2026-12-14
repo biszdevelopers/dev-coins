@@ -27,12 +27,12 @@ namespace dcms::application {
 namespace {
 
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
 constexpr int kWeeklyGameplayXpCap = 300;
 
-bool looksLikeUuid(const std::string& value)
+bool looksLikeId(const std::string& value)
 {
     if (value.size() != 36)
         return false;
@@ -478,7 +478,7 @@ Json::Value BuildLabService::cards()
 
 Json::Value BuildLabService::scenarios(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT code, title, mode, difficulty, description, content_version, "
         "reward_xp FROM game_scenarios WHERE published "
         "ORDER BY difficulty, title");
@@ -504,7 +504,7 @@ Json::Value BuildLabService::scenarios(const AuthContext& context)
 Json::Value BuildLabService::scenario(const AuthContext& context,
                                       const std::string& code)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT definition::text AS definition, title, mode, difficulty, "
         "description, content_version, reward_xp FROM game_scenarios "
         "WHERE code = $1 AND published",
@@ -543,7 +543,7 @@ Json::Value BuildLabService::scenario(const AuthContext& context,
 
 Json::Value BuildLabService::decks(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT id::text AS id, name, cards::text AS cards, valid, " +
             web::sqlUtc("created_at") +
             " AS created_at FROM game_decks "
@@ -573,7 +573,7 @@ Json::Value BuildLabService::createDeck(const AuthContext& context,
     if (!body.isMember("cards"))
         throw web::ApiError(400, "MISSING_FIELD", "cards is required");
     const auto cards = parseDeck(body["cards"]);
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "INSERT INTO game_decks (organization_id, member_id, name, cards, valid) "
         "VALUES ($1, $2, $3, $4::jsonb, true) "
         "ON CONFLICT (organization_id, member_id, name) DO UPDATE "
@@ -593,7 +593,7 @@ Json::Value BuildLabService::createDeck(const AuthContext& context,
 
 Json::Value BuildLabService::sessions(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         sessionSelect() +
             "WHERE s.organization_id = $1 AND EXISTS ("
             " SELECT 1 FROM game_session_players p WHERE p.session_id = s.id "
@@ -776,7 +776,7 @@ Json::Value BuildLabService::startSession(const AuthContext& context,
 Json::Value BuildLabService::sessionState(const AuthContext& context,
                                           const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -795,7 +795,7 @@ Json::Value BuildLabService::sessionState(const AuthContext& context,
 Json::Value BuildLabService::joinSession(const AuthContext& context,
                                          const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -877,7 +877,7 @@ Json::Value BuildLabService::joinSession(const AuthContext& context,
 Json::Value BuildLabService::startLobby(const AuthContext& context,
                                         const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -937,7 +937,7 @@ Json::Value BuildLabService::playCard(const AuthContext& context,
                                       const std::string& cardCode,
                                       const std::string& targetId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -1044,7 +1044,7 @@ Json::Value BuildLabService::endTurn(const AuthContext& context,
                                      const std::string& sessionId,
                                      const std::string& idempotencyKey)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -1154,7 +1154,7 @@ Json::Value BuildLabService::endTurn(const AuthContext& context,
 Json::Value BuildLabService::abandon(const AuthContext& context,
                                      const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -1192,7 +1192,7 @@ Json::Value BuildLabService::abandon(const AuthContext& context,
 Json::Value BuildLabService::replay(const AuthContext& context,
                                     const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -1260,7 +1260,7 @@ Json::Value BuildLabService::authoringScenarios(const AuthContext& context)
     if (!context.member.hasRole("ADMIN"))
         throw web::ApiError(403, "FORBIDDEN",
                             "An administrator may author scenarios");
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT g.id::text AS id, g.code, g.title, g.mode, g.difficulty, "
         "       g.description, g.content_version, g.definition::text AS definition, "
         "       g.reward_xp, g.published, g.created_at, g.updated_at, "
@@ -1463,9 +1463,9 @@ Json::Value BuildLabService::publishScenario(const AuthContext& context,
 Json::Value BuildLabService::checkpoints(const AuthContext& context,
                                          const std::string& sessionId)
 {
-    if (!looksLikeUuid(sessionId))
+    if (!looksLikeId(sessionId))
         throw web::ApiError(404, "SESSION_NOT_FOUND", "Session not found");
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT c.session_id::text AS session_id, c.sequence, c.state::text AS state, "
         "       c.created_at "
         "FROM game_checkpoints c "
@@ -1497,7 +1497,7 @@ Json::Value BuildLabService::checkpoints(const AuthContext& context,
 
 int BuildLabService::expireGameTurns()
 {
-    auto due = infrastructure::Database::client()->execSqlSync(
+    auto due = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, organization_id::text AS organization_id "
         "FROM game_sessions WHERE status = 'ACTIVE' "
         "AND turn_deadline_at IS NOT NULL AND turn_deadline_at <= now() "

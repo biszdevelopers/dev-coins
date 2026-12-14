@@ -27,7 +27,7 @@ std::string one(const drogon::orm::Result& result,
     return result[0][column].as<std::string>();
 }
 
-std::string insertMember(drogon::orm::Transaction& tx,
+std::string insertMember(infrastructure::Transaction& tx,
                          const std::string& organizationId,
                          const std::string& username,
                          const std::string& displayName,
@@ -49,7 +49,7 @@ std::string insertMember(drogon::orm::Transaction& tx,
     return one(result, "id", "member " + username);
 }
 
-void grantRole(drogon::orm::Transaction& tx,
+void grantRole(infrastructure::Transaction& tx,
                const std::string& memberId,
                const std::string& role,
                const std::string& grantedBy)
@@ -62,7 +62,7 @@ void grantRole(drogon::orm::Transaction& tx,
         grantedBy);
 }
 
-std::string createWallet(drogon::orm::Transaction& tx,
+std::string createWallet(infrastructure::Transaction& tx,
                          const std::string& organizationId,
                          const std::string& kind,
                          const std::string& ownerMemberId)
@@ -76,14 +76,14 @@ std::string createWallet(drogon::orm::Transaction& tx,
     return one(result, "id", "wallet " + kind);
 }
 
-std::string memberWallet(drogon::orm::Transaction& tx,
+std::string memberWallet(infrastructure::Transaction& tx,
                          const std::string& organizationId,
                          const std::string& memberId)
 {
     return application::memberWalletId(tx, organizationId, memberId);
 }
 
-std::string executeIssuance(drogon::orm::Transaction& tx,
+std::string executeIssuance(infrastructure::Transaction& tx,
                             const std::string& organizationId,
                             const std::string& adminId,
                             const std::vector<std::string>& voterIds,
@@ -160,7 +160,7 @@ Json::Value seedDevelopment(const Config& config)
         throw std::runtime_error("refusing to seed a production environment");
     Database::initialize(config);
 
-    return inTransaction([](drogon::orm::Transaction& tx) {
+    return inTransaction([](infrastructure::Transaction& tx) {
         Json::Value summary;
         auto existing = tx.execSqlSync(
             "SELECT id::text FROM organizations WHERE slug = 'developers-club'");

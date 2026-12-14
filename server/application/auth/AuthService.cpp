@@ -28,7 +28,7 @@ std::string trimTo(const std::string& value, std::size_t maximum)
 std::vector<std::string> loadRoles(const std::string& memberId)
 {
     std::vector<std::string> roles;
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT role_code FROM member_roles WHERE member_id = $1 "
         "ORDER BY role_code",
         memberId);
@@ -57,7 +57,7 @@ LoginSession AuthService::login(const std::string& username,
                                 const std::string& userAgent,
                                 const std::string& previousSessionId)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT m.id::text AS id, m.organization_id::text AS organization_id, "
         "       m.username, m.display_name, m.password_hash, m.mfa_enabled, "
         "       m.mfa_secret, o.name AS organization_name, "
@@ -181,7 +181,7 @@ LoginSession AuthService::login(const std::string& username,
         std::max(1, infrastructure::runtimeConfig().sessionTtlHours);
     const std::string safeUserAgent = trimTo(userAgent, kMaximumUserAgentLength);
 
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
         if (mfaVerified)
         {
             auto locked = transaction.execSqlSync(
@@ -233,7 +233,7 @@ LoginSession AuthService::login(const std::string& username,
 
 void AuthService::logout(const AuthContext& context)
 {
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
         transaction.execSqlSync(
             "DELETE FROM sessions WHERE id = $1 AND member_id = $2",
             context.sessionId,
@@ -259,7 +259,7 @@ void AuthService::changePassword(const AuthContext& context,
 
     const std::string newHash = infrastructure::hashPassword(newPassword);
 
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
         auto rows = transaction.execSqlSync(
             "SELECT password_hash, mfa_enabled, mfa_secret, last_totp_step "
             "FROM members "
@@ -334,7 +334,7 @@ MfaEnrollment AuthService::beginMfaEnrollment(const AuthContext& context,
                                              const std::string& currentPassword)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> MfaEnrollment {
+        [&](infrastructure::Transaction& transaction) -> MfaEnrollment {
             auto rows = transaction.execSqlSync(
                 "SELECT password_hash, mfa_enabled FROM members "
                 "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -381,7 +381,7 @@ MfaEnrollment AuthService::beginMfaEnrollment(const AuthContext& context,
 void AuthService::confirmMfaEnrollment(const AuthContext& context,
                                        const std::string& code)
 {
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
         auto rows = transaction.execSqlSync(
             "SELECT mfa_enabled, mfa_secret, last_totp_step FROM members "
             "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -459,7 +459,7 @@ void AuthService::disableMfa(const AuthContext& context,
                              const std::string& currentPassword,
                              const std::string& code)
 {
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
         auto rows = transaction.execSqlSync(
             "SELECT password_hash, mfa_enabled, mfa_secret, last_totp_step "
             "FROM members "

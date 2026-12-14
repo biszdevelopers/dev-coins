@@ -87,6 +87,12 @@ void requireText(const std::string& value,
 
 bool isUuid(const std::string& value)
 {
+    bool numeric = !value.empty() && value.size() <= 18;
+    for (const char character : value)
+        numeric = numeric &&
+                  std::isdigit(static_cast<unsigned char>(character)) != 0;
+    if (numeric)
+        return true;
     if (value.size() != 36)
         return false;
     for (std::size_t index = 0; index < value.size(); ++index)
@@ -115,7 +121,7 @@ void requireAssetId(const std::string& assetId)
         throw web::ApiError(404, "NOT_FOUND", "Asset not found");
 }
 
-std::int64_t referenceCentsPerDc(drogon::orm::Transaction& transaction,
+std::int64_t referenceCentsPerDc(infrastructure::Transaction& transaction,
                                  const std::string& organizationId)
 {
     auto rows = transaction.execSqlSync(
@@ -192,7 +198,7 @@ std::string auctionSelectSql()
            "LEFT JOIN members w ON w.id = a.winner_member_id ";
 }
 
-AuctionState loadAuctionForUpdate(drogon::orm::Transaction& transaction,
+AuctionState loadAuctionForUpdate(infrastructure::Transaction& transaction,
                                   const std::string& organizationId,
                                   const std::string& auctionId)
 {
@@ -233,7 +239,7 @@ AuctionState loadAuctionForUpdate(drogon::orm::Transaction& transaction,
     return state;
 }
 
-std::optional<BidState> loadActiveBid(drogon::orm::Transaction& transaction,
+std::optional<BidState> loadActiveBid(infrastructure::Transaction& transaction,
                                       const std::string& organizationId,
                                       const std::string& auctionId)
 {
@@ -255,7 +261,7 @@ std::optional<BidState> loadActiveBid(drogon::orm::Transaction& transaction,
     return bid;
 }
 
-EscrowState loadEscrowForUpdate(drogon::orm::Transaction& transaction,
+EscrowState loadEscrowForUpdate(infrastructure::Transaction& transaction,
                                 const std::string& organizationId,
                                 const std::string& escrowId)
 {
@@ -277,7 +283,7 @@ EscrowState loadEscrowForUpdate(drogon::orm::Transaction& transaction,
     return escrow;
 }
 
-std::string requireMemberWallet(drogon::orm::Transaction& transaction,
+std::string requireMemberWallet(infrastructure::Transaction& transaction,
                                 const std::string& organizationId,
                                 const std::string& memberId,
                                 const char* errorCode)
@@ -292,7 +298,7 @@ std::string requireMemberWallet(drogon::orm::Transaction& transaction,
     return rows[0]["id"].as<std::string>();
 }
 
-std::string treasuryMemberId(drogon::orm::Transaction& transaction,
+std::string treasuryMemberId(infrastructure::Transaction& transaction,
                              const std::string& organizationId)
 {
     auto rows = transaction.execSqlSync(
@@ -305,7 +311,7 @@ std::string treasuryMemberId(drogon::orm::Transaction& transaction,
     return rows[0]["id"].as<std::string>();
 }
 
-void settleEscrow(drogon::orm::Transaction& transaction,
+void settleEscrow(infrastructure::Transaction& transaction,
                   const std::string& organizationId,
                   const std::string& escrowId,
                   const EscrowState& escrow,
@@ -331,7 +337,7 @@ void settleEscrow(drogon::orm::Transaction& transaction,
         organizationId);
 }
 
-void refundEscrow(drogon::orm::Transaction& transaction,
+void refundEscrow(infrastructure::Transaction& transaction,
                   const std::string& organizationId,
                   const EscrowState& escrow,
                   const std::string& recipientWallet,
@@ -369,7 +375,7 @@ Json::Value listAuctions(const AuthContext& context,
                             "status is not a recognised auction status");
 
     const std::string organizationId = context.member.organizationId;
-    auto& client = *infrastructure::Database::client();
+    auto& client = infrastructure::Database::client();
 
     auto totals = client.execSqlSync(
         "SELECT count(*)::bigint AS total FROM auctions "
@@ -403,7 +409,7 @@ Json::Value getAuction(const AuthContext& context,
 {
     requireAuctionId(auctionId);
     const std::string organizationId = context.member.organizationId;
-    auto& client = *infrastructure::Database::client();
+    auto& client = infrastructure::Database::client();
 
     auto rows = client.execSqlSync(
         auctionSelectSql() +
@@ -492,7 +498,7 @@ Json::Value createAuction(const AuthContext& context,
     web::requireRole(context, "DMC_MEMBER");
     web::requireVerifiedMfa(context);
 
-    return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+    return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
         const auto existing = beginIdempotentOperation(
             tx,
             organizationId,
@@ -658,7 +664,7 @@ Json::Value placeBid(const AuthContext& context,
     const std::string organizationId = context.member.organizationId;
     constexpr const char* kScope = "auction.bid";
 
-    return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+    return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
         const auto existing = beginIdempotentOperation(tx,
                                                        organizationId,
                                                        context.member.id,
@@ -858,7 +864,7 @@ Json::Value closeAuction(const AuthContext& context,
                          const std::string& auctionId)
 {    const std::string organizationId = context.member.organizationId;
 
-    return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+    return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
         const AuctionState auction =
             loadAuctionForUpdate(tx, organizationId, auctionId);
         if (auction.status != "OPEN")
@@ -944,7 +950,7 @@ Json::Value closeAuction(const AuthContext& context,
 
 void closeExpiredAuctions()
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, organization_id::text AS organization_id, "
         "created_by::text AS created_by "
         "FROM auctions WHERE status = 'OPEN' AND ends_at <= now() "
@@ -970,7 +976,7 @@ Json::Value confirmReceipt(const AuthContext& context,
 {
     const std::string organizationId = context.member.organizationId;
 
-    return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+    return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
         const AuctionState auction =
             loadAuctionForUpdate(tx, organizationId, auctionId);
         if (auction.status != "PENDING_RECEIPT")
@@ -1071,7 +1077,7 @@ Json::Value openDispute(const AuthContext& context,
     requireText(reason, "reason", 4000);
     const std::string organizationId = context.member.organizationId;
 
-    return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+    return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
         const AuctionState auction =
             loadAuctionForUpdate(tx, organizationId, auctionId);
         if (auction.status != "PENDING_RECEIPT")
@@ -1141,7 +1147,7 @@ Json::Value resolveDispute(const AuthContext& context,
 
     const std::string organizationId = context.member.organizationId;
 
-    return infrastructure::inTransaction([&](drogon::orm::Transaction& tx) {
+    return infrastructure::inTransaction([&](infrastructure::Transaction& tx) {
         const AuctionState auction =
             loadAuctionForUpdate(tx, organizationId, auctionId);
         if (auction.status != "PENDING_RECEIPT")

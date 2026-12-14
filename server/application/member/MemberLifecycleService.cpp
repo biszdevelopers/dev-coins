@@ -23,8 +23,8 @@ namespace
 
 const std::regex kUsernamePattern(R"(^[a-z0-9_.-]{3,40}$)");
 const std::regex kTokenPattern(R"(^[0-9a-f]{64}$)");
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
 const std::set<std::string>& assignableRoles()
 {
@@ -118,7 +118,7 @@ Json::Value MemberLifecycleService::listInvitations(const AuthContext& context)
     web::requireRole(context, "ADMIN");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT i.id::text AS id, i.roles::text AS roles, i.created_at, "
                 "       i.expires_at, i.used_at, i.used_member_id::text AS used_member_id, "
@@ -180,7 +180,7 @@ Json::Value MemberLifecycleService::createInvitation(const AuthContext& context,
         roleList.append(role);
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto inserted = transaction.execSqlSync(
                 "INSERT INTO member_invitations "
                 "(organization_id, token_hash, roles, expires_at, created_by) "
@@ -227,11 +227,11 @@ Json::Value MemberLifecycleService::revokeInvitation(
     const AuthContext& context, const std::string& invitationId)
 {
     web::requireRole(context, "ADMIN");
-    if (!std::regex_match(invitationId, kUuidPattern))
+    if (!std::regex_match(invitationId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid invitation id");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, used_at, revoked_at "
                 "FROM member_invitations "
@@ -273,7 +273,7 @@ Json::Value MemberLifecycleService::createRecovery(const AuthContext& context,
 {
     web::requireRole(context, "ADMIN");
     web::requireVerifiedMfa(context);
-    if (!std::regex_match(memberId, kUuidPattern))
+    if (!std::regex_match(memberId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid member id");
 
     const std::int64_t minutes =
@@ -292,7 +292,7 @@ Json::Value MemberLifecycleService::createRecovery(const AuthContext& context,
     }
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto members = transaction.execSqlSync(
                 "SELECT id::text AS id, username, is_system "
                 "FROM members WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -374,7 +374,7 @@ Json::Value MemberLifecycleService::registerMember(const Json::Value& body)
     const std::string passwordHash = infrastructure::hashPassword(password);
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto invitations = transaction.execSqlSync(
                 "SELECT i.id::text AS id, i.organization_id::text AS organization_id, "
                 "       i.roles::text AS roles, i.created_by::text AS created_by, "
@@ -495,7 +495,7 @@ Json::Value MemberLifecycleService::recoverAccount(const Json::Value& body)
     const std::string passwordHash = infrastructure::hashPassword(newPassword);
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto tokens = transaction.execSqlSync(
                 "SELECT id::text AS id, organization_id::text AS organization_id, "
                 "       member_id::text AS member_id, created_by::text AS created_by, "

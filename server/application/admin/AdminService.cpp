@@ -21,15 +21,15 @@
 namespace dcms::application {
 namespace {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::regex kUsernamePattern(R"(^[a-z0-9_.-]{3,40}$)");
 const std::regex kIsoTimestampPattern(
     R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 
-bool looksLikeUuid(const std::string& value)
+bool looksLikeId(const std::string& value)
 {
-    return std::regex_match(value, kUuidPattern);
+    return std::regex_match(value, kIdPattern);
 }
 
 std::string lowerCopy(std::string value)
@@ -109,7 +109,7 @@ std::string publicOrganizationId()
     const char* configured = std::getenv("DCMS_PUBLIC_ORG_SLUG");
     if (configured != nullptr && *configured != '\0')
     {
-        auto rows = infrastructure::Database::client()->execSqlSync(
+        auto rows = infrastructure::Database::client().execSqlSync(
             "SELECT id::text FROM organizations WHERE slug = $1",
             std::string(configured));
         if (rows.empty())
@@ -118,7 +118,7 @@ std::string publicOrganizationId()
         return rows[0]["id"].as<std::string>();
     }
 
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT id::text FROM organizations ORDER BY created_at ASC LIMIT 2");
     if (rows.size() != 1)
         throw web::ApiError(
@@ -135,7 +135,7 @@ Json::Value AdminService::listMembers(const AuthContext& context)
     web::requireAnyRole(context,
                         {"ADMIN", "DMC_MEMBER", "EVALUATOR", "AUDITOR"});
 
-    auto members = infrastructure::Database::client()->execSqlSync(
+    auto members = infrastructure::Database::client().execSqlSync(
         std::string("SELECT m.id::text AS id, m.username, m.display_name, "
                     "       m.status, m.is_system, m.mfa_enabled, ") +
             web::sqlUtc("m.created_at") +
@@ -145,7 +145,7 @@ Json::Value AdminService::listMembers(const AuthContext& context)
             "ORDER BY lower(m.username)",
         context.member.organizationId);
 
-    auto roleRows = infrastructure::Database::client()->execSqlSync(
+    auto roleRows = infrastructure::Database::client().execSqlSync(
         "SELECT mr.member_id::text AS member_id, mr.role_code "
         "FROM member_roles mr "
         "JOIN members m ON m.id = mr.member_id "
@@ -227,7 +227,7 @@ Json::Value AdminService::createMember(const AuthContext& context,
     const std::string passwordHash = infrastructure::hashPassword(password);
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto inserted = transaction.execSqlSync(
                 std::string(
                     "INSERT INTO members "
@@ -298,7 +298,7 @@ Json::Value AdminService::createMember(const AuthContext& context,
 Json::Value AdminService::listDisclosures()
 {
     const std::string organizationId = publicOrganizationId();
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         std::string("SELECT d.id::text AS id, d.version, d.title, d.body, ") +
         web::sqlUtc("d.effective_at") + " AS effective_at, " +
         web::sqlUtc("d.created_at") +
@@ -341,7 +341,7 @@ Json::Value AdminService::publishDisclosure(const AuthContext& context,
                             "effective_at must be an ISO-8601 timestamp");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto organization = transaction.execSqlSync(
                 "SELECT id FROM organizations WHERE id = $1 FOR UPDATE",
                 context.member.organizationId);
@@ -408,7 +408,7 @@ Json::Value AdminService::fileComplaint(const AuthContext& context,
     const std::string text = web::requireString(body, "body", 20000);
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto inserted = transaction.execSqlSync(
                 std::string(
                     "INSERT INTO complaints "
@@ -459,7 +459,7 @@ Json::Value AdminService::listComplaints(const AuthContext& context,
 {
     web::requireAnyRole(context, {"ADMIN", "EVALUATOR", "AUDITOR"});
 
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         complaintSelectSql() + "WHERE c.organization_id = $1 "
         "ORDER BY c.created_at DESC, c.id DESC LIMIT $2::int OFFSET $3::int",
         context.member.organizationId,
@@ -474,7 +474,7 @@ Json::Value AdminService::listComplaints(const AuthContext& context,
     result["items"] = items;
     result["limit"] = static_cast<Json::Int64>(limit);
     result["offset"] = static_cast<Json::Int64>(offset);
-    auto totals = infrastructure::Database::client()->execSqlSync(
+    auto totals = infrastructure::Database::client().execSqlSync(
         "SELECT COUNT(*) AS total FROM complaints WHERE organization_id = $1",
         context.member.organizationId);
     result["total"] = static_cast<Json::Int64>(
@@ -488,14 +488,14 @@ Json::Value AdminService::resolveComplaint(const AuthContext& context,
 {
     web::requireRole(context, "ADMIN");
 
-    if (!looksLikeUuid(complaintId))
+    if (!looksLikeId(complaintId))
         throw web::ApiError(404, "COMPLAINT_NOT_FOUND", "Complaint not found");
 
     const std::string resolution =
         web::requireString(body, "resolution", 20000);
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto existing = transaction.execSqlSync(
                 "SELECT status FROM complaints "
                 "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -542,7 +542,7 @@ Json::Value AdminService::updateMemberState(const AuthContext& context,
                                             const Json::Value& body)
 {
     web::requireRole(context, "ADMIN");
-    if (!looksLikeUuid(memberId))
+    if (!looksLikeId(memberId))
         throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
     if (action != "SUSPEND" && action != "REACTIVATE" &&
         action != "REVOKE_SESSIONS" && action != "ANONYMIZE")
@@ -560,7 +560,7 @@ Json::Value AdminService::updateMemberState(const AuthContext& context,
                             "You cannot perform this action on your own account");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto members = transaction.execSqlSync(
                 "SELECT id::text AS id, username, display_name, status, "
                 "       is_system FROM members "

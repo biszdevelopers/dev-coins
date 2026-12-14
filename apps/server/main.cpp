@@ -126,8 +126,10 @@ dcms::infrastructure::Config databaseOnlyConfig()
 {
     dcms::infrastructure::Config config;
     config.databaseUrl = envOr("DCMS_DATABASE_URL", "");
-    if (config.databaseUrl.empty())
-        throw std::runtime_error("DCMS_DATABASE_URL is not set");
+    config.databasePath = envOr("DCMS_DATABASE_PATH", "");
+    if (config.databaseUrl.empty() && config.databasePath.empty())
+        throw std::runtime_error(
+            "Set DCMS_DATABASE_URL or DCMS_DATABASE_PATH");
     config.databasePoolSize =
         std::max(1, std::stoi(envOr("DCMS_DATABASE_POOL_SIZE", "4")));
     config.environment = envOr("DCMS_ENV", "development");
@@ -179,7 +181,7 @@ drogon::HttpResponsePtr healthHandler(const drogon::HttpRequestPtr&)
         checked = true;
         try
         {
-            dcms::infrastructure::Database::client()->execSqlSync("SELECT 1");
+            dcms::infrastructure::Database::client().execSqlSync("SELECT 1");
             healthy = true;
         }
         catch (const std::exception& error)
@@ -231,10 +233,10 @@ int runServer()
                 }
                 try
                 {
-                    auto client = dcms::infrastructure::Database::client();
-                    client->execSqlSync(
+                    auto& client = dcms::infrastructure::Database::client();
+                    client.execSqlSync(
                         "DELETE FROM sessions WHERE expires_at < now()");
-                    client->execSqlSync(
+                    client.execSqlSync(
                         "DELETE FROM idempotency_keys "
                         "WHERE created_at < now() - interval '30 days'");
                     dcms::application::EvidenceService::collectGarbage();
@@ -594,9 +596,11 @@ int main(int argc, char* argv[])
         if (migrate)
         {
             const auto config = databaseOnlyConfig();
-            const std::string directory =
-                envOr("DCMS_MIGRATIONS_DIR", "database/migrations");
-            dcms::infrastructure::runMigrations(config.databaseUrl, directory);
+            const std::string directory = envOr(
+                "DCMS_MIGRATIONS_DIR",
+                config.databasePath.empty() ? "database/migrations-postgres"
+                                            : "database/migrations-sqlite");
+            dcms::infrastructure::runMigrations(config, directory);
             std::cout << "Migrations complete.\n";
             return 0;
         }
@@ -668,7 +672,7 @@ int main(int argc, char* argv[])
                 std::cerr << "AI price file must be an array or {models: []}\n";
                 return 2;
             }
-            auto adminRows = dcms::infrastructure::Database::client()->execSqlSync(
+            auto adminRows = dcms::infrastructure::Database::client().execSqlSync(
                 "SELECT m.id::text AS member_id, m.organization_id::text "
                 "AS organization_id FROM members m "
                 "WHERE m.status = 'ACTIVE' AND EXISTS ("

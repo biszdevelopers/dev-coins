@@ -38,7 +38,7 @@ Json::Value rows(const drogon::orm::Result& result)
 
 }  // namespace
 
-Json::Value exportMemberData(drogon::orm::DbClient& database,
+Json::Value exportMemberData(infrastructure::Db& database,
                              const std::string& organizationId,
                              const std::string& memberId)
 {
@@ -149,7 +149,7 @@ Json::Value exportMemberData(drogon::orm::DbClient& database,
     return exportValue;
 }
 
-std::string requestAccountDeletion(drogon::orm::DbClient& database,
+std::string requestAccountDeletion(infrastructure::Db& database,
                                    const std::string& organizationId,
                                    const std::string& memberId,
                                    const std::string& reason)

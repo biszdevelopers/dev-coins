@@ -1,4 +1,5 @@
 #pragma once
+#include "infrastructure/database/Db.h"
 
 #include <json/json.h>
 
@@ -24,25 +25,25 @@ struct XpBalance
 class XpService
 {
   public:
-    static void appendEvent(drogon::orm::Transaction& transaction,
+    static void appendEvent(infrastructure::Transaction& transaction,
                             const std::string& organizationId, const std::string& memberId,
                             std::int64_t earnedDelta, std::int64_t deterministicDelta,
                             const std::string& kind, const std::string& description,
                             const std::string& referenceType, const std::string& referenceId,
                             const std::string& createdBy, std::int64_t* eventId = nullptr);
 
-    static XpBalance lockedBalance(drogon::orm::Transaction& transaction,
+    static XpBalance lockedBalance(infrastructure::Transaction& transaction,
                                    const std::string& organizationId, const std::string& memberId);
 
     // Deterministic-use XP is spent first, then earned XP. Throws
     // INSUFFICIENT_XP when the combined balance cannot cover the price.
-    static void spend(drogon::orm::Transaction& transaction, const std::string& organizationId,
+    static void spend(infrastructure::Transaction& transaction, const std::string& organizationId,
                       const std::string& memberId, std::int64_t priceXp, const std::string& kind,
                       const std::string& description, const std::string& referenceType,
                       const std::string& referenceId);
 
     // Randomized pulls require earned XP only.
-    static void spendEarned(drogon::orm::Transaction& transaction,
+    static void spendEarned(infrastructure::Transaction& transaction,
                             const std::string& organizationId, const std::string& memberId,
                             std::int64_t priceXp, const std::string& kind,
                             const std::string& description, const std::string& referenceType,
@@ -50,7 +51,7 @@ class XpService
 
     // Grants the 200 DC and 300 earned XP opening allocation exactly once.
     // Returns true when the allocation was created by this call.
-    static bool grantGenesisIfNeeded(drogon::orm::Transaction& transaction,
+    static bool grantGenesisIfNeeded(infrastructure::Transaction& transaction,
                                      const std::string& organizationId, const std::string& memberId,
                                      const std::string& actorMemberId);
 

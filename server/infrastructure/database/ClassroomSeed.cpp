@@ -25,7 +25,7 @@ std::string requireOne(const drogon::orm::Result& result,
     return result[0][column].as<std::string>();
 }
 
-std::string createMember(drogon::orm::Transaction& tx,
+std::string createMember(infrastructure::Transaction& tx,
                          const std::string& organizationId,
                          const std::string& username,
                          const std::string& displayName,
@@ -58,7 +58,7 @@ std::string createMember(drogon::orm::Transaction& tx,
     return memberId;
 }
 
-std::string wallet(drogon::orm::Transaction& tx,
+std::string wallet(infrastructure::Transaction& tx,
                    const std::string& organizationId,
                    const std::string& kind,
                    const std::string& ownerId)
@@ -72,7 +72,7 @@ std::string wallet(drogon::orm::Transaction& tx,
     return requireOne(result, "id", "wallet " + kind);
 }
 
-void simulateIssuance(drogon::orm::Transaction& tx,
+void simulateIssuance(infrastructure::Transaction& tx,
                       const std::string& organizationId,
                       const std::string& actorId,
                       const std::string& recipientWallet,
@@ -154,7 +154,7 @@ Json::Value createClassroomOrganization(const Config& config,
     const std::string teacherPassword = randomHex(12);
     const std::string studentPassword = randomHex(12);
 
-    auto summary = inTransaction([&](drogon::orm::Transaction& tx) {
+    auto summary = inTransaction([&](infrastructure::Transaction& tx) {
         auto duplicate = tx.execSqlSync(
             "SELECT 1 FROM organizations WHERE slug = $1", slug);
         if (!duplicate.empty())

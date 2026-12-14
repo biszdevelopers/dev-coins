@@ -28,12 +28,12 @@ namespace
 {
 
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
 constexpr std::int64_t kPullCostPerCard = 100;
 
-bool looksLikeUuid(const std::string& value)
+bool looksLikeId(const std::string& value)
 {
     if (value.size() != 36)
         return false;
@@ -534,7 +534,7 @@ Json::Value ArchiveService::overview(const AuthContext& context)
     Json::Value result;
     result["xp"] = XpService::summary(context, "");
 
-    auto& client = *Database::client();
+    auto& client = Database::client();
     auto collections =
         client.execSqlSync("SELECT c.code, c.name, c.description, c.binder_theme, "
                            "(SELECT count(*) FROM card_definitions d WHERE d.collection_id = c.id "
@@ -620,7 +620,7 @@ Json::Value ArchiveService::overview(const AuthContext& context)
 
 Json::Value ArchiveService::collections(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT c.id::text AS id, c.code, c.name, c.description, c.subject, "
         "c.binder_theme, c.sort_order, "
         "(SELECT count(*) FROM card_definitions d WHERE d.collection_id = c.id "
@@ -696,7 +696,7 @@ Json::Value ArchiveService::catalog(const AuthContext& context, const std::strin
                               "   OR ($5 = 'achievement' AND d.achievement_only) "
                               "   OR ($5 = 'commemorative' AND d.code LIKE 'comm-%')) ";
 
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT " + cardColumns() +
             ", (SELECT count(*) FROM card_instances i "
             "   WHERE i.definition_id = d.id AND i.organization_id = $6 "
@@ -711,7 +711,7 @@ Json::Value ArchiveService::catalog(const AuthContext& context, const std::strin
         context.member.id, limit, offset);
 
     auto totals =
-        Database::client()->execSqlSync("SELECT count(*) AS total FROM card_definitions d "
+        Database::client().execSqlSync("SELECT count(*) AS total FROM card_definitions d "
                                         "JOIN archive_collections c ON c.id = d.collection_id " +
                                             where,
                                         collectionCode, rarity, search, ownership, scope,
@@ -735,9 +735,9 @@ Json::Value ArchiveService::catalog(const AuthContext& context, const std::strin
 
 Json::Value ArchiveService::cardDetail(const AuthContext& context, const std::string& definitionId)
 {
-    if (!looksLikeUuid(definitionId))
+    if (!looksLikeId(definitionId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT " + cardColumns() +
             ", (SELECT count(*) FROM card_instances i "
             "   WHERE i.definition_id = d.id AND i.organization_id = $2 "
@@ -753,7 +753,7 @@ Json::Value ArchiveService::cardDetail(const AuthContext& context, const std::st
     card["owned_count"] = number(rows[0]["owned_count"].as<std::int64_t>());
     card["wishlisted"] = rows[0]["wishlisted"].as<bool>();
 
-    auto instances = Database::client()->execSqlSync(
+    auto instances = Database::client().execSqlSync(
         instanceSelect() + "WHERE i.organization_id = $1 AND i.owner_member_id = $2 "
                            "AND i.definition_id = $3 AND i.destroyed_at IS NULL "
                            "ORDER BY i.acquired_at DESC",
@@ -763,7 +763,7 @@ Json::Value ArchiveService::cardDetail(const AuthContext& context, const std::st
         instanceItems.append(instanceJson(row));
     card["instances"] = instanceItems;
 
-    auto listings = Database::client()->execSqlSync(
+    auto listings = Database::client().execSqlSync(
         "SELECT l.id::text AS id, l.price_xp, m.username AS seller, " +
             web::sqlUtc("l.created_at") +
             " AS created_at FROM card_listings l "
@@ -788,7 +788,7 @@ Json::Value ArchiveService::cardDetail(const AuthContext& context, const std::st
 
 Json::Value ArchiveService::binder(const AuthContext& context, int limit, int offset)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         instanceSelect() + "WHERE i.organization_id = $1 AND i.owner_member_id = $2 "
                            "AND i.destroyed_at IS NULL "
                            "ORDER BY i.acquired_at DESC LIMIT $3::int OFFSET $4::int",
@@ -797,7 +797,7 @@ Json::Value ArchiveService::binder(const AuthContext& context, int limit, int of
     for (const auto& row : rows)
         items.append(instanceJson(row));
     auto totals =
-        Database::client()->execSqlSync("SELECT count(*) AS total FROM card_instances "
+        Database::client().execSqlSync("SELECT count(*) AS total FROM card_instances "
                                         "WHERE organization_id = $1 AND owner_member_id = $2 "
                                         "AND destroyed_at IS NULL",
                                         context.member.organizationId, context.member.id);
@@ -938,7 +938,7 @@ Json::Value ArchiveService::pull(const AuthContext& context, const std::string& 
 Json::Value ArchiveService::purchase(const AuthContext& context, const std::string& idempotencyKey,
                                      const std::string& definitionId)
 {
-    if (!looksLikeUuid(definitionId))
+    if (!looksLikeId(definitionId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
@@ -1005,7 +1005,7 @@ Json::Value ArchiveService::purchase(const AuthContext& context, const std::stri
 Json::Value ArchiveService::dismantle(const AuthContext& context, const std::string& idempotencyKey,
                                       const std::string& instanceId)
 {
-    if (!looksLikeUuid(instanceId))
+    if (!looksLikeId(instanceId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card instance not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
@@ -1077,7 +1077,7 @@ Json::Value ArchiveService::dismantle(const AuthContext& context, const std::str
 Json::Value ArchiveService::craft(const AuthContext& context, const std::string& idempotencyKey,
                                   const std::string& definitionId)
 {
-    if (!looksLikeUuid(definitionId))
+    if (!looksLikeId(definitionId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
@@ -1155,7 +1155,7 @@ Json::Value ArchiveService::craft(const AuthContext& context, const std::string&
 
 Json::Value ArchiveService::vouchers(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync("SELECT id::text AS id, milestone_pull_count, " +
+    auto rows = Database::client().execSqlSync("SELECT id::text AS id, milestone_pull_count, " +
                                                     web::sqlUtc("issued_at") + " AS issued_at, " +
                                                     web::sqlUtc("redeemed_at") +
                                                     " AS redeemed_at FROM selection_vouchers "
@@ -1182,7 +1182,7 @@ Json::Value ArchiveService::redeemVoucher(const AuthContext& context,
                                           const std::string& voucherId,
                                           const std::string& definitionId)
 {
-    if (!looksLikeUuid(voucherId) || !looksLikeUuid(definitionId))
+    if (!looksLikeId(voucherId) || !looksLikeId(definitionId))
         throw web::ApiError(404, "VOUCHER_NOT_FOUND", "Voucher not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
@@ -1319,15 +1319,15 @@ Json::Value ArchiveService::customize(const AuthContext& context, const std::str
 Json::Value ArchiveService::wishlist(const AuthContext& context, const std::string& definitionId,
                                      bool wanted)
 {
-    if (!looksLikeUuid(definitionId))
+    if (!looksLikeId(definitionId))
         throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
     if (wanted)
     {
-        auto definitions = Database::client()->execSqlSync(
+        auto definitions = Database::client().execSqlSync(
             "SELECT 1 FROM card_definitions WHERE id = $1", definitionId);
         if (definitions.empty())
             throw web::ApiError(404, "CARD_NOT_FOUND", "Card not found");
-        Database::client()->execSqlSync("INSERT INTO wishlists "
+        Database::client().execSqlSync("INSERT INTO wishlists "
                                         "(organization_id, member_id, card_definition_id) "
                                         "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
                                         context.member.organizationId, context.member.id,
@@ -1335,7 +1335,7 @@ Json::Value ArchiveService::wishlist(const AuthContext& context, const std::stri
     }
     else
     {
-        Database::client()->execSqlSync("DELETE FROM wishlists WHERE organization_id = $1 "
+        Database::client().execSqlSync("DELETE FROM wishlists WHERE organization_id = $1 "
                                         "AND member_id = $2 AND card_definition_id = $3",
                                         context.member.organizationId, context.member.id,
                                         definitionId);
@@ -1348,7 +1348,7 @@ Json::Value ArchiveService::wishlist(const AuthContext& context, const std::stri
 
 Json::Value ArchiveService::scratch(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT s.id::text AS id, s.week_start::text, s.status, "
         "s.outcome_type, s.outcome_xp, s.outcome_fragments, "
         "s.outcome_treatment, " +
@@ -1384,7 +1384,7 @@ Json::Value ArchiveService::scratch(const AuthContext& context)
 Json::Value ArchiveService::revealScratch(const AuthContext& context,
                                           const std::string& entitlementId)
 {
-    if (!looksLikeUuid(entitlementId))
+    if (!looksLikeId(entitlementId))
         throw web::ApiError(404, "SCRATCH_NOT_FOUND", "Entitlement not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value
@@ -1523,7 +1523,7 @@ Json::Value ArchiveService::revealScratch(const AuthContext& context,
 
 Json::Value ArchiveService::achievements(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT a.code, a.name, a.description, a.category, a.auto_type, "
         "a.threshold, a.card_code, d.name AS card_name, d.rarity AS card_rarity, "
         "ma.awarded_at IS NOT NULL AS awarded, ma.evidence "

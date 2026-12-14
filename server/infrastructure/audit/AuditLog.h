@@ -1,4 +1,5 @@
 #pragma once
+#include "infrastructure/database/Db.h"
 
 #include <json/json.h>
 
@@ -13,7 +14,7 @@ namespace dcms::infrastructure {
 // Append-only, hash-chained audit trail. Must be called inside the same
 // database transaction as the action it records, while holding the
 // organisation's audit head row lock.
-void appendAuditEvent(drogon::orm::Transaction& transaction,
+void appendAuditEvent(infrastructure::Transaction& transaction,
                       const std::string& organizationId,
                       const std::string& actorMemberId,
                       const std::string& eventType,

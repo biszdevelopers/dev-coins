@@ -21,10 +21,10 @@ namespace dcms::application {
 namespace {
 
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
-bool looksLikeUuid(const std::string& value)
+bool looksLikeId(const std::string& value)
 {
     if (value.size() != 36)
         return false;
@@ -369,7 +369,7 @@ Json::Value claimDetail(Transaction& transaction,
 
 Json::Value AiSubsidyService::models(const AuthContext& context)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT id::text AS id, provider, model_name, model_version, "
         "billing_period, input_price_micro_per_mtok, "
         "output_price_micro_per_mtok, cached_input_price_micro_per_mtok, "
@@ -389,7 +389,7 @@ Json::Value AiSubsidyService::models(const AuthContext& context)
 
 Json::Value AiSubsidyService::eligibility(const AuthContext& context)
 {
-    auto submissions = Database::client()->execSqlSync(
+    auto submissions = Database::client().execSqlSync(
         "SELECT s.id::text AS submission_id, s.bounty_id::text AS bounty_id, "
         "b.title, rg.amount AS reward, b.reward_min, b.reward_max, "
         "(SELECT r.id::text FROM reviews r WHERE r.submission_id = s.id "
@@ -416,7 +416,7 @@ Json::Value AiSubsidyService::eligibility(const AuthContext& context)
                                 : Json::Value(row["review_id"].as<std::string>());
         submissionItems.append(item);
     }
-    auto modelRows = Database::client()->execSqlSync(
+    auto modelRows = Database::client().execSqlSync(
         "SELECT id::text AS id, provider, model_name, model_version, "
         "input_price_micro_per_mtok, output_price_micro_per_mtok "
         "FROM ai_models WHERE active ORDER BY provider, model_name");
@@ -434,7 +434,7 @@ Json::Value AiSubsidyService::eligibility(const AuthContext& context)
             number(row["output_price_micro_per_mtok"].as<std::int64_t>());
         models.append(item);
     }
-    auto envelopes = Database::client()->execSqlSync(
+    auto envelopes = Database::client().execSqlSync(
         "SELECT id::text AS id, title, amount, envelope_consumed, "
         "(amount - envelope_consumed) AS remaining "
         "FROM monetary_proposals WHERE organization_id = $1 "
@@ -472,7 +472,7 @@ Json::Value AiSubsidyService::createModel(const AuthContext& context,
     const std::string official =
         web::optionalString(body, "official_reference");
     const std::string notes = web::optionalString(body, "notes");
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "INSERT INTO ai_models "
         "(provider, model_name, model_version, billing_period, "
         " input_price_micro_per_mtok, output_price_micro_per_mtok, "
@@ -516,13 +516,13 @@ Json::Value AiSubsidyService::claims(const AuthContext& context,
                       "AND ($2 = '' OR c.status = $2) ";
     drogon::orm::Result rows =
         privileged
-            ? Database::client()->execSqlSync(
+            ? Database::client().execSqlSync(
                   sql + "ORDER BY c.created_at DESC LIMIT $3::int OFFSET $4::int",
                   context.member.organizationId,
                   status,
                   limit,
                   offset)
-            : Database::client()->execSqlSync(
+            : Database::client().execSqlSync(
                   sql +
                       "AND c.member_id = $3 "
                       "ORDER BY c.created_at DESC LIMIT $4::int OFFSET $5::int",
@@ -544,7 +544,7 @@ Json::Value AiSubsidyService::claims(const AuthContext& context,
 Json::Value AiSubsidyService::claim(const AuthContext& context,
                                     const std::string& claimId)
 {
-    if (!looksLikeUuid(claimId))
+    if (!looksLikeId(claimId))
         throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -745,7 +745,7 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
                                           const std::string& claimId,
                                           const Json::Value& body)
 {
-    if (!looksLikeUuid(claimId))
+    if (!looksLikeId(claimId))
         throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
     web::requireAnyRole(context, {"BOUNTY_REVIEWER", "ADMIN", "EVALUATOR"});
     const std::string action = web::requireString(body, "action", 20);
@@ -1000,7 +1000,7 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
 Json::Value AiSubsidyService::cancelClaim(const AuthContext& context,
                                           const std::string& claimId)
 {
-    if (!looksLikeUuid(claimId))
+    if (!looksLikeId(claimId))
         throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
     return infrastructure::inTransaction(
         [&](Transaction& transaction) -> Json::Value {
@@ -1061,7 +1061,7 @@ Json::Value AiSubsidyService::appeals(const AuthContext& context,
                                       int limit)
 {
     const bool privileged = reviewer(context);
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT a.id::text AS id, a.claim_id::text AS claim_id, "
         "a.member_id::text AS member_id, m.username, b.title AS bounty_title, "
         "model.model_name, a.reason, a.evidence, a.status, a.decision_note, "
@@ -1091,7 +1091,7 @@ Json::Value AiSubsidyService::createAppeal(const AuthContext& context,
                                            const std::string& claimId,
                                            const Json::Value& body)
 {
-    if (!looksLikeUuid(claimId))
+    if (!looksLikeId(claimId))
         throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
     const std::string reason = web::requireString(body, "reason", 5000);
     if (reason.size() < 20)
@@ -1155,7 +1155,7 @@ Json::Value AiSubsidyService::decideAppeal(const AuthContext& context,
                                            const std::string& appealId,
                                            const Json::Value& body)
 {
-    if (!looksLikeUuid(appealId))
+    if (!looksLikeId(appealId))
         throw web::ApiError(404, "APPEAL_NOT_FOUND", "Appeal not found");
     if (!reviewer(context))
         throw web::ApiError(403, "FORBIDDEN", "A reviewer role is required");

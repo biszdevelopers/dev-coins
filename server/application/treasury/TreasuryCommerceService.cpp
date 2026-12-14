@@ -21,8 +21,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
 bool treasuryAdmin(const AuthContext& context)
 {
@@ -123,7 +123,7 @@ std::string procurementSelect()
            "LEFT JOIN members approver ON approver.id = p.approved_by ";
 }
 
-Json::Value budgetJson(drogon::orm::Transaction& transaction,
+Json::Value budgetJson(infrastructure::Transaction& transaction,
                        const std::string& organizationId)
 {
     auto rows = transaction.execSqlSync(
@@ -171,7 +171,7 @@ Json::Value budgetJson(drogon::orm::Transaction& transaction,
     return result;
 }
 
-std::int64_t categoryRemaining(drogon::orm::Transaction& transaction,
+std::int64_t categoryRemaining(infrastructure::Transaction& transaction,
                                const std::string& organizationId,
                                const std::string& category)
 {
@@ -266,7 +266,7 @@ std::string orderSelect()
            "JOIN members m ON m.id = o.buyer_member_id ";
 }
 
-void deliverInventory(drogon::orm::Transaction& transaction,
+void deliverInventory(infrastructure::Transaction& transaction,
                       const std::string& organizationId,
                       const std::string& orderId)
 {
@@ -326,7 +326,7 @@ void deliverInventory(drogon::orm::Transaction& transaction,
         orderId);
 }
 
-void refundOrder(drogon::orm::Transaction& transaction,
+void refundOrder(infrastructure::Transaction& transaction,
                  const AuthContext& context,
                  const std::string& orderId,
                  const std::string& note)
@@ -385,7 +385,7 @@ void refundOrder(drogon::orm::Transaction& transaction,
 Json::Value TreasuryCommerceService::budget(const AuthContext& context)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             return budgetJson(transaction, context.member.organizationId);
         });
 }
@@ -393,7 +393,7 @@ Json::Value TreasuryCommerceService::budget(const AuthContext& context)
 Json::Value TreasuryCommerceService::listSuppliers(const AuthContext& context)
 {
     requireTreasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, name, contact, notes, active, "
         "created_at::text AS created_at FROM procurement_suppliers "
         "WHERE organization_id = $1 ORDER BY active DESC, name",
@@ -414,7 +414,7 @@ Json::Value TreasuryCommerceService::createSupplier(const AuthContext& context,
     const std::string contact = web::optionalString(body, "contact", "");
     const std::string notes = web::optionalString(body, "notes", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto inserted = transaction.execSqlSync(
                 "INSERT INTO procurement_suppliers "
                 "(organization_id, name, contact, notes, created_by) "
@@ -444,7 +444,7 @@ Json::Value TreasuryCommerceService::listProcurement(const AuthContext& context,
                                                      int limit)
 {
     requireTreasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         procurementSelect() +
             "WHERE p.organization_id = $1 AND ($2 = '' OR p.status = $2) "
             "ORDER BY p.created_at DESC LIMIT $3::int",
@@ -475,7 +475,7 @@ Json::Value TreasuryCommerceService::createProcurement(
         throw web::ApiError(422, "INVALID_FIELD", "quantity or cost is too large");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto categoryRow = transaction.execSqlSync(
                 "SELECT code FROM procurement_categories WHERE code = $1",
                 category);
@@ -533,9 +533,9 @@ Json::Value TreasuryCommerceService::procurementDetail(
     const AuthContext& context, const std::string& id)
 {
     requireTreasuryAdmin(context);
-    if (!std::regex_match(id, kUuidPattern))
+    if (!std::regex_match(id, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid procurement id");
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         procurementSelect() + "WHERE p.id = $1 AND p.organization_id = $2",
         id,
         context.member.organizationId);
@@ -551,7 +551,7 @@ Json::Value TreasuryCommerceService::approveProcurement(
     requireTreasuryAdminWithMfa(context);
     const std::string note = web::optionalString(body, "note", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, category_code, estimated_cost_usd_cents, status "
                 "FROM procurement_proposals WHERE id = $1 AND organization_id = $2 "
@@ -600,7 +600,7 @@ Json::Value TreasuryCommerceService::markOrdered(const AuthContext& context,
 {
     requireTreasuryAdminWithMfa(context);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE procurement_proposals SET status = 'ORDERED', "
                 "ordered_at = now() WHERE id = $1 AND organization_id = $2 "
@@ -632,7 +632,7 @@ Json::Value TreasuryCommerceService::receiveProcurement(
         upperCopy(web::optionalString(body, "condition", "NEW"));
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, category_code, title, description, quantity, "
                 "estimated_cost_usd_cents, status "
@@ -710,7 +710,7 @@ Json::Value TreasuryCommerceService::cancelProcurement(
     requireTreasuryAdmin(context);
     const std::string reason = web::requireString(body, "reason", 500);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE procurement_proposals SET status = 'CANCELLED', "
                 "cancel_reason = $3, decided_at = COALESCE(decided_at, now()) "
@@ -735,7 +735,7 @@ Json::Value TreasuryCommerceService::listRequests(const AuthContext& context,
                                                   int limit)
 {
     const bool admin = treasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT r.id::text AS id, r.member_id::text AS member_id, m.username, "
         "r.title, r.description, r.estimated_cost_usd_cents, r.status, "
         "r.decision_note, r.created_at::text AS created_at, "
@@ -766,7 +766,7 @@ Json::Value TreasuryCommerceService::createRequest(
     const std::int64_t estimated =
         web::optionalInt64(body, "estimated_cost_usd_cents", 0);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto inserted = transaction.execSqlSync(
                 "INSERT INTO procurement_requests "
                 "(organization_id, member_id, title, description, "
@@ -803,7 +803,7 @@ Json::Value TreasuryCommerceService::decideRequest(
         throw web::ApiError(400, "INVALID_FIELD", "invalid request status");
     const std::string note = web::optionalString(body, "note", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE procurement_requests SET status = $2, decision_note = $3, "
                 "decided_by = $4, decided_at = now() WHERE id = $1 "
@@ -830,7 +830,7 @@ Json::Value TreasuryCommerceService::decideRequest(
 
 Json::Value TreasuryCommerceService::listShopItems(const AuthContext& context)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, asset_id::text AS asset_id, title, description, "
         "condition, image_reference, price_minor, quantity_available, "
         "quantity_reserved, status, created_at::text AS created_at "
@@ -850,7 +850,7 @@ Json::Value TreasuryCommerceService::createShopItem(
 {
     requireTreasuryAdmin(context);
     const std::string assetId = web::requireString(body, "asset_id", 36);
-    if (!std::regex_match(assetId, kUuidPattern))
+    if (!std::regex_match(assetId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "asset_id must be a UUID");
     const std::string title = web::requireString(body, "title", 200);
     const std::string description = web::optionalString(body, "description", "");
@@ -860,7 +860,7 @@ Json::Value TreasuryCommerceService::createShopItem(
     const std::int64_t quantity = web::requireInt64(body, "quantity", 1);
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto assets = transaction.execSqlSync(
                 "SELECT id::text AS id, quantity, status FROM assets "
                 "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -927,7 +927,7 @@ Json::Value TreasuryCommerceService::withdrawShopItem(
 {
     requireTreasuryAdmin(context);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE treasury_shop_items SET status = 'WITHDRAWN' "
                 "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' "
@@ -948,7 +948,7 @@ Json::Value TreasuryCommerceService::listOrders(const AuthContext& context,
                                                 int limit)
 {
     const bool admin = treasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         orderSelect() +
             "WHERE o.organization_id = $1 AND (NOT $2::bool OR "
             "o.buyer_member_id = $3) ORDER BY o.created_at DESC LIMIT $4::int",
@@ -969,11 +969,11 @@ Json::Value TreasuryCommerceService::createOrder(
     const AuthContext& context, const std::string& itemId,
     const Json::Value& body, const std::string& idempotencyKey)
 {
-    if (!std::regex_match(itemId, kUuidPattern))
+    if (!std::regex_match(itemId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid shop item id");
     const std::int64_t quantity = web::requireInt64(body, "quantity", 1);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto existing = beginIdempotentOperation(
                 transaction,
                 context.member.organizationId,
@@ -1080,7 +1080,7 @@ Json::Value TreasuryCommerceService::confirmDelivery(
 {
     const std::string note = web::optionalString(body, "delivery_note", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT buyer_member_id::text AS buyer, status "
                 "FROM treasury_shop_orders WHERE id = $1 AND organization_id = $2 "
@@ -1115,7 +1115,7 @@ Json::Value TreasuryCommerceService::cancelOrder(const AuthContext& context,
                                                  const std::string& orderId)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT buyer_member_id::text AS buyer, status "
                 "FROM treasury_shop_orders WHERE id = $1 AND organization_id = $2 "
@@ -1145,7 +1145,7 @@ Json::Value TreasuryCommerceService::disputeOrder(
 {
     const std::string reason = web::requireString(body, "reason", 1000);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT buyer_member_id::text AS buyer, status "
                 "FROM treasury_shop_orders WHERE id = $1 AND organization_id = $2 "
@@ -1182,7 +1182,7 @@ Json::Value TreasuryCommerceService::resolveDispute(
     if (action != "REFUND" && action != "COMPLETE")
         throw web::ApiError(400, "INVALID_FIELD", "action must be REFUND or COMPLETE");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT status FROM treasury_shop_orders WHERE id = $1 "
                 "AND organization_id = $2 FOR UPDATE",

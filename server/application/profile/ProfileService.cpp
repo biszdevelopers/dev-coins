@@ -21,8 +21,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::regex kTrackPattern(R"(^[a-z0-9][a-z0-9-]{1,39}$)");
 
 std::string upperCopy(std::string value)
@@ -62,20 +62,15 @@ std::vector<std::string> readTracks(const drogon::orm::Row& row)
 
 std::string trackLiteral(const std::vector<std::string>& tracks)
 {
-    if (tracks.empty())
-        return "{}";
-    std::string literal = "{";
-    for (std::size_t index = 0; index < tracks.size(); ++index)
-    {
-        if (index)
-            literal += ",";
-        literal += "\"" + tracks[index] + "\"";
-    }
-    literal += "}";
-    return literal;
+    Json::Value array(Json::arrayValue);
+    for (const auto& track : tracks)
+        array.append(track);
+    Json::StreamWriterBuilder builder;
+    builder["indentation"] = "";
+    return Json::writeString(builder, array);
 }
 
-drogon::orm::Row loadMember(drogon::orm::Transaction& transaction,
+drogon::orm::Row loadMember(infrastructure::Transaction& transaction,
                             const std::string& organizationId,
                             const std::string& memberId)
 {
@@ -85,7 +80,7 @@ drogon::orm::Row loadMember(drogon::orm::Transaction& transaction,
         "m.show_achievements, m.avatar_evidence_id::text AS avatar_evidence_id, "
         "e.filename AS avatar_filename, m.favorite_card_code, "
         "f.name AS favorite_card_name, "
-        "array_to_json(m.selected_mastery_tracks)::text AS selected_mastery_tracks, "
+        "m.selected_mastery_tracks AS selected_mastery_tracks, "
         "COALESCE(v.total, 0) AS verified, m.created_at::text AS created_at "
         "FROM members m "
         "LEFT JOIN evidence_items e ON e.id = m.avatar_evidence_id "
@@ -100,7 +95,7 @@ drogon::orm::Row loadMember(drogon::orm::Transaction& transaction,
     return rows[0];
 }
 
-Json::Value masteryJson(drogon::orm::Transaction& transaction,
+Json::Value masteryJson(infrastructure::Transaction& transaction,
                         const std::string& organizationId,
                         const std::string& memberId,
                         const std::vector<std::string>& selected)
@@ -146,7 +141,7 @@ Json::Value masteryJson(drogon::orm::Transaction& transaction,
     return items;
 }
 
-Json::Value contributionsJson(drogon::orm::Transaction& transaction,
+Json::Value contributionsJson(infrastructure::Transaction& transaction,
                               const std::string& organizationId,
                               const std::string& memberId)
 {
@@ -181,7 +176,7 @@ Json::Value contributionsJson(drogon::orm::Transaction& transaction,
     return result;
 }
 
-Json::Value collectionJson(drogon::orm::Transaction& transaction,
+Json::Value collectionJson(infrastructure::Transaction& transaction,
                            const std::string& organizationId,
                            const std::string& memberId,
                            const drogon::orm::Row& member)
@@ -224,7 +219,7 @@ Json::Value collectionJson(drogon::orm::Transaction& transaction,
     return result;
 }
 
-Json::Value achievementsJson(drogon::orm::Transaction& transaction,
+Json::Value achievementsJson(infrastructure::Transaction& transaction,
                              const std::string& organizationId,
                              const std::string& memberId)
 {
@@ -248,7 +243,7 @@ Json::Value achievementsJson(drogon::orm::Transaction& transaction,
     return items;
 }
 
-Json::Value buildProfile(drogon::orm::Transaction& transaction,
+Json::Value buildProfile(infrastructure::Transaction& transaction,
                          const AuthContext& context,
                          const drogon::orm::Row& member,
                          bool ownProfile)
@@ -328,7 +323,7 @@ void requireAdministrator(const AuthContext& context)
 Json::Value ProfileService::me(const AuthContext& context)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto member = loadMember(transaction,
                                            context.member.organizationId,
                                            context.member.id);
@@ -361,7 +356,7 @@ Json::Value ProfileService::update(const AuthContext& context,
             throw web::ApiError(400, "INVALID_FIELD",
                                 "profile_visibility must be PRIVATE or MEMBERS");
     }
-    if (!avatarId.empty() && !std::regex_match(avatarId, kUuidPattern))
+    if (!avatarId.empty() && !std::regex_match(avatarId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid avatar evidence id");
 
     std::vector<std::string> selected;
@@ -384,12 +379,12 @@ Json::Value ProfileService::update(const AuthContext& context,
     }
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto previous = transaction.execSqlSync(
                 "SELECT biography, avatar_evidence_id::text AS avatar_id, "
                 "favorite_card_code, profile_visibility, show_contributions, "
                 "show_collection, show_achievements, "
-                "selected_mastery_tracks::text AS tracks "
+                "selected_mastery_tracks AS tracks "
                 "FROM members WHERE id = $1 AND organization_id = $2 FOR UPDATE",
                 context.member.id,
                 context.member.organizationId);
@@ -463,7 +458,7 @@ Json::Value ProfileService::update(const AuthContext& context,
                 "NULLIF($3, '')::uuid, favorite_card_code = NULLIF($4, ''), "
                 "profile_visibility = $5, show_contributions = $6, "
                 "show_collection = $7, show_achievements = $8, "
-                "selected_mastery_tracks = $9::text[] "
+                "selected_mastery_tracks = $9::jsonb "
                 "WHERE id = $1 AND organization_id = $10",
                 context.member.id,
                 nextBiography,
@@ -501,7 +496,7 @@ Json::Value ProfileService::profile(const AuthContext& context,
     if (username.empty() || username.size() > 80)
         throw web::ApiError(400, "INVALID_FIELD", "invalid username");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id FROM members "
                 "WHERE organization_id = $1 AND lower(username) = lower($2) "
@@ -519,7 +514,7 @@ Json::Value ProfileService::profile(const AuthContext& context,
 
 Json::Value ProfileService::leaderboard(const AuthContext& context)
 {
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT m.id::text AS id, m.display_name, "
         "COALESCE(v.total, 0) AS verified, "
         "(SELECT COUNT(*) FROM member_mastery mm "
@@ -554,7 +549,7 @@ Json::Value ProfileService::awardMastery(const AuthContext& context,
 {
     requireAdministrator(context);
     const std::string memberId = web::requireString(body, "member_id", 36);
-    if (!std::regex_match(memberId, kUuidPattern))
+    if (!std::regex_match(memberId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid member id");
     const std::string trackCode = web::requireString(body, "track_code", 40);
     if (!std::regex_match(trackCode, kTrackPattern))
@@ -568,7 +563,7 @@ Json::Value ProfileService::awardMastery(const AuthContext& context,
                             "The evidence note must be at least 20 characters");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto member = transaction.execSqlSync(
                 "SELECT id::text AS id, is_system FROM members "
                 "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' "

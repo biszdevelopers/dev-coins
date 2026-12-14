@@ -23,7 +23,7 @@ namespace
 {
 
 using drogon::orm::Row;
-using drogon::orm::Transaction;
+using infrastructure::Transaction;
 using infrastructure::Database;
 
 constexpr std::int64_t kGenesisDcMinor = 20000;
@@ -41,7 +41,7 @@ Json::Value optionalText(const Row& row, const std::string& column)
     return Json::Value(row[column].as<std::string>());
 }
 
-std::int64_t settingsRate(drogon::orm::Transaction& transaction, const std::string& organizationId,
+std::int64_t settingsRate(infrastructure::Transaction& transaction, const std::string& organizationId,
                           std::int64_t* referenceUsdCents = nullptr)
 {
     auto rows =
@@ -248,7 +248,7 @@ Json::Value XpService::summary(const AuthContext& context, const std::string& me
     if (!memberUsername.empty() && memberUsername != context.member.username)
     {
         web::requireAnyRole(context, {"ADMIN", "AUDITOR", "EVALUATOR"});
-        auto rows = Database::client()->execSqlSync(
+        auto rows = Database::client().execSqlSync(
             "SELECT id::text FROM members WHERE organization_id = $1 "
             "AND lower(username) = lower($2)",
             context.member.organizationId, memberUsername);
@@ -257,7 +257,7 @@ Json::Value XpService::summary(const AuthContext& context, const std::string& me
         memberId = rows[0]["id"].as<std::string>();
     }
 
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT COALESCE(b.earned, 0) AS earned, "
         "       COALESCE(b.deterministic, 0) AS deterministic, "
         "       COALESCE(v.total, 0) AS verified, "
@@ -311,7 +311,7 @@ Json::Value XpService::summary(const AuthContext& context, const std::string& me
 
 Json::Value XpService::history(const AuthContext& context, int limit, int offset)
 {
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT id, earned_delta, deterministic_delta, kind, description, "
         "       reference_type, reference_id::text AS reference_id, " +
             web::sqlUtc("created_at") +
@@ -333,7 +333,7 @@ Json::Value XpService::history(const AuthContext& context, int limit, int offset
         item["created_at"] = row["created_at"].as<std::string>();
         items.append(item);
     }
-    auto totals = Database::client()->execSqlSync("SELECT COUNT(*) AS total FROM xp_events "
+    auto totals = Database::client().execSqlSync("SELECT COUNT(*) AS total FROM xp_events "
                                                   "WHERE organization_id = $1 AND member_id = $2",
                                                   context.member.organizationId, context.member.id);
     Json::Value result;
@@ -346,7 +346,7 @@ Json::Value XpService::history(const AuthContext& context, int limit, int offset
 
 Json::Value XpService::conversionQuote(const AuthContext& context, std::int64_t dcAmountMinor)
 {
-    auto rates = Database::client()->execSqlSync(
+    auto rates = Database::client().execSqlSync(
         "SELECT xp_rate_milli, opening_reference_usd_cents_per_dc, "
         "       (SELECT round(dcpi_usd_cents_per_dc)::bigint "
         "        FROM index_snapshots s "
@@ -364,7 +364,7 @@ Json::Value XpService::conversionQuote(const AuthContext& context, std::int64_t 
         rates[0]["index_reference"].isNull()
             ? rates[0]["opening_reference_usd_cents_per_dc"].as<std::int64_t>()
             : rates[0]["index_reference"].as<std::int64_t>();
-    auto rows = Database::client()->execSqlSync(
+    auto rows = Database::client().execSqlSync(
         "SELECT COALESCE(earned, 0) AS earned, "
         "COALESCE(deterministic, 0) AS deterministic "
         "FROM xp_balances WHERE organization_id = $1 AND member_id = $2",

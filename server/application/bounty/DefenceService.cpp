@@ -17,8 +17,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::regex kIsoTimestampPattern(
     R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 
@@ -50,7 +50,7 @@ std::string defenceSelect()
            "JOIN bounties b ON b.id = d.bounty_id ";
 }
 
-Json::Value defenceJson(drogon::orm::Transaction& transaction,
+Json::Value defenceJson(infrastructure::Transaction& transaction,
                         const drogon::orm::Row& row,
                         bool includeQuestions)
 {
@@ -108,7 +108,7 @@ bool canReview(const AuthContext& context,
            context.member.id == reviewerId;
 }
 
-drogon::orm::Row loadDefence(drogon::orm::Transaction& transaction,
+drogon::orm::Row loadDefence(infrastructure::Transaction& transaction,
                              const std::string& organizationId,
                              const std::string& defenceId)
 {
@@ -127,7 +127,7 @@ Json::Value DefenceService::list(const AuthContext& context)
 {
     const bool reviewer = context.member.hasRole("ADMIN");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 defenceSelect() +
                     "WHERE d.organization_id = $1 AND "
@@ -150,7 +150,7 @@ Json::Value DefenceService::schedule(const AuthContext& context,
                                      const std::string& submissionId,
                                      const Json::Value& body)
 {
-    if (!std::regex_match(submissionId, kUuidPattern))
+    if (!std::regex_match(submissionId, kIdPattern))
         throw web::ApiError(404, "SUBMISSION_NOT_FOUND", "Submission not found");
     const std::string scheduledAt =
         web::requireString(body, "scheduled_at", 40);
@@ -163,7 +163,7 @@ Json::Value DefenceService::schedule(const AuthContext& context,
         throw web::ApiError(400, "INVALID_FIELD", "invalid defence mode");
     const std::string notes = web::optionalString(body, "notes");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto submissions = transaction.execSqlSync(
                 "SELECT s.id::text AS id, s.bounty_id::text AS bounty_id, "
                 "s.member_id::text AS member_id, "
@@ -234,14 +234,14 @@ Json::Value DefenceService::ask(const AuthContext& context,
                                 const std::string& defenceId,
                                 const Json::Value& body)
 {
-    if (!std::regex_match(defenceId, kUuidPattern))
+    if (!std::regex_match(defenceId, kIdPattern))
         throw web::ApiError(404, "DEFENCE_NOT_FOUND", "Defence not found");
     const std::string question = web::requireString(body, "question", 5000);
     if (question.size() < 10)
         throw web::ApiError(422, "INVALID_FIELD",
                             "The question must be at least 10 characters");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto defence =
                 loadDefence(transaction, context.member.organizationId, defenceId);
             if (!canReview(context, defence["requested_by"].as<std::string>()))
@@ -288,14 +288,14 @@ Json::Value DefenceService::respond(const AuthContext& context,
                                     const std::string& defenceId,
                                     const Json::Value& body)
 {
-    if (!std::regex_match(defenceId, kUuidPattern))
+    if (!std::regex_match(defenceId, kIdPattern))
         throw web::ApiError(404, "DEFENCE_NOT_FOUND", "Defence not found");
     const std::string questionId = web::requireString(body, "question_id", 36);
-    if (!std::regex_match(questionId, kUuidPattern))
+    if (!std::regex_match(questionId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid question id");
     const std::string response = web::requireString(body, "response", 10000);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto defence =
                 loadDefence(transaction, context.member.organizationId, defenceId);
             if (defence["member_id"].as<std::string>() != context.member.id)
@@ -342,7 +342,7 @@ Json::Value DefenceService::complete(const AuthContext& context,
                                      const std::string& defenceId,
                                      const Json::Value& body)
 {
-    if (!std::regex_match(defenceId, kUuidPattern))
+    if (!std::regex_match(defenceId, kIdPattern))
         throw web::ApiError(404, "DEFENCE_NOT_FOUND", "Defence not found");
     const std::int64_t score = web::requireInt64(body, "understanding_score", 0);
     if (score > 100)
@@ -350,7 +350,7 @@ Json::Value DefenceService::complete(const AuthContext& context,
                             "understanding_score must be between 0 and 100");
     const std::string note = web::optionalString(body, "outcome_note");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto defence =
                 loadDefence(transaction, context.member.organizationId, defenceId);
             if (!canReview(context, defence["requested_by"].as<std::string>()))
@@ -394,10 +394,10 @@ Json::Value DefenceService::complete(const AuthContext& context,
 Json::Value DefenceService::decline(const AuthContext& context,
                                     const std::string& defenceId)
 {
-    if (!std::regex_match(defenceId, kUuidPattern))
+    if (!std::regex_match(defenceId, kIdPattern))
         throw web::ApiError(404, "DEFENCE_NOT_FOUND", "Defence not found");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto defence =
                 loadDefence(transaction, context.member.organizationId, defenceId);
             if (defence["member_id"].as<std::string>() != context.member.id)

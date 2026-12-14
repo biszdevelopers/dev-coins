@@ -16,8 +16,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
 bool reviewer(const AuthContext& context)
 {
@@ -39,7 +39,7 @@ std::string nullableText(const drogon::orm::Row& row, const std::string& column)
                                 : row[column].as<std::string>();
 }
 
-int scanDuplicateEvidence(drogon::orm::Transaction& transaction,
+int scanDuplicateEvidence(infrastructure::Transaction& transaction,
                           const std::string& organizationId)
 {
     auto rows = transaction.execSqlSync(
@@ -71,7 +71,7 @@ int scanDuplicateEvidence(drogon::orm::Transaction& transaction,
     return inserted;
 }
 
-int scanCircularTransfers(drogon::orm::Transaction& transaction,
+int scanCircularTransfers(infrastructure::Transaction& transaction,
                           const std::string& organizationId)
 {
     auto rows = transaction.execSqlSync(
@@ -128,7 +128,7 @@ int scanCircularTransfers(drogon::orm::Transaction& transaction,
     return inserted;
 }
 
-int scanRapidResale(drogon::orm::Transaction& transaction,
+int scanRapidResale(infrastructure::Transaction& transaction,
                     const std::string& organizationId)
 {
     auto rows = transaction.execSqlSync(
@@ -175,7 +175,7 @@ int scanRapidResale(drogon::orm::Transaction& transaction,
     return inserted;
 }
 
-int scanCircularCardTrades(drogon::orm::Transaction& transaction,
+int scanCircularCardTrades(infrastructure::Transaction& transaction,
                            const std::string& organizationId)
 {
     auto rows = transaction.execSqlSync(
@@ -222,7 +222,7 @@ int scanCircularCardTrades(drogon::orm::Transaction& transaction,
     return inserted;
 }
 
-int detect(drogon::orm::Transaction& transaction,
+int detect(infrastructure::Transaction& transaction,
            const std::string& organizationId)
 {
     return scanDuplicateEvidence(transaction, organizationId) +
@@ -271,7 +271,7 @@ std::string flagSelect()
            "LEFT JOIN members reviewer ON reviewer.id = f.reviewed_by ";
 }
 
-Json::Value loadFlag(drogon::orm::Transaction& transaction,
+Json::Value loadFlag(infrastructure::Transaction& transaction,
                      const std::string& organizationId,
                      const std::string& id)
 {
@@ -296,7 +296,7 @@ void requireReviewer(const AuthContext& context)
 Json::Value AbuseFlagService::list(const AuthContext& context)
 {
     requireReviewer(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         flagSelect() +
             "WHERE f.organization_id = $1 "
             "ORDER BY (f.status = 'OPEN') DESC, f.created_at DESC LIMIT 200",
@@ -317,7 +317,7 @@ Json::Value AbuseFlagService::scan(const AuthContext& context)
                             "An administrator may run the abuse scan");
     web::requireVerifiedMfa(context);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             const int inserted = detect(transaction, context.member.organizationId);
             Json::Value payload;
             payload["flags_created"] = inserted;
@@ -339,7 +339,7 @@ Json::Value AbuseFlagService::review(const AuthContext& context,
                                      const Json::Value& body)
 {
     requireReviewer(context);
-    if (!std::regex_match(id, kUuidPattern))
+    if (!std::regex_match(id, kIdPattern))
         throw web::ApiError(404, "FLAG_NOT_FOUND", "Review flag not found");
     const std::string status =
         upperCopy(web::requireString(body, "status", 20));
@@ -351,7 +351,7 @@ Json::Value AbuseFlagService::review(const AuthContext& context,
         throw web::ApiError(422, "INVALID_FIELD",
                             "The review note must be at least 10 characters");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto existing = transaction.execSqlSync(
                 "SELECT subject_member_id::text AS subject_member_id, status "
                 "FROM abuse_flags WHERE id = $1 AND organization_id = $2 "
@@ -392,7 +392,7 @@ Json::Value AbuseFlagService::review(const AuthContext& context,
 
 int AbuseFlagService::scanDue()
 {
-    auto organizations = infrastructure::Database::client()->execSqlSync(
+    auto organizations = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id FROM organizations ORDER BY created_at LIMIT 50");
     int total = 0;
     for (const auto& organization : organizations)
@@ -400,7 +400,7 @@ int AbuseFlagService::scanDue()
         try
         {
             total += infrastructure::inTransaction(
-                [&](drogon::orm::Transaction& transaction) {
+                [&](infrastructure::Transaction& transaction) {
                     return detect(transaction,
                                   organization["id"].as<std::string>());
                 });

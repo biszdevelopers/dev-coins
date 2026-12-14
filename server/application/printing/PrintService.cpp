@@ -19,8 +19,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
 bool treasuryAdmin(const AuthContext& context)
 {
@@ -147,7 +147,7 @@ std::string orderSelect()
            "JOIN members m ON m.id = o.member_id ";
 }
 
-void refundOrder(drogon::orm::Transaction& transaction,
+void refundOrder(infrastructure::Transaction& transaction,
                  const AuthContext& context,
                  const std::string& orderId,
                  const std::string& note)
@@ -213,7 +213,7 @@ std::string csvField(const std::string& value)
 Json::Value PrintService::listEditions(const AuthContext& context)
 {
     const bool admin = treasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         editionSelect() +
             "WHERE e.organization_id = $1 AND ($2::bool OR e.status = 'ACTIVE') "
             "ORDER BY e.status, e.name",
@@ -234,7 +234,7 @@ Json::Value PrintService::createEdition(const AuthContext& context,
     requireTreasuryAdmin(context);
     const std::string cardId =
         web::requireString(body, "card_definition_id", 36);
-    if (!std::regex_match(cardId, kUuidPattern))
+    if (!std::regex_match(cardId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD",
                             "card_definition_id must be a UUID");
     const std::string code = web::requireString(body, "code", 80);
@@ -268,7 +268,7 @@ Json::Value PrintService::createEdition(const AuthContext& context,
                             "and at least 300 DPI");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto card = transaction.execSqlSync(
                 "SELECT id::text AS id, print_eligible FROM card_definitions "
                 "WHERE id = $1",
@@ -332,7 +332,7 @@ Json::Value PrintService::setEditionStatus(const AuthContext& context,
                             "Record the production authorization reference");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, status FROM print_editions "
                 "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -382,7 +382,7 @@ Json::Value PrintService::setEditionStatus(const AuthContext& context,
 Json::Value PrintService::listOrders(const AuthContext& context, int limit)
 {
     const bool admin = treasuryAdmin(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         orderSelect() +
             "WHERE o.organization_id = $1 AND (NOT $2::bool OR "
             "o.member_id = $3) ORDER BY o.created_at DESC LIMIT $4::int",
@@ -404,7 +404,7 @@ Json::Value PrintService::createOrder(const AuthContext& context,
                                       const Json::Value& body,
                                       const std::string& idempotencyKey)
 {
-    if (!std::regex_match(editionId, kUuidPattern))
+    if (!std::regex_match(editionId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid edition id");
     const std::int64_t quantity = web::requireInt64(body, "quantity", 1);
     const std::string address = web::requireString(body, "delivery_address", 1000);
@@ -413,7 +413,7 @@ Json::Value PrintService::createOrder(const AuthContext& context,
                             "A delivery address of at least 10 characters is required");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto existing = beginIdempotentOperation(
                 transaction,
                 context.member.organizationId,
@@ -517,7 +517,7 @@ Json::Value PrintService::approveOrder(const AuthContext& context,
     requireTreasuryAdmin(context);
     web::requireVerifiedMfa(context);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE print_orders SET status = 'APPROVED', approved_by = $3, "
                 "approved_at = now() WHERE id = $1 AND organization_id = $2 "
@@ -543,7 +543,7 @@ Json::Value PrintService::startBatch(const AuthContext& context,
     requireTreasuryAdmin(context);
     const std::string batch = web::requireString(body, "batch_code", 80);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE print_orders SET status = 'IN_PRODUCTION', batch_code = $3, "
                 "produced_at = now() WHERE id = $1 AND organization_id = $2 "
@@ -567,7 +567,7 @@ Json::Value PrintService::markReady(const AuthContext& context,
 {
     requireTreasuryAdmin(context);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE print_orders SET status = 'READY', ready_at = now() "
                 "WHERE id = $1 AND organization_id = $2 AND status = 'IN_PRODUCTION' "
@@ -592,7 +592,7 @@ Json::Value PrintService::markDelivered(const AuthContext& context,
     requireTreasuryAdmin(context);
     const std::string note = web::optionalString(body, "note", "");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE print_orders SET status = 'DELIVERED', delivered_at = now(), "
                 "resolution_note = CASE WHEN $3 = '' THEN resolution_note ELSE $3 END "
@@ -616,7 +616,7 @@ Json::Value PrintService::cancelOrder(const AuthContext& context,
                                       const std::string& orderId)
 {
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT member_id::text AS member_id, status FROM print_orders "
                 "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -653,7 +653,7 @@ Json::Value PrintService::requestReprint(const AuthContext& context,
 {
     const std::string note = web::requireString(body, "defect_note", 1000);
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE print_orders SET status = 'REPRINT_REQUESTED', "
                 "defect_note = $3 WHERE id = $1 AND organization_id = $2 "
@@ -683,7 +683,7 @@ Json::Value PrintService::resolveDefect(const AuthContext& context,
     if (action != "REPRINT" && action != "REFUND")
         throw web::ApiError(400, "INVALID_FIELD", "action must be REPRINT or REFUND");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT status FROM print_orders WHERE id = $1 AND organization_id = $2 "
                 "FOR UPDATE",
@@ -730,7 +730,7 @@ Json::Value PrintService::setShipment(const AuthContext& context,
     const std::string external =
         web::optionalString(body, "external_order_reference");
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = transaction.execSqlSync(
                 "UPDATE print_orders SET carrier = $3, tracking_number = $4, "
                 "external_order_reference = $5, shipped_at = COALESCE(shipped_at, now()) "
@@ -769,7 +769,7 @@ PrintService::BatchExport PrintService::exportBatch(
     requireTreasuryAdmin(context);
     if (batchCode.empty() || batchCode.size() > 80)
         throw web::ApiError(400, "INVALID_FIELD", "invalid batch code");
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         orderSelect() +
             "WHERE o.organization_id = $1 AND o.batch_code = $2 "
             "AND o.status NOT IN ('CANCELLED','REFUNDED') "
@@ -802,7 +802,7 @@ PrintService::BatchExport PrintService::exportBatch(
     Json::Value payload;
     payload["batch_code"] = batchCode;
     payload["order_count"] = static_cast<Json::Int64>(rows.size());
-    infrastructure::inTransaction([&](drogon::orm::Transaction& transaction) {
+    infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
         infrastructure::appendAuditEvent(transaction,
                                          context.member.organizationId,
                                          context.member.id,

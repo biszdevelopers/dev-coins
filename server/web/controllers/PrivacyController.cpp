@@ -16,7 +16,7 @@ void PrivacyController::exportData(
 {
     callback(guarded(request, false, [](const application::AuthContext& ctx) {
         auto body = application::exportMemberData(
-            *infrastructure::Database::client(),
+            infrastructure::Database::client(),
             ctx.member.organizationId,
             ctx.member.id);
         auto response = jsonResponse(body);
@@ -35,7 +35,7 @@ void PrivacyController::requestDeletion(
         const auto body = jsonBody(request);
         const std::string reason = requireString(body, "reason", 2000);
         const std::string complaintId = infrastructure::inTransaction(
-            [&](drogon::orm::Transaction& tx) -> std::string {
+            [&](infrastructure::Transaction& tx) -> std::string {
                 const std::string id = application::requestAccountDeletion(
                     tx, ctx.member.organizationId, ctx.member.id, reason);
                 Json::Value payload;

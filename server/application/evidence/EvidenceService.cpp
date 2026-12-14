@@ -24,8 +24,8 @@ namespace dcms::application
 namespace
 {
 
-const std::regex kUuidPattern(
-    R"(^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)");
+const std::regex kIdPattern(
+    R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 const std::regex kIsoTimestampPattern(
     R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 
@@ -162,7 +162,7 @@ void writeFile(const std::filesystem::path& path, const std::string& bytes)
     }
 }
 
-std::int64_t tableSize(drogon::orm::Transaction& transaction,
+std::int64_t tableSize(infrastructure::Transaction& transaction,
                        const std::string& organizationId,
                        const std::string& memberId)
 {
@@ -186,14 +186,14 @@ bool reviewer(const AuthContext& context)
            context.member.hasRole("BOUNTY_REVIEWER") || privileged(context);
 }
 
-void requireAssociationAccess(drogon::orm::Transaction& transaction,
+void requireAssociationAccess(infrastructure::Transaction& transaction,
                               const AuthContext& context,
                               const std::string& type,
                               const std::string& id)
 {
     if (type == "GENERAL")
         return;
-    if (id.empty() || !std::regex_match(id, kUuidPattern))
+    if (id.empty() || !std::regex_match(id, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD",
                             "association_id must be a UUID");
 
@@ -368,7 +368,7 @@ Json::Value EvidenceService::createUpload(const AuthContext& context,
         throw web::ApiError(422, "INVALID_FIELD", "Too many upload chunks");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             requireAssociationAccess(transaction, context, associationType, associationId);
 
             const std::int64_t used = tableSize(transaction,
@@ -445,13 +445,13 @@ Json::Value EvidenceService::uploadChunk(const AuthContext& context,
                                          int index,
                                          const std::string& bytes)
 {
-    if (!std::regex_match(uploadId, kUuidPattern))
+    if (!std::regex_match(uploadId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid upload id");
     if (bytes.empty())
         throw web::ApiError(400, "INVALID_FIELD", "chunk is empty");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, member_id::text AS member_id, "
                 "       expected_size, chunk_size, total_chunks, status, "
@@ -503,11 +503,11 @@ Json::Value EvidenceService::uploadChunk(const AuthContext& context,
 Json::Value EvidenceService::completeUpload(const AuthContext& context,
                                             const std::string& uploadId)
 {
-    if (!std::regex_match(uploadId, kUuidPattern))
+    if (!std::regex_match(uploadId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid upload id");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, member_id::text AS member_id, filename, "
                 "       content_type, category, visibility, association_type, "
@@ -637,11 +637,11 @@ Json::Value EvidenceService::completeUpload(const AuthContext& context,
 Json::Value EvidenceService::cancelUpload(const AuthContext& context,
                                           const std::string& uploadId)
 {
-    if (!std::regex_match(uploadId, kUuidPattern))
+    if (!std::regex_match(uploadId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid upload id");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT member_id::text AS member_id, status FROM evidence_uploads "
                 "WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -676,7 +676,7 @@ Json::Value EvidenceService::list(const AuthContext& context,
         type != "AI_CLAIM" && type != "COMPLAINT" &&
         type != "ASSET_VALUATION" && type != "ATLAS_SUBMISSION")
         throw web::ApiError(400, "INVALID_FIELD", "unknown association type");
-    if (!associationId.empty() && !std::regex_match(associationId, kUuidPattern))
+    if (!associationId.empty() && !std::regex_match(associationId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "association_id must be a UUID");
     if (type == "GENERAL" && !associationId.empty())
         throw web::ApiError(400, "INVALID_FIELD",
@@ -687,7 +687,7 @@ Json::Value EvidenceService::list(const AuthContext& context,
 
     const bool canReview = reviewer(context);
     const bool privilegedUser = privileged(context);
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT e.id::text AS id, e.filename, e.content_type, e.category, "
         "       e.visibility, e.size_bytes, e.sha256, e.association_type, "
         "       e.association_id::text AS association_id, e.status, e.scan_status, "
@@ -723,9 +723,9 @@ Json::Value EvidenceService::list(const AuthContext& context,
 EvidenceService::Download EvidenceService::download(
     const AuthContext& context, const std::string& evidenceId)
 {
-    if (!std::regex_match(evidenceId, kUuidPattern))
+    if (!std::regex_match(evidenceId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid evidence id");
-    auto rows = infrastructure::Database::client()->execSqlSync(
+    auto rows = infrastructure::Database::client().execSqlSync(
         "SELECT id::text AS id, uploader_member_id::text AS uploader_member_id, "
         "       filename, content_type, category, visibility, status, sha256 "
         "FROM evidence_items WHERE id = $1 AND organization_id = $2 "
@@ -780,7 +780,7 @@ Json::Value EvidenceService::review(const AuthContext& context,
     if (!privileged(context))
         throw web::ApiError(403, "FORBIDDEN",
                             "An administrator or auditor may review evidence");
-    if (!std::regex_match(evidenceId, kUuidPattern))
+    if (!std::regex_match(evidenceId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "invalid evidence id");
 
     const std::string decision = upperCopy(web::requireString(body, "status", 40));
@@ -795,7 +795,7 @@ Json::Value EvidenceService::review(const AuthContext& context,
                             "A reason is required for this decision");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id, uploader_member_id::text AS member_id, "
                 "       filename, status FROM evidence_items "
@@ -858,7 +858,7 @@ Json::Value EvidenceService::setRetention(const AuthContext& context,
     if (!context.member.hasRole("ADMIN"))
         throw web::ApiError(403, "FORBIDDEN",
                             "An administrator may set retention");
-    if (!std::regex_match(evidenceId, kUuidPattern))
+    if (!std::regex_match(evidenceId, kIdPattern))
         throw web::ApiError(404, "EVIDENCE_NOT_FOUND", "Evidence not found");
     const bool hasHold = body.isMember("retention_hold");
     if (hasHold && !body["retention_hold"].isBool())
@@ -876,7 +876,7 @@ Json::Value EvidenceService::setRetention(const AuthContext& context,
                             "retention_hold or retention_until is required");
 
     return infrastructure::inTransaction(
-        [&](drogon::orm::Transaction& transaction) -> Json::Value {
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto rows = transaction.execSqlSync(
                 "SELECT id::text AS id FROM evidence_items "
                 "WHERE id = $1 AND organization_id = $2 AND status <> 'DELETED' "
@@ -933,7 +933,7 @@ int EvidenceService::scanPending(const std::string& command, int limit)
         return 0;
     std::vector<std::pair<std::string, std::string>> items;
     {
-        auto rows = infrastructure::Database::client()->execSqlSync(
+        auto rows = infrastructure::Database::client().execSqlSync(
             "SELECT id::text AS id, sha256 FROM evidence_items "
             "WHERE scan_status = 'NOT_SCANNED' AND status <> 'DELETED' "
             "ORDER BY created_at LIMIT $1::int",
@@ -949,19 +949,19 @@ int EvidenceService::scanPending(const std::string& command, int limit)
         const auto path = objectPath(item.second);
         if (!std::filesystem::exists(path))
         {
-            infrastructure::Database::client()->execSqlSync(
+            infrastructure::Database::client().execSqlSync(
                 "UPDATE evidence_items SET scan_status = 'FAILED' WHERE id = $1",
                 id);
             ++scanned;
             continue;
         }
-        infrastructure::Database::client()->execSqlSync(
+        infrastructure::Database::client().execSqlSync(
             "UPDATE evidence_items SET scan_status = 'PENDING' WHERE id = $1",
             id);
         const std::string fullCommand =
             command + " \"" + path.string() + "\"";
         const int exitCode = std::system(fullCommand.c_str());
-        infrastructure::Database::client()->execSqlSync(
+        infrastructure::Database::client().execSqlSync(
             "UPDATE evidence_items SET scan_status = $2 WHERE id = $1",
             id,
             exitCode == 0 ? "PASSED" : "FAILED");
@@ -975,7 +975,7 @@ Json::Value EvidenceService::collectGarbage()
     auto client = infrastructure::Database::client();
     Json::Value result;
 
-    auto expiredUploads = client->execSqlSync(
+    auto expiredUploads = client.execSqlSync(
         "UPDATE evidence_uploads SET status = 'EXPIRED' "
         "WHERE status = 'UPLOADING' AND expires_at <= now() "
         "RETURNING id::text AS id");
@@ -986,21 +986,21 @@ Json::Value EvidenceService::collectGarbage()
                                     error);
     }
 
-    client->execSqlSync(
+    client.execSqlSync(
         "UPDATE members SET avatar_evidence_id = NULL "
         "WHERE avatar_evidence_id IN ("
         "  SELECT id FROM evidence_items "
         "  WHERE status <> 'DELETED' AND NOT retention_hold "
         "  AND retention_until <= now())");
 
-    auto deleted = client->execSqlSync(
+    auto deleted = client.execSqlSync(
         "UPDATE evidence_items SET status = 'DELETED', deleted_at = now() "
         "WHERE status <> 'DELETED' AND NOT retention_hold "
         "AND retention_until <= now() RETURNING id::text AS id");
     result["uploads_expired"] = static_cast<Json::Int64>(expiredUploads.size());
     result["items_marked_deleted"] = static_cast<Json::Int64>(deleted.size());
 
-    auto purgeHashes = client->execSqlSync(
+    auto purgeHashes = client.execSqlSync(
         "SELECT sha256 FROM evidence_items "
         "WHERE status = 'DELETED' AND deleted_at <= now() - interval '30 days' "
         "AND NOT EXISTS (SELECT 1 FROM evidence_items live "
@@ -1012,7 +1012,7 @@ Json::Value EvidenceService::collectGarbage()
         const std::string sha = row["sha256"].as<std::string>();
         std::error_code error;
         std::filesystem::remove(objectPath(sha), error);
-        client->execSqlSync(
+        client.execSqlSync(
             "DELETE FROM evidence_items WHERE sha256 = $1 "
             "AND status = 'DELETED' AND deleted_at <= now() - interval '30 days'",
             sha);
