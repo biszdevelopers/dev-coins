@@ -22,6 +22,7 @@ _SPEC.loader.exec_module(_EXTENDED)
 
 CheckFailure = _EXTENDED.CheckFailure
 psql = _EXTENDED.psql
+SQLITE = bool(_EXTENDED.read_database_path())
 
 
 def expect_failure(sql, label):
@@ -35,6 +36,12 @@ def expect_failure(sql, label):
 def run():
     passes = 0
     failures = 0
+    skips = 0
+
+    def skip(name, reason):
+        nonlocal skips
+        skips += 1
+        print(f"SKIP  {name}: {reason}")
 
     def check(name, function):
         nonlocal passes, failures
@@ -80,7 +87,12 @@ def run():
             "an unbalanced transaction",
         )
 
-    check("an unbalanced transaction is rejected", unbalanced_rejected)
+    if SQLITE:
+        skip("an unbalanced transaction is rejected",
+             "SQLite cannot defer a constraint; the ledger service asserts "
+             "the balance inside the transaction")
+    else:
+        check("an unbalanced transaction is rejected", unbalanced_rejected)
 
     def negative_wallet_rejected():
         expect_failure(
@@ -112,8 +124,10 @@ def run():
                 " category, visibility, size_bytes, sha256, storage_key, "
                 " association_type) "
                 f"VALUES ('{organization_id}', '{member_id}', 'integrity.txt', "
-                "'text/plain', 'DOCUMENT', 'PRIVATE', 1, repeat('a', 64), "
-                "'integrity-test', 'GENERAL')"
+                "'text/plain', 'DOCUMENT', 'PRIVATE', 1, "
+                + ("lower(hex(randomblob(32)))" if SQLITE
+                   else "repeat('a', 64)") +
+                ", 'integrity-test', 'GENERAL')"
             )
             inserted = True
         try:
@@ -151,7 +165,7 @@ def run():
     check("wallet caches match the ledger", wallet_cache_matches_ledger)
 
     print()
-    print(f"{passes} passed, {failures} failed")
+    print(f"{passes} passed, {failures} failed, {skips} skipped")
     return 1 if failures else 0
 
 

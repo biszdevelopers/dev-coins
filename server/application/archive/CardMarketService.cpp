@@ -29,6 +29,12 @@ using infrastructure::Database;
 
 bool looksLikeId(const std::string& value)
 {
+    bool numeric = !value.empty() && value.size() <= 18;
+    for (const char character : value)
+        numeric = numeric &&
+                  std::isdigit(static_cast<unsigned char>(character)) != 0;
+    if (numeric)
+        return true;
     if (value.size() != 36)
         return false;
     for (std::size_t index = 0; index < value.size(); ++index)

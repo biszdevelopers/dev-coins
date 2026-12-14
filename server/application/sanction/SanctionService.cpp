@@ -253,7 +253,7 @@ Json::Value SanctionService::approve(const AuthContext& context,
                 "decision_note = $3, decided_at = now(), starts_at = now(), "
                 "ends_at = now() + make_interval(mins => $4), "
                 "appeal_deadline = CASE WHEN $5 = 'SUSPENSION' "
-                "  THEN now() + make_interval(mins => $4) + interval '7 days' "
+                "  THEN now() + make_interval(mins => $4 + 10080) "
                 "  ELSE now() + interval '7 days' END WHERE id = $1",
                 id,
                 context.member.id,

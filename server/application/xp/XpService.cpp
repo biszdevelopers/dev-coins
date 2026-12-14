@@ -2,6 +2,7 @@
 
 #include <drogon/orm/DbClient.h>
 #include <drogon/orm/Row.h>
+#include <trantor/utils/Logger.h>
 
 #include <algorithm>
 #include <cctype>
@@ -101,14 +102,28 @@ void XpService::appendEvent(Transaction& transaction, const std::string& organiz
                             const std::string& referenceId, const std::string& createdBy,
                             std::int64_t* eventId)
 {
-    auto rows = transaction.execSqlSync(
-        "INSERT INTO xp_events "
-        "(organization_id, member_id, earned_delta, deterministic_delta, kind, "
-        " description, reference_type, reference_id, created_by) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, "
-        "        NULLIF($9, '')::uuid) RETURNING id",
-        organizationId, memberId, earnedDelta, deterministicDelta, kind, description, referenceType,
-        referenceId, createdBy);
+    auto rows = [&]() {
+        try
+        {
+            return transaction.execSqlSync(
+                "INSERT INTO xp_events "
+                "(organization_id, member_id, earned_delta, deterministic_delta, kind, "
+                " description, reference_type, reference_id, created_by) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), "
+                "        NULLIF($9, '')::uuid) RETURNING id",
+                organizationId, memberId, earnedDelta, deterministicDelta, kind,
+                description, referenceType, referenceId, createdBy);
+        }
+        catch (const std::exception& error)
+        {
+            LOG_ERROR << "xp event rejected member=" << memberId
+                      << " earned_delta=" << earnedDelta
+                      << " deterministic_delta=" << deterministicDelta
+                      << " kind=" << kind << " reference=" << referenceType
+                      << ":" << referenceId << " :: " << error.what();
+            throw;
+        }
+    }();
     if (rows.empty())
         throw std::runtime_error("xp event insert failed");
     if (eventId != nullptr)

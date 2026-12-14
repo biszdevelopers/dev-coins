@@ -482,7 +482,7 @@ def emit_sqlite(columns, constraints, indexes, triggers, reference):
             is_pk = pk_column == name
             is_integer_pk = is_pk and not ("text" in column["type"].lower()
                                           or "character" in column["type"].lower())
-            if qualified in TEXT_COLUMNS:
+            if qualified in TEXT_COLUMNS or qualified in UUID_TEXT_COLUMNS:
                 type_text = "TEXT"
             elif name in fk_map:
                 target_table, target_names = fk_map[name]
@@ -501,7 +501,7 @@ def emit_sqlite(columns, constraints, indexes, triggers, reference):
                 col += " PRIMARY KEY NOT NULL"
             elif column["not_null"]:
                 col += " NOT NULL"
-            if "gen_random_uuid()" in (column["default_expr"] or "") and qualified in TEXT_COLUMNS:
+            if "gen_random_uuid()" in (column["default_expr"] or "") and (qualified in TEXT_COLUMNS or qualified in UUID_TEXT_COLUMNS):
                 col += " " + uuid_default_sqlite()
             else:
                 col += " " + sqlite_default(column["default_expr"], name)
@@ -568,14 +568,13 @@ def emit_sqlite_triggers(by_table, triggers):
         if "TRUNCATE" in definition:
             continue
         if "forbid_mutation" in definition:
-            events = []
-            if "DELETE" in definition.split(" ON ")[0]:
-                events.append("DELETE")
-            if "UPDATE" in definition.split(" ON ")[0]:
-                events.append("UPDATE")
-            for event in events:
+            header = definition.split(" ON ")[0]
+            events = re.findall(
+                r"(DELETE|INSERT|UPDATE(?:\s+OF\s+[\w\s,]+)?)", header,
+                re.IGNORECASE)
+            for index, event in enumerate(events):
                 out.append(
-                    f'CREATE TRIGGER "{name}_{event.lower()}" BEFORE {event} ON "{table}"\n'
+                    f'CREATE TRIGGER "{name}_{index}" BEFORE {event.strip()} ON "{table}"\n'
                     f"BEGIN\n"
                     f"    SELECT RAISE(ABORT, '{table} is append-only');\n"
                     f"END;")
@@ -632,13 +631,16 @@ def emit_sqlite_triggers(by_table, triggers):
             out.append(
                 f'CREATE TRIGGER "{name}" AFTER INSERT ON "{table}"\n'
                 f"BEGIN\n"
-                f"    INSERT INTO xp_balances (organization_id, member_id, earned, deterministic, updated_at)\n"
-                f"    VALUES (NEW.organization_id, NEW.member_id, NEW.earned_delta,"
-                f" NEW.deterministic_delta, strftime('%Y-%m-%dT%H:%M:%fZ','now'))\n"
-                f"    ON CONFLICT (organization_id, member_id) DO UPDATE SET\n"
+                f"    UPDATE xp_balances SET\n"
                 f"        earned = earned + NEW.earned_delta,\n"
                 f"        deterministic = deterministic + NEW.deterministic_delta,\n"
-                f"        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');\n"
+                f"        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')\n"
+                f"      WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id;\n"
+                f"    INSERT INTO xp_balances (organization_id, member_id, earned, deterministic, updated_at)\n"
+                f"    SELECT NEW.organization_id, NEW.member_id, NEW.earned_delta,"
+                f" NEW.deterministic_delta, strftime('%Y-%m-%dT%H:%M:%fZ','now')\n"
+                f"    WHERE NOT EXISTS (SELECT 1 FROM xp_balances WHERE organization_id ="
+                f" NEW.organization_id AND member_id = NEW.member_id);\n"
                 f"    SELECT RAISE(ABORT, 'XP balance may not become negative')\n"
                 f"      WHERE (SELECT earned FROM xp_balances WHERE organization_id ="
                 f" NEW.organization_id AND member_id = NEW.member_id) < 0\n"
@@ -649,12 +651,14 @@ def emit_sqlite_triggers(by_table, triggers):
             out.append(
                 f'CREATE TRIGGER "{name}" AFTER INSERT ON "{table}"\n'
                 f"BEGIN\n"
+                f"    UPDATE verified_experience SET total = total + NEW.delta,"
+                f" updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')\n"
+                f"      WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id;\n"
                 f"    INSERT INTO verified_experience (organization_id, member_id, total, updated_at)\n"
-                f"    VALUES (NEW.organization_id, NEW.member_id, NEW.delta,"
-                f" strftime('%Y-%m-%dT%H:%M:%fZ','now'))\n"
-                f"    ON CONFLICT (organization_id, member_id) DO UPDATE SET\n"
-                f"        total = total + NEW.delta,\n"
-                f"        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');\n"
+                f"    SELECT NEW.organization_id, NEW.member_id, NEW.delta,"
+                f" strftime('%Y-%m-%dT%H:%M:%fZ','now')\n"
+                f"    WHERE NOT EXISTS (SELECT 1 FROM verified_experience WHERE organization_id ="
+                f" NEW.organization_id AND member_id = NEW.member_id);\n"
                 f"    SELECT RAISE(ABORT, 'verified experience may not become negative')\n"
                 f"      WHERE (SELECT total FROM verified_experience WHERE organization_id ="
                 f" NEW.organization_id AND member_id = NEW.member_id) < 0;\n"
@@ -663,12 +667,14 @@ def emit_sqlite_triggers(by_table, triggers):
             out.append(
                 f'CREATE TRIGGER "{name}" AFTER INSERT ON "{table}"\n'
                 f"BEGIN\n"
+                f"    UPDATE fragment_balances SET fragments = fragments + NEW.delta,"
+                f" updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')\n"
+                f"      WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id;\n"
                 f"    INSERT INTO fragment_balances (organization_id, member_id, fragments, updated_at)\n"
-                f"    VALUES (NEW.organization_id, NEW.member_id, NEW.delta,"
-                f" strftime('%Y-%m-%dT%H:%M:%fZ','now'))\n"
-                f"    ON CONFLICT (organization_id, member_id) DO UPDATE SET\n"
-                f"        fragments = fragments + NEW.delta,\n"
-                f"        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');\n"
+                f"    SELECT NEW.organization_id, NEW.member_id, NEW.delta,"
+                f" strftime('%Y-%m-%dT%H:%M:%fZ','now')\n"
+                f"    WHERE NOT EXISTS (SELECT 1 FROM fragment_balances WHERE organization_id ="
+                f" NEW.organization_id AND member_id = NEW.member_id);\n"
                 f"    SELECT RAISE(ABORT, 'fragment balance may not become negative')\n"
                 f"      WHERE (SELECT fragments FROM fragment_balances WHERE organization_id ="
                 f" NEW.organization_id AND member_id = NEW.member_id) < 0;\n"

@@ -1074,7 +1074,7 @@ CREATE TABLE "game_actions" (
     "target_id" TEXT,
     "note" TEXT NOT NULL DEFAULT (''),
     "created_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-    "public_id" INTEGER NOT NULL,
+    "public_id" TEXT NOT NULL DEFAULT ((lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))),
     CONSTRAINT "game_actions_action_check" CHECK ((action IN ('PLAY_CARD', 'END_TURN', 'JOIN', 'READY', 'START', 'ABANDON'))),
     CONSTRAINT "game_actions_actor_member_id_organization_id_fkey" FOREIGN KEY (actor_member_id, organization_id) REFERENCES members(id, organization_id),
     CONSTRAINT "game_actions_organization_id_fkey" FOREIGN KEY (organization_id) REFERENCES organizations(id),
@@ -2564,11 +2564,11 @@ INSERT INTO "atlas_chapters" ("code", "region_code", "title", "description", "kn
 INSERT INTO "atlas_chapters" ("code", "region_code", "title", "description", "knowledge_entry", "sort_order", "prerequisite_code", "scenario_code", "challenge_code", "xp_reward", "published", "created_by", "updated_at") VALUES ('incident-response', 'systems', 'Handle a second incident', 'Complete the first incident scenario with the habits you have built.', 'Incident response is coordination under uncertainty: protect the service, keep a timeline, and leave the cause visible to the next person.', 1, 'regression-proof', 'first-incident', NULL, 120, 1, NULL, '2026-12-10T18:11:24.874228+08:00') ON CONFLICT DO NOTHING;
 INSERT INTO "atlas_chapters" ("code", "region_code", "title", "description", "knowledge_entry", "sort_order", "prerequisite_code", "scenario_code", "challenge_code", "xp_reward", "published", "created_by", "updated_at") VALUES ('release-readiness', 'systems', 'Ship a difficult release', 'Complete the Friday deploy scenario and show that verification comes before confidence.', 'A release is ready when the rollback path, the verification step, and the owner are all clear. A green build is evidence, not a guarantee.', 2, 'incident-response', 'friday-deploy', NULL, 120, 1, NULL, '2026-12-10T18:11:24.874228+08:00') ON CONFLICT DO NOTHING;
 
-CREATE TRIGGER "asset_valuations_immutable_delete" BEFORE DELETE ON "asset_valuations"
+CREATE TRIGGER "asset_valuations_immutable_0" BEFORE DELETE ON "asset_valuations"
 BEGIN
     SELECT RAISE(ABORT, 'asset_valuations is append-only');
 END;
-CREATE TRIGGER "asset_valuations_immutable_update" BEFORE UPDATE ON "asset_valuations"
+CREATE TRIGGER "asset_valuations_immutable_1" BEFORE UPDATE ON "asset_valuations"
 BEGIN
     SELECT RAISE(ABORT, 'asset_valuations is append-only');
 END;
@@ -2578,85 +2578,85 @@ WHEN NEW.owner_member_id IS NOT NULL
 BEGIN
     SELECT RAISE(ABORT, 'asset owner must belong to the asset organisation');
 END;
-CREATE TRIGGER "atlas_submissions_immutable_delete" BEFORE DELETE ON "atlas_challenge_submissions"
+CREATE TRIGGER "atlas_submissions_immutable_0" BEFORE DELETE ON "atlas_challenge_submissions"
 BEGIN
     SELECT RAISE(ABORT, 'atlas_challenge_submissions is append-only');
 END;
-CREATE TRIGGER "audit_events_immutable_delete" BEFORE DELETE ON "audit_events"
+CREATE TRIGGER "audit_events_immutable_0" BEFORE DELETE ON "audit_events"
 BEGIN
     SELECT RAISE(ABORT, 'audit_events is append-only');
 END;
-CREATE TRIGGER "audit_events_immutable_update" BEFORE UPDATE ON "audit_events"
+CREATE TRIGGER "audit_events_immutable_1" BEFORE UPDATE ON "audit_events"
 BEGIN
     SELECT RAISE(ABORT, 'audit_events is append-only');
 END;
-CREATE TRIGGER "audit_snapshots_immutable_delete" BEFORE DELETE ON "audit_snapshots"
+CREATE TRIGGER "audit_snapshots_immutable_0" BEFORE DELETE ON "audit_snapshots"
 BEGIN
     SELECT RAISE(ABORT, 'audit_snapshots is append-only');
 END;
-CREATE TRIGGER "audit_snapshots_immutable_update" BEFORE UPDATE ON "audit_snapshots"
+CREATE TRIGGER "audit_snapshots_immutable_1" BEFORE UPDATE ON "audit_snapshots"
 BEGIN
     SELECT RAISE(ABORT, 'audit_snapshots is append-only');
 END;
-CREATE TRIGGER "card_instance_events_immutable_delete" BEFORE DELETE ON "card_instance_events"
+CREATE TRIGGER "card_instance_events_immutable_0" BEFORE DELETE ON "card_instance_events"
 BEGIN
     SELECT RAISE(ABORT, 'card_instance_events is append-only');
 END;
-CREATE TRIGGER "card_instance_events_immutable_update" BEFORE UPDATE ON "card_instance_events"
+CREATE TRIGGER "card_instance_events_immutable_1" BEFORE UPDATE ON "card_instance_events"
 BEGIN
     SELECT RAISE(ABORT, 'card_instance_events is append-only');
 END;
-CREATE TRIGGER "disclosures_immutable_delete" BEFORE DELETE ON "disclosures"
+CREATE TRIGGER "disclosures_immutable_0" BEFORE DELETE ON "disclosures"
 BEGIN
     SELECT RAISE(ABORT, 'disclosures is append-only');
 END;
-CREATE TRIGGER "disclosures_immutable_update" BEFORE UPDATE ON "disclosures"
+CREATE TRIGGER "disclosures_immutable_1" BEFORE UPDATE ON "disclosures"
 BEGIN
     SELECT RAISE(ABORT, 'disclosures is append-only');
 END;
-CREATE TRIGGER "evidence_items_immutable_file_update" BEFORE UPDATE ON "evidence_items"
+CREATE TRIGGER "evidence_items_immutable_file_0" BEFORE UPDATE OF sha256, storage_key, size_bytes ON "evidence_items"
 BEGIN
     SELECT RAISE(ABORT, 'evidence_items is append-only');
 END;
 CREATE TRIGGER "fragment_events_apply" AFTER INSERT ON "fragment_events"
 BEGIN
+    UPDATE fragment_balances SET fragments = fragments + NEW.delta, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id;
     INSERT INTO fragment_balances (organization_id, member_id, fragments, updated_at)
-    VALUES (NEW.organization_id, NEW.member_id, NEW.delta, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-    ON CONFLICT (organization_id, member_id) DO UPDATE SET
-        fragments = fragments + NEW.delta,
-        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+    SELECT NEW.organization_id, NEW.member_id, NEW.delta, strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE NOT EXISTS (SELECT 1 FROM fragment_balances WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id);
     SELECT RAISE(ABORT, 'fragment balance may not become negative')
       WHERE (SELECT fragments FROM fragment_balances WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id) < 0;
 END;
-CREATE TRIGGER "fragment_events_immutable_delete" BEFORE DELETE ON "fragment_events"
+CREATE TRIGGER "fragment_events_immutable_0" BEFORE DELETE ON "fragment_events"
 BEGIN
     SELECT RAISE(ABORT, 'fragment_events is append-only');
 END;
-CREATE TRIGGER "fragment_events_immutable_update" BEFORE UPDATE ON "fragment_events"
+CREATE TRIGGER "fragment_events_immutable_1" BEFORE UPDATE ON "fragment_events"
 BEGIN
     SELECT RAISE(ABORT, 'fragment_events is append-only');
 END;
-CREATE TRIGGER "game_actions_immutable_delete" BEFORE DELETE ON "game_actions"
+CREATE TRIGGER "game_actions_immutable_0" BEFORE DELETE ON "game_actions"
 BEGIN
     SELECT RAISE(ABORT, 'game_actions is append-only');
 END;
-CREATE TRIGGER "game_actions_immutable_update" BEFORE UPDATE ON "game_actions"
+CREATE TRIGGER "game_actions_immutable_1" BEFORE UPDATE ON "game_actions"
 BEGIN
     SELECT RAISE(ABORT, 'game_actions is append-only');
 END;
-CREATE TRIGGER "governance_votes_immutable_delete" BEFORE DELETE ON "governance_votes"
+CREATE TRIGGER "governance_votes_immutable_0" BEFORE DELETE ON "governance_votes"
 BEGIN
     SELECT RAISE(ABORT, 'governance_votes is append-only');
 END;
-CREATE TRIGGER "governance_votes_immutable_update" BEFORE UPDATE ON "governance_votes"
+CREATE TRIGGER "governance_votes_immutable_1" BEFORE UPDATE ON "governance_votes"
 BEGIN
     SELECT RAISE(ABORT, 'governance_votes is append-only');
 END;
-CREATE TRIGGER "index_snapshots_immutable_delete" BEFORE DELETE ON "index_snapshots"
+CREATE TRIGGER "index_snapshots_immutable_0" BEFORE DELETE ON "index_snapshots"
 BEGIN
     SELECT RAISE(ABORT, 'index_snapshots is append-only');
 END;
-CREATE TRIGGER "index_snapshots_immutable_update" BEFORE UPDATE ON "index_snapshots"
+CREATE TRIGGER "index_snapshots_immutable_1" BEFORE UPDATE ON "index_snapshots"
 BEGIN
     SELECT RAISE(ABORT, 'index_snapshots is append-only');
 END;
@@ -2664,11 +2664,11 @@ CREATE TRIGGER "ledger_entries_apply" AFTER INSERT ON "ledger_entries"
 BEGIN
     UPDATE wallets SET balance = balance + NEW.amount WHERE id = NEW.wallet_id;
 END;
-CREATE TRIGGER "ledger_entries_immutable_delete" BEFORE DELETE ON "ledger_entries"
+CREATE TRIGGER "ledger_entries_immutable_0" BEFORE DELETE ON "ledger_entries"
 BEGIN
     SELECT RAISE(ABORT, 'ledger_entries is append-only');
 END;
-CREATE TRIGGER "ledger_entries_immutable_update" BEFORE UPDATE ON "ledger_entries"
+CREATE TRIGGER "ledger_entries_immutable_1" BEFORE UPDATE ON "ledger_entries"
 BEGIN
     SELECT RAISE(ABORT, 'ledger_entries is append-only');
 END;
@@ -2677,45 +2677,49 @@ WHEN (SELECT organization_id FROM ledger_transactions WHERE id = NEW.transaction
 BEGIN
     SELECT RAISE(ABORT, 'ledger entry crosses organisation boundaries');
 END;
-CREATE TRIGGER "ledger_transactions_immutable_delete" BEFORE DELETE ON "ledger_transactions"
+CREATE TRIGGER "ledger_transactions_immutable_0" BEFORE DELETE ON "ledger_transactions"
 BEGIN
     SELECT RAISE(ABORT, 'ledger_transactions is append-only');
 END;
-CREATE TRIGGER "ledger_transactions_no_update_update" BEFORE UPDATE ON "ledger_transactions"
+CREATE TRIGGER "ledger_transactions_no_update_0" BEFORE update ON "ledger_transactions"
 BEGIN
     SELECT RAISE(ABORT, 'ledger_transactions is append-only');
 END;
-CREATE TRIGGER "reward_grants_immutable_delete" BEFORE DELETE ON "reward_grants"
+CREATE TRIGGER "ledger_transactions_no_update_1" BEFORE UPDATE ON "ledger_transactions"
+BEGIN
+    SELECT RAISE(ABORT, 'ledger_transactions is append-only');
+END;
+CREATE TRIGGER "reward_grants_immutable_0" BEFORE DELETE ON "reward_grants"
 BEGIN
     SELECT RAISE(ABORT, 'reward_grants is append-only');
 END;
-CREATE TRIGGER "reward_grants_immutable_update" BEFORE UPDATE ON "reward_grants"
+CREATE TRIGGER "reward_grants_immutable_1" BEFORE UPDATE ON "reward_grants"
 BEGIN
     SELECT RAISE(ABORT, 'reward_grants is append-only');
 END;
-CREATE TRIGGER "trades_immutable_delete" BEFORE DELETE ON "trades"
+CREATE TRIGGER "trades_immutable_0" BEFORE DELETE ON "trades"
 BEGIN
     SELECT RAISE(ABORT, 'trades is append-only');
 END;
-CREATE TRIGGER "trades_immutable_update" BEFORE UPDATE ON "trades"
+CREATE TRIGGER "trades_immutable_1" BEFORE UPDATE ON "trades"
 BEGIN
     SELECT RAISE(ABORT, 'trades is append-only');
 END;
 CREATE TRIGGER "verified_experience_events_apply" AFTER INSERT ON "verified_experience_events"
 BEGIN
+    UPDATE verified_experience SET total = total + NEW.delta, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id;
     INSERT INTO verified_experience (organization_id, member_id, total, updated_at)
-    VALUES (NEW.organization_id, NEW.member_id, NEW.delta, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-    ON CONFLICT (organization_id, member_id) DO UPDATE SET
-        total = total + NEW.delta,
-        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+    SELECT NEW.organization_id, NEW.member_id, NEW.delta, strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE NOT EXISTS (SELECT 1 FROM verified_experience WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id);
     SELECT RAISE(ABORT, 'verified experience may not become negative')
       WHERE (SELECT total FROM verified_experience WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id) < 0;
 END;
-CREATE TRIGGER "verified_experience_events_immutable_delete" BEFORE DELETE ON "verified_experience_events"
+CREATE TRIGGER "verified_experience_events_immutable_0" BEFORE DELETE ON "verified_experience_events"
 BEGIN
     SELECT RAISE(ABORT, 'verified_experience_events is append-only');
 END;
-CREATE TRIGGER "verified_experience_events_immutable_update" BEFORE UPDATE ON "verified_experience_events"
+CREATE TRIGGER "verified_experience_events_immutable_1" BEFORE UPDATE ON "verified_experience_events"
 BEGIN
     SELECT RAISE(ABORT, 'verified_experience_events is append-only');
 END;
@@ -2738,29 +2742,31 @@ BEGIN
 END;
 CREATE TRIGGER "xp_events_apply" AFTER INSERT ON "xp_events"
 BEGIN
-    INSERT INTO xp_balances (organization_id, member_id, earned, deterministic, updated_at)
-    VALUES (NEW.organization_id, NEW.member_id, NEW.earned_delta, NEW.deterministic_delta, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-    ON CONFLICT (organization_id, member_id) DO UPDATE SET
+    UPDATE xp_balances SET
         earned = earned + NEW.earned_delta,
         deterministic = deterministic + NEW.deterministic_delta,
-        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id;
+    INSERT INTO xp_balances (organization_id, member_id, earned, deterministic, updated_at)
+    SELECT NEW.organization_id, NEW.member_id, NEW.earned_delta, NEW.deterministic_delta, strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE NOT EXISTS (SELECT 1 FROM xp_balances WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id);
     SELECT RAISE(ABORT, 'XP balance may not become negative')
       WHERE (SELECT earned FROM xp_balances WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id) < 0
          OR (SELECT deterministic FROM xp_balances WHERE organization_id = NEW.organization_id AND member_id = NEW.member_id) < 0;
 END;
-CREATE TRIGGER "xp_events_immutable_delete" BEFORE DELETE ON "xp_events"
+CREATE TRIGGER "xp_events_immutable_0" BEFORE DELETE ON "xp_events"
 BEGIN
     SELECT RAISE(ABORT, 'xp_events is append-only');
 END;
-CREATE TRIGGER "xp_events_immutable_update" BEFORE UPDATE ON "xp_events"
+CREATE TRIGGER "xp_events_immutable_1" BEFORE UPDATE ON "xp_events"
 BEGIN
     SELECT RAISE(ABORT, 'xp_events is append-only');
 END;
-CREATE TRIGGER "xp_rate_history_immutable_delete" BEFORE DELETE ON "xp_rate_history"
+CREATE TRIGGER "xp_rate_history_immutable_0" BEFORE DELETE ON "xp_rate_history"
 BEGIN
     SELECT RAISE(ABORT, 'xp_rate_history is append-only');
 END;
-CREATE TRIGGER "xp_rate_history_immutable_update" BEFORE UPDATE ON "xp_rate_history"
+CREATE TRIGGER "xp_rate_history_immutable_1" BEFORE UPDATE ON "xp_rate_history"
 BEGIN
     SELECT RAISE(ABORT, 'xp_rate_history is append-only');
 END;

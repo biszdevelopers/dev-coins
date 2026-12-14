@@ -23,10 +23,10 @@ void applySqlitePragmas(drogon::orm::DbClient& client)
     const std::string mode =
         requested != nullptr && std::string(requested) == "NORMAL" ? "NORMAL"
                                                                    : "FULL";
+    client.execSqlSync("PRAGMA busy_timeout=5000");
     client.execSqlSync("PRAGMA journal_mode=WAL");
     client.execSqlSync("PRAGMA synchronous=" + mode);
     client.execSqlSync("PRAGMA foreign_keys=ON");
-    client.execSqlSync("PRAGMA busy_timeout=5000");
     client.execSqlSync("PRAGMA cache_size=-65536");
     client.execSqlSync("PRAGMA mmap_size=268435456");
     client.execSqlSync("PRAGMA temp_store=MEMORY");
@@ -53,10 +53,17 @@ void warmSqliteReaders(drogon::orm::DbClient& client, std::size_t count)
                 condition.notify_all();
                 condition.wait(lock, [&] { return go; });
             }
-            client.execSqlSync("PRAGMA cache_size=-65536");
-            client.execSqlSync("PRAGMA mmap_size=268435456");
-            client.execSqlSync("PRAGMA temp_store=MEMORY");
-            client.execSqlSync("PRAGMA busy_timeout=5000");
+            try
+            {
+                client.execSqlSync("PRAGMA cache_size=-65536");
+                client.execSqlSync("PRAGMA mmap_size=268435456");
+                client.execSqlSync("PRAGMA temp_store=MEMORY");
+                client.execSqlSync("PRAGMA busy_timeout=5000");
+            }
+            catch (const std::exception& error)
+            {
+                LOG_WARN << "SQLite reader warmup skipped: " << error.what();
+            }
         });
     }
     {
@@ -86,14 +93,19 @@ void Database::initialize(const Config& config)
             throw std::runtime_error(
                 "DCMS_DATABASE_PATH must not contain ';'");
 
-        const std::string connection = "filename=" + config.databasePath;
+        const std::string connection =
+            "filename=" + path.generic_string();
         const std::size_t readers = static_cast<std::size_t>(
             std::max(2, config.databasePoolSize));
         gWriter = drogon::orm::DbClient::newSqlite3Client(connection, 1);
-        gReader = drogon::orm::DbClient::newSqlite3Client(connection, readers);
-        if (!gWriter || !gReader)
+        if (!gWriter)
             throw std::runtime_error("could not create the SQLite client");
         applySqlitePragmas(*gWriter);
+        gReader = drogon::orm::DbClient::newSqlite3Client(connection, readers);
+        if (!gReader)
+            throw std::runtime_error("could not create the SQLite reader client");
+        // Let the pool open its connections before they are configured.
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
         warmSqliteReaders(*gReader, readers);
         LOG_INFO << "SQLite initialised (" << config.databasePath << ", "
                  << readers << " readers)";
