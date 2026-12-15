@@ -42,7 +42,7 @@ std::int64_t intField(const Json::Value& body,
     return number;
 }
 
-Json::Value settingsJson(const drogon::orm::Row& row)
+Json::Value settingsJson(const dcms::infrastructure::Row& row)
 {
     Json::Value value;
     value["procurement_budget_usd_cents"] =

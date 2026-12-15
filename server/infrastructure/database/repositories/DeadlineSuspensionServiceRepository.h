@@ -11,35 +11,35 @@ class DeadlineSuspensionServiceRepository
 {
   public:
     template <typename... Args>
-    static drogon::orm::Result query1(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows query1(const Db& db, Args&&... args)
     {
         static const std::string sql =  suspensionSelect() + "WHERE s.organization_id = $1 ORDER BY s.created_at DESC LIMIT 200";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectQuery2(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows selectQuery2(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT ($2::timestamptz > $1::timestamptz) AS ordered, " "($2::timestamptz > now()) AS future";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectMembers(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows selectMembers(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT 1 FROM members WHERE id = $1 AND organization_id = $2 " "AND status = 'ACTIVE'";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result insertDeadlineSuspensions(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows insertDeadlineSuspensions(const Db& db, Args&&... args)
     {
         static const std::string sql =  "INSERT INTO deadline_suspensions " "(organization_id, scope, member_id, reference_type, reference_id, " " original_deadline, revised_deadline, reason, authorized_by) " "VALUES ($1, $2, NULLIF($3, '')::uuid, $4, " " NULLIF($5, '')::uuid, $6::timestamptz, " " $7::timestamptz, $8, $9) " "RETURNING id::text AS id";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result query5(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows query5(const Db& db, Args&&... args)
     {
         static const std::string sql =  suspensionSelect() + "WHERE s.id = $1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);

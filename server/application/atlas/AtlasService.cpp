@@ -95,7 +95,7 @@ bool reviewer(const AuthContext& context)
            context.member.hasRole("BOUNTY_REVIEWER");
 }
 
-Json::Value submissionJson(const drogon::orm::Row& row)
+Json::Value submissionJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -115,7 +115,7 @@ Json::Value submissionJson(const drogon::orm::Row& row)
     return item;
 }
 
-std::string requirementText(const drogon::orm::Row& row)
+std::string requirementText(const dcms::infrastructure::Row& row)
 {
     if (!row["scenario_code"].isNull())
         return "Complete the Build Lab scenario " +

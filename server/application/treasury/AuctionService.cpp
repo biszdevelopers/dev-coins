@@ -144,7 +144,7 @@ bool looksLikeIsoTimestamp(const std::string& value)
     return std::regex_match(value, pattern);
 }
 
-Json::Value auctionJson(const drogon::orm::Row& row)
+Json::Value auctionJson(const dcms::infrastructure::Row& row)
 {
     Json::Value auction;
     auction["id"] = row["id"].as<std::string>();

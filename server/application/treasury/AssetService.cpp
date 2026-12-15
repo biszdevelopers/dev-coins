@@ -116,7 +116,7 @@ void requireAssetId(const std::string& assetId)
 }
 
 
-Json::Value assetJson(const drogon::orm::Row& row, bool privileged)
+Json::Value assetJson(const dcms::infrastructure::Row& row, bool privileged)
 {
     Json::Value asset;
     asset["id"] = row["id"].as<std::string>();

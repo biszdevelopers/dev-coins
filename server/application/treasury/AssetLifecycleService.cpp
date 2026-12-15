@@ -45,13 +45,13 @@ void requireTreasuryAdmin(const AuthContext& context)
                             "A treasury administrator role is required");
 }
 
-Json::Value nullable(const drogon::orm::Row& row, const std::string& column)
+Json::Value nullable(const dcms::infrastructure::Row& row, const std::string& column)
 {
     return row[column].isNull() ? Json::Value::null
                                 : Json::Value(row[column].as<std::string>());
 }
 
-Json::Value eventJson(const drogon::orm::Row& row)
+Json::Value eventJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -73,7 +73,7 @@ Json::Value eventJson(const drogon::orm::Row& row)
 }
 
 
-Json::Value disposalJson(const drogon::orm::Row& row)
+Json::Value disposalJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();

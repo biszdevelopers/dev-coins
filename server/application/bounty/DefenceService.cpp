@@ -30,7 +30,7 @@ std::string upperCopy(std::string value)
     return value;
 }
 
-Json::Value nullable(const drogon::orm::Row& row, const std::string& column)
+Json::Value nullable(const dcms::infrastructure::Row& row, const std::string& column)
 {
     return row[column].isNull() ? Json::Value::null
                                 : Json::Value(row[column].as<std::string>());
@@ -38,7 +38,7 @@ Json::Value nullable(const drogon::orm::Row& row, const std::string& column)
 
 
 Json::Value defenceJson(infrastructure::Transaction& transaction,
-                        const drogon::orm::Row& row,
+                        const dcms::infrastructure::Row& row,
                         bool includeQuestions)
 {
     Json::Value item;
@@ -87,7 +87,7 @@ bool canReview(const AuthContext& context,
            context.member.id == reviewerId;
 }
 
-drogon::orm::Row loadDefence(infrastructure::Transaction& transaction,
+dcms::infrastructure::Row loadDefence(infrastructure::Transaction& transaction,
                              const std::string& organizationId,
                              const std::string& defenceId)
 {

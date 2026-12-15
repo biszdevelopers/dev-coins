@@ -34,7 +34,7 @@ std::string upperCopy(std::string value)
     return value;
 }
 
-std::string nullableText(const drogon::orm::Row& row, const std::string& column)
+std::string nullableText(const dcms::infrastructure::Row& row, const std::string& column)
 {
     return row[column].isNull() ? std::string()
                                 : row[column].as<std::string>();
@@ -127,7 +127,7 @@ int detect(infrastructure::Transaction& transaction,
            scanCircularCardTrades(transaction, organizationId);
 }
 
-Json::Value flagJson(const drogon::orm::Row& row)
+Json::Value flagJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();

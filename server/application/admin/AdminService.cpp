@@ -59,7 +59,7 @@ const std::set<std::string>& assignableRoles()
     return roles;
 }
 
-Json::Value complaintJson(const drogon::orm::Row& row)
+Json::Value complaintJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "infrastructure/database/Dialect.h"
+#include "infrastructure/database/Rows.h"
 
 namespace dcms::infrastructure {
 

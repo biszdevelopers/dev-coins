@@ -39,14 +39,14 @@ std::string upperCopy(std::string value)
     return value;
 }
 
-std::string nullableText(const drogon::orm::Row& row, const std::string& column)
+std::string nullableText(const dcms::infrastructure::Row& row, const std::string& column)
 {
     return row[column].isNull() ? std::string()
                                 : row[column].as<std::string>();
 }
 
 Progress calculateProgress(infrastructure::Transaction& transaction,
-                           const drogon::orm::Row& objective,
+                           const dcms::infrastructure::Row& objective,
                            const std::string& memberId)
 {
     auto rows =
@@ -69,7 +69,7 @@ Progress calculateProgress(infrastructure::Transaction& transaction,
 }
 
 std::vector<std::string> contributors(infrastructure::Transaction& transaction,
-                                      const drogon::orm::Row& objective)
+                                      const dcms::infrastructure::Row& objective)
 {
     auto rows =
         infrastructure::repositories::CommunityObjectiveServiceRepository::selectContributors(
@@ -86,7 +86,7 @@ std::vector<std::string> contributors(infrastructure::Transaction& transaction,
 }
 
 Json::Value objectiveJson(infrastructure::Transaction& transaction,
-                          const drogon::orm::Row& row,
+                          const dcms::infrastructure::Row& row,
                           const std::string& memberId)
 {
     const std::string status = row["status"].as<std::string>();
@@ -130,7 +130,7 @@ Json::Value objectiveJson(infrastructure::Transaction& transaction,
     return item;
 }
 
-drogon::orm::Row loadObjective(infrastructure::Transaction& transaction,
+dcms::infrastructure::Row loadObjective(infrastructure::Transaction& transaction,
                                const std::string& organizationId,
                                const std::string& id,
                                bool lock)
