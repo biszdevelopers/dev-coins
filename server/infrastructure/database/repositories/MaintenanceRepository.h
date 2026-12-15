@@ -10,14 +10,14 @@ class MaintenanceRepository
 {
   public:
     template <typename... Args>
-    static drogon::orm::Result probe(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows probe(const Db& db, Args&&... args)
     {
         static const std::string sql = "SELECT 1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result deleteExpiredSessions(const Db& db,
+    static dcms::infrastructure::Rows deleteExpiredSessions(const Db& db,
                                                      Args&&... args)
     {
         static const std::string sql =
@@ -26,7 +26,7 @@ class MaintenanceRepository
     }
 
     template <typename... Args>
-    static drogon::orm::Result deleteStaleIdempotencyKeys(
+    static dcms::infrastructure::Rows deleteStaleIdempotencyKeys(
         const Db& db, Args&&... args)
     {
         static const std::string sql =
@@ -36,7 +36,7 @@ class MaintenanceRepository
     }
 
     template <typename... Args>
-    static drogon::orm::Result firstActiveAdministrator(const Db& db,
+    static dcms::infrastructure::Rows firstActiveAdministrator(const Db& db,
                                                         Args&&... args)
     {
         static const std::string sql =

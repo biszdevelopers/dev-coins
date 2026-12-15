@@ -21,7 +21,7 @@
 namespace dcms::application {
 namespace {
 
-using drogon::orm::Row;
+using dcms::infrastructure::Row;
 using infrastructure::Transaction;
 using infrastructure::Database;
 
@@ -394,7 +394,7 @@ Json::Value AiSubsidyService::claims(const AuthContext& context,
                                      int offset)
 {
     const bool privileged = reviewer(context);
-    drogon::orm::Result rows =
+    dcms::infrastructure::Rows rows =
         privileged
             ? infrastructure::repositories::AiSubsidyServiceRepository::selectClaims(
                   Database::client(),

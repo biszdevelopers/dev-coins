@@ -33,7 +33,7 @@ std::string upperCopy(std::string value)
     return value;
 }
 
-std::string nullableText(const drogon::orm::Row& row, const std::string& column)
+std::string nullableText(const dcms::infrastructure::Row& row, const std::string& column)
 {
     return row[column].isNull() ? std::string()
                                 : row[column].as<std::string>();
@@ -50,7 +50,7 @@ Json::Value parseJsonText(const std::string& text)
     return value;
 }
 
-std::vector<std::string> readTracks(const drogon::orm::Row& row)
+std::vector<std::string> readTracks(const dcms::infrastructure::Row& row)
 {
     std::vector<std::string> tracks;
     const Json::Value array =
@@ -71,7 +71,7 @@ std::string trackLiteral(const std::vector<std::string>& tracks)
     return Json::writeString(builder, array);
 }
 
-drogon::orm::Row loadMember(infrastructure::Transaction& transaction,
+dcms::infrastructure::Row loadMember(infrastructure::Transaction& transaction,
                             const std::string& organizationId,
                             const std::string& memberId)
 {
@@ -143,7 +143,7 @@ Json::Value contributionsJson(infrastructure::Transaction& transaction,
 Json::Value collectionJson(infrastructure::Transaction& transaction,
                            const std::string& organizationId,
                            const std::string& memberId,
-                           const drogon::orm::Row& member)
+                           const dcms::infrastructure::Row& member)
 {
     auto totals = infrastructure::repositories::ProfileServiceRepository::selectCardInstances(transaction, organizationId, memberId);
     auto recent = infrastructure::repositories::ProfileServiceRepository::selectCardInstances2(transaction, organizationId, memberId);
@@ -190,7 +190,7 @@ Json::Value achievementsJson(infrastructure::Transaction& transaction,
 
 Json::Value buildProfile(infrastructure::Transaction& transaction,
                          const AuthContext& context,
-                         const drogon::orm::Row& member,
+                         const dcms::infrastructure::Row& member,
                          bool ownProfile)
 {
     const std::string organizationId = context.member.organizationId;

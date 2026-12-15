@@ -113,7 +113,7 @@ Json::Value int64Json(std::int64_t value)
     return Json::Value(static_cast<Json::Int64>(value));
 }
 
-Json::Value marketRowToJson(const drogon::orm::Row& row)
+Json::Value marketRowToJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -137,7 +137,7 @@ Json::Value marketRowToJson(const drogon::orm::Row& row)
     return item;
 }
 
-Json::Value orderRowToJson(const drogon::orm::Row& row)
+Json::Value orderRowToJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -158,7 +158,7 @@ Json::Value orderRowToJson(const drogon::orm::Row& row)
     return item;
 }
 
-Json::Value levelRowToJson(const drogon::orm::Row& row)
+Json::Value levelRowToJson(const dcms::infrastructure::Row& row)
 {
     Json::Value level;
     level["price"] = int64Json(row["price"].as<std::int64_t>());
@@ -204,7 +204,7 @@ void requireMarketExists(const std::string& organizationId,
         throw web::ApiError(404, "MARKET_NOT_FOUND", "Market not found");
 }
 
-BookOrder bookOrderFromRow(const drogon::orm::Row& row)
+BookOrder bookOrderFromRow(const dcms::infrastructure::Row& row)
 {
     BookOrder order;
     order.id = row["id"].as<std::string>();
@@ -1051,7 +1051,7 @@ Json::Value ExchangeService::tradeDetail(const AuthContext& auth,
     if (rows.empty())
         throw web::ApiError(404, "TRADE_NOT_FOUND", "Trade not found");
 
-    const drogon::orm::Row& row = rows[0];
+    const dcms::infrastructure::Row& row = rows[0];
     const std::string buyerId = row["buyer_id"].as<std::string>();
     const std::string sellerId = row["seller_id"].as<std::string>();
     const bool participant =

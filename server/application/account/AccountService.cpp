@@ -44,7 +44,7 @@ bool isPrivileged(const AuthContext& context)
 }
 
 
-Json::Value transactionJson(const drogon::orm::Row& row)
+Json::Value transactionJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();

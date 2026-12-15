@@ -27,7 +27,7 @@ struct WalletState
     std::int64_t balance{0};
 };
 
-std::string requireId(const drogon::orm::Result& result,
+std::string requireId(const dcms::infrastructure::Rows& result,
                       const std::string& message)
 {
     if (result.empty())

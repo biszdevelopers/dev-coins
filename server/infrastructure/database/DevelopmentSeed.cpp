@@ -19,7 +19,7 @@
 namespace dcms::infrastructure {
 namespace {
 
-std::string one(const drogon::orm::Result& result,
+std::string one(const dcms::infrastructure::Rows& result,
                 const std::string& column,
                 const std::string& context)
 {

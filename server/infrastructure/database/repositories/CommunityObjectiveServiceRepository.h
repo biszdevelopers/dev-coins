@@ -11,84 +11,84 @@ class CommunityObjectiveServiceRepository
 {
   public:
     template <typename... Args>
-    static drogon::orm::Result selectCommunityObjectiveRewards(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows selectCommunityObjectiveRewards(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT 1 FROM community_objective_rewards " "WHERE objective_id = $1 AND member_id = $2";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result insertCommunityObjectiveRewards(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows insertCommunityObjectiveRewards(const Db& db, Args&&... args)
     {
         static const std::string sql =  "INSERT INTO community_objective_rewards " "(organization_id, objective_id, member_id, xp_event_id) " "VALUES ($1, $2, $3, $4)";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateCommunityObjectives(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows updateCommunityObjectives(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE community_objectives SET status = 'COMPLETED', " "completed_count = $2, completed_at = now() WHERE id = $1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result query4(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows query4(const Db& db, Args&&... args)
     {
         static const std::string sql =  objectiveSelect() + "WHERE o.organization_id = $1 " "ORDER BY o.created_at DESC LIMIT 100";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectQuery5(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows selectQuery5(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT ($1::timestamptz > now()) AS future, " "($2 = '' OR $1::timestamptz > $2::timestamptz) AS ordered";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result insertCommunityObjectives(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows insertCommunityObjectives(const Db& db, Args&&... args)
     {
         static const std::string sql =  "INSERT INTO community_objectives " "(organization_id, code, title, description, source_type, " " source_filter, threshold, reward_xp, starts_at, ends_at, " " created_by) " "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, " " COALESCE(NULLIF($9, '')::timestamptz, now()), " " NULLIF($10, '')::timestamptz, $11) " "RETURNING id::text AS id";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateCommunityObjectives2(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows updateCommunityObjectives2(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE community_objectives SET status = 'CANCELLED' " "WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' " "RETURNING id::text";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectQuery8(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows selectQuery8(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT $1::timestamptz <= now() AS expired";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateCommunityObjectives3(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows updateCommunityObjectives3(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE community_objectives SET status = 'EXPIRED' " "WHERE id = $1 AND status = 'ACTIVE'";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result updateCommunityObjectives4(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows updateCommunityObjectives4(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE community_objectives SET status = 'EXPIRED' " "WHERE status = 'ACTIVE' AND ends_at IS NOT NULL AND ends_at <= now()";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectCommunityObjectives(const Db& db, Args&&... args)
+    static dcms::infrastructure::Rows selectCommunityObjectives(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT id::text AS id, organization_id::text AS organization_id, " "created_by::text AS created_by FROM community_objectives " "WHERE status = 'ACTIVE' AND (ends_at IS NULL OR ends_at > now()) " "ORDER BY starts_at LIMIT 20";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectObjective(const Db& db,
+    static dcms::infrastructure::Rows selectObjective(const Db& db,
                                                bool lock,
                                                Args&&... args)
     {
@@ -100,7 +100,7 @@ class CommunityObjectiveServiceRepository
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectProgress(
+    static dcms::infrastructure::Rows selectProgress(
         const Db& db, const std::string& sourceType, Args&&... args)
     {
         return db.execSqlSync(progressSql(sourceType),
@@ -108,7 +108,7 @@ class CommunityObjectiveServiceRepository
     }
 
     template <typename... Args>
-    static drogon::orm::Result selectContributors(
+    static dcms::infrastructure::Rows selectContributors(
         const Db& db, const std::string& sourceType, Args&&... args)
     {
         return db.execSqlSync(contributorSql(sourceType),

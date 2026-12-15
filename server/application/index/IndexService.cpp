@@ -69,21 +69,21 @@ Json::Value parseJsonObject(const std::string& text)
     return value;
 }
 
-Json::Value optionalText(const drogon::orm::Row& row, const char* column)
+Json::Value optionalText(const dcms::infrastructure::Row& row, const char* column)
 {
     if (row[column].isNull())
         return Json::Value::null;
     return Json::Value(row[column].as<std::string>());
 }
 
-Json::Value optionalInt(const drogon::orm::Row& row, const char* column)
+Json::Value optionalInt(const dcms::infrastructure::Row& row, const char* column)
 {
     if (row[column].isNull())
         return Json::Value::null;
     return Json::Value(static_cast<Json::Int64>(row[column].as<std::int64_t>()));
 }
 
-Json::Value snapshotRow(const drogon::orm::Row& row)
+Json::Value snapshotRow(const dcms::infrastructure::Row& row)
 {
     Json::Value snapshot;
     snapshot["id"] = row["id"].as<std::string>();
@@ -850,7 +850,7 @@ Json::Value computeSnapshot(const std::string& organizationId,
                 Json::Value vwap = Json::Value::null;
                 Json::Value twap = Json::Value::null;
 
-                drogon::orm::Result inserted(nullptr);
+                dcms::infrastructure::Rows inserted(nullptr);
                 if (!previousVerified.empty())
                 {
                     const auto& previous = previousVerified[0];

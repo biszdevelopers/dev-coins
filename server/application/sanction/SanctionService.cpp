@@ -36,13 +36,13 @@ std::string upperCopy(std::string value)
     return value;
 }
 
-Json::Value nullable(const drogon::orm::Row& row, const std::string& column)
+Json::Value nullable(const dcms::infrastructure::Row& row, const std::string& column)
 {
     return row[column].isNull() ? Json::Value::null
                                 : Json::Value(row[column].as<std::string>());
 }
 
-Json::Value sanctionJson(const drogon::orm::Row& row)
+Json::Value sanctionJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();

@@ -17,7 +17,7 @@
 namespace dcms::infrastructure {
 namespace {
 
-std::string requireOne(const drogon::orm::Result& result,
+std::string requireOne(const dcms::infrastructure::Rows& result,
                        const std::string& column,
                        const std::string& context)
 {

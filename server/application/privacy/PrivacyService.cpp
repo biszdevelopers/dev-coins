@@ -12,7 +12,7 @@
 namespace dcms::application {
 namespace {
 
-Json::Value rows(const drogon::orm::Result& result)
+Json::Value rows(const dcms::infrastructure::Rows& result)
 {
     Json::Value items(Json::arrayValue);
     for (const auto& row : result)

@@ -84,7 +84,7 @@ std::string validationError(const std::string& username,
     return "";
 }
 
-std::string invitationStatus(const drogon::orm::Row& row)
+std::string invitationStatus(const dcms::infrastructure::Row& row)
 {
     if (!row["revoked_at"].isNull())
         return "REVOKED";
@@ -95,7 +95,7 @@ std::string invitationStatus(const drogon::orm::Row& row)
     return "ACTIVE";
 }
 
-Json::Value invitationJson(const drogon::orm::Row& row)
+Json::Value invitationJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();

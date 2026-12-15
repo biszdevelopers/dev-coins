@@ -18,13 +18,13 @@ namespace
 const std::regex kIdPattern(
     R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
 
-Json::Value nullable(const drogon::orm::Row& row, const std::string& column)
+Json::Value nullable(const dcms::infrastructure::Row& row, const std::string& column)
 {
     return row[column].isNull() ? Json::Value::null
                                 : Json::Value(row[column].as<std::string>());
 }
 
-Json::Value verificationJson(const drogon::orm::Row& row)
+Json::Value verificationJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -45,7 +45,7 @@ Json::Value verificationJson(const drogon::orm::Row& row)
 }
 
 
-drogon::orm::Row loadSubmission(infrastructure::Transaction& transaction,
+dcms::infrastructure::Row loadSubmission(infrastructure::Transaction& transaction,
                                 const std::string& organizationId,
                                 const std::string& submissionId)
 {

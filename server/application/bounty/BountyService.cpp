@@ -29,8 +29,8 @@
 namespace dcms::application {
 namespace {
 
-using drogon::orm::Field;
-using drogon::orm::Row;
+using dcms::infrastructure::Field;
+using dcms::infrastructure::Row;
 using infrastructure::Transaction;
 using infrastructure::Database;
 
@@ -526,7 +526,7 @@ Json::Value loadBountyDetail(Transaction& transaction,
         throw web::ApiError(404, "BOUNTY_NOT_FOUND", "Bounty not found");
 
     const bool privilegedSubmissions = hasAnyPrivilegedRole(context);
-    drogon::orm::Result submissions =
+    dcms::infrastructure::Rows submissions =
         privilegedSubmissions
             ? infrastructure::repositories::BountyServiceRepository::selectBountySubmissions(
                   transaction,
@@ -1940,7 +1940,7 @@ Json::Value BountyService::listRewards(const AuthContext& context,
 {
     const bool privileged = hasAnyPrivilegedRole(context);
 
-    drogon::orm::Result rows =
+    dcms::infrastructure::Rows rows =
         privileged
             ? infrastructure::repositories::BountyServiceRepository::selectRewardGrantRows(
                   Database::client(),

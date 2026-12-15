@@ -268,7 +268,7 @@ void requireAssociationAccess(infrastructure::Transaction& transaction,
     throw web::ApiError(400, "INVALID_FIELD", "Unknown association type");
 }
 
-Json::Value itemJson(const drogon::orm::Row& row)
+Json::Value itemJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();

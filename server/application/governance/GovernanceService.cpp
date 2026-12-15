@@ -23,8 +23,8 @@
 namespace dcms::application {
 namespace {
 
-using drogon::orm::Field;
-using drogon::orm::Row;
+using dcms::infrastructure::Field;
+using dcms::infrastructure::Row;
 using infrastructure::Transaction;
 using infrastructure::Database;
 

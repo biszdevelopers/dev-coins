@@ -39,13 +39,13 @@ bool reviewer(const AuthContext& context)
            context.member.hasRole("BOUNTY_REVIEWER");
 }
 
-Json::Value nullable(const drogon::orm::Row& row, const std::string& column)
+Json::Value nullable(const dcms::infrastructure::Row& row, const std::string& column)
 {
     return row[column].isNull() ? Json::Value::null
                                 : Json::Value(row[column].as<std::string>());
 }
 
-Json::Value proposalJson(const drogon::orm::Row& row)
+Json::Value proposalJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();

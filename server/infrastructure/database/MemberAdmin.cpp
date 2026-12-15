@@ -29,7 +29,7 @@ struct OrganizationInfo
     bool created{false};
 };
 
-std::string one(const drogon::orm::Result& result, const std::string& column,
+std::string one(const dcms::infrastructure::Rows& result, const std::string& column,
                 const std::string& context)
 {
     if (result.empty())
@@ -159,7 +159,7 @@ Json::Value rolesJson(const std::vector<std::string>& roles)
     return value;
 }
 
-drogon::orm::Row findMember(infrastructure::Transaction& transaction,
+dcms::infrastructure::Row findMember(infrastructure::Transaction& transaction,
                             const OrganizationInfo& organization, const std::string& username)
 {
     auto rows =

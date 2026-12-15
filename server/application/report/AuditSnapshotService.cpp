@@ -160,7 +160,7 @@ Json::Value createForOrganization(const std::string& organizationId,
         });
 }
 
-Json::Value snapshotJson(const drogon::orm::Row& row)
+Json::Value snapshotJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();

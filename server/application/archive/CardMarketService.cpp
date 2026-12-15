@@ -24,7 +24,7 @@ namespace dcms::application
 namespace
 {
 
-using drogon::orm::Row;
+using dcms::infrastructure::Row;
 using infrastructure::Transaction;
 using infrastructure::Database;
 

@@ -51,20 +51,20 @@ void requireTreasuryAdminWithMfa(const AuthContext& context)
     web::requireVerifiedMfa(context);
 }
 
-std::string optionalText(const drogon::orm::Row& row,
+std::string optionalText(const dcms::infrastructure::Row& row,
                          const std::string& column)
 {
     return row[column].isNull() ? std::string()
                                 : row[column].as<std::string>();
 }
 
-Json::Value nullable(const drogon::orm::Row& row, const std::string& column)
+Json::Value nullable(const dcms::infrastructure::Row& row, const std::string& column)
 {
     return row[column].isNull() ? Json::Value::null
                                 : Json::Value(row[column].as<std::string>());
 }
 
-Json::Value supplierJson(const drogon::orm::Row& row)
+Json::Value supplierJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -76,7 +76,7 @@ Json::Value supplierJson(const drogon::orm::Row& row)
     return item;
 }
 
-Json::Value procurementJson(const drogon::orm::Row& row)
+Json::Value procurementJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -155,7 +155,7 @@ std::int64_t categoryRemaining(infrastructure::Transaction& transaction,
     return rows[0]["remaining"].as<std::int64_t>();
 }
 
-Json::Value requestJson(const drogon::orm::Row& row)
+Json::Value requestJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -172,7 +172,7 @@ Json::Value requestJson(const drogon::orm::Row& row)
     return item;
 }
 
-Json::Value shopItemJson(const drogon::orm::Row& row)
+Json::Value shopItemJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
@@ -190,7 +190,7 @@ Json::Value shopItemJson(const drogon::orm::Row& row)
     return item;
 }
 
-Json::Value orderJson(const drogon::orm::Row& row)
+Json::Value orderJson(const dcms::infrastructure::Row& row)
 {
     Json::Value item;
     item["id"] = row["id"].as<std::string>();
