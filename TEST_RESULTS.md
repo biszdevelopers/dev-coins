@@ -32,6 +32,8 @@ Branch `ai/sqlite-dual-engine`, both engines from the same binary:
 | Penalties, deadline suspensions, defence, verification | 3 + 2 + 4 + 2 passed | recorded previously |
 | Database integrity | 6 passed, 1 skipped | recorded previously |
 | Admin page in Chromium | all tabs render, no console errors | not applicable |
+| Repository extraction | 959 call sites in 45 repositories | same |
+| Driver row types in services/controllers | zero | zero |
 | Release benchmark, concurrency 8 | 1808 read / 380 write rps | 1294 read / 228 write rps |
 | Release benchmark, concurrency 32 | 1969 read / 387 write rps | 2032 read / 218 write rps |
 
