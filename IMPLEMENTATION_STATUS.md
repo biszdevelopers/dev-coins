@@ -376,4 +376,4 @@ remaining gates.
 | Admin overview, features, members, settings, audit | Tested | API suite 12/12 and Chromium render of every tab |
 | Ledger balance assertion on SQLite | Tested | Archive and extended suites; deferred-constraint check skipped in the DB integrity suite by design |
 | Reader-pool configuration and performance parity | Tested | `docs/operations/PERFORMANCE.md`; 97% of PostgreSQL reads at 32 clients, faster writes |
-| Repository extraction away from raw SQL | Not started | Remaining architecture work; the dialect seam is in place |
+| Repository extraction away from raw SQL | Completed | 959 call sites moved into 45 repositories and named query modules; zero raw SQL or driver row types in services or controllers |
