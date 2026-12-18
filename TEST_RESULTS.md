@@ -138,17 +138,25 @@ server by the workflow; see [Server deployment](docs/DEPLOYMENT.md).
 
 ### 2.2 Published v0.3.0 dual-engine release (2026-12-18)
 
-The Release workflow builds native Linux and Windows artifacts from the same
-`v0.3.0` tag and publishes:
+The Release workflow run
+[50295839738](https://github.com/biszdevelopers/dev-coins/actions/runs/50295839738)
+built native Linux and Windows artifacts from tag `v0.3.0` (commit `bd34236`)
+and published:
 
-- `dcms-linux-x86_64.tar.gz` and `dcms-linux-x86_64.tar.gz.sha256`
-- `dcms-windows-x86_64.zip` and `dcms-windows-x86_64.zip.sha256`
+- `dcms-linux-x86_64.tar.gz` (4,455,574 bytes) and
+  `dcms-linux-x86_64.tar.gz.sha256`
+- `dcms-windows-x86_64.zip` (10,252,122 bytes) and
+  `dcms-windows-x86_64.zip.sha256`
 - `SHA256SUMS` covering both archives
 
 Both artifacts ship the same server binary (PostgreSQL 18 and SQLite 3
 enabled), both migration directories under `share/dcms/`, the built ES5
 frontend, content, `BUILD-INFO.txt`, and runtime metadata. The Windows archive
 bundles all non-system DLLs in `bin/` and includes `verify-runtime.cmd`.
+The published assets were downloaded from the GitHub Release and matched the
+published SHA-256 checksums; the Windows release archive passed
+`verify-runtime.cmd`, migrated and seeded SQLite, and passed smoke 23/23; the
+Linux release archive passed `sha256sum -c` and `verify-runtime.sh` in WSL.
 
 Local verification on 2026-12-18:
 
@@ -164,10 +172,13 @@ Local verification on 2026-12-18:
   `verify-runtime.cmd` with only Windows system DLLs available, migrated and
   seeded SQLite, started the server, and passed smoke 23/23.
 - Linux `dcms-linux-x86_64.tar.gz` built and packaged in WSL Ubuntu 24.04 with
-  `scripts/package-release.sh`; checksum, `verify-runtime.sh`, and archive
-  integrity verified.
+  `scripts/package-release.sh`; checksum, `verify-runtime.sh`, archive
+  integrity, SQLite migration/seed/start, and frontend serving verified.
 - Frontend `pnpm run build` (TypeScript, Rollup ES5, forbidden-API check) and
   VitePress docs build passed.
+- Manual Release workflow dispatch run
+  [50294387601](https://github.com/biszdevelopers/dev-coins/actions/runs/50294387601)
+  built and verified both platform packages before the release tag was pushed.
 
 ## 3. Build
 
