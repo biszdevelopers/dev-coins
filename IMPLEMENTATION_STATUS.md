@@ -1,6 +1,6 @@
 # Implementation Status
 
-As of 2026-12-10. This file maps the implemented phases to evidence and to the
+As of 2026-12-18. This file maps the implemented phases to evidence and to the
 work that remains. It is not a certification or a release approval. Exact test
 commands and environment details are in [TEST_RESULTS.md](TEST_RESULTS.md);
 security posture is in [SECURITY_STATUS.md](SECURITY_STATUS.md); remaining
@@ -277,7 +277,10 @@ itself mean every endpoint, role, or failure mode was exercised.
 | Sanitizers, TSan, static analysis, dependency scans | Tested | ASan/UBSan and clang-tidy pass in CI; TSan passed 181 unit + 175 domain tests under WSL | Add a C++ advisory scanner |
 | Load and soak test | Tested | 200 authenticated reads at concurrency 8: 744 req/s, p95 24.92 ms, 0 errors | Repeat at production topology |
 | Backup restore drill | Passed | A scratch database was restored and a second server started against it with matching counts | Repeat against the production host |
-| Linux release artifact and GitHub Actions publication | Passed | `v0.2.0` Release build, CTest 357/357, native PostgreSQL smoke 23/23, checksum and artifacts published | Repeat for each release tag |
+| Linux and Windows release artifacts and GitHub Actions publication | Passed | `v0.3.0` Linux `tar.gz` and Windows `zip`: CTest 357/357, PostgreSQL 18 and SQLite integration tests, bundled DLLs, checksums and artifacts published | Repeat for each release tag |
+| Dual PostgreSQL 18 and SQLite 3 backends | Passed | All HTTP suites green on SQLite; PostgreSQL smoke 23/23 and features 12/12; schema generator and migrations for both engines; transfer and restore drills | Repeat on deployment hardware before choosing an engine |
+| Admin control plane and feature flags | Passed | Overview, Features, Members, Settings, Audit tabs; 22 module flags and maintenance mode; enforced before routing with MFA step-up and audit records | Review flags before production use |
+| Repository extraction and row boundary | Passed | 959 SQL call sites in 45 repositories and query modules; zero raw SQL or Drogon row/result types in services and controllers; audits pass | Keep new SQL in repositories |
 | TLS and production deployment | External gate | Release artifact and [Server deployment](docs/DEPLOYMENT.md) runbook available; live TLS deployment not exercised | Deploy and verify headers, cookies, redirects, and upload limits |
 | High availability | Decided residual | Single primary for club scale (ADR-013); restore drill is the recovery path | Revisit if automatic failover becomes a requirement |
 | IE11 runtime | Not tested | ES5 bundle is parse verified; IE11 is retired | Decide whether IE11 remains a target |
@@ -289,7 +292,8 @@ itself mean every endpoint, role, or failure mode was exercised.
 
 ## 4. Verification summary
 
-The 2026-12-10 record and the 2026-12-11 audit cover:
+The 2026-12-18 release verification, the 2026-12-14 dual-backend verification,
+the 2026-12-11 source and feature audit, and the 2026-12-10 record cover:
 
 - 357 CTest registrations, including money, ledger, market, index, governance,
   XP policy, pull engine, Archive economy, Build Lab rules, AI subsidy math,
@@ -339,10 +343,11 @@ matching-environment conditions. The audit found no unimplemented software
 feature from `PLAN.md`; the remaining gates are external or manual. Exact
 commands and results are in [TEST_RESULTS.md](TEST_RESULTS.md#11-source-and-feature-audit-2026-12-11).
 
-It covers the Linux Release build and the published `v0.2.0` artifact. It does
-not cover release builds on other platforms, TSan on Windows, a live TLS
-production deployment, IE11 runtime, a manual assistive-technology review, or
-independent review. See [TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
+It covers the Linux and Windows Release builds, the published `v0.3.0`
+artifacts, and both PostgreSQL 18 and SQLite 3 backends. It does not cover TSan
+on Windows, a live TLS production deployment, IE11 runtime, a manual
+assistive-technology review, or independent review. See
+[TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
 [docs/development/NEXT_STEPS.md](docs/development/NEXT_STEPS.md) for the
 remaining gates.
 

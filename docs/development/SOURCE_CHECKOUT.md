@@ -1,13 +1,14 @@
 # Source checkout
 
-This page covers the source-code path: clone the public GitHub repository,
-build DCMS locally, run the tests, and start the development server. The source
-checkout is for development, review, and auditing. The supported production
-installation is the published Linux release described in
+This page covers the source-code path: clone the public GitHub repository or
+download a source archive from a shell, build DCMS locally, run the tests, and
+start the development server. The source checkout is for development, review,
+and auditing. The supported production installation is a published release: the
+Linux `tar.gz` or Windows `zip` described in
 [Server deployment](../DEPLOYMENT.md); do not build a compiler toolchain on the
 production host.
 
-## 1. Clone the repository
+## 1. Clone or download the source from a shell
 
 HTTPS clone, public read access, no GitHub account required:
 
@@ -30,11 +31,38 @@ gh repo clone biszdevelopers/dev-coins
 cd dev-coins
 ```
 
+You can also download a source archive without Git and extract it from a shell:
+
+```bash
+# Latest main branch source tarball
+curl -fL -o dcms-main.tar.gz \
+  https://github.com/biszdevelopers/dev-coins/archive/refs/heads/main.tar.gz
+tar -xzf dcms-main.tar.gz
+cd dev-coins-main
+
+# Latest main branch source zip (Linux/macOS unzip, or Windows Expand-Archive)
+curl -fL -o dcms-main.zip \
+  https://github.com/biszdevelopers/dev-coins/archive/refs/heads/main.zip
+unzip dcms-main.zip
+cd dev-coins-main
+```
+
+```powershell
+# Windows PowerShell equivalents
+Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/archive/refs/heads/main.zip" -OutFile dcms-main.zip
+Expand-Archive -LiteralPath .\dcms-main.zip -DestinationPath .
+cd .\dev-coins-main
+```
+
+`wget` works in place of `curl`. A source archive has no `.git` directory, so
+version commands such as `git describe` are unavailable; the tagged source
+archives are at
+`https://github.com/biszdevelopers/dev-coins/archive/refs/tags/<tag>.tar.gz`
+and `.zip`.
+
 The repository has no Git submodules and no Git LFS requirement. CMake fetches
 Drogon v1.9.9 and GoogleTest v1.14.0 at configure time using the versions pinned
-in `CMakeLists.txt`. A source archive from GitHub's **Code -> Download ZIP** also
-works, but it has no `.git` directory, so version commands such as
-`git describe` are unavailable.
+in `CMakeLists.txt`.
 
 Verify the checkout:
 
@@ -49,7 +77,7 @@ The default branch is `main`. To build the exact source of a published release,
 clone or check out its tag:
 
 ```bash
-git clone --branch v0.2.0 --depth 1 \
+git clone --branch v0.3.0 --depth 1 \
   https://github.com/biszdevelopers/dev-coins.git
 cd dev-coins
 git describe --tags --exact-match
@@ -59,7 +87,7 @@ Or, in an existing clone:
 
 ```bash
 git fetch --tags
-git checkout v0.2.0
+git checkout v0.3.0
 ```
 
 `main` contains the latest documentation and development changes. A release tag
@@ -73,7 +101,10 @@ The complete toolchain table and platform notes are in
 [Development](DEVELOPMENT.md). At minimum:
 
 - Git, a C++17 compiler, CMake 3.24 or newer, and Ninja.
-- PostgreSQL 18 client and server binaries (`initdb`, `pg_ctl`, `psql`).
+- SQLite development headers (`libsqlite3-dev` or the MSYS2 equivalent) for the
+  embedded SQLite backend, and PostgreSQL 18 client and server binaries
+  (`initdb`, `pg_ctl`, `psql`) for the PostgreSQL path. The SQLite path needs
+  no database service.
 - Node.js 20 or newer and pnpm 10 or newer for the ES5 frontend and docs.
 - GNU Make 4 or newer for the short commands; every step has a CMake equivalent.
 - On Windows, use the MSYS2 UCRT64 shell and install the packages listed in
@@ -116,7 +147,7 @@ The individual steps are:
 make setup       # create .env, generate the database password and MFA key
 make doctor      # inspect toolchain, database, and configuration readiness
 make db-init     # create and start the project-local PostgreSQL cluster
-make migrate     # apply database/migrations
+make migrate     # apply the selected engine's migrations (PostgreSQL by default)
 make seed        # create the development organization and demo accounts
 make             # build the C++ binaries and the ES5 frontend
 make test        # run CTest
@@ -233,13 +264,41 @@ migration file.
 
 | Path | Use it for | What you need | Where it ends |
 |---|---|---|---|
-| Source checkout | Development, review, tests, local demos | Compiler, CMake, Ninja, Node, pnpm, PostgreSQL | `make run` or a local install |
-| GitHub Release | A production or pilot server | Linux host, runtime packages, PostgreSQL 18 | Manual server install and systemd |
+| Source checkout or source archive | Development, review, tests, local demos | Compiler, CMake, Ninja, Node, pnpm, and PostgreSQL or SQLite | `make run` or a local install |
+| GitHub Release (Linux `tar.gz` or Windows `zip`) | A production or pilot server | Linux host with runtime packages or Windows 10/11, and PostgreSQL 18 or SQLite | Manual server install and service setup |
 
-The release artifact is built by GitHub Actions from a tagged source commit. It
-does not include compilers, Node.js, pnpm, or development headers. The server
-runbook starts at [Server deployment](../DEPLOYMENT.md). Build and release
-pipeline details are in [BUILDING.md](../../BUILDING.md).
+The release artifacts are built by GitHub Actions from a tagged source commit.
+They do not include compilers, Node.js, pnpm, or development headers. The
+server runbook starts at [Server deployment](../DEPLOYMENT.md) and covers both
+operating systems and both database engines. Build and release pipeline details
+are in [BUILDING.md](../../BUILDING.md).
+
+For a release binary (no compiler), download the archive from a shell:
+
+```bash
+VERSION=v0.3.0
+mkdir -p "/tmp/dcms-$VERSION" && cd "/tmp/dcms-$VERSION"
+curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
+curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
+sha256sum -c dcms-linux-x86_64.tar.gz.sha256
+tar -xzf dcms-linux-x86_64.tar.gz
+```
+
+```powershell
+# Windows release zip
+$Version = "v0.3.0"
+Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile dcms-windows-x86_64.zip
+Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/SHA256SUMS" -OutFile SHA256SUMS
+Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256
+Expand-Archive -LiteralPath .\dcms-windows-x86_64.zip -DestinationPath C:\
+```
+
+`gh release download v0.3.0 --repo biszdevelopers/dev-coins --pattern 'SHA256SUMS'`
+and the browser release page work too. Note that release asset archives are
+different from the GitHub source archives: source archives contain the code and
+build files, while release assets contain the compiled `dcms-server` (or
+`dcms-server.exe`), frontend, migrations, content, and bundled runtime DLLs on
+Windows.
 
 ## 9. Clone and build troubleshooting
 

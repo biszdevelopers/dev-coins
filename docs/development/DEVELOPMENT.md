@@ -1,7 +1,7 @@
 # Development
 
 This document describes the DCMS development workflow. The commands below were
-exercised on Windows 11; the current recorded results are dated 2026-12-10 and
+exercised on Windows 11; the current recorded results are dated 2026-12-18 and
 are in [TEST_RESULTS.md](../../TEST_RESULTS.md). Items without a dated result are
 marked as not tested or deferred.
 
@@ -26,6 +26,7 @@ Related documents:
 | Ninja | Used by both presets | `CMakePresets.json` |
 | Drogon | v1.9.9 when fetched by CMake | `CMakeLists.txt` |
 | PostgreSQL | 18 used for the recorded tests; schema minimum 13 because it calls `gen_random_uuid()` | Compose, CI, schema |
+| SQLite | 3.x embedded via the system `libsqlite3` library | `CMakeLists.txt`, CI, schema |
 | libsodium | Development headers and library | `CMakeLists.txt` |
 | OpenSSL | Development headers and library | `CMakeLists.txt` |
 | jsoncpp, zlib, brotli, c-ares, libuuid | Drogon dependencies | CI and MSYS2 package list |
@@ -64,6 +65,7 @@ With MSYS2 UCRT64, the tested development packages are:
 - `mingw-w64-ucrt-x86_64-libsodium`
 - `mingw-w64-ucrt-x86_64-openssl`
 - `mingw-w64-ucrt-x86_64-postgresql`
+- `mingw-w64-ucrt-x86_64-sqlite3`
 - `mingw-w64-ucrt-x86_64-jsoncpp`
 - `mingw-w64-ucrt-x86_64-zlib`
 - `mingw-w64-ucrt-x86_64-brotli`
@@ -111,10 +113,11 @@ make package      # dist/ plus a versioned tarball
 
 Production does not build from source on the server. The supported production
 artifact is produced by `.github/workflows/release.yml` and published on GitHub
-Releases after a `v*` tag passes the Release build and tests. See
-[BUILDING.md](../../BUILDING.md) for the pipeline and
-[Server deployment](../DEPLOYMENT.md) for the server runbook, PostgreSQL roles,
-systemd, TLS, upgrades, rollback, and backups.
+Releases as a Linux `tar.gz` and a Windows `zip` after a `v*` tag passes the
+Release build and tests. See [BUILDING.md](../../BUILDING.md) for the pipeline
+and [Server deployment](../DEPLOYMENT.md) for the server runbook (Linux systemd
+and Windows service, PostgreSQL roles and SQLite, migrations, TLS, upgrades,
+rollback, and backups).
 
 Equivalent raw CMake:
 
@@ -124,10 +127,10 @@ cmake --build --preset dev --parallel
 ctest --preset dev --output-on-failure
 ```
 
-The Release build passed locally and in the GitHub Actions Linux Release job on
-2026-12-10. The `dev` preset compiled the server, simulator, and test executables
-on the same toolchain; the published `v0.2.0` artifact is the production
-handoff.
+The Release build passed locally and in the GitHub Actions Linux and Windows
+Release jobs on 2026-12-18. The `dev` preset compiled the server, simulator, and
+test executables on the same toolchain; the published `v0.3.0` artifacts are the
+production handoff.
 
 Run the development server:
 
@@ -136,7 +139,8 @@ make run
 ```
 
 The server loads `.env` in non-production environments, requires
-`DCMS_DATABASE_URL` and a 64-hex `DCMS_MFA_KEY`, connects to PostgreSQL, serves
+`DCMS_DATABASE_URL` (PostgreSQL) or `DCMS_DATABASE_PATH` (SQLite) and a 64-hex
+`DCMS_MFA_KEY`, connects to the selected database, serves
 `frontend/public` (or `DCMS_STATIC_DIR`), and registers the full controller set
 plus `GET /api/v1/health`. It listens on `127.0.0.1:8080` by default. A
 successful start is not itself evidence that a workflow works; use the suites in
@@ -182,7 +186,7 @@ passwords are printed once. See [CLASSROOM_MODE.md](../classroom/CLASSROOM_MODE.
 | `make bootstrap` | Setup, create the local PostgreSQL cluster, migrate, seed, build |
 | `make db-tui` | Interactive member, administrator, role and password TUI |
 | `make db-up` / `db-down` / `db-logs` | Manage the Compose PostgreSQL service |
-| `make migrate` | Apply `database/migrations` with the built server |
+| `make migrate` | Apply the selected engine's migrations with the built server |
 | `make seed` | Load development seed data |
 | `make e2e` | Run Playwright browser tests |
 | `make smoke` / `extended` | Run the black-box API suites |
@@ -329,8 +333,9 @@ psql -U postgres -c "CREATE DATABASE dcms OWNER dcms;"
 
 Manual `psql` against the migration files is a fallback only; the server runner
 is the source of truth. Continue through the latest file in
-`database/migrations` in lexical order. A migration that does not record itself
-in `schema_migrations` may run again on the next invocation.
+`database/migrations-postgres` (or `database/migrations-sqlite` for SQLite) in
+lexical order. A migration that does not record itself in `schema_migrations`
+may run again on the next invocation.
 
 Local database rules:
 
@@ -514,26 +519,30 @@ behavior is labeled.
 
 ## 13. Current status
 
-Implemented and tested on 2026-12-10:
+Implemented and tested on 2026-12-18:
 
 - CMake build, server, simulator, and test executables on the Windows UCRT64
-  toolchain.
-- GitHub Actions Linux Release build, CTest, native PostgreSQL 18
-  migration/seed/smoke test, artifact packaging, checksum generation, and the
-  `v0.2.0` GitHub Release.
+  toolchain and Linux GCC.
+- GitHub Actions Linux and Windows Release builds, CTest, native PostgreSQL 18
+  and SQLite integration tests, artifact packaging, checksum generation, and the
+  `v0.3.0` GitHub Release (Linux `tar.gz` and Windows `zip`).
+- Dual PostgreSQL 18 and SQLite 3 backends behind one persistence-neutral
+  repository layer (45 repositories, zero raw SQL in services or controllers).
+- Admin control plane with overview, 22 module feature flags, maintenance mode,
+  member search/role editing, settings editor, MFA step-up, reason recording,
+  and audit view.
 - Full HTTP controller set for auth, members, wallets, transfers, governance,
   bounties, exchange, treasury and auctions, index, reports, audit, privacy,
-  disclosures, and complaints.
+  disclosures, admin, and complaints.
 - Ledger, matching, voting, valuation, and index domain logic with 181 unit and
   security cases and 175 domain cases.
 - Audit writer, signed snapshots, and the anchored verifier.
 - Argon2id and TOTP helpers, sessions, CSRF guard, security headers, and login
   throttling.
-- Schema migrations 001 through 042, including the security hardening and
-  append-only integrity constraints, covered by the database integrity suite.
-- TypeScript frontend, ES5 bundle, and Playwright browser tests.
-- Smoke and extended API suites.
-- Deterministic simulator self-test.
+- Generated PostgreSQL and SQLite migrations with equivalent schema, covered by
+  the database integrity suite and both-engine HTTP suites.
+- TypeScript frontend, ES5 bundle, admin dashboard, and Playwright browser tests.
+- Smoke, extended, subsystem, transfer, restore-drill, and benchmark tools.
 - Makefile and CMake preset build and test paths.
 
 Implemented, not covered by the recorded suites:
@@ -543,8 +552,9 @@ Implemented, not covered by the recorded suites:
 Not tested, deferred, or accepted residual:
 
 - IE11 runtime.
-- A live production TLS deployment on a specific operator server; the release
-  artifact and the [Server deployment](../DEPLOYMENT.md) runbook are available.
+- A live production TLS deployment on a specific operator server; the Linux and
+  Windows release artifacts and the [Server deployment](../DEPLOYMENT.md) runbook
+  are available.
 - Independent security, privacy, legal, and tax review.
 - Manual assistive-technology review.
 - Database row-level security is an accepted residual; organization scope is

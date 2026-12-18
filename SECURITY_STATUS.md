@@ -1,6 +1,6 @@
 # Security Status
 
-As of 2026-12-10. This file records the security controls exercised by the
+As of 2026-12-18. This file records the security controls exercised by the
 dated tests, the risks that remain, and the gates before any live operation. It
 is not a certification, audit, penetration test, or attestation. The supporting
 evidence is in [TEST_RESULTS.md](TEST_RESULTS.md); the design analysis is in
@@ -13,7 +13,7 @@ and release publication.
 
 ## 1. Verified controls
 
-"Verified" means exercised by a dated suite on 2026-12-10. It does not mean
+"Verified" means exercised by a dated suite on or before 2026-12-18. It does not mean
 proven for every path, role, or deployment.
 
 | Control | Evidence | Status |
@@ -167,8 +167,9 @@ deployment owner:
       browser baseline.
 - [x] Automated axe-core accessibility scans pass in light and dark themes;
       manual assistive-technology review remains external.
-- [x] Native Linux release artifacts published with SHA-256 checksums and runtime
-      dependency manifests; verify them on the target host.
+- [x] Native Linux and Windows release artifacts published with SHA-256
+      checksums, runtime manifests or bundled DLLs, and both database backends;
+      verify them on the target host.
 - [ ] Deployment owner has accepted the remaining limitations in
       [docs/development/KNOWN_LIMITATIONS.md](docs/development/KNOWN_LIMITATIONS.md).
 

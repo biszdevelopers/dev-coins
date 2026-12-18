@@ -10,18 +10,24 @@ the deployment is usable. There are two paths; pick one.
 | Production bootstrap | A real club, classroom, or pilot | Accounts you create, with passwords only you know |
 
 Both paths need a server binary and an initialized database. On a production
-server, the binary comes from the published Linux release and runs from
-`/opt/dcms/current/bin/dcms-server`; see [Server deployment](DEPLOYMENT.md). On
-a development checkout, use `./build/dev/dcms-server`. The examples below use
-`$DCMS_SERVER` for the server binary. Set it to the path that matches your
-environment:
+server, the binary comes from a published release: the Linux `tar.gz` extracts
+to `/opt/dcms/current/bin/dcms-server`, and the Windows `zip` extracts to a
+directory such as `C:\dcms-windows-x86_64\bin\dcms-server.exe`; see
+[Server deployment](DEPLOYMENT.md). On a development checkout, use
+`./build/dev/dcms-server`. The examples below use `$DCMS_SERVER` for the server
+binary. Set it to the path that matches your environment:
 
 ```bash
 # Development checkout:
 export DCMS_SERVER=./build/dev/dcms-server
 
-# Release server:
+# Linux release server:
 # export DCMS_SERVER=/opt/dcms/current/bin/dcms-server
+```
+
+```powershell
+# Windows release server (PowerShell):
+# $env:DCMS_SERVER = "C:\dcms-windows-x86_64\bin\dcms-server.exe"
 ```
 
 The development fast path is one command from the repository root:
@@ -35,7 +41,7 @@ The manual path exposes each step:
 ```bash
 make setup       # .env with generated database password and MFA key
 make db-init     # project-local PostgreSQL on DCMS_DB_PORT
-make migrate     # database/migrations
+make migrate     # apply the selected engine's migrations
 make compile     # build/dev/dcms-server
 ```
 
@@ -48,12 +54,17 @@ SQLite needs no cluster, password, or database service:
 
 ```bash
 export DCMS_DATABASE_PATH="$PWD/runtime-data/dcms.db"
+export DCMS_MIGRATIONS_DIR="$PWD/database/migrations-sqlite"
 export DCMS_MFA_KEY="$(openssl rand -hex 32)"   # keep this value
 make compile
 ./build/dev/dcms-server --migrate   # database/migrations-sqlite
 ./build/dev/dcms-server --seed-dev  # demo data only
 ./build/dev/dcms-server
 ```
+
+A release archive already ships both migration sets under
+`share/dcms/migrations-postgres` and `share/dcms/migrations-sqlite`; set
+`DCMS_MIGRATIONS_DIR` to the engine directory you use.
 
 Keep `DCMS_MFA_KEY` stable: rotating it invalidates MFA enrollments. Back up
 with `sqlite3 runtime-data/dcms.db "VACUUM INTO 'dcms-backup.db'"`.
@@ -91,11 +102,15 @@ make migrate seed
 
 ## Path B: production bootstrap
 
-Path B uses the published release on a production host. The `make` and `pnpm`
-commands in Path A are development-only. On a release server, the binary is
-`/opt/dcms/current/bin/dcms-server`, the runtime environment is
-`/etc/dcms/env`, and the first administrator is created with the CLI. The TUI is
-available only in a development checkout with Node.js and pnpm.
+Path B uses a published release on a production host (Linux `tar.gz` or Windows
+`zip`). The `make` and `pnpm` commands in Path A are development-only. On a
+Linux release server, the binary is `/opt/dcms/current/bin/dcms-server`, the
+runtime environment is `/etc/dcms/env`, and the first administrator is created
+with the CLI. On Windows, use `bin\dcms-server.exe` from the extracted archive
+and set `DCMS_DATABASE_PATH` (SQLite) or `DCMS_DATABASE_URL` (PostgreSQL) plus
+the matching `share\dcms\migrations-<engine>` directory as shown in
+[Server deployment](DEPLOYMENT.md#windows-deployment-zip). The TUI is available
+only in a development checkout with Node.js and pnpm.
 
 To run the CLI as the service user with the production environment:
 
@@ -361,6 +376,8 @@ not the production one.
 | `DCMS_ADMIN_PASSWORD is not set` | CLI needs a password source | Export a 12+ character password, or use the TUI in a development checkout |
 | Release binary not found | Wrong path | Use `/opt/dcms/current/bin/dcms-server`; install the release if it is missing |
 | `error while loading shared libraries` | Runtime package missing | Run the release `verify-runtime.sh` and install the packages from `RUNTIME-DEPENDENCIES.txt` |
+| Windows zip fails `verify-runtime.cmd` | Extracted without the bundled `bin\*.dll` files | Re-extract the whole `dcms-windows-x86_64.zip`; do not copy only `dcms-server.exe` |
+| `DCMS_MIGRATIONS_DIR` points at a missing directory | Release install left the default relative path | Set it to `share\dcms\migrations-sqlite` or `share\dcms\migrations-postgres` inside the extracted release |
 | `GLIBC_2.39 not found` | Server is older than Ubuntu 24.04 | Use Ubuntu 24.04 or newer; do not copy the binary to an older host |
 | Service exits immediately | Environment, database, or systemd path | Read `journalctl -u dcms`; check `/etc/dcms/env` and the runtime manifest |
 | `password authentication failed` | Role, password, or `pg_hba.conf` | Test the URL with `psql`; use the runtime role for the service and the owner role only for migrations |

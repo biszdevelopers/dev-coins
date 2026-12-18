@@ -26,26 +26,25 @@ features:
   - title: Club marketplace
     details: A limit-order market with price-time priority, partial fills and escrow for club-recognized goods. There is deliberately no DC/USD pair.
   - title: Small deployment footprint
-    details: One C++17 Drogon service, one PostgreSQL database and a static TypeScript frontend. No blockchain, broker or external ledger.
+    details: One C++17 Drogon service, one PostgreSQL 18 or SQLite 3 database, and a static TypeScript frontend. No blockchain, broker or external ledger.
   - title: Honest documentation
     details: Pages label components as implemented, tested, partially tested, not tested or deferred. Status claims are design and test statements, not certification results.
 ---
 
 ::: info Verified baseline, not a certification
-DCMS `0.2.0` is a published pilot release: features and the HTTP API may still
-change, and the gaps in [Known Limitations](/development/KNOWN_LIMITATIONS) are
-not all closed. Do not use it with real money or real student data without the
-deployment gates.
+DCMS `0.3.0` is a published pilot release with native Linux and Windows
+artifacts and dual PostgreSQL 18 / SQLite 3 backends. Features and the HTTP API
+may still change, and the gaps in [Known Limitations](/development/KNOWN_LIMITATIONS)
+are not all closed. Do not use it with real money or real student data without
+the deployment gates.
 
-The current recorded baseline is 2026-12-10. The Release build passed on Ubuntu
-24.04 with GCC 13, together with 357 CTest registrations, 23 API smoke checks, 12
-extended integration checks, 8 browser checks (5 member flows and 3 axe scans), TSan (181 unit and 175 domain
-tests), the simulator self-test, and ledger reconciliation with no unbalanced
-transactions. GitHub Actions builds this Linux Release, runs the native
-PostgreSQL integration test, packages the artifact, and publishes tagged
-releases. This is evidence, not a certification. IE11 runtime and independent
-security, privacy, legal, and tax reviews are not recorded. The release artifact
-is available at
+The current recorded baseline is 2026-12-18. The Release workflow builds and
+tests native Linux (`dcms-linux-x86_64.tar.gz`) and Windows (`dcms-windows-x86_64.zip`)
+artifacts, including 357 CTest registrations, the PostgreSQL 18 smoke suite,
+SQLite smoke and feature suites, subsystem and browser checks, sanitizer and
+static-analysis jobs, and checksummed package publication. This is evidence, not a
+certification. IE11 runtime and independent security, privacy, legal, and tax
+reviews are not recorded. The release artifacts are available at
 [GitHub Releases](https://github.com/biszdevelopers/dev-coins/releases); a live
 production TLS deployment is still an operator gate. Deployers must obtain their
 own reviews before using real participant data, money, or club assets. See
@@ -94,13 +93,13 @@ Drogon HTTP server (C++17)
   controllers -> application services -> domain modules
         |
         v
-PostgreSQL (ledger, governance, market, audit)
+PostgreSQL 18 or SQLite 3 (ledger, governance, market, audit)
         |
         +-- libsodium (Argon2id password hashing)
         +-- per-organization audit hash chain
 ```
 
-- **One process, one database.** DCMS is a layered modular monolith. PostgreSQL is the system of record; wallet balances are a cache maintained from ledger entries by trigger.
+- **One process, one database.** DCMS is a layered modular monolith. PostgreSQL 18 or SQLite 3 is the system of record; wallet balances are a cache maintained from ledger entries by trigger.
 - **Transaction boundaries.** One command is one database transaction. Ledger balance, audit event and idempotency record commit together; the outbox table exists for future asynchronous work.
 - **Organization isolation.** Every organization-owned row carries `organization_id`. Live and simulation data are separated by organization and marked.
 - **HTTP API.** The server exposes `/api/v1` route families for authentication, members and wallets, ledger, governance, bounties, markets, treasury and assets, index and analytics, privacy, complaints and audit. The [HTTP API](/API) page defines the conventions and the OpenAPI 3.1 document is the normative schema.
@@ -158,7 +157,7 @@ Read the [Economic Model](/economics/ECONOMIC_MODEL) and the [Monetary Constitut
 | Compliance | [Legal Safeguards](/compliance/LEGAL_SAFEGUARDS) | Required disclosures, claims register, tax records, review gates |
 | Classroom | [Classroom Mode](/classroom/CLASSROOM_MODE) | Simulation isolation, teacher setup, activities, privacy, limitations |
 | API | [HTTP API](/API) | Versioning, authentication, CSRF, idempotency, roles, pagination and the OpenAPI schema |
-| Operations | [Server deployment](/DEPLOYMENT) | Release download, PostgreSQL, roles, migrations, systemd, TLS, upgrades, rollback, backups, troubleshooting |
+| Operations | [Server deployment](/DEPLOYMENT) | Release download from a shell, Linux and Windows setup, PostgreSQL 18 or SQLite, roles, migrations, systemd, TLS, upgrades, rollback, backups, troubleshooting |
 | Operations | [Deployment readiness](/operations/DEPLOYMENT_READINESS) | Release artifact, server prerequisites, deployment sequence, operator gates |
 | Development | [Source checkout](/development/SOURCE_CHECKOUT) | Clone, build, test, run, and update the source tree |
 | Development | [Build and release](https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md) | GitHub Actions build, CI triggers, tags, release assets, checksums |
@@ -224,12 +223,36 @@ as release approval.
 ### Production release
 
 Do not install a compiler or build on the production server. Download the native
-Linux release from
+Linux `tar.gz`, or the Windows `zip`, from
 [GitHub Releases](https://github.com/biszdevelopers/dev-coins/releases), verify
-its SHA-256 checksum, and follow the [Server deployment](/DEPLOYMENT) runbook.
+its SHA-256 checksum, and follow the [Server deployment](/DEPLOYMENT) runbook for
+either PostgreSQL 18 or SQLite 3.
+
+```bash
+# Linux shell download, checksum, and extract
+VERSION=v0.3.0
+mkdir -p "/tmp/dcms-$VERSION" && cd "/tmp/dcms-$VERSION"
+curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
+curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
+sha256sum -c dcms-linux-x86_64.tar.gz.sha256
+tar -xzf dcms-linux-x86_64.tar.gz
+```
+
+```powershell
+# Windows PowerShell download and extract
+$Version = "v0.3.0"
+Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile dcms-windows-x86_64.zip
+Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/SHA256SUMS" -OutFile SHA256SUMS
+Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256
+Expand-Archive -LiteralPath .\dcms-windows-x86_64.zip -DestinationPath C:\
+```
+
+`gh release download v0.3.0` and `wget` also work. Each archive contains
+`share/dcms/migrations-postgres` and `share/dcms/migrations-sqlite`; point
+`DCMS_MIGRATIONS_DIR` at the matching directory when running `--migrate`.
 The build and release pipeline is documented in
 [BUILDING.md](https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md).
-The release workflow never connects to the server; installation and operation are
+The release workflows never connect to a server; installation and operation are
 manual.
 
 ## License and status

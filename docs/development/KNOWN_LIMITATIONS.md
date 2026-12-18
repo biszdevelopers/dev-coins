@@ -1,7 +1,7 @@
 # Known Limitations
 
 This document lists limitations that remain after the verified baseline of
-2026-12-10. Test results, commands, and environment details are in
+2026-12-18. Test results, commands, and environment details are in
 [TEST_RESULTS.md](../../TEST_RESULTS.md). Phase-level status is in
 [IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md). Security posture is
 in [SECURITY_STATUS.md](../../SECURITY_STATUS.md).
@@ -16,7 +16,9 @@ decision.
 | Check | Result | Evidence |
 |---|---|---|
 | Debug build | Passed 2026-12-09 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
-| Release build | Passed 2026-12-10; published as `v0.2.0` | GitHub Actions Release run 48540384303; artifact checksum verified |
+| Release build | Passed 2026-12-18; published as `v0.3.0` | GitHub Actions Release workflow; Linux `tar.gz` and Windows `zip` checksums verified |
+| Database backends | PostgreSQL 18 and SQLite 3 | CTest 357/357; SQLite smoke/feature and subsystem suites; PostgreSQL smoke 23/23; restore and transfer drills |
+| Admin control plane | Implemented and tested | Overview, Features, Members, Settings, Audit tabs, 22 module flags, maintenance mode, MFA step-up, audit records |
 | Unit and security tests | Passed 181 cases | `dcms-tests`; see TEST_RESULTS.md |
 | Domain test harness | Passed 175 cases | `dcms-domain-tests`; subset of the domain tests |
 | API smoke suite | Passed 23/23 | `scripts/smoke-test.py` |
@@ -92,6 +94,8 @@ The remaining items are operational or external:
 - a vendor-specific print or carrier API; the CSV export and tracking fields are
   implemented (ADR-016);
 - IE11 runtime behavior; IE11 is not a supported runtime target (ADR-012);
+  legacy UUID-keyed PostgreSQL databases require `scripts/transfer-db.py` before
+  switching to the integer-keyed schema; SQLite serializes writers to one node.
 - a manual assistive-technology review beyond the automated axe-core scan;
 - TSan has a Linux CI job and a WSL result (181 unit and 175 domain tests);
   Windows TSan is not a target;
@@ -243,7 +247,7 @@ submodule fetch is a separate dependency.
 
 ### 3.17 Schema is not a stable public API
 
-Migrations 001 through 042 are applied and tested, but table names and columns
+Generated PostgreSQL and SQLite migrations are applied and tested, but table names and columns
 may still change. Do not treat the schema as a stable integration contract for
 external tools; use the HTTP API.
 

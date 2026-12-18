@@ -43,8 +43,11 @@ claimed as completed.
 | Demonstration and defence | Closed | Defence suite 4/4; schedule, questions, responses, score |
 | Software verification records | Closed | Verification suite 2/2; manual and structured evidence |
 | Light and dark themes | Closed | Automatic OS preference; axe scans pass in both |
-| Native Linux release artifacts | Closed | GitHub Actions release workflow; `v0.2.0` asset and checksum verified |
-| Manual server deployment runbook | Closed | Release install, PostgreSQL roles, systemd, TLS, upgrades, rollback, and backups documented |
+| Native Linux and Windows release artifacts | Closed | GitHub Actions release workflow; `v0.3.0` Linux `tar.gz` and Windows `zip` assets and checksums verified |
+| Dual PostgreSQL and SQLite backends | Closed | Both-engine schema generator, migration runners, repositories, in-transaction ledger assertion, and HTTP suites green on both engines |
+| Admin control plane and feature flags | Closed | Overview, Features, Members, Settings, and Audit tabs; 22 module flags and maintenance mode enforced before routing |
+| Repository extraction | Closed | 959 SQL call sites moved into 45 repositories and named query modules; zero raw SQL or driver row types in services or controllers |
+| Manual server deployment runbook | Closed | Release install from shells, PostgreSQL and SQLite deployment, Linux and Windows service setup, TLS, upgrades, rollback, and backups documented |
 | TLS and production deployment | External deployment gate | Release artifact and runbook available; no live production deployment exercised here |
 | Independent security, privacy, legal, tax review | External | Required before a live deployment (ADR-017) |
 

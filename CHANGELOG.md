@@ -9,14 +9,7 @@ Versioning.
 
 ### Added
 
-- Source checkout guide covering HTTPS and SSH clone, release-tag checkout,
-  source archives, local build/test/run commands, updates, and clone
-  troubleshooting.
-- Release download and setup quick start that connects the GitHub Release
-  artifact to the server runbook, including checksum verification.
-- Source and feature audit dated 2026-12-11: a fresh clone, a disposable
-  PostgreSQL 18 database, CTest 357/357, smoke 23/23, extended 12/12, every
-  subsystem suite, the database integrity suite, and the release asset check.
+- Nothing yet.
 
 ### Changed
 
@@ -29,6 +22,84 @@ Versioning.
 ### Security
 
 - Nothing yet.
+
+## [0.3.0] - 2026-12-18
+
+### Added
+
+- Dual database backends in one binary: PostgreSQL 18 through
+  `DCMS_DATABASE_URL` or embedded SQLite 3 through `DCMS_DATABASE_PATH`, with
+  WAL mode, `synchronous=FULL` by default (`DCMS_SQLITE_SYNCHRONOUS=NORMAL`
+  opt-in), foreign keys, tuned reader connections, and a single writer.
+- Per-engine generated schema and forward-only migrations in
+  `database/migrations-postgres` and `database/migrations-sqlite`, plus a
+  legacy UUID PostgreSQL to integer-keyed SQLite transfer tool
+  (`scripts/transfer-db.py`) and a SQLite restore drill
+  (`scripts/restore-drill.py`).
+- Admin control plane in the existing ES5 frontend: Overview, Features,
+  Members, Settings, and Audit tabs; 22 module feature flags plus maintenance
+  mode; enforcement before routing (`403 FEATURE_DISABLED`, maintenance
+  `503 SERVICE_UNAVAILABLE`); hidden disabled navigation; MFA step-up, reason
+  recording, last-administrator protection, member search/filter/pagination,
+  role editing, settings editor, and audit trail.
+- Repository layer replacing service and controller SQL: all 959
+  `execSqlSync` call sites moved into 45 repositories and named query modules,
+  and a persistence-neutral `Rows`/`Row`/`Field` boundary that keeps Drogon
+  row and result types out of `server/application` and `server/web`.
+- Native Windows x86_64 release archive (`dcms-windows-x86_64.zip`) with the
+  built frontend, both migration sets, content, bundled runtime DLLs,
+  `BUILD-INFO.txt`, `RUNTIME-DEPENDENCIES.txt`, and `verify-runtime.cmd`.
+- Updated Linux release packaging that ships both migration directories,
+  documents PostgreSQL and SQLite setup, and publishes combined `SHA256SUMS`
+  plus per-archive checksums.
+- Shell-first documentation for cloning from HTTPS, SSH, or `gh`; downloading
+  source and release archives with `curl`, `wget`, `gh`, and PowerShell; and
+  deploying from either release on Linux or Windows with PostgreSQL 18 or
+  SQLite 3.
+- Performance benchmark harness (`scripts/bench.py`) and recorded dual-engine
+  parity results.
+- Dual-engine CI and release integration steps for PostgreSQL 18 and SQLite,
+  browser suite parity, transaction/placeholder SQL audits, and Windows
+  release verification.
+- Source checkout guide covering HTTPS and SSH clone, release-tag checkout,
+  source archives, local build/test/run commands, updates, and clone
+  troubleshooting.
+- Release download and setup quick start that connects the GitHub Release
+  artifacts to the server runbook, including checksum verification.
+- Source and feature audit dated 2026-12-11: a fresh clone, a disposable
+  PostgreSQL 18 database, CTest 357/357, smoke 23/23, extended 12/12, every
+  subsystem suite, the database integrity suite, and the release asset check.
+
+### Changed
+
+- Primary keys in the schema are integer identities, serialized as strings on
+  the HTTP wire; polymorphic reference columns stay text on both engines.
+- The ledger balance invariant is asserted inside the transaction on both
+  engines because SQLite cannot defer that constraint to commit.
+- Configuration, deployment, architecture, API, security, and development
+  documentation now describe both engines, both release platforms, the admin
+  control plane, and the completed repository extraction.
+- Release workflows build and verify both Linux and Windows artifacts and
+  publish them from the same `v*` tag.
+
+### Fixed
+
+- SQLite projection triggers, polymorphic reference bindings, and pagination
+  integer bindings now work on both engines.
+- `.env.example` no longer forces the obsolete single `database/migrations`
+  path; migrations default by selected engine and release installs set the
+  engine directory explicitly.
+- Linux release checks and runtime manifests now reference the dual migration
+  directories instead of the pre-SQLite layout.
+
+### Security
+
+- Repository extraction and the persistence-neutral row view were audited for
+  raw SQL and client calls inside transactions; both audits pass with zero
+  violations.
+- Feature flags and maintenance mode are enforced server-side before route
+  dispatch and recorded in the audit log with MFA step-up for privileged
+  changes.
 
 ## [0.2.0] - 2026-12-10
 

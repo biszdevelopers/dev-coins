@@ -87,10 +87,12 @@ for required in \
         exit 1
     fi
 done
-if [ -z "$(find "$stage/share/dcms/migrations" -maxdepth 1 -name '*.sql' -print -quit)" ]; then
-    echo "Release is incomplete: no database migrations were installed." >&2
-    exit 1
-fi
+for engine_dir in migrations-postgres migrations-sqlite; do
+    if [ -z "$(find "$stage/share/dcms/$engine_dir" -maxdepth 1 -name '*.sql' -print -quit)" ]; then
+        echo "Release is incomplete: $engine_dir has no database migrations." >&2
+        exit 1
+    fi
+done
 
 # Confirm the installed binary starts and that every shared library resolves.
 "$binary" --help >/dev/null
@@ -138,6 +140,7 @@ unknown_package=0
     echo "Ninja: $ninja_version"
     echo "Drogon: $drogon_version (statically linked)"
     echo "Trantor: bundled with Drogon (statically linked)"
+    echo "Database backends: PostgreSQL 18 and SQLite 3"
     echo "C++ runtime: the executable links libstdc++ and libgcc statically;"
     echo "  shared libraries may still require libstdc++6 or libgcc-s1."
     echo "System C library: $glibc_version"
@@ -148,7 +151,8 @@ unknown_package=0
     echo "Contents:"
     echo "  bin/dcms-server"
     echo "  share/dcms/frontend"
-    echo "  share/dcms/migrations"
+    echo "  share/dcms/migrations-postgres"
+    echo "  share/dcms/migrations-sqlite"
     echo "  share/dcms/content"
     echo "  RUNTIME-DEPENDENCIES.txt"
     echo "  verify-runtime.sh"
@@ -172,6 +176,10 @@ unknown_package=0
     echo "dynamic loader). The remaining shared libraries are runtime packages"
     echo "that may need to be installed on a minimal host. Build-only tools"
     echo "(CMake, Ninja, GCC, and Drogon headers) are not included or required."
+    echo
+    echo "The same executable runs on either database backend:"
+    echo "  PostgreSQL 18 (libpq client library below; database server separate)"
+    echo "  SQLite 3 (embedded; libsqlite3 library below)"
     echo
     echo "Shared libraries resolved at build time:"
     printf '%-30s %-24s %-32s %s\n' "Library" "Package" "Version" "Resolved path"
@@ -215,18 +223,24 @@ fi
     echo "Install layout:"
     echo "  <prefix>/bin/dcms-server"
     echo "  <prefix>/share/dcms/frontend"
-    echo "  <prefix>/share/dcms/migrations"
+    echo "  <prefix>/share/dcms/migrations-postgres"
+    echo "  <prefix>/share/dcms/migrations-sqlite"
     echo "  <prefix>/share/dcms/content"
     echo
-    echo "Required environment at minimum:"
-    echo "  DCMS_DATABASE_URL"
-    echo "  DCMS_MFA_KEY"
+    echo "Required environment at minimum (PostgreSQL):"
+    echo "  DCMS_DATABASE_URL=postgresql://user:password@host:5432/dcms"
+    echo "  DCMS_MIGRATIONS_DIR=<prefix>/share/dcms/migrations-postgres"
+    echo
+    echo "Or with SQLite (single node, no database service):"
+    echo "  DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db"
+    echo "  DCMS_MIGRATIONS_DIR=<prefix>/share/dcms/migrations-sqlite"
+    echo
+    echo "Common environment:"
+    echo "  DCMS_MFA_KEY=<64 hexadecimal characters>"
     echo "  DCMS_STATIC_DIR=<prefix>/share/dcms/frontend"
-    echo "  DCMS_MIGRATIONS_DIR=<prefix>/share/dcms/migrations"
     echo "  DCMS_CONTENT_DIR=<prefix>/share/dcms/content"
     echo
-    echo "The server also requires a PostgreSQL 18 database server. The"
-    echo "libpq client library is listed above. Apply migrations with"
+    echo "Apply migrations with the engine's migration directory selected:"
     echo "  dcms-server --migrate"
     echo "before starting the server."
 } >> "$stage/RUNTIME-DEPENDENCIES.txt"
@@ -243,8 +257,8 @@ if [ -n "$missing" ]; then
     printf '%s\n' "$missing" >&2
     exit 1
 fi
-echo "All shared libraries resolved."
-printf '%s\n' "$ldd_output"
+"$binary" --help >/dev/null
+echo "All shared libraries resolved and dcms-server --help succeeded."
 EOF
 chmod 755 "$stage/verify-runtime.sh"
 
@@ -263,9 +277,10 @@ tar --sort=name \
 )
 
 cat > "$output_dir/RELEASE-NOTES.md" <<EOF
-# DCMS $version
+# DCMS $version - Linux x86_64
 
-Native Linux x86_64 release built from commit \`$commit\`.
+Native Linux x86_64 release built from commit \`$commit\`. The same binary
+supports PostgreSQL 18 and SQLite 3.
 
 - Build host: $os_name
 - Compiler: $compiler
@@ -273,15 +288,27 @@ Native Linux x86_64 release built from commit \`$commit\`.
 - Drogon: $drogon_version, statically linked
 - Runtime requirements: see \`RUNTIME-DEPENDENCIES.txt\` inside the archive
 
-## Verify the download
+## Download from a shell
+
+\`\`\`sh
+VERSION=$version
+mkdir -p "/tmp/dcms-\$VERSION" && cd "/tmp/dcms-\$VERSION"
+curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/\$VERSION/dcms-linux-x86_64.tar.gz"
+curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/\$VERSION/dcms-linux-x86_64.tar.gz.sha256"
+\`\`\`
+
+\`wget\` works too (\`wget -q https://github.com/.../dcms-linux-x86_64.tar.gz\`),
+as does the GitHub CLI:
+
+\`\`\`sh
+gh release download "$version" --repo biszdevelopers/dev-coins \\
+  --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-$version"
+\`\`\`
+
+## Verify and inspect
 
 \`\`\`sh
 sha256sum -c dcms-linux-x86_64.tar.gz.sha256
-\`\`\`
-
-## Inspect the package
-
-\`\`\`sh
 tar -xzf dcms-linux-x86_64.tar.gz
 cat dcms-linux-x86_64/BUILD-INFO.txt
 cat dcms-linux-x86_64/RUNTIME-DEPENDENCIES.txt
@@ -298,17 +325,38 @@ sudo mkdir -p /opt/dcms
 sudo tar -xzf dcms-linux-x86_64.tar.gz --strip-components=1 -C /opt/dcms
 \`\`\`
 
-Set \`DCMS_DATABASE_URL\`, \`DCMS_MFA_KEY\`, \`DCMS_STATIC_DIR\`,
-\`DCMS_MIGRATIONS_DIR\`, and \`DCMS_CONTENT_DIR\` as described in
-\`RUNTIME-DEPENDENCIES.txt\`. With \`DCMS_DATABASE_URL\` and
-\`DCMS_MIGRATIONS_DIR\` set, apply migrations before the first start:
+## Run with SQLite
 
 \`\`\`sh
+export DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db
+export DCMS_MIGRATIONS_DIR=/opt/dcms/share/dcms/migrations-sqlite
+export DCMS_STATIC_DIR=/opt/dcms/share/dcms/frontend
+export DCMS_CONTENT_DIR=/opt/dcms/share/dcms/content
+export DCMS_MFA_KEY="\$(openssl rand -hex 32)"   # keep this value stable
 /opt/dcms/bin/dcms-server --migrate
+/opt/dcms/bin/dcms-server
 \`\`\`
 
-The workflow never connects to a production server; installation and service
+## Run with PostgreSQL
+
+\`\`\`sh
+export DCMS_DATABASE_URL=postgresql://dcms:secret@127.0.0.1:5432/dcms
+export DCMS_MIGRATIONS_DIR=/opt/dcms/share/dcms/migrations-postgres
+export DCMS_STATIC_DIR=/opt/dcms/share/dcms/frontend
+export DCMS_CONTENT_DIR=/opt/dcms/share/dcms/content
+export DCMS_MFA_KEY="\$(openssl rand -hex 32)"   # keep this value stable
+/opt/dcms/bin/dcms-server --migrate
+/opt/dcms/bin/dcms-server
+\`\`\`
+
+For a production service set \`DCMS_ENV=production\`,
+\`DCMS_COOKIE_SECURE=true\`, terminate TLS at a reverse proxy, and follow the
+server deployment runbook in the repository (\`docs/DEPLOYMENT.md\`). The
+workflow never connects to a production server; installation and service
 management are manual.
+
+A Windows x86_64 build is published from the same tag as
+\`dcms-windows-x86_64.zip\` with its own checksum.
 EOF
 
 echo "Packaged $archive"

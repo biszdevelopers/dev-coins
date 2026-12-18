@@ -71,14 +71,15 @@ negotiated for complex issues.
 
 ## 3. Supported versions
 
-Published Linux release artifacts are available for evaluation. They are not
-certified for live operation; the gates below still apply.
+Published Linux and Windows release artifacts are available for evaluation. They
+are not certified for live operation; the gates below still apply.
 
 | Version | Status | Support |
 |---|---|---|
 | Unreleased main branch | Development | Best effort, no stability promise |
 | Pre-release builds | Not supported | Use only for development and review |
-| Published releases (`v0.2.0` and later) | Pilot / evaluation | Use the exact GitHub Release artifact and checksum; follow the server runbook |
+| Published releases (`v0.3.0` and later) | Pilot / evaluation | Use the exact GitHub Release artifact and checksum; follow the server runbook |
+| Earlier releases (`v0.2.0` and earlier) | Superseded | Use `v0.3.0` or later; the legacy UUID-keyed database needs `scripts/transfer-db.py` |
 | Live deployment | Not yet authorized | Requires a pinned release and the gates below |
 
 A live deployment must pin a release tag and commit, verify the artifact
@@ -87,15 +88,22 @@ main" and unverified mirrors are not supported production sources.
 
 ### 3.1 Verify a release artifact
 
-1. Download `dcms-linux-x86_64.tar.gz` and its `.sha256` file from
+1. Download `dcms-linux-x86_64.tar.gz` on Linux or `dcms-windows-x86_64.zip` on
+   Windows, with its `.sha256` file or the combined `SHA256SUMS`, from
    <https://github.com/biszdevelopers/dev-coins/releases>.
-2. Run `sha256sum -c dcms-linux-x86_64.tar.gz.sha256`.
+2. Run `sha256sum -c dcms-linux-x86_64.tar.gz.sha256` on Linux, or
+   `sha256sum -c dcms-windows-x86_64.zip.sha256`, or compare
+   `Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256` with the checksum
+   on Windows.
 3. Check `BUILD-INFO.txt` for the expected tag, commit, build host, and
    compiler.
-4. Check `RUNTIME-DEPENDENCIES.txt` and install the listed runtime packages.
+4. Check `RUNTIME-DEPENDENCIES.txt` and install the listed runtime packages on
+   Linux. On Windows, confirm the bundled DLLs are present and run
+   `verify-runtime.cmd`.
 5. Run `verify-runtime.sh` on the target host.
-6. Follow [Server deployment](docs/DEPLOYMENT.md) for PostgreSQL roles,
-   migrations, systemd, TLS, upgrades, rollback, and backups.
+6. Follow [Server deployment](docs/DEPLOYMENT.md) for PostgreSQL 18 or SQLite 3,
+   roles, migrations, Linux systemd or Windows service setup, TLS, upgrades,
+   rollback, and backups.
 
 The checksum detects corruption and a mismatch with the published checksum. It
 is not a digital signature; a compromised GitHub account could replace both
@@ -115,11 +123,11 @@ real club assets, or public claims. They are not completed by this document.
 | Injection | Parameterized SQL everywhere; no string-built SQL | Static review and tests |
 | Output encoding | No untrusted HTML; `textContent`; CSP | Code review and browser tests |
 | Money | Integer minor units; no floating-point settlement; balanced ledger | Unit and property tests |
-| Ledger | Deferred balance constraint, non-negative member balances, append-only triggers | Integration tests |
+| Ledger | Deferred balance constraint on PostgreSQL, transaction-time assertion on SQLite, non-negative member balances, append-only triggers | Integration tests on both engines |
 | Audit | Hash chain verification, tamper detection, auditor export | Golden tests |
 | Concurrency | Per-market serialization, idempotency, duplicate execution prevention | Concurrency tests |
 | Isolation | Cross-organization access denied; simulation separated from live | Authorization tests |
-| Sanitizers | ASan, UBSan, and TSan runs on supported platforms | Build logs; TSan is a requirement but is not in the current CI workflow |
+| Sanitizers | ASan, UBSan, and TSan runs on supported platforms | ASan/UBSan (clang and gcc) and TSan jobs pass in the Security workflow |
 | Static analysis | Compiler warnings clean; static analyzer reviewed | Report |
 | Dependencies | Known-vulnerability scan; pinned versions | Scan report |
 | Backups | Restore tested; audit chain verified after restore | Restore record |
@@ -129,10 +137,13 @@ real club assets, or public claims. They are not completed by this document.
 OWASP ASVS 5.0 Level 2 is the target baseline. It is a target, not a
 certification. A gap analysis must be recorded before claiming alignment.
 
-Current status: domain and service controls exist, but most HTTP routes are not
-wired, the test directory is absent, and no build, test, sanitizer, dependency,
-or review result is recorded in this repository. CI and security workflows are
-defined; a green workflow is not a substitute for a recorded review.
+Current status: the server implements and tests the HTTP routes for auth,
+members, ledger, governance, bounties, markets, treasury, index, reports, audit,
+privacy, evidence, admin, and related domains on PostgreSQL 18 and SQLite 3.
+CTest registers 357 cases, the CI Linux and Windows release jobs build both
+native artifacts, and the Security workflow runs sanitizers, static analysis,
+and dependency audits. These are engineering results, not a substitute for an
+independent review, which has not been performed.
 
 ## 5. Threat model summary
 

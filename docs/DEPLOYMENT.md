@@ -1,13 +1,15 @@
 # Server deployment
 
-This is the operator runbook for installing a published DCMS Linux release on a
-server. It starts at the GitHub Release, not at a compiler. The build and release
-pipeline is documented in
+This is the operator runbook for installing a published DCMS release on a
+server: the Linux `tar.gz` on Ubuntu 24.04 or the Windows `zip` on Windows
+10/11. It starts at the GitHub Release, not at a compiler. Both artifacts
+contain the same server, which supports PostgreSQL 18 and SQLite 3. The build
+and release pipeline is documented in
 [BUILDING.md](https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md).
 The readiness checklist is in
 [operations/DEPLOYMENT_READINESS.md](operations/DEPLOYMENT_READINESS.md).
 
-This guide covers a self-hosted pilot on a single Linux host. It is not a
+This guide covers a self-hosted pilot on a single host. It is not a
 certification and does not replace a security, privacy, legal, or tax review.
 Read [SECURITY.md](https://github.com/biszdevelopers/dev-coins/blob/main/SECURITY.md)
 and the [threat model](security/THREAT_MODEL.md) before exposing the service.
@@ -16,17 +18,19 @@ and the [threat model](security/THREAT_MODEL.md) before exposing the service.
 
 | Item | Requirement |
 |---|---|
-| Operating system | Ubuntu 24.04 LTS, x86-64. glibc 2.39 or newer. |
-| Architecture | x86-64 only. The release artifact is named `dcms-linux-x86_64.tar.gz`. |
+| Operating system | Ubuntu 24.04 LTS, x86-64, glibc 2.39 or newer for the Linux archive. Windows 10 or 11 x86-64 for the Windows archive. |
+| Architecture | x86-64 only. The artifacts are named `dcms-linux-x86_64.tar.gz` and `dcms-windows-x86_64.zip`. |
 | Application server | One `dcms-server` process per database. |
-| Database | PostgreSQL 18 on the same host or a private network. |
-| Reverse proxy | nginx, Caddy, or an equivalent TLS terminator. |
-| Service manager | systemd. |
+| Database | PostgreSQL 18 on the same host or a private network, or SQLite 3 for a single-node deployment. |
+| Reverse proxy | nginx, Caddy, IIS, or an equivalent TLS terminator. |
+| Service manager | systemd on Linux; NSSM or Task Scheduler on Windows. |
 | Runtime packages | The exact list in the release's `RUNTIME-DEPENDENCIES.txt`. |
 
-The release is dynamically linked to glibc, libpq, OpenSSL, libsodium,
-jsoncpp, libuuid, zlib, brotli, and c-ares. Drogon and trantor are linked
-statically. It is not a fully static binary.
+The Linux release is dynamically linked to glibc, libpq, libsqlite3, OpenSSL,
+libsodium, jsoncpp, libuuid, zlib, brotli, and c-ares. Drogon and trantor are
+linked statically. It is not a fully static binary. The Windows release bundles
+every non-system DLL in `bin/` and needs only Windows 10/11 with the Universal
+C Runtime; MSYS2 and the MinGW toolchain are not required on the target machine.
 
 Ubuntu 22.04 and older are not supported because their glibc is older than the
 release target. Debian 13 or another distribution with glibc 2.39 or newer may
@@ -34,9 +38,9 @@ work, but its package names and systemd defaults differ. Test it before using
 it for real data.
 
 There is no automated production deployment. GitHub Actions builds, tests, and
-publishes the artifact; it never connects to the server, never runs SSH, and
-never receives production credentials. Downloading, transferring, installing,
-migrating, and starting the service are manual actions.
+publishes the artifacts for both operating systems; it never connects to the
+server, never runs SSH, and never receives production credentials. Downloading,
+transferring, installing, migrating, and starting the service are manual actions.
 
 ## 2. What the release contains
 
@@ -44,24 +48,41 @@ migrating, and starting the service are manual actions.
 dcms-linux-x86_64/
   bin/dcms-server
   share/dcms/frontend/
-  share/dcms/migrations/
+  share/dcms/migrations-postgres/
+  share/dcms/migrations-sqlite/
   share/dcms/content/
   BUILD-INFO.txt
   RUNTIME-DEPENDENCIES.txt
   verify-runtime.sh
+
+dcms-windows-x86_64/
+  bin/dcms-server.exe
+  bin/*.dll
+  share/dcms/frontend/
+  share/dcms/migrations-postgres/
+  share/dcms/migrations-sqlite/
+  share/dcms/content/
+  BUILD-INFO.txt
+  RUNTIME-DEPENDENCIES.txt
+  verify-runtime.cmd
 ```
 
-- `bin/dcms-server` is the production executable. The simulator and test
-  binaries are not included.
+- `bin/dcms-server` (or `bin/dcms-server.exe`) is the production executable.
+  The simulator and test binaries are not included.
 - `share/dcms/frontend` is the built ES5 frontend. Node.js and pnpm are not
   required on the server.
-- `share/dcms/migrations` is the complete forward-only migration set.
-- `share/dcms/content` contains the Build Lab scenarios.
+- `share/dcms/migrations-postgres` is the complete forward-only migration set
+  for PostgreSQL; `share/dcms/migrations-sqlite` is the SQLite set. The server
+  defaults to the repository paths `database/migrations-postgres` and
+  `database/migrations-sqlite`; set `DCMS_MIGRATIONS_DIR` to the matching
+  directory of the installed release.
+- `share/dcms/content` contains the Build Lab and Atlas content.
 - `BUILD-INFO.txt` records the release version, commit, build host, compiler,
-  C++ standard, and build configuration.
-- `RUNTIME-DEPENDENCIES.txt` records every shared library, the Ubuntu package
-  that provides it, and the exact package install command for the build host.
-- `verify-runtime.sh` checks `ldd` for unresolved shared libraries.
+  C++ standard, database backends, and build configuration.
+- `RUNTIME-DEPENDENCIES.txt` records every shared library on Linux (and its
+  Ubuntu package and install command), or every bundled DLL on Windows.
+- `verify-runtime.sh` / `verify-runtime.cmd` checks the packaged binary starts
+  with its libraries resolved.
 
 Get releases from:
 
@@ -74,17 +95,40 @@ Use a released tag, not the latest `main` commit. Record the tag and commit from
 
 ## Quick start
 
-This is the shortest server path. Each step links to the detailed section below.
+This is the shortest Linux server path. Each step links to the detailed section
+below. The same release page also carries `dcms-windows-x86_64.zip`; see
+[Windows deployment (zip)](#windows-deployment-zip) for its commands.
+
+Download and verify from a shell (choose `gh`, `curl`, or `wget`; this example
+uses `curl`):
 
 ```bash
-VERSION=v0.2.0
-RELEASE_DIR="/opt/dcms/releases/$VERSION"
+VERSION=v0.3.0
 mkdir -p "/tmp/dcms-$VERSION"
-gh release download "$VERSION" \
-  --pattern 'dcms-linux-x86_64.tar.gz*' \
-  --dir "/tmp/dcms-$VERSION"
+curl -fL -o "/tmp/dcms-$VERSION/dcms-linux-x86_64.tar.gz" \
+  "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
+curl -fL -o "/tmp/dcms-$VERSION/dcms-linux-x86_64.tar.gz.sha256" \
+  "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
 cd "/tmp/dcms-$VERSION"
 sha256sum -c dcms-linux-x86_64.tar.gz.sha256
+```
+
+```bash
+# GitHub CLI alternative:
+gh release download "$VERSION" --repo biszdevelopers/dev-coins \
+  --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-$VERSION"
+# wget alternative:
+wget -q -O "dcms-linux-x86_64.tar.gz" \
+  "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
+wget -q -O "dcms-linux-x86_64.tar.gz.sha256" \
+  "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
+```
+
+Install under a versioned prefix:
+
+```bash
+VERSION=v0.3.0
+RELEASE_DIR="/opt/dcms/releases/$VERSION"
 sudo install -d -o root -g root -m 0755 /opt/dcms /opt/dcms/releases "$RELEASE_DIR"
 sudo tar -xzf dcms-linux-x86_64.tar.gz --strip-components=1 -C "$RELEASE_DIR"
 sudo chown -R root:root "$RELEASE_DIR"
@@ -96,12 +140,15 @@ sudo ln -sfn "$RELEASE_DIR" /opt/dcms/current
 
 Then follow these sections in order:
 
-1. [Prepare the server](#_3-prepare-the-server), including PostgreSQL 18 and the
-   runtime packages.
-2. [Create the database and roles](#_4-create-the-database-and-roles).
+1. [Prepare the server](#_3-prepare-the-server), including PostgreSQL 18 or SQLite
+   and the runtime packages.
+2. [Create the database and roles](#_4-create-the-database-and-roles) when using
+   PostgreSQL; SQLite needs only a writable database file.
 3. [Configure the service](#_6-configure-the-service) and create
-   `/etc/dcms/env`, `/etc/dcms/migrate.env`, and `/etc/dcms/backup.env`.
-4. [Apply migrations and grants](#_7-apply-migrations-and-grants).
+   `/etc/dcms/env`, plus `/etc/dcms/migrate.env` and `/etc/dcms/backup.env` for
+   PostgreSQL.
+4. [Apply migrations and grants](#_7-apply-migrations-and-grants) with
+   `DCMS_MIGRATIONS_DIR` pointing at the engine's directory.
 5. [Bootstrap the first administrator and council](#_8-bootstrap-the-first-administrator-and-council).
 6. [Install and start the systemd service](#_9-install-the-systemd-service).
 7. [Put TLS in front of the service](#_10-put-tls-in-front-of-the-service).
@@ -112,30 +159,115 @@ complete. The workflow never performs these steps remotely.
 
 ## SQLite quick start (single node)
 
-SQLite removes the database service entirely. Skip sections 3.3 and 4.
+SQLite removes the database service entirely. Skip sections 3.3 and 4, and set
+the migration directory to `migrations-sqlite`.
 
 ```bash
 sudo mkdir -p /var/lib/dcms
 sudo chown dcms:dcms /var/lib/dcms
-# /etc/dcms/env
-DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db
-DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-sqlite
 ```
 
-Apply migrations with `sudo -u dcms /opt/dcms/current/bin/dcms-server --migrate`,
-then bootstrap the first administrator and start the service as usual. Back up
-with `sqlite3 /var/lib/dcms/dcms.db "VACUUM INTO '/backups/dcms-$(date +%F).db'"`.
+Use these values in `/etc/dcms/env`:
+
+```dotenv
+DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db
+DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-sqlite
+DCMS_STATIC_DIR=/opt/dcms/current/share/dcms/frontend
+DCMS_CONTENT_DIR=/opt/dcms/current/share/dcms/content
+```
+
+Apply migrations as the service user with `/etc/dcms/env` loaded, then
+bootstrap the first administrator from the same loaded environment and start the
+service as usual:
+
+```bash
+sudo -u dcms bash -c '
+  set -a
+  . /etc/dcms/env
+  set +a
+  /opt/dcms/current/bin/dcms-server --migrate
+'
+```
+
+The server opens SQLite in WAL mode with foreign keys enabled and
+`synchronous=FULL` by default; `DCMS_SQLITE_SYNCHRONOUS=NORMAL` trades
+power-loss durability of the last commits for speed when that is acceptable.
+Keep the database on a local disk, not NFS or SMB. Back up with
+`sqlite3 /var/lib/dcms/dcms.db "VACUUM INTO '/backups/dcms-$(date +%F).db'"`.
 PostgreSQL remains the right choice when several processes must write or when
 the database must live on a separate host.
+
+## Windows deployment (zip)
+
+The Windows archive is self-contained for Windows 10/11 x86-64. Download it
+with PowerShell `Invoke-WebRequest`, `curl.exe`, or `gh`:
+
+```powershell
+$Version = "v0.3.0"
+$Dir = Join-Path $env:TEMP "dcms-$Version"
+New-Item -ItemType Directory -Force $Dir | Out-Null
+Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile "$Dir\dcms-windows-x86_64.zip"
+Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip.sha256" -OutFile "$Dir\dcms-windows-x86_64.zip.sha256"
+```
+
+Compare the hash printed by `Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256`
+with the value in `dcms-windows-x86_64.zip.sha256`, then extract and inspect:
+
+```powershell
+Expand-Archive -LiteralPath .\dcms-windows-x86_64.zip -DestinationPath C:\
+C:\dcms-windows-x86_64\verify-runtime.cmd
+type C:\dcms-windows-x86_64\BUILD-INFO.txt
+type C:\dcms-windows-x86_64\RUNTIME-DEPENDENCIES.txt
+```
+
+Run with SQLite (create `data` first, and keep the generated key stable):
+
+```powershell
+cd C:\dcms-windows-x86_64
+$root = (Get-Location).Path
+New-Item -ItemType Directory -Force "$root\data" | Out-Null
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$env:DCMS_MFA_KEY = ($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
+$env:DCMS_DATABASE_PATH = "$root\data\dcms.db"
+$env:DCMS_MIGRATIONS_DIR = "$root\share\dcms\migrations-sqlite"
+$env:DCMS_STATIC_DIR = "$root\share\dcms\frontend"
+$env:DCMS_CONTENT_DIR = "$root\share\dcms\content"
+.\bin\dcms-server.exe --migrate
+$env:DCMS_ADMIN_PASSWORD = '<a-long-unique-password>'
+.\bin\dcms-server.exe --add-admin admin "Administrator"
+.\bin\dcms-server.exe
+```
+
+For PostgreSQL, create the database and run the same commands with:
+
+```powershell
+$env:DCMS_DATABASE_URL = "postgresql://dcms:secret@127.0.0.1:5432/dcms"
+$env:DCMS_MIGRATIONS_DIR = "$root\share\dcms\migrations-postgres"
+Remove-Item Env:DCMS_DATABASE_PATH -ErrorAction SilentlyContinue
+```
+
+Windows does not include a service wrapper. For a persistent service, register
+`bin\dcms-server.exe` with NSSM or Task Scheduler under a dedicated account with
+access to the install directory and `DCMS_EVIDENCE_ROOT`, and put a
+TLS-terminating reverse proxy (Caddy, IIS, or nginx) in front. Set
+`DCMS_ENV=production` and `DCMS_COOKIE_SECURE=true`; production ignores `.env`,
+so provide variables through the service configuration. Back up SQLite with
+`sqlite3` `VACUUM INTO` or by stopping the service and copying `data\dcms.db`
+plus its `-wal` and `-shm` files; back up PostgreSQL with `pg_dump` custom format.
+The release is not cryptographically signed; verify the checksum, review
+`BUILD-INFO.txt`, and test the extracted package before copying real data.
 
 ### Moving an existing PostgreSQL database
 
 The integer-keyed schema is a new lineage. To move a database created by the
-previous UUID-keyed migrations:
+previous UUID-keyed migrations (PostgreSQL or SQLite target):
 
 ```bash
 # 1. Apply the new schema to an empty SQLite database.
-DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db dcms-server --migrate
+DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db \
+DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-sqlite \
+  dcms-server --migrate
 # 2. Copy rows, remapping UUID keys to integer identities.
 python3 scripts/transfer-db.py \
   --from "postgresql://dcms:secret@old-host/dcms" \
@@ -306,27 +438,29 @@ The `REVOKE` list mirrors the append-only records enforced by the database
 triggers. If a future migration adds a new append-only table, add it to this
 file before exposing the release.
 
-## 5. Download, verify, and install the release
+## 5. Download, verify, and install the Linux release
 
-Set the version you are installing. The examples use `v0.2.0`; replace it with
+Set the version you are installing. The examples use `v0.3.0`; replace it with
 the release you intend to run.
 
 ```bash
-VERSION=v0.2.0
+VERSION=v0.3.0
 RELEASE_DIR="/opt/dcms/releases/$VERSION"
-cd /tmp
 mkdir -p "/tmp/dcms-$VERSION"
-gh release download "$VERSION" \
-  --pattern 'dcms-linux-x86_64.tar.gz*' \
-  --dir "/tmp/dcms-$VERSION"
-```
-
-`gh` is optional. The browser download links on the release page work too. Then
-verify the checksum and inspect the archive:
-
-```bash
+curl -fL -o "/tmp/dcms-$VERSION/dcms-linux-x86_64.tar.gz" \
+  "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
+curl -fL -o "/tmp/dcms-$VERSION/dcms-linux-x86_64.tar.gz.sha256" \
+  "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
 cd "/tmp/dcms-$VERSION"
 sha256sum -c dcms-linux-x86_64.tar.gz.sha256
+```
+
+`gh release download "$VERSION" --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-$VERSION"`
+and `wget` work too. The browser download links on the release page also work,
+and the same release publishes `dcms-windows-x86_64.zip` for Windows. Inspect
+the archive contents:
+
+```bash
 tar -tzf dcms-linux-x86_64.tar.gz | head
 ```
 
@@ -454,7 +588,7 @@ sudoedit /etc/dcms/backup.env
 ```dotenv
 # /etc/dcms/migrate.env
 DCMS_DATABASE_URL=postgresql://dcms_owner:replace-owner-password@127.0.0.1:5432/dcms
-DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations
+DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-postgres
 ```
 
 ```dotenv
@@ -485,16 +619,31 @@ sudo -u dcms bash -c '
   set -a
   . /etc/dcms/migrate.env
   set +a
-  DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations \
+  DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-postgres \
     /opt/dcms/current/bin/dcms-server --migrate
 '
 sudo -u postgres psql -d dcms -f /etc/dcms/grants.sql
 ```
 
+With SQLite there is no `/etc/dcms/migrate.env` or grants step. Load
+`/etc/dcms/env` instead; it contains `DCMS_DATABASE_PATH` and
+`DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-sqlite`:
+
+```bash
+sudo systemctl stop dcms 2>/dev/null || true
+sudo -u dcms bash -c '
+  set -a
+  . /etc/dcms/env
+  set +a
+  /opt/dcms/current/bin/dcms-server --migrate
+'
+```
+
 The runner records each applied file in `schema_migrations`. Migrations are
-forward-only. If a migration fails, stop, inspect the PostgreSQL log and the
-`dcms-server` output, and restore the pre-upgrade backup before retrying. Do not
-edit an applied migration or delete its `schema_migrations` row.
+forward-only. If a migration fails, stop, inspect the PostgreSQL log (or the
+server output for SQLite) and the `dcms-server` output, and restore the
+pre-upgrade backup before retrying. Do not edit an applied migration or delete
+its `schema_migrations` row.
 
 Do not run the server as `dcms_owner` or a PostgreSQL superuser. The runtime
 role should be able to read and write application data and append history, but
@@ -700,10 +849,12 @@ Run this after the first start and after every upgrade:
 
 - [ ] `sha256sum -c dcms-linux-x86_64.tar.gz.sha256` passed on the downloaded
   archive.
-- [ ] `verify-runtime.sh` reports no missing libraries.
+- [ ] `verify-runtime.sh` reports no missing libraries (or
+  `verify-runtime.cmd` succeeds on Windows).
 - [ ] `BUILD-INFO.txt` matches the intended tag and commit.
-- [ ] `RUNTIME-DEPENDENCIES.txt` packages are installed.
-- [ ] `systemctl status dcms` is active, with no restart loop.
+- [ ] `RUNTIME-DEPENDENCIES.txt` packages are installed (or bundled on Windows).
+- [ ] `systemctl status dcms` is active, with no restart loop (or the Windows
+  service is running).
 - [ ] `curl -fsS http://127.0.0.1:8080/api/v1/health` returns `ok`.
 - [ ] `curl -fsS https://dcms.example.edu/api/v1/health` returns `ok`.
 - [ ] The proxy redirects HTTP to HTTPS and serves a valid certificate.
@@ -727,6 +878,10 @@ tree.
 
 ### 12.1 Upgrade
 
+SQLite upgrades use the same versioned-directory flow. Point
+`DCMS_MIGRATIONS_DIR` at `share/dcms/migrations-sqlite` instead of the
+PostgreSQL directory; there is no grants step for SQLite.
+
 1. Read the release notes and `BUILD-INFO.txt`; confirm the target is still
    Ubuntu 24.04 or newer.
 2. Download and verify the new archive as in section 5.
@@ -743,11 +898,13 @@ tree.
      set -a
      . /etc/dcms/migrate.env
      set +a
-     DCMS_MIGRATIONS_DIR=/opt/dcms/releases/<new-version>/share/dcms/migrations \
+     DCMS_MIGRATIONS_DIR=/opt/dcms/releases/<new-version>/share/dcms/migrations-postgres \
        /opt/dcms/releases/<new-version>/bin/dcms-server --migrate
    "
    sudo -u postgres psql -d dcms -f /etc/dcms/grants.sql
    ```
+   With SQLite, load `/etc/dcms/env` instead and skip the grants command and
+   `psql` steps.
 8. Switch the symlink atomically:
    ```bash
    sudo ln -sfn /opt/dcms/releases/<new-version> /opt/dcms/current
@@ -819,6 +976,23 @@ if possible, recreate the target database, restore as the owner role, rerun
 release migrations if the dump predates the installed release, start the
 service, and run the verification checklist.
 
+With SQLite there is no role or grants step. Back up online with:
+
+```bash
+sudo -u dcms sqlite3 /var/lib/dcms/dcms.db \
+  "VACUUM INTO '/var/backups/dcms/dcms-$(date -u +%Y%m%dT%H%M%SZ).db'"
+```
+
+`VACUUM INTO` produces a consistent single-file copy while the server is
+running; copy it off-host encrypted. To verify a copy, open it with
+`sqlite3 <backup> "PRAGMA integrity_check; PRAGMA foreign_key_check;"`, start a
+scratch `dcms-server` against the copy on a spare port, and check
+`/api/v1/health` and the audit verification endpoint. To restore, stop the
+service, move the current database, `-wal`, and `-shm` files aside, copy the
+verified backup into place as the `dcms` user, start the service, and run the
+verification checklist. The repository also includes `scripts/restore-drill.py`
+for an automated SQLite restore drill.
+
 ### 13.2 Evidence, configuration, and keys
 
 Back up:
@@ -853,10 +1027,11 @@ files with the same protection as the database.
 - Health: poll `GET /api/v1/health` from the proxy or a private monitor. Alert
   on non-200 and on repeated `systemctl` restarts.
 - Logs: `journalctl -u dcms --since "1 hour ago"`; proxy access and error logs;
-  PostgreSQL logs. The application does not log passwords or tokens.
-- Disk: monitor `/var/lib/dcms` and PostgreSQL growth. The evidence retention
-  worker runs hourly; confirm expired uploads and retention holds behave as
-  intended.
+  PostgreSQL logs when PostgreSQL is used. The application does not log
+  passwords or tokens.
+- Disk: monitor `/var/lib/dcms` and database growth (PostgreSQL data or the
+  SQLite file and its `-wal` sidecar). The evidence retention worker runs
+  hourly; confirm expired uploads and retention holds behave as intended.
 - Database: monitor connections, long transactions, locks, and backup success.
   The default pool is 8 connections.
 - TLS: monitor certificate expiry and proxy renewal.
@@ -864,11 +1039,14 @@ files with the same protection as the database.
   has never been restored is not a recovery plan.
 - Updates: apply Ubuntu and PostgreSQL security updates during a maintenance
   window, then restart and verify. Upgrade DCMS only through a tagged release.
+  SQLite deployments still need operating-system updates; the server binary
+  bundles its SQLite library.
 - Rate limits: the application has an in-process global API limit and login
   throttles. A restart resets them. Keep proxy limits as well.
 - Multiple processes: run one `dcms-server` per database unless you have
   reviewed the schedulers, outbox worker, and in-process rate limiter. The
-  supported topology is a single process against a single PostgreSQL primary.
+  supported topology is a single process against a single PostgreSQL primary,
+  or one process against a local SQLite file.
 
 ### Evidence scanning
 
@@ -957,7 +1135,7 @@ Migration env      /etc/dcms/migrate.env
 Backup env         /etc/dcms/backup.env
 Grants             /etc/dcms/grants.sql
 Evidence           /var/lib/dcms/runtime-data
-Migrations         /opt/dcms/current/share/dcms/migrations
+Migrations         /opt/dcms/current/share/dcms/migrations-<engine>
 Migrate            dcms-server --migrate
 Bootstrap admin    dcms-server --add-admin <username> "<display name>"
 ```

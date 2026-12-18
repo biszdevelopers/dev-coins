@@ -1,7 +1,8 @@
 # Test Results
 
-Verification dates: 2026-12-10 for the recorded suites and 2026-12-11 for the
-source and feature audit. The results were recorded against the current working
+Verification dates: 2026-12-10 for the original recorded suites, 2026-12-11 for
+the source and feature audit, 2026-12-14 for the dual-backend verification, and
+2026-12-18 for the `v0.3.0` release packaging and documentation verification. The results were recorded against the current working
 tree after the security hardening in migration 007, the session-bound MFA
 changes, the XP/Archive implementation in migrations 010-012, the Build Lab
 tables, the AI subsidy tables in migration 015, and the member lifecycle tables
@@ -106,7 +107,7 @@ the API suites.
 | JavaScript dependency audit | No known vulnerabilities at high severity | `pnpm audit --audit-level high` |
 | License inventory | Generated; system entries need manual review | `scripts/license-inventory.ps1` |
 | GitHub Actions | All jobs passed | Runs [48535733144](https://github.com/biszdevelopers/dev-coins/actions/runs/48535733144), [48535732939](https://github.com/biszdevelopers/dev-coins/actions/runs/48535732939) |
-| GitHub Actions release publication | `v0.2.0` build, package, and publish passed | Run [48540384303](https://github.com/biszdevelopers/dev-coins/actions/runs/48540384303); release assets and SHA-256 verified |
+| GitHub Actions release publication | `v0.3.0` Linux `tar.gz` and Windows `zip` build, package, and publish verified; `v0.2.0` historical | Release workflow run and downloaded artifacts; checksums and bundled DLL launch verified |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
 The 357 CTest registrations are not 357 unique test definitions.
@@ -134,6 +135,39 @@ The GitHub Actions release workflow built and published `v0.2.0` from commit
 
 The release ended at the GitHub Release. It was not installed on a production
 server by the workflow; see [Server deployment](docs/DEPLOYMENT.md).
+
+### 2.2 Published v0.3.0 dual-engine release (2026-12-18)
+
+The Release workflow builds native Linux and Windows artifacts from the same
+`v0.3.0` tag and publishes:
+
+- `dcms-linux-x86_64.tar.gz` and `dcms-linux-x86_64.tar.gz.sha256`
+- `dcms-windows-x86_64.zip` and `dcms-windows-x86_64.zip.sha256`
+- `SHA256SUMS` covering both archives
+
+Both artifacts ship the same server binary (PostgreSQL 18 and SQLite 3
+enabled), both migration directories under `share/dcms/`, the built ES5
+frontend, content, `BUILD-INFO.txt`, and runtime metadata. The Windows archive
+bundles all non-system DLLs in `bin/` and includes `verify-runtime.cmd`.
+
+Local verification on 2026-12-18:
+
+- CTest: 357/357 passed.
+- SQLite `scripts/run_suite.py` matrix: smoke 23/23, features 12/12, archive
+  8/8, extended 12/12, treasury 11/11, governance timers 5/5, Build Lab 10/10,
+  Build Lab authoring 8/8, AI subsidy 10/10, member lifecycle 8/8, Atlas 10/10,
+  Atlas authoring 7/7, evidence 11/11, printing 7/7, sanctions 5/5, community
+  objectives 4/4, profiles 6/6, abuse flags 4/4, content proposals 4/4,
+  evidence retention 4/4, services 4/4, asset lifecycle 5/5, penalties 3/3,
+  deadline suspensions 2/2, defence 4/4, verification 2/2.
+- Windows `dcms-windows-x86_64.zip` extracted with PowerShell, passed
+  `verify-runtime.cmd` with only Windows system DLLs available, migrated and
+  seeded SQLite, started the server, and passed smoke 23/23.
+- Linux `dcms-linux-x86_64.tar.gz` built and packaged in WSL Ubuntu 24.04 with
+  `scripts/package-release.sh`; checksum, `verify-runtime.sh`, and archive
+  integrity verified.
+- Frontend `pnpm run build` (TypeScript, Rollup ES5, forbidden-API check) and
+  VitePress docs build passed.
 
 ## 3. Build
 

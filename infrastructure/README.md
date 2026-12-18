@@ -4,7 +4,10 @@ This directory and the repository root scripts provide the developer and
 self-hosting operations layer. Nothing here was validated against a deployed
 environment. The Docker image was not built on the development machine that
 produced these files (Docker was unavailable), so treat the Docker path as
-reviewed configuration, not a tested release.
+reviewed configuration, not a tested release. The native Linux `tar.gz` and
+Windows `zip` GitHub Release artifacts are the supported server deployment path
+for PostgreSQL 18 or SQLite 3; see
+[docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md).
 
 Validation status: the PowerShell entry point and `doctor` were exercised on
 Windows with PostgreSQL 18; `bash -n` passed for `dcms` and all shell helpers;
@@ -68,13 +71,18 @@ transactionally.
 ## Self-hosting with Docker Compose
 
 This path was not executed here. Verify each step before using it for real data.
+Two compose files are provided: `docker-compose.yml` starts PostgreSQL 18 plus
+the application, and `docker-compose.sqlite.yml` starts only the application
+with a persistent SQLite volume.
 
 1. Copy `.env.example` to `.env`.
 2. Set `DCMS_DB_PASSWORD` to a new random value and `DCMS_MFA_KEY` to 64 random
    hexadecimal characters. Use a URL-safe password (hex is simplest) because
    Compose interpolates it into `DCMS_DATABASE_URL`. Do not reuse a development
-   key.
-3. Build and start:
+   key. Leave `DCMS_MIGRATIONS_DIR` unset in `.env`; the container's default
+   resolves to `/app/database/migrations-postgres` or
+   `/app/database/migrations-sqlite` from the selected engine.
+3. Build and start with PostgreSQL (default):
 
 ```bash
 docker compose config
@@ -84,10 +92,22 @@ docker compose ps
 curl -fsS http://127.0.0.1:8080/api/v1/health
 ```
 
-The compose file starts PostgreSQL 18 with a persistent `dcms-pgdata` volume,
-waiting for its health check before the app starts. The app runs as UID 10001,
-not root. It receives `DCMS_DATABASE_URL` pointing at the `db` service and runs
-migrations only when `DCMS_RUN_MIGRATIONS` is enabled (default in compose).
+For SQLite instead:
+
+```bash
+docker compose -f docker-compose.sqlite.yml config
+docker compose -f docker-compose.sqlite.yml build
+docker compose -f docker-compose.sqlite.yml up -d
+curl -fsS http://127.0.0.1:8080/api/v1/health
+```
+
+The PostgreSQL compose file starts PostgreSQL 18 with a persistent
+`dcms-pgdata` volume, waiting for its health check before the app starts. The
+app runs as UID 10001, not root. It receives `DCMS_DATABASE_URL` pointing at the
+`db` service and runs migrations only when `DCMS_RUN_MIGRATIONS` is enabled
+(default in compose). The SQLite compose file sets `DCMS_DATABASE_PATH` to
+`/var/lib/dcms/dcms.db` on the `dcms-sqlite` volume and uses the same entrypoint
+to run the SQLite migrations before starting the server.
 
 The published database port is `127.0.0.1:55433` to avoid colliding with the
 local development cluster on 55432. The app is published on port 8080. Put TLS
@@ -95,9 +115,10 @@ and authentication for external traffic in front of the app; the server itself
 does not terminate TLS here.
 
 The image is multi-stage: Node 24 builds the frontend, Ubuntu 24.04 with GCC
-builds `dcms-server`, and the runtime image contains only the binary, migrations
-and static frontend files. The health check probes `GET /api/v1/health`; if that
-route changes, update the Dockerfile health check.
+builds `dcms-server` with PostgreSQL and SQLite support, and the runtime image
+contains only the binary, both migration directories, and static frontend
+files. The health check probes `GET /api/v1/health`; if that route changes,
+update the Dockerfile health check.
 
 ### C++ dependency preference
 
@@ -134,6 +155,16 @@ For the Compose database, the backup can also be produced through the container:
 docker compose exec -T db sh -c \
   'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > dcms.dump
 ```
+
+For SQLite backups, use a consistent online copy:
+
+```bash
+sqlite3 /var/lib/dcms/dcms.db "VACUUM INTO '/backups/dcms-$(date +%F).db'"
+```
+
+In the SQLite container, run that through the app container against
+`/var/lib/dcms/dcms.db` and a mounted backup volume. Verify copies with
+`sqlite3 <copy> "PRAGMA integrity_check; PRAGMA foreign_key_check;"`.
 
 Backups are not encrypted by these scripts. Encrypt them at rest or use an
 encrypted volume. See `scripts/secret-scan.sh` and `scripts/generate-sbom.sh`

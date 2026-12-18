@@ -2,7 +2,7 @@
 
 This document describes the DCMS architecture as implemented and the parts that
 remain design only. It reflects the verified build and test record in
-[TEST_RESULTS.md](../../TEST_RESULTS.md) dated 2026-12-01.
+[TEST_RESULTS.md](../../TEST_RESULTS.md) dated 2026-12-18.
 
 Status legend:
 
@@ -25,8 +25,8 @@ posture.
    recorded rationale, votes, and effective dates.
 3. Auditability: append-only financial records and a per-organization hash
    chain that makes tampering detectable.
-4. Small operational footprint: one native service and one PostgreSQL
-   database, self-hostable on modest hardware.
+4. Small operational footprint: one native service and one PostgreSQL 18 or
+   SQLite 3 database, self-hostable on modest hardware.
 5. Clear separation between live and simulated economies.
 6. A security baseline aligned with OWASP ASVS 5.0 Level 2 as a target, not a
    certification.
@@ -65,10 +65,10 @@ posture.
 | domain modules              |
 | infrastructure adapters     |
 +--------------+--------------+
-               | SQL (parameterized)
+               | parameterized SQL via repositories
                v
 +-----------------------------+
-| PostgreSQL                  |
+| PostgreSQL 18 or SQLite 3   |
 | system of record            |
 | constraints and triggers    |
 +-----------------------------+
@@ -92,15 +92,17 @@ on loopback over plain HTTP.
 
 | Layer | Responsibility | Examples | Status |
 |---|---|---|---|
-| Presentation | HTTP routes, request parsing, response rendering, browser UI | Drogon controllers, `HttpSupport`, TypeScript pages | Implemented; API tested by smoke and extended suites; UI tested by Playwright |
-| Application | Use-case orchestration, authorization checks, transaction boundaries, idempotency | `AuthService`, `LedgerService`, `GovernanceService`, `ExchangeService`, treasury, index, reports | Implemented; Tested |
+| Presentation | HTTP routes, request parsing, response rendering, browser UI | Drogon controllers, `HttpSupport`, TypeScript pages, admin dashboard | Implemented; API tested by smoke and extended suites; UI tested by Playwright |
+| Application | Use-case orchestration, authorization checks, transaction boundaries, idempotency | `AuthService`, `LedgerService`, `GovernanceService`, `ExchangeService`, treasury, index, reports, admin services | Implemented; Tested |
 | Domain | Invariants and calculations independent of transport and storage | Money, ledger rules, voting, valuation, matching, index math | Implemented; Tested by 130 GoogleTest cases |
-| Infrastructure | Persistence, cryptography, clock, identifiers, audit | Database, migrations, security, audit, configuration | Implemented; Tested for covered paths |
-| Database | Durable state, relational constraints, append-only enforcement | Migrations 001-006, triggers, indexes | Implemented; Tested by live API flows and ledger reconciliation |
+| Infrastructure | Persistence, cryptography, clock, identifiers, audit | Database facade, 45 repositories, migrations, security, audit, configuration | Implemented; Tested for covered paths on PostgreSQL and SQLite |
+| Database | Durable state, relational constraints, append-only enforcement | Generated PostgreSQL and SQLite baseline migrations, triggers, indexes | Implemented; Tested by live API flows on both engines and ledger reconciliation |
 
 Dependency rule: presentation depends on application; application depends on
 domain and infrastructure interfaces; domain depends on neither. Controllers do
-not issue SQL directly. Domain code does not depend on Drogon types.
+not issue SQL directly; SQL lives in `server/infrastructure/database/repositories`
+and named query modules. Domain code does not depend on Drogon types, and
+services and controllers use the persistence-neutral `Rows`/`Row`/`Field` view.
 
 ## 5. Module map
 
@@ -180,19 +182,18 @@ processes. There is no global request limiter.
 
 ## 7. Database authority
 
-PostgreSQL is the system of record. There is no separate in-memory source of
-truth for balances, orders, or governance state.
+PostgreSQL 18 or SQLite 3 is the system of record. There is no separate
+in-memory source of truth for balances, orders, or governance state. The same
+executable selects the engine from `DCMS_DATABASE_URL` or `DCMS_DATABASE_PATH`;
+SQLite is the single-node option, while PostgreSQL supports row-level lock
+contention across concurrent requests.
 
-Migrations are applied by `dcms-server --migrate` or the helper script. The
-runner records each file in `schema_migrations` and applies each migration in
-its own transaction. Migrations 001 through 006 are applied in the verified
-environment. Migration 004 adds an opening purchasing-power reference used only
-until a verified index snapshot exists. Migration 005 hardens integrity
-constraints. Migration 006 stores two-thirds thresholds as 6666 basis points so
-an exact 2-of-3 vote passes. A later `007_security_hardening.sql` is present in
-the working tree (MFA session binding, TOTP replay prevention, proposal-backed
-asset acquisition, stronger append-only triggers); it postdates the recorded
-suites and is not claimed as tested here.
+Migrations are applied by `dcms-server --migrate`. The runner records each file
+in `schema_migrations` and applies each migration in its own transaction. The
+PostgreSQL files live in `database/migrations-postgres` and the SQLite files in
+`database/migrations-sqlite`; both are installed under `share/dcms/` in release
+archives. Integer primary keys are used internally and serialized as strings on
+the HTTP wire; polymorphic reference columns remain text on both engines.
 
 Key rules enforced in the schema:
 
@@ -205,8 +206,10 @@ Key rules enforced in the schema:
   respectively.
 - `ledger_entries` rejects updates and deletes through the
   `forbid_mutation` trigger. `ledger_transactions` rejects deletes.
-- `ledger_transactions_balance` is a deferrable constraint trigger that
-  requires at least two entries and a zero sum at commit.
+- `ledger_transactions_balance` requires at least two entries and a zero sum at
+  commit. On PostgreSQL it is a deferrable constraint trigger; SQLite cannot
+  defer that check to commit, so the ledger service asserts the same invariant
+  inside every transaction on both engines.
 - `audit_events` rejects updates and deletes.
 - `orders` has a partial index for the open book by market, side, status,
   price, and creation time.
@@ -306,7 +309,8 @@ Implemented rules:
 - Self-trade prevention. When an incoming order would match the same member's
   resting order, the engine skips that resting order without consuming it and
   continues down the book. The resting order remains open.
-- Per-market serialization in PostgreSQL.
+- Per-market serialization in the database (row locks on PostgreSQL; the single
+  writer lock on SQLite).
 - Buy orders escrow DC. Sell orders escrow the market holding quantity.
 - Physical goods use escrow until the buyer confirms receipt, or a dispute is
   resolved.
@@ -420,10 +424,10 @@ Reverse proxy (TLS, request size limits, security headers)
 dcms-server (single process, loopback or private network)
    |
    v
-PostgreSQL (primary)
+PostgreSQL 18 (primary)  or  SQLite 3 (local file in WAL mode)
    |
    +-- encrypted backups
-   +-- optional read replica for reporting (deferred)
+   +-- optional read replica for reporting (deferred on PostgreSQL)
 ```
 
 Properties:
@@ -491,8 +495,8 @@ exposure.
 | Tradeoff | Why | Consequence |
 |---|---|---|
 | C++17 and Drogon | Predictable resource use, one native service, explicit control | Slower iteration, memory-safety burden, sanitizer and toolchain complexity |
-| PostgreSQL order book | Transactional correctness with ledger settlement in one database | Lock contention per market, lower throughput than an in-memory book |
-| Synchronous Drogon ORM calls | Simple code and transaction boundaries | Each request occupies a thread while waiting on PostgreSQL; throughput is bounded |
+| PostgreSQL or SQLite order book | Transactional correctness with ledger settlement in one database | Lock contention per market on PostgreSQL; writers serialize on SQLite |
+| Synchronous database calls | Simple code and transaction boundaries | Each request occupies a thread while waiting on the database; throughput is bounded |
 | Modular monolith | Simple transactions, one deployable, small team | Module boundaries require discipline; extraction later is work |
 | Append-only ledger | Auditability and reproducibility | Corrections require reversing entries; storage grows |
 | Hash chain | Tamper evidence without external infrastructure | Not absolute immutability; database operator can rewrite; no signed snapshots |
@@ -500,7 +504,7 @@ exposure.
 | ES5 baseline | Support for older school hardware | IE11 is retired and was not run; limited APIs and polyfills |
 | No DC/USD market | Avoids convertibility and regulatory ambiguity | No market-based price; index is indirect and can be stale |
 | No uploads | Reduces attack surface | Evidence and student work must be handled out of band |
-| Single PostgreSQL primary | Operational simplicity | No high availability; backup restore is the recovery path |
+| Single PostgreSQL primary or local SQLite file | Operational simplicity | No high availability; backup restore is the recovery path |
 | 10-second polling | No WebSocket server to operate | Live data lags up to 10 seconds; extra requests |
 | Manual auction close | No scheduler process in the first version | An operator must close each auction; no automatic expiry |
 
@@ -520,12 +524,14 @@ Implemented and tested (see [TEST_RESULTS.md](../../TEST_RESULTS.md)):
 - Audit writer and anchored verifier.
 - Argon2id and TOTP helpers, session lookup, CSRF guard, login rate limiter,
   and security headers.
-- Schema migrations 001 through 006 (tested) and 007 security hardening
-  (present, not covered by the recorded run).
+- Schema migrations for PostgreSQL and SQLite under `database/migrations-postgres`
+  and `database/migrations-sqlite`, covered by the 357-registration CTest suite and
+  both-engine HTTP suites.
 - TypeScript 5.9.3 frontend source and ES5 Rollup IIFE build output.
-- Operations scripts, Docker files, backup/restore helpers, and CI workflow
-  definitions. Scripts are present; backup restore and CI results are not
-  recorded.
+- Operations scripts, Docker files, backup/restore helpers, the legacy PostgreSQL
+  transfer tool, restore drill, and CI and release workflow definitions. The
+  GitHub Actions Linux and Windows release jobs build, test, checksum, and
+  publish tagged artifacts.
 - GoogleTest unit and security tests, Python smoke and extended suites,
   Playwright browser tests, and the deterministic simulator self-test.
 

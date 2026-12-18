@@ -40,11 +40,27 @@ Generate the key with `openssl rand -hex 32`, `python -c "import secrets; print(
 
 Set `DCMS_DATABASE_PATH` to a writable file and leave `DCMS_DATABASE_URL` empty. The server opens the file in WAL mode with `synchronous=FULL`, `foreign_keys=ON`, and a 5-second busy timeout. One writer is serialized; readers run concurrently. This is the recommended single-node profile, including a club server or a classroom machine.
 
-- Migrations live in `database/migrations-sqlite` and are applied by `dcms-server --migrate`.
+- Migrations live in `database/migrations-sqlite` and are applied by `dcms-server --migrate`. A release archive installs the same files under `share/dcms/migrations-sqlite`; set `DCMS_MIGRATIONS_DIR` to that directory.
 - `DCMS_SQLITE_SYNCHRONOUS=FULL` (default) fsyncs every commit. `NORMAL` removes the per-commit fsync; it cannot corrupt the database, but a power loss can lose the last transactions. Use `NORMAL` when that trade is acceptable.
 - Back up with `sqlite3 <file> "VACUUM INTO '<backup>'";` while the server is running.
 - Keep the database on a local disk. WAL over NFS or SMB is not supported.
 - To move an existing PostgreSQL deployment, use the export/import path documented in `DEPLOYMENT.md`.
+
+Both database engines are compiled into the same binary. PostgreSQL is the right choice for multiple application processes or a database on a separate host; SQLite is the simpler single-node profile. A release installation sets the engine directory explicitly:
+
+```dotenv
+# PostgreSQL release install
+DCMS_DATABASE_URL=postgresql://dcms:secret@127.0.0.1:5432/dcms
+DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-postgres
+
+# SQLite release install
+DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db
+DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-sqlite
+```
+
+On Windows, replace the prefix with the extracted archive path, for example
+`C:\dcms-windows-x86_64\share\dcms\migrations-postgres` or
+`C:\dcms-windows-x86_64\share\dcms\migrations-sqlite`.
 
 ## Runtime
 
@@ -64,7 +80,7 @@ Set `DCMS_DATABASE_PATH` to a writable file and leave `DCMS_DATABASE_URL` empty.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DCMS_MIGRATIONS_DIR` | per engine | `database/migrations-postgres` or `database/migrations-sqlite` by default. A release install uses `/opt/dcms/current/share/dcms/migrations-<engine>`. |
+| `DCMS_MIGRATIONS_DIR` | per engine | `database/migrations-postgres` or `database/migrations-sqlite` by default, relative to the working directory. A Linux release uses `/opt/dcms/current/share/dcms/migrations-postgres` or `migrations-sqlite`; a Windows zip uses `<prefix>\share\dcms\migrations-postgres` or `migrations-sqlite`. Set it explicitly for release installs. |
 | `DCMS_STATIC_DIR` | `frontend/public` | Frontend document root. A release install uses `/opt/dcms/current/share/dcms/frontend`. |
 | `DCMS_CONTENT_DIR` | `content` | Build Lab and Atlas content. A release install uses `/opt/dcms/current/share/dcms/content`. |
 | `DCMS_EVIDENCE_ROOT` | `runtime-data` | Evidence object store, quarantine, and temporary chunks. Must be writable and outside the static directory. A service install uses `/var/lib/dcms/runtime-data`. |
@@ -184,9 +200,11 @@ conflicts with an installed service.
 
 ## Docker Compose
 
-Docker Compose is a local development convenience. It is not the supported
-production release path; the production install is the GitHub Release artifact
-and the native systemd service described in [Server deployment](DEPLOYMENT.md).
+Docker Compose is a local development and single-host convenience. Both engine
+compose files are provided: `docker-compose.yml` uses PostgreSQL and
+`docker-compose.sqlite.yml` uses SQLite. The supported production install is the
+GitHub Release artifact with systemd on Linux or a service wrapper on Windows;
+see [Server deployment](DEPLOYMENT.md).
 
 These variables are consumed by `docker-compose.yml`, not by the server process
 inside the container. Compose builds `DCMS_DATABASE_URL` for the app service.
@@ -254,13 +272,14 @@ make run
 
 ### Production with systemd
 
-The supported production installation is the published Linux release. Do not
-install a compiler toolchain or run CMake on the production host. Download the
-release from GitHub, verify its checksum, and extract it under
-`/opt/dcms/releases/<version>`; `/opt/dcms/current` is a symlink to the active
-release. The complete runbook, including PostgreSQL setup, database roles,
-migrations, upgrades, rollback, backups, TLS, and verification, is
-[Server deployment](DEPLOYMENT.md).
+The supported production installation is a published release: the Linux
+`tar.gz` or Windows `zip`. Do not install a compiler toolchain or run CMake on
+the production host. Download the release from GitHub, verify its checksum, and
+extract it under `/opt/dcms/releases/<version>` on Linux (or a directory such as
+`C:\dcms-windows-x86_64` on Windows); `/opt/dcms/current` is a symlink to the
+active release. The complete runbook, including PostgreSQL and SQLite setup,
+database roles, migrations, upgrades, rollback, backups, TLS, and verification,
+is [Server deployment](DEPLOYMENT.md).
 
 Create the service account and directories:
 

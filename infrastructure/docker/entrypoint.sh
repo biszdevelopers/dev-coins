@@ -3,9 +3,15 @@
 set -euo pipefail
 
 APP_DIR="${DCMS_APP_DIR:-/app}"
-MIGRATIONS_DIR="${DCMS_MIGRATIONS_DIR:-$APP_DIR/database/migrations}"
 PSQL="${DCMS_PSQL:-psql}"
 SERVER_BIN="${DCMS_SERVER_BIN:-dcms-server}"
+if [ -z "${DCMS_MIGRATIONS_DIR:-}" ]; then
+    if [ -n "${DCMS_DATABASE_PATH:-}" ]; then
+        export DCMS_MIGRATIONS_DIR="$APP_DIR/database/migrations-sqlite"
+    else
+        export DCMS_MIGRATIONS_DIR="$APP_DIR/database/migrations-postgres"
+    fi
+fi
 
 psql_url() {
     "$PSQL" -X -q -w -v ON_ERROR_STOP=1 --dbname "$DCMS_DATABASE_URL" "$@"

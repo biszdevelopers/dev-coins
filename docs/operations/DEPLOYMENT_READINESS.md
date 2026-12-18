@@ -4,61 +4,87 @@ This document is the operating checklist for a self-hosted DCMS pilot. It
 records the configuration and the remaining operator gates. It does not claim
 that a production deployment has been performed.
 
-The supported installation is the published Linux release. GitHub Actions
-builds, tests, and publishes the artifact; it never connects to the target
-server and has no production credentials. Downloading, transferring, installing,
-migrating, and starting the service are manual actions. The full runbook is
-[Server deployment](../DEPLOYMENT.md). Build and release details are in
+The supported installation is the published Linux `tar.gz` or Windows `zip`
+release. GitHub Actions builds, tests, and publishes both artifacts; it never
+connects to the target server and has no production credentials. Downloading,
+transferring, installing, migrating, and starting the service are manual
+actions. The full runbook is [Server deployment](../DEPLOYMENT.md). Build and
+release details are in
 [BUILDING.md](https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md).
 
 ## Release artifact
 
 - Published at <https://github.com/biszdevelopers/dev-coins/releases>.
-- Assets: `dcms-linux-x86_64.tar.gz` and
-  `dcms-linux-x86_64.tar.gz.sha256`.
-- Target: Ubuntu 24.04 LTS, x86-64, glibc 2.39 or newer.
-- The archive contains `bin/dcms-server`, the built frontend, the migrations,
-  the Build Lab content, `BUILD-INFO.txt`, `RUNTIME-DEPENDENCIES.txt`, and
-  `verify-runtime.sh`.
-- Verify with `sha256sum -c dcms-linux-x86_64.tar.gz.sha256` and run
-  `verify-runtime.sh` on the server.
+- Assets: `dcms-linux-x86_64.tar.gz`,
+  `dcms-linux-x86_64.tar.gz.sha256`, `dcms-windows-x86_64.zip`,
+  `dcms-windows-x86_64.zip.sha256`, and combined `SHA256SUMS`.
+- Linux target: Ubuntu 24.04 LTS, x86-64, glibc 2.39 or newer.
+- Windows target: Windows 10 or 11 x86-64; all non-system DLLs are bundled in
+  `bin/`, so no MSYS2, MinGW, or compiler is needed on the target.
+- Both archives contain `dcms-server` (or `dcms-server.exe`), the built
+  frontend, `share/dcms/migrations-postgres`, `share/dcms/migrations-sqlite`,
+  the Build Lab and Atlas content, `BUILD-INFO.txt`, `RUNTIME-DEPENDENCIES.txt`,
+  and `verify-runtime.sh` or `verify-runtime.cmd`.
+- Download from a shell with `curl`/`wget`/`gh` on Linux or
+  `Invoke-WebRequest`/`curl.exe`/`gh` on Windows; verify with
+  `sha256sum -c dcms-linux-x86_64.tar.gz.sha256` or
+  `Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256`.
 - The checksum is not a digital signature. Download from the expected
   repository, review the tag and commit, and protect the GitHub account that
   publishes releases.
 
 ## Server prerequisites
 
-- [ ] Ubuntu 24.04 or a newer distribution with glibc 2.39 or newer.
-- [ ] A dedicated `dcms` system account with no login shell.
-- [ ] `/opt/dcms/releases` for immutable releases and `/opt/dcms/current` as a
-  symlink to the active release.
-- [ ] `/var/lib/dcms` owned by `dcms:dcms`, mode `0750`, with a writable
-  `runtime-data` evidence directory.
-- [ ] `/etc/dcms` owned by `root:dcms`, mode `0750`, with `0640` environment
-  files for runtime, migration, and backup credentials.
-- [ ] PostgreSQL 18, either local or on a private network, with separate owner,
-  runtime, and backup roles.
-- [ ] `postgresql-client-18` for `psql`, `pg_dump`, and `pg_restore`.
-- [ ] All runtime packages from the release manifest.
-- [ ] DNS name, TLS certificate, firewall, NTP, and an off-host backup target.
+- [ ] Linux: Ubuntu 24.04 or a newer distribution with glibc 2.39 or newer, or
+  Windows: Windows 10/11 x86-64.
+- [ ] A dedicated `dcms` system account (Linux service user or Windows service
+  account) restricted to the install and data directories.
+- [ ] Linux: `/opt/dcms/releases` for immutable releases and
+  `/opt/dcms/current` as a symlink to the active release. Windows: an install
+  directory such as `C:\dcms-windows-x86_64` with data written separately.
+- [ ] A writable evidence directory (`/var/lib/dcms/runtime-data` on Linux or
+  `DCMS_EVIDENCE_ROOT` on Windows).
+- [ ] Environment configuration with `DCMS_MFA_KEY`; production ignores `.env`,
+  so use systemd `EnvironmentFile` on Linux or the Windows service environment.
+- [ ] Database choice:
+  - PostgreSQL 18, local or on a private network, with separate owner, runtime,
+    and backup roles, and `postgresql-client-18` for `psql`/`pg_dump`/`pg_restore`;
+    or
+  - SQLite 3 on local disk (WAL mode, no database service, no roles), with the
+    database file and its backups protected and never placed on NFS/SMB.
+- [ ] Migrations directory selected explicitly:
+  `share/dcms/migrations-postgres` or `share/dcms/migrations-sqlite`.
+- [ ] Linux: all runtime packages from the release manifest. Windows: none
+  beyond Windows 10/11.
+- [ ] DNS name, TLS certificate, firewall, NTP, and an off-host encrypted
+  backup target.
 
 ## Deployment sequence
 
-1. Download and verify the release checksum and `BUILD-INFO.txt`.
-2. Install the runtime packages from `RUNTIME-DEPENDENCIES.txt`.
-3. Extract the release under `/opt/dcms/releases/<version>` and point
-   `/opt/dcms/current` at it.
-4. Create the PostgreSQL owner, runtime, and backup roles and the database.
-5. Run migrations with the owner role and apply `/etc/dcms/grants.sql`.
-6. Create the first administrator and at least two `DMC_MEMBER,EVALUATOR`
+1. Download and verify the release checksum (Linux and Windows assets) and
+   read `BUILD-INFO.txt` and `RUNTIME-DEPENDENCIES.txt`.
+2. Linux: install the runtime packages from `RUNTIME-DEPENDENCIES.txt` and
+   extract under `/opt/dcms/releases/<version>`, pointing `/opt/dcms/current`
+   at it. Windows: extract the zip, run `verify-runtime.cmd`, and place it at a
+   stable path such as `C:\dcms-windows-x86_64`.
+3. For PostgreSQL, create the owner, runtime, and backup roles and the
+   database. For SQLite, create the writable data directory instead; skip role
+   and grants steps.
+4. Run migrations with `DCMS_MIGRATIONS_DIR` pointing at the engine's directory.
+   For PostgreSQL, apply `/etc/dcms/grants.sql` afterward.
+5. Create the first administrator and at least two `DMC_MEMBER,EVALUATOR`
    council seats. Do not seed production.
-7. Start the systemd service on loopback.
-8. Put TLS in front of the service and verify headers, cookies, redirects, and
+6. Start the service: systemd on Linux, or NSSM/Task Scheduler with TLS
+   reverse proxy on Windows.
+7. Put TLS in front of the service and verify headers, cookies, redirects, and
    upload limits.
-9. Sign in, change the bootstrap password, and enroll MFA.
-10. Run the verification checklist in [Server deployment](../DEPLOYMENT.md).
-11. Record the tag, commit, checksum, operator, and time in the deployment log.
-12. Take a database and evidence backup, and test a restore.
+8. Sign in, change the bootstrap password, and enroll MFA.
+9. Run the verification checklist in [Server deployment](../DEPLOYMENT.md).
+10. Record the tag, commit, checksum, operator, and time in the deployment log.
+11. Take a database and evidence backup, and test a restore. For SQLite use
+    `VACUUM INTO` and verify the copy with `PRAGMA integrity_check` and
+    `PRAGMA foreign_key_check`; for PostgreSQL use `pg_dump` custom format and a
+    scratch restore.
 
 ## TLS reverse proxy
 
@@ -108,37 +134,46 @@ port 8080 or PostgreSQL publicly.
 
 ## Upgrade and rollback
 
-Use a new `/opt/dcms/releases/<version>` directory for every release. Keep the
-previous release until the new one is verified. Before switching, back up the
-database, evidence store, and `/etc/dcms`, then run the new release's migrations
-with the owner role and rerun the grants file. Switch the `/opt/dcms/current`
-symlink only after the new binary passes `verify-runtime.sh`.
+Use a new `/opt/dcms/releases/<version>` directory for every Linux release (and a
+new directory for every Windows zip). Keep the previous release until the new
+one is verified. Before switching, back up the database, evidence store, and
+configuration, then run the new release's migrations with
+`DCMS_MIGRATIONS_DIR` pointing at the engine directory and, for PostgreSQL,
+rerun the grants file. Switch the `/opt/dcms/current` symlink or Windows
+service path only after the new binary passes `verify-runtime.sh` or
+`verify-runtime.cmd`.
 
-Application-only rollback switches the symlink back and restarts the service. If
-a migration changed the schema incompatibly, restore the pre-upgrade database
-backup and install the matching release. Migrations are forward-only; there is
-no down-migration command. The exact commands are in
-[Server deployment](../DEPLOYMENT.md).
+Application-only rollback switches the symlink back (or restores the previous
+directory) and restarts the service. If a migration changed the schema
+incompatibly, restore the pre-upgrade database backup and install the matching
+release. Migrations are forward-only; there is no down-migration command. The
+exact commands are in [Server deployment](../DEPLOYMENT.md).
 
 ## Backup and restore
 
-`pg_dump` custom-format backups are the database recovery path. Use the backup
+`pg_dump` custom-format backups are the PostgreSQL recovery path. Use the backup
 role, encrypt the dump, and copy it off the database host. Back up the evidence
 store and the environment files separately; `DCMS_MFA_KEY` and
-`DCMS_AUDIT_SIGNING_KEY` are as important as the database.
+`DCMS_AUDIT_SIGNING_KEY` are as important as the database. For SQLite, back up
+online with `sqlite3 /var/lib/dcms/dcms.db "VACUUM INTO '<copy>'"`, verify the
+copy with `PRAGMA integrity_check` and `PRAGMA foreign_key_check`, and store an
+encrypted copy off-host. SQLite's `-wal` and `-shm` sidecars belong with the
+database if copying a stopped service.
 
 A restore is not verified until it has been performed against a scratch
 database. Count organizations, members, ledger transactions, and audit events,
 and check the audit chain. A dated restore drill is recorded in
 [TEST_RESULTS.md](https://github.com/biszdevelopers/dev-coins/blob/main/TEST_RESULTS.md).
+The repository also includes `scripts/restore-drill.py` for a SQLite restore
+drill.
 
 Production backups must be encrypted and stored outside the application host.
 The restore drill does not replace a retention or off-site policy.
 
 ## High availability decision
 
-The accepted topology is a single PostgreSQL primary for club scale. The
-decision and residual risk are in
+The accepted topology is a single PostgreSQL primary or a single-node SQLite
+file for club scale. The decision and residual risk are in
 [DECISIONS.md](../development/DECISIONS.md#adr-013-single-postgresql-primary-for-club-scale).
 If a deployment requires automatic failover, add a streaming replica and a
 managed failover procedure before claiming high availability. Until then, the
@@ -146,7 +181,8 @@ measured restore drill is the recovery path.
 
 Run one `dcms-server` process per database unless the schedulers, outbox worker,
 and in-process rate limiter have been reviewed for multiple instances. The
-supported topology is a single application process against a single primary.
+supported topology is a single application process against a single primary
+(PostgreSQL) or one local SQLite database file.
 
 ## Evidence scanning
 

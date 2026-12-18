@@ -18,7 +18,13 @@ implemented, tested, partially tested, not tested, and deferred.
 | ADR-009 | Hash-chain audit | Accepted; implemented and tested; bounded scan and no signed snapshots |
 | ADR-010 | No DC/USD market | Accepted; implemented |
 | ADR-011 | Organization-level simulation isolation | Accepted; API scoping tested; classroom CLI implemented, not in the recorded suites |
-| ADR-012 | Dual PostgreSQL and SQLite backends with integer identities | Accepted; both engines pass the smoke and admin suites; repository extraction is incomplete |
+| ADR-012 | IE11 is not a runtime target | Accepted; ES5 retained, IE11 runtime not a target |
+| ADR-013 | Single PostgreSQL primary for club scale | Accepted; restore drill is the recovery path |
+| ADR-014 | Application-enforced tenant isolation without RLS | Accepted; cross-organization tests pass |
+| ADR-015 | Evidence scanning is an operator-configured external command | Accepted; built-in adapter with quarantine |
+| ADR-016 | Print-vendor integration uses an explicit export and carrier fields | Accepted; internal fulfillment complete |
+| ADR-017 | External audits are deployment gates | Accepted; external review remains open |
+| ADR-018 | Dual PostgreSQL and SQLite backends with integer identities | Accepted; both engines pass the HTTP and subsystem suites; repository extraction is complete |
 
 ## ADR-001: C++17 with Drogon
 
@@ -44,7 +50,7 @@ executable.
   money code.
 - Revisit if contributor velocity or memory-safety defects become unacceptable.
 
-## ADR-002: PostgreSQL as system of record and order book
+## ADR-002: PostgreSQL as system of record and order book (extended by ADR-018 for SQLite)
 
 **Status:** Accepted. Schema, ledger posting, matching, escrow, and routes are
 implemented and covered by the smoke and extended suites. Throughput has not
@@ -378,10 +384,10 @@ and findings before claiming compliance.
 **Consequences:** This repository can be technically complete while those
 reviews remain open. They are not represented as passed.
 
-## ADR-012: Dual PostgreSQL and SQLite backends
+## ADR-018: Dual PostgreSQL and SQLite backends
 
-**Status:** Accepted. Both engines pass the smoke and admin suites. The
-repository extraction described below is incomplete.
+**Status:** Accepted. Both engines pass the smoke, feature, and subsystem HTTP
+suites. The repository extraction described below is complete.
 
 **Context:** A club or classroom deployment should not need a database service,
 a database password, or a dump/restore toolchain. PostgreSQL remains the right
@@ -400,8 +406,8 @@ entities with different key types. Migrations live in
 multi-writer path. The ledger's deferred balance assertion is enforced in the
 service layer on SQLite, backed by the integrity suite. Existing UUID-keyed
 PostgreSQL databases need the export/import path rather than an in-place
-conversion. SQL is still concentrated in services; extracting repositories is
-the remaining architecture work.
+conversion. SQL now lives in 45 repositories and named query modules; services
+and controllers contain neither raw SQL nor Drogon row/result types.
 
 ## Related documents
 

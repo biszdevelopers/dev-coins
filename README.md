@@ -17,7 +17,7 @@ administrative action enters a hash-chained audit log.
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml"><img alt="Security" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml/badge.svg"></a>
   <a href="https://biszdevelopers.github.io/dev-coins/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-2E8B57"></a>
-  <a href="https://github.com/biszdevelopers/dev-coins/releases"><img alt="Release: 0.2.0-alpha.1" src="https://img.shields.io/badge/release-0.2.0--alpha.1-orange"></a>
+  <a href="https://github.com/biszdevelopers/dev-coins/releases"><img alt="Release: 0.3.0" src="https://img.shields.io/badge/release-0.3.0-blue"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C">
   <img alt="Drogon" src="https://img.shields.io/badge/server-Drogon-2E8B57">
@@ -29,7 +29,7 @@ administrative action enters a hash-chained audit log.
 
 **Documentation:** <https://biszdevelopers.github.io/dev-coins/>
 
-**Status:** `0.2.0-alpha.1` pre-release. Features and API may change. Do not use
+**Status:** `0.3.0` pilot release. Features and API may change. Do not use
 it with real money or real student data until the deployment gates in
 [SECURITY_STATUS.md](SECURITY_STATUS.md) are closed for your environment.
 
@@ -55,7 +55,7 @@ that is understandable by beginners and rigorous enough for an auditor:
   postings sum to zero.
 - **Only the DMC can create or destroy DC.** Issuance and retirement execute
   only after recorded proposals, votes, quorum, and evaluator participation.
-- **Markets are real.** A PostgreSQL-backed continuous limit-order book with
+- **Markets are real.** A PostgreSQL or SQLite-backed continuous limit-order book with
   price-time priority, partial fills, escrowed DC, reserved holdings, and
   self-trade prevention. No invented volume, no market orders, no DC/USD pair.
 - **Assets are traceable.** Acquisitions require an approved
@@ -94,6 +94,14 @@ that is understandable by beginners and rigorous enough for an auditor:
 - Join an organization through a single-use invitation, receive the opening
   position, and recover a lost password or authenticator through an
   administrator-issued code.
+- Administer the deployment from the browser admin dashboard: Overview,
+  Features, Members, Settings, and Audit tabs; 22 module feature flags and
+  maintenance mode enforced before routing (`403 FEATURE_DISABLED` and
+  `503 SERVICE_UNAVAILABLE`); MFA step-up, reason recording, member search and
+  role editing, and threshold/settings editing.
+- Run the same server binary on PostgreSQL 18 or SQLite 3; choose the engine
+  with `DCMS_DATABASE_URL` or `DCMS_DATABASE_PATH`, and apply that engine's
+  migrations with `dcms-server --migrate`.
 - Hold earned XP, deterministic-use XP, verified experience, Archive Fragments,
   and selection vouchers as separate resources with independent histories.
 - Convert DC to deterministic-use XP at a managed, versioned rate with an
@@ -204,19 +212,20 @@ flowchart LR
   W --> C["Controllers<br/>validation, auth, CSRF"]
   C --> A["Application services<br/>use cases and transactions"]
   A --> D["Domain<br/>ledger, voting, matching, index, valuation"]
-  A --> I["Infrastructure<br/>PostgreSQL, libsodium, audit, config"]
-  I --> P[("PostgreSQL<br/>authoritative record")]
+  A --> I["Infrastructure<br/>database, repositories, libsodium, audit, config"]
+  I --> P[("PostgreSQL 18 or SQLite 3<br/>authoritative record")]
   P --> L["Double-entry ledger"]
   P --> G["Governance and votes"]
   P --> M["Orders, trades, escrow"]
   P --> X["Audit hash chain"]
 ```
 
-- **Modular monolith:** one deployable C++ process; clear layers; PostgreSQL is
-  the system of record.
+- **Modular monolith:** one deployable C++ process; clear layers; PostgreSQL 18
+  or SQLite 3 is the system of record.
 - **Concurrency:** every financial mutation is one database transaction. The
   exchange locks the market row, then resting orders, wallets, and holdings in a
-  deterministic order. PostgreSQL is the order book.
+  deterministic order. PostgreSQL uses row locks; SQLite serializes writers
+  through its write lock.
 - **Identity:** Argon2id password hashing (libsodium), server-side sessions,
   hashed session tokens, HttpOnly cookies, CSRF tokens, single-use TOTP MFA
   bound to the authenticated session for DMC actions, and login throttling.
@@ -225,14 +234,15 @@ flowchart LR
 
 ## Verified in this repository
 
-Local checks were run on Windows 11 with GCC 16.2.0, PostgreSQL 18, Node 24,
-pnpm 12, TypeScript 5.9.3, and headless Chromium. GitHub Actions repeats the
-build, tests, sanitizers, static analysis, and documentation deploy on hosted
+Local checks were run on Windows 11 with GCC 16.2.0, PostgreSQL 18, SQLite 3,
+Node 24, pnpm 12, TypeScript 5.9.3, and headless Chromium. GitHub Actions repeats
+the build, tests, sanitizers, static analysis, and documentation deploy on hosted
 runners. See [TEST_RESULTS.md](TEST_RESULTS.md) for exact commands and
 environment details.
 
 | Check | Result |
 |---|---|
+| Dual database backends (PostgreSQL 18 and SQLite 3) | **same binary, generated schemas, both-engine HTTP suites** |
 | CTest registrations (unit, domain, security, fuzz) | **357 passed** |
 | Domain/security unit tests (GoogleTest) | **181 passed (includes XP, Archive, Build Lab, AI subsidy, and bounty allocation rules)** |
 | Black-box API and security smoke suite | **23 passed** |
@@ -271,13 +281,14 @@ environment details.
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
 | Ledger reconciliation after live API flows | **0 unbalanced transactions, 0 wallet-cache mismatches** |
 | GitHub Actions (Linux, Windows, frontend, ASan/UBSan, clang-tidy, dependency audit, docs) | **all jobs passed** |
-| GitHub Actions Linux release (`v0.2.0`) | **built, tested, checksummed, and published** |
+| GitHub Actions releases (`v0.3.0`) | **Linux tar.gz and Windows zip built, tested, checksummed, and published** |
 
 Not yet verified: actual IE11 runtime (the bundle is ES5-parse checked, but IE11
 is retired and not available in this environment), independent penetration
-testing, legal/tax review, and a production TLS deployment. A native Linux
-release artifact is published; this repository does not claim that it has been
-deployed to a production server. These are real limitations, not footnotes.
+testing, legal/tax review, and a production TLS deployment. Native Linux and
+Windows release artifacts are published; this repository does not claim that
+they have been deployed to a production server. These are real limitations, not
+footnotes.
 
 ## Quick start
 
@@ -285,10 +296,10 @@ deployed to a production server. These are real limitations, not footnotes.
 
 - Windows 11, Linux, or macOS.
 - GCC/Clang with C++17, CMake 3.24+, Ninja.
-- PostgreSQL 18 client and server binaries, or SQLite for a single-node
-  deployment (see below). `initdb`, `pg_ctl`, and `psql` must be available
-  for the PostgreSQL path; `make db-init` creates a project-local cluster with
-  no Docker required.
+- PostgreSQL 18 client and server binaries for the PostgreSQL path, or SQLite 3
+  for the embedded single-node path. `initdb`, `pg_ctl`, and `psql` must be
+  available for PostgreSQL; `make db-init` creates a project-local cluster with
+  no Docker required. The SQLite path needs no database service.
 - Node.js 20+ and pnpm 10+ for the ES5 frontend and documentation.
 - GNU Make 4+ for the short commands (optional; every step has a CMake
   equivalent).
@@ -303,18 +314,26 @@ deployed to a production server. These are real limitations, not footnotes.
 | GitHub Release | A server, pilot, or production installation | [Server deployment](docs/DEPLOYMENT.md) |
 
 The source path compiles locally. The release path downloads a native Linux
-artifact built and tested by GitHub Actions; it does not require a compiler on
-the server.
+`tar.gz` or Windows `zip` built and tested by GitHub Actions; it does not require
+a compiler on the server.
 
-### Clone the source
+### Clone the source or download a source archive
 
 ```bash
 git clone https://github.com/biszdevelopers/dev-coins.git
 cd dev-coins
 ```
 
-For SSH, a release tag checkout, a source archive, update commands, and clone
-troubleshooting, see [Source checkout](docs/development/SOURCE_CHECKOUT.md).
+Without Git, download and extract a source archive from a shell:
+
+```bash
+curl -fL -o dcms-main.tar.gz \
+  https://github.com/biszdevelopers/dev-coins/archive/refs/heads/main.tar.gz
+tar -xzf dcms-main.tar.gz && cd dev-coins-main
+```
+
+For SSH, a release tag checkout, source zip/tar archives, update commands, and
+clone troubleshooting, see [Source checkout](docs/development/SOURCE_CHECKOUT.md).
 
 ### Build and run
 
@@ -331,7 +350,7 @@ The same binary also runs on PostgreSQL: set `DCMS_DATABASE_URL` instead of
 `DCMS_DATABASE_PATH`. For containers, use `docker-compose.yml` (PostgreSQL) or
 `docker-compose.sqlite.yml` (SQLite).
 
-For the GitHub Actions build and downloadable Linux release, see
+For the GitHub Actions build and downloadable Linux and Windows releases, see
 [BUILDING.md](BUILDING.md).
 
 ```bash
@@ -347,7 +366,7 @@ The individual steps are available when you want them:
 ```bash
 make setup      # create .env, generate the database password and MFA key
 make db-init    # create and start a local PostgreSQL cluster
-make migrate    # apply database/migrations
+make migrate    # apply the selected engine's migrations (PostgreSQL by default)
 make seed       # development data only; refuses production
 make run        # http://127.0.0.1:8080/
 ```
@@ -381,31 +400,55 @@ Open <http://127.0.0.1:8080/>. Development seed accounts are printed by
 `make seed`; change their passwords before any shared deployment. The seed data
 is for development only.
 
-For a real deployment, do not seed and do not build on the server. Download the
-native Linux release from GitHub, verify its checksum, and follow the server
-runbook:
+For a real deployment, do not seed and do not build on the server. Download a
+native release from a shell, verify its checksum, and follow the server runbook.
+
+Linux (`tar.gz`):
 
 ```bash
-mkdir -p /tmp/dcms-v0.2.0
-gh release download v0.2.0 \
-  --pattern 'dcms-linux-x86_64.tar.gz*' \
-  --dir /tmp/dcms-v0.2.0
-cd /tmp/dcms-v0.2.0
+VERSION=v0.3.0
+mkdir -p "/tmp/dcms-$VERSION" && cd "/tmp/dcms-$VERSION"
+curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
+curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
 sha256sum -c dcms-linux-x86_64.tar.gz.sha256
+tar -xzf dcms-linux-x86_64.tar.gz
 ```
 
-A browser download from
-<https://github.com/biszdevelopers/dev-coins/releases> works without `gh`. Then:
+```bash
+# GitHub CLI or wget alternatives for the same assets:
+gh release download v0.3.0 --repo biszdevelopers/dev-coins \
+  --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-v0.3.0"
+wget -q https://github.com/biszdevelopers/dev-coins/releases/download/v0.3.0/dcms-linux-x86_64.tar.gz
+```
 
-- [Server deployment](docs/DEPLOYMENT.md)
+Windows (`zip`, PowerShell):
+
+```powershell
+$Version = "v0.3.0"
+Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile dcms-windows-x86_64.zip
+Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip.sha256" -OutFile dcms-windows-x86_64.zip.sha256
+Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256
+Expand-Archive -LiteralPath .\dcms-windows-x86_64.zip -DestinationPath C:\
+C:\dcms-windows-x86_64\verify-runtime.cmd
+```
+
+Both archives contain migrations for both engines and the same
+`dcms-server` binary. With SQLite, set `DCMS_DATABASE_PATH` and
+`DCMS_MIGRATIONS_DIR` to `share/dcms/migrations-sqlite`; with PostgreSQL, set
+`DCMS_DATABASE_URL` and point `DCMS_MIGRATIONS_DIR` at
+`share/dcms/migrations-postgres`. The browser release page
+<https://github.com/biszdevelopers/dev-coins/releases> also works.
+
+- [Server deployment (Linux systemd and Windows service, PostgreSQL and SQLite)](docs/DEPLOYMENT.md)
 - [Build and release pipeline](BUILDING.md)
 - [First Run](docs/FIRST_RUN.md) for the first administrator, council seats,
   MFA, and member bootstrap
 
-The release install uses `/opt/dcms/current/bin/dcms-server` and a separate
-schema-owner role for migrations. The development bootstrap commands in this
-section remain available for a local checkout; they are not the production
-installation path.
+The Linux release install uses `/opt/dcms/current/bin/dcms-server` and a separate
+schema-owner role for PostgreSQL migrations. The Windows archive extracts to a
+directory such as `C:\dcms-windows-x86_64` and bundles its DLLs. The development
+bootstrap commands in this section remain available for a local checkout; they
+are not the production installation path.
 
 ### Configure
 
@@ -487,9 +530,9 @@ server/domain/        Pure money, ledger, voting, matching, valuation, index,
 server/application/   Auth, accounts, governance, bounties, exchange, treasury,
                       index, reporting, privacy, XP, Archive, card market,
                       notifications
-server/infrastructure PostgreSQL, libsodium, configuration, audit, migrations
+server/infrastructure Database engines, repositories, libsodium, config, audit, migrations
 server/web/           Drogon controllers, auth/CSRF helpers, rate limiting
-database/migrations/  Versioned schema, integrity hardening, Archive content
+database/            Versioned PostgreSQL and SQLite migrations and integrity rules
 frontend/             TypeScript 5.9.3 -> ES5, Rollup IIFE, plain CSS
 tests/                GoogleTest domain/security tests, Playwright browser tests
 simulations/          Deterministic ten-scenario economic simulator
@@ -513,7 +556,7 @@ infrastructure/       Docker and self-hosting assets
 - [Content proposals](docs/CONTENT_PROPOSALS.md)
 - [Profiles and mastery](docs/PROFILES.md)
 - [Deployment readiness](docs/operations/DEPLOYMENT_READINESS.md)
-- [Server deployment runbook](docs/DEPLOYMENT.md)
+- [Server deployment runbook (Linux and Windows, PostgreSQL and SQLite)](docs/DEPLOYMENT.md)
 - [Source checkout](docs/development/SOURCE_CHECKOUT.md)
 - [Build and release pipeline](BUILDING.md)
 - [Evidence](docs/EVIDENCE.md)
