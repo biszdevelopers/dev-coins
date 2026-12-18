@@ -117,7 +117,7 @@ glibc_version="$(getconf GNU_LIBC_VERSION 2>/dev/null || echo unknown)"
 compiler="$(command -v "${CXX:-g++}" >/dev/null 2>&1 && "${CXX:-g++}" --version | head -n1 || echo unknown)"
 cmake_version="$(cmake --version 2>/dev/null | head -n1 || echo unknown)"
 ninja_version="$(ninja --version 2>/dev/null || echo unknown)"
-drogon_version="$(awk '/drogonframework\/drogon/ {found=1} found && /GIT_TAG/ {print $2; exit}' CMakeLists.txt 2>/dev/null || echo unknown)"
+drogon_version="$(awk '/drogonframework\/drogon/ {found=1} found && /GIT_TAG/ {print $2; exit}' CMakeLists.txt 2>/dev/null | tr -d '\r' || echo unknown)"
 run_url=""
 if [ -n "${GITHUB_RUN_ID:-}" ]; then
     run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-unknown}/actions/runs/${GITHUB_RUN_ID}"
