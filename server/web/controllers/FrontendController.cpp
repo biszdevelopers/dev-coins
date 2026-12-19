@@ -34,7 +34,6 @@ void FrontendController::appBundle(
         auto response = drogon::HttpResponse::newHttpResponse();
         response->setStatusCode(drogon::k200OK);
         response->setContentTypeString("application/javascript; charset=utf-8");
-        response->addHeader("Cache-Control", "no-transform");
         response->setBody(std::move(bytes));
         return response;
     }));

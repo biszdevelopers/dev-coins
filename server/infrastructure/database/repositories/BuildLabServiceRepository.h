@@ -363,7 +363,7 @@ class BuildLabServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectGameSessions9(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT state::text AS state, turn_member_id::text AS turn_member, " "status, turn_timeout_seconds FROM game_sessions " "WHERE id = $1 AND organization_id = $2 FOR UPDATE";
+        static const std::string sql =  "SELECT state::text AS state, turn_member_id::text AS turn_member, " "status, (turn_deadline_at IS NOT NULL AND turn_deadline_at <= now()) AS due, " "turn_timeout_seconds FROM game_sessions " "WHERE id = $1 AND organization_id = $2 FOR UPDATE";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

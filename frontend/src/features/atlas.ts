@@ -275,11 +275,12 @@ export function renderAtlas(container: HTMLElement): void {
           form.appendChild(formField("Evidence", evidence));
           form.appendChild(submit);
           panel.appendChild(form);
-          var code = readString(challenge, "code");
+          form.setAttribute("data-challenge-code", readString(challenge, "code"));
           form.addEventListener("submit", function (event) {
             event.preventDefault();
-            var area = form.querySelector("textarea") as HTMLTextAreaElement | null;
-            var button = form.querySelector("button") as HTMLButtonElement | null;
+            var target = event.currentTarget as HTMLFormElement;
+            var area = target.querySelector("textarea") as HTMLTextAreaElement | null;
+            var button = target.querySelector("button") as HTMLButtonElement | null;
             if (!area || !button) {
               return;
             }
@@ -295,7 +296,11 @@ export function renderAtlas(container: HTMLElement): void {
               area.focus();
               return;
             }
-            submitChallenge(code, content, button);
+            submitChallenge(
+              target.getAttribute("data-challenge-code") || "",
+              content,
+              button,
+            );
           });
         }
         challengeBody.appendChild(panel);
@@ -375,9 +380,9 @@ export function renderAtlas(container: HTMLElement): void {
       score.setAttribute("max", "100");
       var feedback = textAreaEl("feedback", 3);
       var submit = buttonEl("Record review", "submit", "button-primary");
-      form.appendChild(submissionSelect);
-      form.appendChild(decisionSelect);
-      form.appendChild(score);
+      form.appendChild(formField("Submission", submissionSelect));
+      form.appendChild(formField("Decision", decisionSelect));
+      form.appendChild(formField("Score", score, "0 to 100."));
       form.appendChild(formField("Feedback", feedback));
       form.appendChild(submit);
       panel.appendChild(form);

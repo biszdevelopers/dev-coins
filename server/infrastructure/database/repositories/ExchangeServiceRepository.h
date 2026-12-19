@@ -104,7 +104,7 @@ class ExchangeServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectTrades2(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT " "(SELECT t.price FROM trades t " " WHERE t.organization_id = $1 AND t.market_id = $2 " " ORDER BY t.created_at DESC, t.id DESC LIMIT 1) AS last_price, " "(SELECT ROUND(SUM(t.price::numeric * t.quantity) / " " NULLIF(SUM(t.quantity), 0))::bigint " " FROM trades t " " WHERE t.organization_id = $1 AND t.market_id = $2) AS vwap";
+        static const std::string sql =  "SELECT " "(SELECT t.price FROM trades t " " WHERE t.organization_id = $1 AND t.market_id = $2 " " ORDER BY t.created_at DESC, t.id DESC LIMIT 1) AS last_price, " "(SELECT ROUND(SUM(t.price * t.quantity) * 1.0 / " " NULLIF(SUM(t.quantity), 0))::bigint " " FROM trades t " " WHERE t.organization_id = $1 AND t.market_id = $2) AS vwap";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

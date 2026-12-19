@@ -9,7 +9,9 @@ import argparse
 import importlib.util
 import pathlib
 import sys
+import time
 import uuid
+from datetime import datetime, timedelta, timezone
 
 _SPEC = importlib.util.spec_from_file_location(
     "dcms_member_lifecycle",
@@ -224,6 +226,40 @@ def run(base_url):
         require(status == 409, "a cancelled objective was cancelled twice")
 
     check("unreached objectives can be cancelled without payment", cancel)
+
+    def expired_objective():
+        ends_at = (datetime.now(timezone.utc) + timedelta(seconds=2)).isoformat(
+            timespec="seconds"
+        ).replace("+00:00", "Z")
+        _, payload = admin.call(
+            "POST",
+            "/community/objectives",
+            {
+                "code": "expired-" + suffix,
+                "title": "An objective that will expire",
+                "source_type": "BUILD_LAB_COMPLETED",
+                "source_filter": "SOLO",
+                "threshold": 1,
+                "reward_xp": 100,
+                "ends_at": ends_at,
+            },
+            expected=201,
+        )
+        objective_id = payload["id"]
+        time.sleep(2.5)
+        status, _ = admin.call(
+            "POST",
+            f"/community/objectives/{objective_id}/settle",
+            {},
+            expected=409,
+        )
+        require(status == 409, "an expired objective was settled")
+        _, listing = admin.call("GET", "/community/objectives", expected=200)
+        match = [item for item in listing["items"] if item["id"] == objective_id]
+        require(match and match[0]["status"] == "EXPIRED",
+                "the expired status was rolled back")
+
+    check("settling an expired objective persists EXPIRED", expired_objective)
 
     print()
     print(f"{passes} passed, {failures} failed")

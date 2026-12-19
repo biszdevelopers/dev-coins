@@ -9,7 +9,9 @@ Reference rows inserted by the migration are replaced with the source rows.
     python scripts/transfer-db.py --from postgresql://... --to postgresql://...
 
 The source and destination must use the same DCMS_MFA_KEY, because MFA secrets
-and audit signatures are copied verbatim.
+are copied unchanged. Audit event hashes are recomputed for the remapped
+integer identities; legacy audit snapshots are copied unchanged and warned
+about.
 """
 from __future__ import annotations
 
@@ -287,13 +289,16 @@ def prepare(source_url, tables, source_columns, source_pks, fks,
         for column in source_columns
     }
     order = ordered_tables(tables, fks)
+    fk_map = {}
+    for table, column, target in fks:
+        fk_map[(table, column)] = target
     rows_by_table = {}
     id_maps = {}
     for table in order:
         rows = source_rows(source_url, table, by_table[table])
         rows_by_table[table] = rows
         pk = source_pks.get(table, [])
-        if len(pk) == 1:
+        if len(pk) == 1 and (table, pk[0]) not in fk_map:
             source_pk = next((column for column in by_table[table]
                               if column["column"] == pk[0]), None)
             if source_pk and source_pk["udt"] == "uuid":
@@ -304,10 +309,6 @@ def prepare(source_url, tables, source_columns, source_pks, fks,
     global_map = {}
     for mapping in id_maps.values():
         global_map.update(mapping)
-
-    fk_map = {}
-    for table, column, target in fks:
-        fk_map[(table, column)] = target
 
     mapped = {}
     usable_by_table = {}

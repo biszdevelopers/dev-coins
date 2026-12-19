@@ -1,6 +1,6 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
 import type { ApiError } from "../core/api-client";
-import { hasAnyRole } from "../core/application";
+import { getSession, hasAnyRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -269,10 +269,14 @@ function parseCounters(raw: unknown): Counters {
 
 function parseCollections(data: unknown): CollectionView[] {
   var result: CollectionView[] = [];
-  if (!isRecord(data) || !Array.isArray(data["items"])) {
+  if (!isRecord(data)) {
     return result;
   }
-  var source = data["items"] as unknown[];
+  var source: unknown[] = Array.isArray(data["collections"])
+    ? (data["collections"] as unknown[])
+    : Array.isArray(data["items"])
+      ? (data["items"] as unknown[])
+      : [];
   var index: number;
   for (index = 0; index < source.length; index += 1) {
     var raw = source[index];
@@ -740,9 +744,14 @@ export function renderArchive(container: HTMLElement): void {
       name.textContent = collection.name;
       var bar = el("div", "progress-track");
       bar.setAttribute("role", "progressbar");
+      bar.setAttribute("aria-label", collection.name + " collection progress");
       bar.setAttribute("aria-valuemin", "0");
       bar.setAttribute("aria-valuemax", "100");
       bar.setAttribute("aria-valuenow", String(collection.percent));
+      bar.setAttribute(
+        "aria-valuetext",
+        collection.owned + " of " + collection.total + " cards",
+      );
       var fill = el("div", "progress-fill");
       fill.style.width = Math.max(0, Math.min(100, collection.percent)) + "%";
       bar.appendChild(fill);
@@ -817,14 +826,12 @@ export function renderArchive(container: HTMLElement): void {
       ),
     );
     var grid = el("div", "card-grid pull-grid");
-    var index: number;
-    for (index = 0; index < result.outcomes.length; index += 1) {
-      var outcome = result.outcomes[index];
+    result.outcomes.forEach(function (outcome, index) {
       if (!outcome) {
-        continue;
+        return;
       }
       var tile = cardTile(outcome, function () {
-        openDetail(outcome!);
+        openDetail(outcome);
       });
       tile.className += " card-flip";
       tile.style.animationDelay = index * 120 + "ms";
@@ -834,7 +841,7 @@ export function renderArchive(container: HTMLElement): void {
         tile.querySelector(".card-body")?.appendChild(guarantee);
       }
       grid.appendChild(tile);
-    }
+    });
     panel.appendChild(grid);
     panel.appendChild(renderPity(result.counters));
     var again = buttonEl("Pull again", "button", "button-primary");
@@ -844,7 +851,10 @@ export function renderArchive(container: HTMLElement): void {
     panel.appendChild(again);
     body.appendChild(panel);
     if (state.overview) {
-      state.overview.xp = result.xp;
+      state.overview.xp.earned = result.xp.earned;
+      state.overview.xp.deterministic = result.xp.deterministic;
+      state.overview.xp.spendable = result.xp.spendable;
+      state.overview.xp.vouchers = result.vouchers_available;
       state.overview.counters = result.counters;
       renderSummary();
     }
@@ -1560,10 +1570,7 @@ export function renderArchive(container: HTMLElement): void {
   }
 
   function currentUsername(): string {
-    var node = document.getElementById("member-name");
-    var raw = node && node.textContent ? node.textContent : "";
-    var match = raw.match(/\(([^)]+)\)/);
-    return match && match[1] ? match[1] : "";
+    return getSession() ? getSession()!.member.username : "";
   }
 
   function loadMyListings(parent: HTMLElement): void {

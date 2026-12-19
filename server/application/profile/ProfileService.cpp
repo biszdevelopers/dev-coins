@@ -229,10 +229,9 @@ Json::Value buildProfile(infrastructure::Transaction& transaction,
 
     if (contributions || collection || achievements || self)
     {
-        result["mastery"] = masteryJson(transaction,
-                                        organizationId,
-                                        memberId,
-                                        readTracks(member));
+        result["mastery"] = masteryJson(
+            transaction, organizationId, memberId,
+            self ? std::vector<std::string>{} : readTracks(member));
         result["show_contributions"] = member["show_contributions"].as<bool>();
         result["show_collection"] = member["show_collection"].as<bool>();
         result["show_achievements"] = member["show_achievements"].as<bool>();

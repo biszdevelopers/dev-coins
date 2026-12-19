@@ -20,7 +20,7 @@ class AuthServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectMembers(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT m.id::text AS id, m.organization_id::text AS organization_id, " " m.username, m.display_name, m.password_hash, m.mfa_enabled, " " m.mfa_secret, o.name AS organization_name, " " o.slug AS organization_slug, o.deployment_profile " "FROM members m " "JOIN organizations o ON o.id = m.organization_id " "WHERE lower(m.username) = lower($1) " " AND m.status = 'ACTIVE' AND m.is_system = false " " AND ($2 = '' OR lower(o.slug) = lower($2)) " "ORDER BY o.created_at ASC, m.created_at ASC, m.id ASC " "LIMIT 2";
+        static const std::string sql =  "SELECT m.id::text AS id, m.organization_id::text AS organization_id, " " m.username, m.display_name, m.password_hash, m.mfa_enabled, " " m.mfa_secret, o.name AS organization_name, " " o.slug AS organization_slug, o.deployment_profile " "FROM members m " "JOIN organizations o ON o.id = m.organization_id " "WHERE lower(m.username) = lower($1) " " AND m.status = 'ACTIVE' AND m.is_system = false " " AND ($2 = '' OR lower(o.slug) = lower($2)) " "ORDER BY o.created_at ASC, m.created_at ASC, m.id ASC";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

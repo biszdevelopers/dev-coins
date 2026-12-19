@@ -421,9 +421,12 @@ Json::Value TreasuryCommerceService::approveProcurement(
                                     "Only a submitted proposal can be approved");
             const auto estimated =
                 rows[0]["estimated_cost_usd_cents"].as<std::int64_t>();
+            const std::string categoryCode =
+                rows[0]["category_code"].as<std::string>();
+            infrastructure::repositories::TreasuryCommerceServiceRepository::lockProcurementCategory(transaction, categoryCode);
             if (categoryRemaining(transaction,
                                   context.member.organizationId,
-                                  rows[0]["category_code"].as<std::string>()) < estimated)
+                                  categoryCode) < estimated)
                 throw web::ApiError(409, "BUDGET_EXCEEDED",
                                     "The category has insufficient remaining budget");
             infrastructure::repositories::TreasuryCommerceServiceRepository::updateProcurementProposals(transaction, id, context.member.id);

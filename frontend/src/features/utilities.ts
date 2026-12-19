@@ -51,9 +51,7 @@ function rolesText(value: unknown): string {
   return parts.length > 0 ? parts.join(", ") : "\u2014";
 }
 
-export function renderAdmin(container: HTMLElement): void {
-  container.appendChild(heading("Administration", 1));
-
+export function renderAdminOperations(container: HTMLElement): void {
   var isAdmin = hasRole("ADMIN");
   if (!hasAnyRole(["ADMIN", "EVALUATOR", "AUDITOR"])) {
     container.appendChild(

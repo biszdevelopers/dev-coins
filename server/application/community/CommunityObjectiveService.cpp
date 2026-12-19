@@ -340,7 +340,8 @@ Json::Value CommunityObjectiveService::settle(const AuthContext& context,
     requireAdministrator(context);
     if (!std::regex_match(id, kIdPattern))
         throw web::ApiError(404, "OBJECTIVE_NOT_FOUND", "Objective not found");
-    return infrastructure::inTransaction(
+    bool expired = false;
+    Json::Value result = infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
             const auto objective =
                 loadObjective(transaction, context.member.organizationId, id, true);
@@ -352,12 +353,12 @@ Json::Value CommunityObjectiveService::settle(const AuthContext& context,
                                     "The objective is not active");
             if (!objective["ends_at"].isNull())
             {
-                auto expired = infrastructure::repositories::CommunityObjectiveServiceRepository::selectQuery8(transaction, objective["ends_at"].as<std::string>());
-                if (!expired.empty() && expired[0]["expired"].as<bool>())
+                auto check = infrastructure::repositories::CommunityObjectiveServiceRepository::selectQuery8(transaction, objective["ends_at"].as<std::string>());
+                if (!check.empty() && check[0]["expired"].as<bool>())
                 {
                     infrastructure::repositories::CommunityObjectiveServiceRepository::updateCommunityObjectives3(transaction, id);
-                    throw web::ApiError(409, "OBJECTIVE_EXPIRED",
-                                        "The objective window has ended");
+                    expired = true;
+                    return Json::Value(Json::objectValue);
                 }
             }
             return completeObjective(transaction,
@@ -365,6 +366,10 @@ Json::Value CommunityObjectiveService::settle(const AuthContext& context,
                                      id,
                                      context.member.id);
         });
+    if (expired)
+        throw web::ApiError(409, "OBJECTIVE_EXPIRED",
+                            "The objective window has ended");
+    return result;
 }
 
 int CommunityObjectiveService::settleDue()

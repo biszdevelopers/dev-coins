@@ -4,7 +4,6 @@
 #include <cctype>
 #include <mutex>
 #include <regex>
-#include <shared_mutex>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -78,7 +77,20 @@ std::string makeInterval(std::string sql, const std::string& sign)
 
 std::string rewriteForSqlite(std::string sql)
 {
-    // Remove PostgreSQL casts first so later rewrites see plain column names.
+    // Normalise timestamp inputs to the canonical stored ISO-8601 UTC form
+    // before removing PostgreSQL casts.
+    sql = replaceAll(
+        sql,
+        std::regex(R"(NULLIF\(\s*(\$\d+)\s*,\s*''\s*\)\s*::\s*timestamptz)",
+                   std::regex::icase),
+        "strftime('%Y-%m-%dT%H:%M:%fZ', NULLIF($1, ''))");
+    sql = replaceAll(
+        sql,
+        std::regex(R"((\$\d+)(?:\s*::\s*text)?\s*::\s*timestamptz)",
+                   std::regex::icase),
+        "strftime('%Y-%m-%dT%H:%M:%fZ', $1)");
+
+    // Remove the remaining PostgreSQL casts so later rewrites see plain names.
     sql = replaceAll(
         sql,
         std::regex(R"(::\s*(?:text\[\]|timestamp(?: with time zone)?|timestamptz|interval|numeric(?:\(\d+,\s*\d+\))?|double precision|boolean|bigserial|bigint|smallint|integer|jsonb|json|char(?:\(\d+\))?|varchar(?:\(\d+\))?|float8|float4|real|date|uuid|int|text|bool)(?![\w]))",
@@ -149,12 +161,12 @@ std::string rewriteForSqlite(std::string sql)
         sql,
         std::regex(R"(([A-Za-z_][\w.]*)\s*\+\s*interval\s*'(\d+)\s+(\w+)')",
                    std::regex::icase),
-        std::string(kSqliteNowOpen) + ",$1,'+$2 $3')");
+        "strftime('%Y-%m-%dT%H:%M:%fZ',$1,'+$2 $3')");
     sql = replaceAll(
         sql,
         std::regex(R"(([A-Za-z_][\w.]*)\s*-\s*interval\s*'(\d+)\s+(\w+)')",
                    std::regex::icase),
-        std::string(kSqliteNowOpen) + ",$1,'-$2 $3')");
+        "strftime('%Y-%m-%dT%H:%M:%fZ',$1,'-$2 $3')");
 
     // Remaining now() calls.
     sql = replaceAll(sql, std::regex(R"(now\(\))", std::regex::icase),
@@ -277,19 +289,15 @@ TranslatedSql translateSql(const std::string& sql, Dialect dialect)
 
 const TranslatedSql& translateSqlCached(const std::string& sql, Dialect dialect)
 {
-    static std::shared_mutex mutex;
+    static std::mutex mutex;
     static std::unordered_map<std::string, TranslatedSql> cache;
     const std::string key =
         std::string(dialect == Dialect::Postgres ? "p:" : "s:") + sql;
-    {
-        std::shared_lock<std::shared_mutex> lock(mutex);
-        auto found = cache.find(key);
-        if (found != cache.end())
-            return found->second;
-    }
-    TranslatedSql translated = translateSql(sql, dialect);
-    std::unique_lock<std::shared_mutex> lock(mutex);
-    auto inserted = cache.emplace(key, std::move(translated));
+    std::lock_guard<std::mutex> lock(mutex);
+    auto found = cache.find(key);
+    if (found != cache.end())
+        return found->second;
+    auto inserted = cache.emplace(key, translateSql(sql, dialect));
     return inserted.first->second;
 }
 

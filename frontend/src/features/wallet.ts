@@ -343,6 +343,7 @@ export function renderWallet(container: HTMLElement): void {
           pendingQuote = null;
           clearChildren(quoteBody);
           loadSummary();
+          loadDcBalance();
           loadHistory();
         },
         { idempotencyKey: generateIdempotencyKey() },
@@ -390,6 +391,7 @@ export function renderWallet(container: HTMLElement): void {
 
   refreshButton.addEventListener("click", function () {
     loadSummary();
+    loadDcBalance();
     loadHistory();
   });
 

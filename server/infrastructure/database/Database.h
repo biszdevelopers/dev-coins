@@ -39,18 +39,32 @@ auto inTransaction(Function&& function)
 {
     using ResultType = std::invoke_result_t<Function, Transaction&>;
 
-    std::mutex mutex;
-    std::condition_variable condition;
-    bool callbackFinished = false;
-    bool commitSucceeded = false;
+    struct CommitState
+    {
+        std::mutex mutex;
+        std::condition_variable condition;
+        bool finished = false;
+        bool succeeded = false;
+    };
+    auto state = std::make_shared<CommitState>();
 
     auto transaction = Database::client().newTransaction(
-        [&](bool ok) {
-            std::lock_guard<std::mutex> lock(mutex);
-            callbackFinished = true;
-            commitSucceeded = ok;
-            condition.notify_all();
+        [state](bool ok) {
+            std::lock_guard<std::mutex> lock(state->mutex);
+            state->finished = true;
+            state->succeeded = ok;
+            state->condition.notify_all();
         });
+
+    auto waitForCommit = [&]() {
+        std::unique_lock<std::mutex> lock(state->mutex);
+        if (!state->condition.wait_for(lock,
+                                       std::chrono::seconds(30),
+                                       [&] { return state->finished; }))
+            throw std::runtime_error("database commit timed out");
+        if (!state->succeeded)
+            throw std::runtime_error("database commit failed");
+    };
 
     if constexpr (std::is_void_v<ResultType>)
     {
@@ -65,14 +79,7 @@ auto inTransaction(Function&& function)
         }
 
         transaction->commit();
-
-        std::unique_lock<std::mutex> lock(mutex);
-        if (!condition.wait_for(lock,
-                                std::chrono::seconds(30),
-                                [&] { return callbackFinished; }))
-            throw std::runtime_error("database commit timed out");
-        if (!commitSucceeded)
-            throw std::runtime_error("database commit failed");
+        waitForCommit();
         return;
     }
     else
@@ -89,14 +96,7 @@ auto inTransaction(Function&& function)
         }
 
         transaction->commit();
-
-        std::unique_lock<std::mutex> lock(mutex);
-        if (!condition.wait_for(lock,
-                                std::chrono::seconds(30),
-                                [&] { return callbackFinished; }))
-            throw std::runtime_error("database commit timed out");
-        if (!commitSucceeded)
-            throw std::runtime_error("database commit failed");
+        waitForCommit();
         return std::move(*result);
     }
 }

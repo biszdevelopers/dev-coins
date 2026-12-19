@@ -676,8 +676,29 @@ function renderAppeals(container: HTMLElement): void {
     });
   }
 
+  function appendOpenAppealOptions(select: HTMLSelectElement, items: unknown[]): void {
+    var index: number;
+    for (index = 0; index < items.length; index += 1) {
+      var item = items[index];
+      if (!isRecord(item) || readString(item, "status") !== "OPEN") {
+        continue;
+      }
+      var option = document.createElement("option");
+      option.value = readString(item, "id");
+      option.textContent =
+        readString(item, "username") +
+        " / " +
+        readString(item, "bounty_title");
+      select.appendChild(option);
+    }
+  }
+
   function renderReviewForm(items: unknown[]): void {
     if (reviewForm) {
+      if (reviewSelect) {
+        clearChildren(reviewSelect);
+        appendOpenAppealOptions(reviewSelect, items);
+      }
       return;
     }
     reviewForm = document.createElement("form");
@@ -704,22 +725,8 @@ function renderAppeals(container: HTMLElement): void {
     reviewForm.appendChild(reviewSubmit);
     panel.appendChild(reviewForm);
 
-    var index: number;
-    var select = reviewSelect;
-    if (select) {
-      for (index = 0; index < items.length; index += 1) {
-        var item = items[index];
-        if (!isRecord(item) || readString(item, "status") !== "OPEN") {
-          continue;
-        }
-        var option = document.createElement("option");
-        option.value = readString(item, "id");
-        option.textContent =
-          readString(item, "username") +
-          " / " +
-          readString(item, "bounty_title");
-        select.appendChild(option);
-      }
+    if (reviewSelect) {
+      appendOpenAppealOptions(reviewSelect, items);
     }
 
     reviewForm.addEventListener("submit", function (event) {

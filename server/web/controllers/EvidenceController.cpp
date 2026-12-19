@@ -4,6 +4,7 @@
 #include <drogon/HttpResponse.h>
 #include <json/json.h>
 
+#include <charconv>
 #include <string>
 
 #include "application/evidence/EvidenceService.h"
@@ -36,14 +37,12 @@ void EvidenceController::uploadChunk(
             const std::string indexText =
                 std::string(request->getHeader("x-dcms-chunk-index"));
             int index = -1;
-            try
-            {
-                index = std::stoi(indexText);
-            }
-            catch (...)
-            {
+            const char* begin = indexText.data();
+            const char* end = begin + indexText.size();
+            const auto parsed = std::from_chars(begin, end, index);
+            if (indexText.empty() || parsed.ec != std::errc() ||
+                parsed.ptr != end)
                 throw ApiError(400, "INVALID_FIELD", "invalid chunk index");
-            }
             const auto body = request->body();
             return jsonResponse(application::EvidenceService::uploadChunk(
                 context, pathParameter(request, "id"), index,

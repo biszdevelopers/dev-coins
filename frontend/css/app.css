@@ -220,6 +220,15 @@ ol {
   font-weight: bold;
 }
 
+header,
+nav,
+main,
+footer,
+article,
+section {
+  display: block;
+}
+
 main {
   padding-top: 14px;
   padding-bottom: 20px;

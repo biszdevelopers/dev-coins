@@ -303,6 +303,28 @@ void runSqliteMigrations(const std::string& path,
                         "migration " + version +
                         " changed after it was applied; add a new migration "
                         "instead of editing history");
+                if (stored.empty())
+                {
+                    sqlite3_stmt* update = nullptr;
+                    if (sqlite3_prepare_v2(raw,
+                                           "UPDATE schema_migrations "
+                                           "SET checksum = ? WHERE version = ?",
+                                           -1, &update, nullptr) != SQLITE_OK)
+                        throw std::runtime_error(
+                            std::string("record checksum: ") +
+                            sqlite3_errmsg(raw));
+                    sqlite3_bind_text(update, 1, checksum.c_str(), -1,
+                                      SQLITE_TRANSIENT);
+                    sqlite3_bind_text(update, 2, version.c_str(), -1,
+                                      SQLITE_TRANSIENT);
+                    if (sqlite3_step(update) != SQLITE_DONE)
+                    {
+                        const std::string error = sqlite3_errmsg(raw);
+                        sqlite3_finalize(update);
+                        throw std::runtime_error("record checksum: " + error);
+                    }
+                    sqlite3_finalize(update);
+                }
                 executeSqlite(raw, "COMMIT", "commit " + version);
                 std::cout << "skip     " << version << '\n';
                 continue;

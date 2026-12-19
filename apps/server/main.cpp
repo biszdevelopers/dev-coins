@@ -316,9 +316,15 @@ int runServer()
 
     const auto webRoot =
         std::filesystem::absolute(envOr("DCMS_STATIC_DIR", "frontend/public"));
-    for (const char* required :
-         {"index.html", "login.html", "assets/app.js", "assets/login.js",
-          "css/app.css"})
+    std::vector<const char*> requiredStatic = {"index.html", "login.html"};
+    if (config.environment != "test")
+    {
+        // Generated browser bundles are absent in API-only CI test jobs.
+        for (const char* asset :
+             {"assets/app.js", "assets/login.js", "css/app.css"})
+            requiredStatic.push_back(asset);
+    }
+    for (const char* required : requiredStatic)
     {
         if (!std::filesystem::is_regular_file(webRoot / required))
             throw std::runtime_error(

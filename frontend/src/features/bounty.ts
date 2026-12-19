@@ -1495,6 +1495,7 @@ function renderDefences(): HTMLElement {
           ),
         );
         var questions = Array.isArray(item["questions"]) ? item["questions"] : [];
+        var defenceId = readString(item, "id");
         var qIndex: number;
         for (qIndex = 0; qIndex < questions.length; qIndex += 1) {
           var question = questions[qIndex];
@@ -1510,10 +1511,12 @@ function renderDefences(): HTMLElement {
                      readString(item, "participant") === username) {
             var answer = buttonEl("Answer", "button");
             answer.setAttribute("data-question-id", readString(question, "id"));
+            answer.setAttribute("data-defence-id", defenceId);
             answer.addEventListener("click", function (event) {
               var button = event.currentTarget as HTMLButtonElement;
               var questionId = button.getAttribute("data-question-id");
-              if (!questionId) {
+              var targetDefenceId = button.getAttribute("data-defence-id");
+              if (!questionId || !targetDefenceId) {
                 return;
               }
               var response = window.prompt("Your answer:");
@@ -1522,7 +1525,7 @@ function renderDefences(): HTMLElement {
               }
               button.disabled = true;
               post<unknown>(
-                "/defences/" + encodeURIComponent(readString(item, "id")) + "/responses",
+                "/defences/" + encodeURIComponent(targetDefenceId) + "/responses",
                 { question_id: questionId, response: response.trim() },
                 function (answerError) {
                   button.disabled = false;
@@ -1540,15 +1543,23 @@ function renderDefences(): HTMLElement {
         }
         if (readString(item, "status") === "SCHEDULED" && canReview) {
           var ask = buttonEl("Ask question", "button");
-          ask.addEventListener("click", function () {
+          ask.setAttribute("data-defence-id", defenceId);
+          ask.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var targetDefenceId = button.getAttribute("data-defence-id");
+            if (!targetDefenceId) {
+              return;
+            }
             var question = window.prompt("Question for the participant:");
             if (!question || question.trim().length < 10) {
               return;
             }
+            button.disabled = true;
             post<unknown>(
-              "/defences/" + encodeURIComponent(readString(item, "id")) + "/questions",
+              "/defences/" + encodeURIComponent(targetDefenceId) + "/questions",
               { question: question.trim() },
               function (askError) {
+                button.disabled = false;
                 if (askError) {
                   setNotice(notice, askError.message, "error");
                   return;
@@ -1561,7 +1572,13 @@ function renderDefences(): HTMLElement {
           block.appendChild(ask);
 
           var finish = buttonEl("Record outcome", "button", "button-primary");
-          finish.addEventListener("click", function () {
+          finish.setAttribute("data-defence-id", defenceId);
+          finish.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var targetDefenceId = button.getAttribute("data-defence-id");
+            if (!targetDefenceId) {
+              return;
+            }
             var scoreText = window.prompt("Understanding score 0-100:");
             var score = parseInt(scoreText || "", 10);
             if (isNaN(score) || score < 0 || score > 100) {
@@ -1571,13 +1588,15 @@ function renderDefences(): HTMLElement {
             if (!outcome || outcome.trim().length < 3) {
               return;
             }
+            button.disabled = true;
             post<unknown>(
-              "/defences/" + encodeURIComponent(readString(item, "id")) + "/complete",
+              "/defences/" + encodeURIComponent(targetDefenceId) + "/complete",
               {
                 understanding_score: score,
                 outcome_note: outcome.trim(),
               },
               function (finishError) {
+                button.disabled = false;
                 if (finishError) {
                   setNotice(notice, finishError.message, "error");
                   return;
@@ -1592,14 +1611,19 @@ function renderDefences(): HTMLElement {
         if (readString(item, "status") === "SCHEDULED" &&
             readString(item, "participant") === username) {
           var decline = buttonEl("Decline defence", "button", "button-danger");
-          decline.addEventListener("click", function () {
-            if (!window.confirm("Decline the required defence?")) {
+          decline.setAttribute("data-defence-id", defenceId);
+          decline.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var targetDefenceId = button.getAttribute("data-defence-id");
+            if (!targetDefenceId || !window.confirm("Decline the required defence?")) {
               return;
             }
+            button.disabled = true;
             post<unknown>(
-              "/defences/" + encodeURIComponent(readString(item, "id")) + "/decline",
+              "/defences/" + encodeURIComponent(targetDefenceId) + "/decline",
               {},
               function (declineError) {
+                button.disabled = false;
                 if (declineError) {
                   setNotice(notice, declineError.message, "error");
                   return;
@@ -1696,16 +1720,11 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
             if (!id) {
               return;
             }
-            var minimumText = window.prompt("Minimum reward in DC (whole number):", "30");
-            var maximumText = window.prompt("Maximum reward in DC (whole number):", "100");
-            var minimum = parseInt(minimumText || "", 10);
-            var maximum = parseInt(maximumText || "", 10);
-            if (
-              isNaN(minimum) ||
-              isNaN(maximum) ||
-              minimum < 1 ||
-              maximum < minimum
-            ) {
+            var minimumText = window.prompt("Minimum reward in DC:", "30");
+            var maximumText = window.prompt("Maximum reward in DC:", "100");
+            var minimum = parseDc(minimumText || "", false);
+            var maximum = parseDc(maximumText || "", false);
+            if (!minimum.ok || !maximum.ok || maximum.value < minimum.value) {
               setNotice(notice, "Enter a valid reward range.", "error");
               return;
             }
@@ -1715,8 +1734,8 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
               {
                 decision: "ACCEPTED",
                 note: "Accepted as a content bounty.",
-                reward_min: minimum,
-                reward_max: maximum,
+                reward_min: minimum.value,
+                reward_max: maximum.value,
                 difficulty: "STANDARD",
               },
               function (reviewError) {

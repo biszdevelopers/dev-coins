@@ -92,20 +92,28 @@ Json::Value orderJson(const dcms::infrastructure::Row& row)
 std::string settleOrder(infrastructure::Transaction& transaction,
                         const AuthContext& context,
                         const std::string& orderId,
-                        bool release)
+                        bool release,
+                        bool resolution)
 {
     auto rows = infrastructure::repositories::ServiceMarketplaceServiceRepository::selectServiceOrders(transaction, orderId, context.member.organizationId);
     if (rows.empty())
         throw web::ApiError(404, "SERVICE_ORDER_NOT_FOUND",
                             "Service order not found");
     const auto& order = rows[0];
+    if (!resolution &&
+        order["buyer_id"].as<std::string>() != context.member.id)
+        throw web::ApiError(403, "FORBIDDEN",
+                            "Only the buyer can complete a delivered order");
     const std::string status = order["status"].as<std::string>();
-    if (release && status != "DELIVERED" && status != "DISPUTED")
+    if (resolution)
+    {
+        if (status != "DISPUTED")
+            throw web::ApiError(409, "SERVICE_ORDER_NOT_DISPUTED",
+                                "Only a disputed order can be resolved");
+    }
+    else if (release && status != "DELIVERED")
         throw web::ApiError(409, "SERVICE_ORDER_NOT_DELIVERED",
-                            "Only a delivered or disputed order can release payment");
-    if (!release && status != "DISPUTED")
-        throw web::ApiError(409, "SERVICE_ORDER_NOT_DISPUTED",
-                            "Only a disputed order can be refunded");
+                            "Only a delivered order can release payment");
 
     const std::string organizationId = context.member.organizationId;
     const std::string escrowWallet =
@@ -356,7 +364,7 @@ Json::Value ServiceMarketplaceService::complete(
                             "Service order not found");
     const std::string ledgerId = infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) {
-            return settleOrder(transaction, context, orderId, true);
+            return settleOrder(transaction, context, orderId, true, false);
         });
     Json::Value result;
     result["order_id"] = orderId;
@@ -421,7 +429,8 @@ Json::Value ServiceMarketplaceService::resolve(
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
             const std::string ledgerId =
-                settleOrder(transaction, context, orderId, decision == "RELEASE");
+                settleOrder(transaction, context, orderId,
+                            decision == "RELEASE", true);
             infrastructure::repositories::ServiceMarketplaceServiceRepository::updateServiceOrders5(transaction, orderId, note);
             auto rows = infrastructure::repositories::ServiceMarketplaceServiceRepository::query23(transaction, orderId);
             return orderJson(rows[0]);

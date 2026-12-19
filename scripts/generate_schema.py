@@ -343,6 +343,19 @@ def sqlite_default(expr: str, column: str) -> str:
         r"now\(\)\s*-\s*'(\d+)\s+(\w+)'\s*::\s*interval",
         r"strftime('%Y-%m-%dT%H:%M:%fZ','now','-\1 \2')",
         value, flags=re.IGNORECASE)
+
+    def clock_offset(match):
+        sign = match.group(1)
+        seconds = (int(match.group(2)) * 3600 + int(match.group(3)) * 60 +
+                   int(match.group(4)))
+        return (
+            "strftime('%Y-%m-%dT%H:%M:%fZ','now','"
+            f"{sign}{seconds} seconds')"
+        )
+
+    value = re.sub(
+        r"now\(\)\s*([+-])\s*'(\d{1,3}):(\d{2}):(\d{2})'\s*::\s*interval",
+        clock_offset, value, flags=re.IGNORECASE)
     value = strip_casts(value)
     value = re.sub(r"\bnow\(\)", "strftime('%Y-%m-%dT%H:%M:%fZ','now')", value,
                    flags=re.IGNORECASE)
@@ -606,6 +619,14 @@ def emit_sqlite_triggers(by_table, triggers):
         elif "check_asset_owner_organization" in definition:
             out.append(
                 f'CREATE TRIGGER "{name}" BEFORE INSERT ON "{table}"\n'
+                f"WHEN NEW.owner_member_id IS NOT NULL\n"
+                f"  AND (SELECT organization_id FROM members WHERE id = NEW.owner_member_id)"
+                f" IS NOT NEW.organization_id\n"
+                f"BEGIN\n"
+                f"    SELECT RAISE(ABORT, 'asset owner must belong to the asset organisation');\n"
+                f"END;")
+            out.append(
+                f'CREATE TRIGGER "{name}_update" BEFORE UPDATE OF owner_member_id, organization_id ON "{table}"\n'
                 f"WHEN NEW.owner_member_id IS NOT NULL\n"
                 f"  AND (SELECT organization_id FROM members WHERE id = NEW.owner_member_id)"
                 f" IS NOT NEW.organization_id\n"

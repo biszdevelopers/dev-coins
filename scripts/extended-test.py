@@ -567,6 +567,74 @@ def main():
     suite.check("bounty team shares and milestone settlement",
                 bounty_team_and_milestones)
 
+    def bounty_team_leader_leave():
+        envelope_id = find_envelope()
+        _, created = evaluator1.call(
+            "POST",
+            "/bounties",
+            {
+                "title": "Extended leader handover bounty",
+                "description": "Leader leave handover test.",
+                "objective": "Verify the claimant moves to the successor leader.",
+                "deliverables": "A short handover note.",
+                "acceptance_criteria": "The handover note is submitted.",
+                "category": "PROGRAMMING",
+                "difficulty": "STANDARD",
+                "reward_min": 100,
+                "reward_max": 100,
+                "max_team_size": 2,
+                "deadline": iso_in(60 * 24 * 7),
+                "registration_deadline": iso_in(60 * 24 * 5),
+                "reviewer_username": "evaluator1",
+                "envelope_id": envelope_id,
+            },
+            expected=[200, 201],
+        )
+        bounty = created if created.get("id") else created.get("bounty", {})
+        bounty_id = bounty.get("id")
+        require(bounty_id, "handover bounty creation returned no id")
+        alice.call("POST", f"/bounties/{bounty_id}/claim", None,
+                   expected=[200, 201])
+        bob.call("POST", f"/bounties/{bounty_id}/team/join", None,
+                 expected=[200, 201])
+        _, team = alice.call("GET", f"/bounties/{bounty_id}/team",
+                             expected=200)
+        pending = [m for m in team.get("members", [])
+                   if m.get("status") == "PENDING"]
+        require(len(pending) == 1, "handover team join is not pending")
+        alice.call("POST", f"/bounties/{bounty_id}/team/approve",
+                   {"member_id": pending[0]["member_id"]},
+                   expected=[200, 201])
+        _, left = alice.call("POST", f"/bounties/{bounty_id}/team/leave",
+                             None, expected=[200, 201])
+        require(left["viewer_joined"] is False,
+                "former leader is still shown as an active member")
+        _, bob_team = bob.call("GET", f"/bounties/{bounty_id}/team",
+                               expected=200)
+        require(bob_team["viewer_is_leader"] is True,
+                "successor is not the active leader")
+        _, detail = bob.call("GET", f"/bounties/{bounty_id}", expected=200)
+        require(detail["bounty"]["claimed_by_username"] == "bob",
+                "bounty claimant did not move to the successor leader")
+        status, _ = alice.call(
+            "POST",
+            f"/bounties/{bounty_id}/submissions",
+            {"content": "Former leader submission."},
+            expected=403,
+        )
+        require(status == 403, "former leader could still submit")
+        _, submitted = bob.call(
+            "POST",
+            f"/bounties/{bounty_id}/submissions",
+            {"content": "Successor handover note."},
+            expected=[200, 201],
+        )
+        require(submitted.get("submission_id"),
+                "successor leader submission failed")
+
+    suite.check("bounty team leader leave transfers the claimant",
+                bounty_team_leader_leave)
+
     def supply_snapshot():
         _, supply = admin.call("GET", "/reports/supply", expected=200)
         return supply

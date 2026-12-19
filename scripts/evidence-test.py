@@ -267,6 +267,11 @@ def run(base_url):
         }
         _, created = alice.call("POST", "/evidence/uploads", body, expected=201)
         upload_id = created["upload_id"]
+        status, _ = alice.raw_bytes(
+            "PUT", f"/evidence/uploads/{upload_id}/chunks", b"data",
+            chunk_index="0junk",
+        )
+        require(status == 400, f"malformed chunk index accepted ({status})")
         alice.call_bytes("PUT", f"/evidence/uploads/{upload_id}/chunks", b"data", chunk_index="0")
         _, cancelled = alice.call(
             "DELETE", f"/evidence/uploads/{upload_id}", expected=200

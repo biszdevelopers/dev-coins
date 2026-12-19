@@ -17,7 +17,7 @@ import {
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatUtc, humanize } from "../core/format";
+import { formatDc, formatUtc, humanize } from "../core/format";
 import { isRecord, readItems, readString } from "../core/json";
 
 interface TrackView {
@@ -63,10 +63,21 @@ export function renderProfile(container: HTMLElement): void {
 
   var ownNotice = alertBox();
   var ownBody = el("div");
+  var awardBody = el("div");
   container.appendChild(ownNotice);
   container.appendChild(ownBody);
+  container.appendChild(awardBody);
 
   var tracks: TrackView[] = [];
+
+  function refreshAwardForm(): void {
+    if (!hasRole("ADMIN")) {
+      clearChildren(awardBody);
+      return;
+    }
+    clearChildren(awardBody);
+    renderMasteryAward(awardBody, tracks, loadOwn);
+  }
 
   function loadOwn(): void {
     showLoading(ownBody, "Loading your profile...");
@@ -79,6 +90,7 @@ export function renderProfile(container: HTMLElement): void {
       tracks = tracksFrom(data);
       setNotice(ownNotice, "", "error");
       buildOwn(data);
+      refreshAwardForm();
     });
   }
 
@@ -261,6 +273,12 @@ export function renderProfile(container: HTMLElement): void {
       if (!track) {
         continue;
       }
+      if (
+        selectedCodes.length > 0 &&
+        selectedCodes.indexOf(track.code) < 0
+      ) {
+        continue;
+      }
       rows.push([
         track.name,
         track.stage ? track.stage_name || humanize(String(track.stage)) : "Not awarded",
@@ -275,10 +293,6 @@ export function renderProfile(container: HTMLElement): void {
   }
 
   loadOwn();
-
-  if (hasRole("ADMIN")) {
-    renderMasteryAward(container, tracks, loadOwn);
-  }
   renderLookup(container);
   renderLeaderboard(container);
 }
@@ -492,8 +506,8 @@ function renderPublicProfile(container: HTMLElement, data: unknown): void {
       paragraph(
         String(contributions["accepted_contributions"] || 0) +
           " accepted contributions, " +
-          String(contributions["earned_dc"] || 0) +
-          " DC earned through verified work.",
+          formatDc(contributions["earned_dc"] as number) +
+          " earned through verified work.",
         "muted small",
       ),
     );
@@ -508,7 +522,7 @@ function renderPublicProfile(container: HTMLElement, data: unknown): void {
       projectRows.push([
         readString(project, "title"),
         humanize(readString(project, "category")),
-        String(project["amount"] || 0) + " DC",
+        formatDc(project["amount"] as number),
         formatUtc(readString(project, "accepted_at")),
       ]);
     }

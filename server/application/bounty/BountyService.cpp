@@ -1564,6 +1564,7 @@ Json::Value BountyService::leaveBountyTeam(const AuthContext& context,
                                 "Only an active team member may leave");
         const std::string rowId = own[0]["id"].as<std::string>();
         const bool leader = own[0]["is_leader"].as<bool>();
+        std::string claimedBy = bounty.claimedBy;
 
         if (leader)
         {
@@ -1580,8 +1581,14 @@ Json::Value BountyService::leaveBountyTeam(const AuthContext& context,
                                     "LEADER_REQUIRED",
                                     "The team leader cannot leave without an "
                                     "active successor");
+            const std::string successorRowId =
+                successor[0]["id"].as<std::string>();
+            const std::string successorMemberId =
+                successor[0]["member_id"].as<std::string>();
             infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers9(transaction, rowId);
-            infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers10(transaction, successor[0]["id"].as<std::string>());
+            infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers10(transaction, successorRowId);
+            infrastructure::repositories::BountyServiceRepository::updateBountiesClaimedBy(transaction, bountyId, context.member.organizationId, successorMemberId);
+            claimedBy = successorMemberId;
         }
 
         infrastructure::repositories::BountyServiceRepository::updateBountyTeamMembers11(transaction, rowId);
@@ -1599,7 +1606,7 @@ Json::Value BountyService::leaveBountyTeam(const AuthContext& context,
                                          Json::Value(Json::objectValue));
         TeamContext team;
         team.bountyId = bounty.id;
-        team.claimedBy = bounty.claimedBy;
+        team.claimedBy = claimedBy;
         team.maxTeamSize = bounty.maxTeamSize;
         team.registrationDeadline = bounty.registrationDeadline;
         return teamPayload(transaction, context, team);

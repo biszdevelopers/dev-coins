@@ -18,6 +18,7 @@ import {
 } from "../core/dom";
 import { formatDc, formatUtc, humanize, truncate } from "../core/format";
 import { isRecord, readItems, readString } from "../core/json";
+import { parseDc } from "../core/validation";
 
 export function renderServices(container: HTMLElement): void {
   container.appendChild(heading("Service marketplace", 1));
@@ -42,7 +43,8 @@ export function renderServices(container: HTMLElement): void {
   var scope = textAreaEl("scope", 2);
   var deliverable = textAreaEl("deliverable", 2);
   var conditions = textAreaEl("completion_conditions", 2);
-  var price = inputEl("price_minor", "number", "50");
+  var price = inputEl("price", "text", "50");
+  price.setAttribute("inputmode", "decimal");
   var attested = inputEl("policy_attested", "checkbox");
   var submitListing = buttonEl("Publish service", "submit", "button-primary");
   listingForm.appendChild(formField("Title", title));
@@ -206,15 +208,20 @@ export function renderServices(container: HTMLElement): void {
           (buyer === username || provider === username)
         ) {
           var dispute = buttonEl("Dispute", "button", "button-danger");
+          dispute.setAttribute("data-order-id", id);
           dispute.addEventListener("click", function (event) {
             var button = event.currentTarget as HTMLButtonElement;
+            var targetOrderId = button.getAttribute("data-order-id");
+            if (!targetOrderId) {
+              return;
+            }
             var reason = window.prompt("Describe the problem (at least 20 characters):");
             if (!reason || reason.trim().length < 20) {
               return;
             }
             button.disabled = true;
             post<unknown>(
-              "/services/orders/" + encodeURIComponent(id) + "/dispute",
+              "/services/orders/" + encodeURIComponent(targetOrderId) + "/dispute",
               { reason: reason.trim() },
               function (disputeError) {
                 button.disabled = false;
@@ -303,6 +310,12 @@ export function renderServices(container: HTMLElement): void {
       setNotice(notice, "Confirm the policy attestation before publishing.", "error");
       return;
     }
+    var priceResult = parseDc(price.value, false);
+    if (!priceResult.ok) {
+      setNotice(notice, priceResult.message, "error");
+      price.focus();
+      return;
+    }
     submitListing.disabled = true;
     post<unknown>(
       "/services/listings",
@@ -311,7 +324,7 @@ export function renderServices(container: HTMLElement): void {
         scope: scope.value.trim(),
         deliverable: deliverable.value.trim(),
         completion_conditions: conditions.value.trim(),
-        price_minor: parseInt(price.value, 10) || 0,
+        price_minor: priceResult.value,
         policy_attested: true,
       },
       function (error) {

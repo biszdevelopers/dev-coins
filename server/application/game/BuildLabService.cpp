@@ -1185,7 +1185,8 @@ int BuildLabService::expireGameTurns()
             infrastructure::inTransaction([&](Transaction& transaction) {
                 auto sessions = infrastructure::repositories::BuildLabServiceRepository::selectGameSessions9(transaction, sessionId, organizationId);
                 if (sessions.empty() ||
-                    sessions[0]["status"].as<std::string>() != "ACTIVE")
+                    sessions[0]["status"].as<std::string>() != "ACTIVE" ||
+                    !sessions[0]["due"].as<bool>())
                     return;
                 Json::Value state =
                     parseObjectText(sessions[0]["state"].as<std::string>());

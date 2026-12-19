@@ -74,6 +74,7 @@ export function renderSecurity(container: HTMLElement): void {
         return;
       }
       renderMfaState();
+      syncPasswordMfaField();
       setNotice(feedback, message, "success");
     });
   }
@@ -268,24 +269,35 @@ export function renderSecurity(container: HTMLElement): void {
   var confirmPassword = inputEl("confirm_password", "password");
   confirmPassword.setAttribute("autocomplete", "new-password");
   var passwordCode: HTMLInputElement | null = null;
-  if (session.member.mfa_enabled) {
-    passwordCode = inputEl("code", "text");
-    passwordCode.setAttribute("inputmode", "numeric");
-    passwordCode.setAttribute("autocomplete", "one-time-code");
-  }
+  var passwordCodeRow: HTMLElement | null = null;
   var passwordSubmit = buttonEl("Change password", "submit", "button-primary");
-  passwordForm.appendChild(formField("Current password", currentPassword));
-  passwordForm.appendChild(formField("New password", newPassword, "At least 12 characters."));
-  passwordForm.appendChild(formField("Confirm new password", confirmPassword));
-  if (passwordCode) {
-    passwordForm.appendChild(
-      formField(
+
+  function syncPasswordMfaField(): void {
+    var current = getSession();
+    var enabled = !!(current && current.member && current.member.mfa_enabled);
+    if (enabled && !passwordCode) {
+      passwordCode = inputEl("code", "text");
+      passwordCode.setAttribute("inputmode", "numeric");
+      passwordCode.setAttribute("autocomplete", "one-time-code");
+      passwordCodeRow = formField(
         "Authenticator code",
         passwordCode,
         "Required because MFA is enabled on this account.",
-      ),
-    );
+      );
+      passwordForm.insertBefore(passwordCodeRow, passwordSubmit);
+    } else if (!enabled && passwordCode) {
+      if (passwordCodeRow && passwordCodeRow.parentNode) {
+        passwordCodeRow.parentNode.removeChild(passwordCodeRow);
+      }
+      passwordCode = null;
+      passwordCodeRow = null;
+    }
   }
+
+  passwordForm.appendChild(formField("Current password", currentPassword));
+  passwordForm.appendChild(formField("New password", newPassword, "At least 12 characters."));
+  passwordForm.appendChild(formField("Confirm new password", confirmPassword));
+  syncPasswordMfaField();
   passwordForm.appendChild(passwordSubmit);
   passwordPanel.appendChild(passwordFeedback);
   passwordPanel.appendChild(passwordForm);

@@ -24,12 +24,38 @@ Versioning.
 - Version stylesheet and script URLs in both HTML pages with the package
   version so Cloudflare and browsers cannot keep serving stale CSS/JS after a
   deployment.
-- Fail at server startup with a clear message when any required frontend asset
-  is missing instead of silently serving an API-only deployment.
+- Fail at server startup with a clear message when required frontend HTML or
+  production CSS/JS assets are missing instead of silently serving an API-only
+  deployment; API-only test jobs still run without built browser bundles.
 - Fail at server startup on a legacy UUID-keyed schema even if only
   `audit_events.actor_member_id` remains UUID-typed.
+- Restrict service order completion to the buyer and dispute resolution to
+  disputed orders; transfer a bounty team's claimant to the successor when its
+  leader leaves; commit `EXPIRED` before returning 409 for expired community
+  objectives.
+- Serialize last-administrator role changes on the organization row, budget
+  approvals on the procurement category row, and re-check Build Lab turn
+  deadlines under the row lock.
+- Fix SQLite SQL translation for timestamp parameters, column interval
+  arithmetic, audit snapshot intervals, floating-point VWAP, and text pair
+  keys; backfill missing SQLite migration checksums.
+- Add the SQLite evidence upload expiry repair and asset-owner update trigger
+  migration so existing broken expiry defaults are recalculated from upload
+  creation time.
+- Require whole-DC amount parsing for service listings and content bounty
+  rewards, fix repeated-action closure bugs, refresh stale listings and DC
+  balances, sync MFA fields, format profile and archive values correctly, and
+  expose the operations panels in the Administration page without duplicating
+  them; make client validation reject amounts beyond safe integer precision.
+- Build MinGW Debug configurations with `-Og` to avoid the MSYS2 winpthreads
+  `std::shared_mutex` assertion failure during concurrent SQLite reads.
+- Strictly reject malformed evidence chunk index headers instead of accepting
+  a numeric prefix.
+- Reject malformed `DCMS_AUDIT_SNAPSHOT_HOURS` values cleanly instead of
+  aborting the snapshot scheduler loop.
 - Include `login.html`, `login.js`, and `scripts/transfer-db.py` in release
-  archive verification and contents.
+  archive verification and contents, and include `content/` in the Docker
+  runtime image.
 - Legacy UUID-keyed database transfer now supports PostgreSQL and SQLite
   destinations, disables projection triggers during the copy to avoid
   double-counting XP, wallets, and other derived rows, rejects non-empty

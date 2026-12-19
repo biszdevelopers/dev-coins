@@ -17,6 +17,7 @@ import {
 } from "../core/dom";
 import { formatUtc, humanize } from "../core/format";
 import { isRecord, jsonText, readNumber, readString } from "../core/json";
+import { renderAdminOperations } from "./utilities";
 
 var ROLE_CODES = [
   "ADMIN",
@@ -107,6 +108,7 @@ export function renderAdmin(container: HTMLElement): void {
   container.appendChild(heading("Administration", 1));
 
   var isAdmin = hasRole("ADMIN");
+  var canControlPlane = hasAnyRole(["ADMIN", "AUDITOR"]);
   if (!hasAnyRole(["ADMIN", "EVALUATOR", "AUDITOR"])) {
     container.appendChild(
       paragraph(
@@ -577,6 +579,7 @@ export function renderAdmin(container: HTMLElement): void {
 
   function setTab(name: string): void {
     clearChildren(tabBar);
+    clearChildren(body);
     setNotice(feedback, "", "muted");
     var names: Array<[string, string]> = [
       ["overview", "Overview"],
@@ -584,8 +587,12 @@ export function renderAdmin(container: HTMLElement): void {
       ["members", "Members"],
       ["settings", "Settings"],
       ["audit", "Audit"],
+      ["operations", "Operations"],
     ];
     names.forEach(function (pair) {
+      if (pair[0] !== "operations" && !canControlPlane) {
+        return;
+      }
       var button = buttonEl(pair[1], "button", "tab");
       button.setAttribute("role", "tab");
       button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
@@ -594,18 +601,20 @@ export function renderAdmin(container: HTMLElement): void {
       });
       tabBar.appendChild(button);
     });
-    if (name === "overview") {
+    if (name === "overview" && canControlPlane) {
       loadOverview();
-    } else if (name === "features") {
+    } else if (name === "features" && canControlPlane) {
       loadFeatures();
-    } else if (name === "members") {
+    } else if (name === "members" && canControlPlane) {
       loadMembers();
-    } else if (name === "settings") {
+    } else if (name === "settings" && canControlPlane) {
       loadSettings();
-    } else {
+    } else if (name === "audit" && canControlPlane) {
       loadAudit();
+    } else {
+      renderAdminOperations(body);
     }
   }
 
-  setTab("overview");
+  setTab(canControlPlane ? "overview" : "operations");
 }

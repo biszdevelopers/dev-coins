@@ -74,6 +74,7 @@ WORKDIR /app
 COPY --from=build /src/build/release/dcms-server /usr/local/bin/dcms-server
 COPY --from=build /src/database/migrations-postgres /app/database/migrations-postgres
 COPY --from=build /src/database/migrations-sqlite /app/database/migrations-sqlite
+COPY --from=build /src/content /app/content
 COPY --from=frontend /src/frontend/public /app/frontend/public
 COPY infrastructure/docker/entrypoint.sh /usr/local/bin/dcms-entrypoint
 RUN chmod 0755 /usr/local/bin/dcms-entrypoint /usr/local/bin/dcms-server \

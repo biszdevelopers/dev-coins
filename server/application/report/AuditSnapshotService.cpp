@@ -245,7 +245,22 @@ Json::Value verifyAuditSnapshot(const AuthContext& context,
 
 void createDueAuditSnapshots()
 {
-    const int hours = std::stoi(env("DCMS_AUDIT_SNAPSHOT_HOURS", "24"));
+    const std::string configured = env("DCMS_AUDIT_SNAPSHOT_HOURS", "24");
+    int hours = 24;
+    std::size_t consumed = 0;
+    try
+    {
+        hours = std::stoi(configured, &consumed);
+    }
+    catch (const std::exception&)
+    {
+        consumed = 0;
+    }
+    if (consumed == 0 || consumed != configured.size())
+    {
+        LOG_WARN << "invalid DCMS_AUDIT_SNAPSHOT_HOURS; audit snapshots skipped";
+        return;
+    }
     if (hours <= 0)
         return;
     auto organizations = infrastructure::repositories::AuditSnapshotServiceRepository::selectOrganizations(infrastructure::Database::client(), hours);

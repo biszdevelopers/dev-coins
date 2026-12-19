@@ -21,6 +21,11 @@ else()
     add_compile_options(-Wall -Wextra -Wpedantic -Wno-unused-parameter)
 endif()
 
+if(MINGW AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    # shortcut: winpthreads std::shared_mutex returns EINVAL under -O0 on MSYS2; remove when fixed upstream.
+    add_compile_options(-Og)
+endif()
+
 include(FetchContent)
 
 find_package(Drogon CONFIG QUIET)

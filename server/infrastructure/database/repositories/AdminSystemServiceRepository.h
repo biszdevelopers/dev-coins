@@ -74,6 +74,13 @@ class AdminSystemServiceRepository
     }
 
     template <typename... Args>
+    static dcms::infrastructure::Rows lockOrganization(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT id::text AS id FROM organizations WHERE id = $1 FOR UPDATE";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
     static dcms::infrastructure::Rows selectMembers2(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT id::text AS id, username FROM members " "WHERE id = $1 AND organization_id = $2 FOR UPDATE";

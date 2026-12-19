@@ -116,6 +116,13 @@ class TreasuryCommerceServiceRepository
     }
 
     template <typename... Args>
+    static dcms::infrastructure::Rows lockProcurementCategory(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT code FROM procurement_categories WHERE code = $1 FOR UPDATE";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
     static dcms::infrastructure::Rows selectProcurementCategories3(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT code FROM procurement_categories WHERE code = $1";

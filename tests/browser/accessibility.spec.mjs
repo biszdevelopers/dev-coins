@@ -258,7 +258,7 @@ test("dark mode admin page meets WCAG A and AA checks", async ({ page }) => {
   await page.waitForTimeout(500);
   await scan(page, "Admin dark");
   await expectNoLightSurfaces(page, "Admin dark");
-  for (const tab of ["Features", "Members", "Settings", "Audit"]) {
+  for (const tab of ["Features", "Members", "Settings", "Audit", "Operations"]) {
     await clickTab(page, tab);
     const name = "Admin / " + tab + " dark";
     await scan(page, name);

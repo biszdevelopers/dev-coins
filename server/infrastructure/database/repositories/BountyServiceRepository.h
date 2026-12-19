@@ -165,6 +165,13 @@ class BountyServiceRepository
     }
 
     template <typename... Args>
+    static dcms::infrastructure::Rows updateBountiesClaimedBy(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "UPDATE bounties SET claimed_by = $3 " "WHERE id = $1 AND organization_id = $2";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
     static dcms::infrastructure::Rows updateBounties(const Db& db, Args&&... args)
     {
         static const std::string sql =  "UPDATE bounties " "SET status = 'CLAIMED', claimed_by = $3, claimed_at = now() " "WHERE id = $1 AND organization_id = $2 RETURNING id::text";
@@ -293,7 +300,7 @@ class BountyServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectBountyTeamMembers12(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT id::text AS id FROM bounty_team_members " "WHERE organization_id = $1 AND bounty_id = $2 " "AND status = 'ACTIVE' AND id <> $3 " "ORDER BY joined_at NULLS LAST, requested_at, id " "FOR UPDATE";
+        static const std::string sql =  "SELECT id::text AS id, member_id::text AS member_id " "FROM bounty_team_members " "WHERE organization_id = $1 AND bounty_id = $2 " "AND status = 'ACTIVE' AND id <> $3 " "ORDER BY joined_at NULLS LAST, requested_at, id " "FOR UPDATE";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

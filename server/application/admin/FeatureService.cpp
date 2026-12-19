@@ -2,7 +2,6 @@
 
 #include <chrono>
 #include <mutex>
-#include <shared_mutex>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -21,7 +20,7 @@ struct Snapshot
     std::chrono::steady_clock::time_point loaded{};
 };
 
-std::shared_mutex gMutex;
+std::mutex gMutex;
 Snapshot gSnapshot;
 
 bool exemptFromMaintenance(const std::string& path)
@@ -47,13 +46,7 @@ void loadLocked()
 
 Snapshot snapshot()
 {
-    {
-        std::shared_lock<std::shared_mutex> lock(gMutex);
-        if (std::chrono::steady_clock::now() - gSnapshot.loaded <
-            std::chrono::seconds(5))
-            return gSnapshot;
-    }
-    std::unique_lock<std::shared_mutex> lock(gMutex);
+    std::lock_guard<std::mutex> lock(gMutex);
     if (std::chrono::steady_clock::now() - gSnapshot.loaded >=
         std::chrono::seconds(5))
         loadLocked();
@@ -207,7 +200,7 @@ bool FeatureService::allows(const std::string& path)
 
 void FeatureService::invalidate()
 {
-    std::unique_lock<std::shared_mutex> lock(gMutex);
+    std::lock_guard<std::mutex> lock(gMutex);
     gSnapshot.loaded = std::chrono::steady_clock::time_point{};
 }
 

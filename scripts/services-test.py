@@ -125,6 +125,23 @@ def run(base_url):
             {"note": "Review note posted."},
         )
         require(delivered["status"] == "DELIVERED", "delivery was not recorded")
+        status, _ = admin.call(
+            "POST",
+            f"/services/orders/{state['order']}/resolve",
+            {
+                "decision": "RELEASE",
+                "note": "Attempting to resolve a delivered order.",
+            },
+            expected=409,
+        )
+        require(status == 409, "an undisisputed order was resolved")
+        status, _ = alice.call(
+            "POST",
+            f"/services/orders/{state['order']}/complete",
+            {},
+            expected=403,
+        )
+        require(status == 403, "the provider completed the order")
         _, completed = bob.call(
             "POST", f"/services/orders/{state['order']}/complete", {}
         )
@@ -166,6 +183,13 @@ def run(base_url):
             {"reason": "The delivered note did not address the patch."},
         )
         require(disputed["status"] == "DISPUTED", "the dispute was not recorded")
+        status, _ = bob.call(
+            "POST",
+            f"/services/orders/{order['id']}/complete",
+            {},
+            expected=403,
+        )
+        require(status == 403, "the provider completed a disputed order")
         status, _ = bob.call(
             "POST",
             f"/services/orders/{order['id']}/resolve",

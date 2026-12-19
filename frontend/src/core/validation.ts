@@ -57,6 +57,9 @@ function parseMinorUnits(text: string, allowZero: boolean, unit: string): ParseR
     return failure("Enter a valid amount.");
   }
   var total = whole * 100 + cents;
+  if (!isFinite(total) || total > 9007199254740991) {
+    return failure("Amount is too large.");
+  }
   if (!allowZero && total <= 0) {
     return failure("Amount must be greater than zero.");
   }

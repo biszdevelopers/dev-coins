@@ -1,5 +1,5 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
-import { hasAnyRole, hasRole } from "../core/application";
+import { getSession, hasAnyRole, hasRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -98,10 +98,11 @@ export function renderAssets(container: HTMLElement): void {
   var sectionError = alertBox();
   container.appendChild(sectionError);
 
-  var canManageAssets = hasAnyRole(["DMC_MEMBER", "ADMIN"]);
+  var canAddAssets = hasAnyRole(["DMC_MEMBER", "ADMIN"]);
+  var canValueAssets = hasAnyRole(["DMC_MEMBER", "EVALUATOR"]);
   var canAcquire = hasRole("DMC_MEMBER");
-  var canManageAuctions = hasRole("DMC_MEMBER");
-  var canCreateAuctions = hasAnyRole(["DMC_MEMBER", "MARKET_ADMIN"]);
+  var canCloseAuctions = hasAnyRole(["DMC_MEMBER", "MARKET_ADMIN"]);
+  var canCreateAuctions = hasRole("DMC_MEMBER");
 
   container.appendChild(heading("Inventory", 2));
   var inventoryPanel = el("div", "panel");
@@ -209,7 +210,7 @@ export function renderAssets(container: HTMLElement): void {
       ),
     );
     assetDetail.appendChild(values);
-    if (canManageAssets) {
+    if (canValueAssets) {
       assetDetail.appendChild(buildValuationForm(asset.id));
     }
   }
@@ -589,7 +590,7 @@ export function renderAssets(container: HTMLElement): void {
     return panel;
   }
 
-  if (canManageAssets) {
+  if (canAddAssets) {
     container.appendChild(buildAddAssetForm());
   }
   if (canAcquire) {
@@ -796,10 +797,10 @@ export function renderAssets(container: HTMLElement): void {
 
   function buildAuctionActions(auction: Auction): HTMLElement {
     var panel = el("div", "panel");
-    panel.appendChild(heading("Auction administration", 3));
+    panel.appendChild(heading("Auction actions", 3));
     var toolbar = el("div", "toolbar");
 
-    if (auction.status === "OPEN") {
+    if (auction.status === "OPEN" && canCloseAuctions) {
       var close = buttonEl("Close auction", "button", "button-danger");
       close.addEventListener("click", function () {
         if (!window.confirm("Close this auction now?")) {
@@ -849,11 +850,7 @@ export function renderAssets(container: HTMLElement): void {
 
     panel.appendChild(toolbar);
 
-    if (
-      auction.status === "OPEN" ||
-      auction.status === "CLOSED" ||
-      auction.status === "PENDING_RECEIPT"
-    ) {
+    if (auction.status === "PENDING_RECEIPT") {
       var feedback = alertBox();
       var form = document.createElement("form");
       form.setAttribute("novalidate", "novalidate");
@@ -960,7 +957,14 @@ export function renderAssets(container: HTMLElement): void {
     if (auction.status === "OPEN") {
       auctionDetail.appendChild(buildBidForm(auction.id));
     }
-    if (canManageAuctions) {
+    var current = getSession();
+    var username = current && current.member ? current.member.username : "";
+    var winner = readString(auction, "winner_username");
+    var showAuctionActions =
+      (auction.status === "OPEN" && canCloseAuctions) ||
+      (auction.status === "PENDING_RECEIPT" &&
+        (!winner || winner === username));
+    if (showAuctionActions) {
       auctionDetail.appendChild(buildAuctionActions(auction));
     }
   }

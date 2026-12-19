@@ -370,6 +370,7 @@ Json::Value AdminSystemService::setMemberRoles(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
+            infrastructure::repositories::AdminSystemServiceRepository::lockOrganization(transaction, context.member.organizationId);
             auto target = infrastructure::repositories::AdminSystemServiceRepository::selectMembers2(transaction, memberId, context.member.organizationId);
             if (target.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
