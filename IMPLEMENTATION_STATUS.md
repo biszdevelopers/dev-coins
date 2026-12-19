@@ -277,7 +277,7 @@ itself mean every endpoint, role, or failure mode was exercised.
 | Sanitizers, TSan, static analysis, dependency scans | Tested | ASan/UBSan and clang-tidy pass in CI; TSan passed 181 unit + 175 domain tests under WSL | Add a C++ advisory scanner |
 | Load and soak test | Tested | 200 authenticated reads at concurrency 8: 744 req/s, p95 24.92 ms, 0 errors | Repeat at production topology |
 | Backup restore drill | Passed | A scratch database was restored and a second server started against it with matching counts | Repeat against the production host |
-| Linux and Windows release artifacts and GitHub Actions publication | Passed | `v0.4.0` Linux `tar.gz` and Windows `zip`: CTest 357/357, PostgreSQL 18 and SQLite integration tests, bundled DLLs, checksums and artifacts published | Repeat for each release tag |
+| Linux and Windows release artifacts and GitHub Actions publication | Passed | `v0.4.1` Linux `tar.gz` and Windows `zip`: CTest 357/357, PostgreSQL 18 and SQLite integration tests, bundled DLLs, checksums and artifacts published | Repeat for each release tag |
 | Dual PostgreSQL 18 and SQLite 3 backends | Passed | All HTTP suites green on SQLite; PostgreSQL smoke 23/23 and features 12/12; schema generator and migrations for both engines; transfer and restore drills | Repeat on deployment hardware before choosing an engine |
 | Admin control plane and feature flags | Passed | Overview, Features, Members, Settings, Audit tabs; 22 module flags and maintenance mode; enforced before routing with MFA step-up and audit records | Review flags before production use |
 | Repository extraction and row boundary | Passed | 959 SQL call sites in 45 repositories and query modules; zero raw SQL or Drogon row/result types in services and controllers; audits pass | Keep new SQL in repositories |
@@ -343,7 +343,7 @@ matching-environment conditions. The audit found no unimplemented software
 feature from `PLAN.md`; the remaining gates are external or manual. Exact
 commands and results are in [TEST_RESULTS.md](TEST_RESULTS.md#11-source-and-feature-audit-2026-12-11).
 
-It covers the Linux and Windows Release builds, the published `v0.4.0`
+It covers the Linux and Windows Release builds, the published `v0.4.1`
 artifacts, and both PostgreSQL 18 and SQLite 3 backends. It does not cover TSan
 on Windows, a live TLS production deployment, IE11 runtime, a manual
 assistive-technology review, or independent review. See

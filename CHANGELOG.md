@@ -23,6 +23,31 @@ Versioning.
 
 - Nothing yet.
 
+## [0.4.1] - 2026-12-19
+
+### Changed
+
+- Merged the VitePress documentation site into `docs/` so Markdown source and
+  site configuration/theme share one directory: `docs/.vitepress/`, `docs/package.json`,
+  `docs/pnpm-lock.yaml`, `docs/pnpm-workspace.yaml`, and `docs/README.md`.
+  `docs/README.md` explains source browsing, local development, builds, and
+  GitHub Pages deployment; the repository-facing README is excluded from the
+  generated site pages.
+- Moved documentation build, Makefile targets, CI, and GitHub Pages workflows
+  to `docs/`, with no separate `docs-site/` directory.
+- Grouped the documentation top navigation into Domain, Systems, Operations,
+  and Development dropdowns; all pages remain reachable without changing the
+  sidebar.
+
+### Fixed
+
+- Fixed documentation navigation overflowing the right edge of the viewport at
+  desktop and tablet widths. The top menu now fits from 960px upward and uses
+  hamburger navigation from 768px to 959px, lifting the VitePress breakpoint
+  where the grouped menu would otherwise overflow.
+- Kept every existing sidebar/page link unchanged while adding the previously
+  sidebar-only Privacy, Compliance, and Classroom pages to the Operations menu.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

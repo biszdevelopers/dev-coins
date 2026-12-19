@@ -77,7 +77,7 @@ The default branch is `main`. To build the exact source of a published release,
 clone or check out its tag:
 
 ```bash
-git clone --branch v0.4.0 --depth 1 \
+git clone --branch v0.4.1 --depth 1 \
   https://github.com/biszdevelopers/dev-coins.git
 cd dev-coins
 git describe --tags --exact-match
@@ -87,7 +87,7 @@ Or, in an existing clone:
 
 ```bash
 git fetch --tags
-git checkout v0.4.0
+git checkout v0.4.1
 ```
 
 `main` contains the latest documentation and development changes. A release tag
@@ -276,7 +276,7 @@ are in [BUILDING.md](../../BUILDING.md).
 For a release binary (no compiler), download the archive from a shell:
 
 ```bash
-VERSION=v0.4.0
+VERSION=v0.4.1
 mkdir -p "/tmp/dcms-$VERSION" && cd "/tmp/dcms-$VERSION"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
@@ -286,14 +286,14 @@ tar -xzf dcms-linux-x86_64.tar.gz
 
 ```powershell
 # Windows release zip
-$Version = "v0.4.0"
+$Version = "v0.4.1"
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile dcms-windows-x86_64.zip
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/SHA256SUMS" -OutFile SHA256SUMS
 Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256
 Expand-Archive -LiteralPath .\dcms-windows-x86_64.zip -DestinationPath C:\
 ```
 
-`gh release download v0.4.0 --repo biszdevelopers/dev-coins --pattern 'SHA256SUMS'`
+`gh release download v0.4.1 --repo biszdevelopers/dev-coins --pattern 'SHA256SUMS'`
 and the browser release page work too. Note that release asset archives are
 different from the GitHub source archives: source archives contain the code and
 build files, while release assets contain the compiled `dcms-server` (or
