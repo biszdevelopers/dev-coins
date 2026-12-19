@@ -4,7 +4,9 @@ Verification dates: 2026-12-10 for the original recorded suites, 2026-12-11 for
 the source and feature audit, 2026-12-14 for the dual-backend verification,
 2026-12-18 for the `v0.3.0` release packaging and documentation verification,
 2026-12-19 for the dark-mode, mobile, login, CSP, and full screenshot coverage
-pass, and 2026-12-19 for the published `v0.4.0` release verification. The results were recorded against the current working
+pass, 2026-12-19 for the published `v0.4.0` release verification, and
+2026-12-19 for the merged docs site and published `v0.4.1` release
+verification. The results were recorded against the current working
 tree after the security hardening in migration 007, the session-bound MFA
 changes, the XP/Archive implementation in migrations 010-012, the Build Lab
 tables, the AI subsidy tables in migration 015, and the member lifecycle tables
@@ -109,7 +111,7 @@ the API suites.
 | JavaScript dependency audit | No known vulnerabilities at high severity | `pnpm audit --audit-level high` |
 | License inventory | Generated; system entries need manual review | `scripts/license-inventory.ps1` |
 | GitHub Actions | All jobs passed | Runs [48535733144](https://github.com/biszdevelopers/dev-coins/actions/runs/48535733144), [48535732939](https://github.com/biszdevelopers/dev-coins/actions/runs/48535732939) |
-| GitHub Actions release publication | `v0.4.0` Linux `tar.gz` and Windows `zip` build, package, and publish verified; `v0.3.0` historical | Release workflow run 50447726297 and downloaded artifacts; checksums and bundled DLL launch verified |
+| GitHub Actions release publication | `v0.4.1` Linux `tar.gz` and Windows `zip` build, package, and publish verified; `v0.4.0` historical | Release workflow run 50475098304; checksum files match release asset SHA-256 digests; v0.4.0 runtime artifacts verified previously |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
 The 357 CTest registrations are not 357 unique test definitions.
@@ -259,6 +261,34 @@ The published assets were downloaded and verified:
 
 The `v0.4.0` tag points at merge commit `42ded98`; later documentation commits
 on `main` record this verification without moving the release tag.
+
+### 2.5 Published v0.4.1 release and merged docs site (2026-12-19)
+
+- The documentation source and VitePress site were merged into one `docs/`
+  directory (`b2bc66a`): Markdown pages, `docs/README.md`, screenshots,
+  OpenAPI, `.vitepress/` config/theme, `package.json`, lockfile, and workspace
+  policy now live together; `docs-site/` no longer exists. Makefile, CI, and
+  GitHub Pages workflows point at `docs/`.
+- Documentation navigation was grouped into six top-level items with dropdowns
+  and a 768–959px hamburger fallback (`fd0f3f6`), eliminating horizontal
+  overflow from 375px through 1920px.
+- `chore(release): prepare v0.4.1` (`a024bc6`) bumped CMake, npm, vcpkg,
+  OpenAPI, README, BUILDING, deployment, checkout, and release records to
+  0.4.1 and added the 0.4.1 changelog.
+- Release workflow run
+  [50475098304](https://github.com/biszdevelopers/dev-coins/actions/runs/50475098304)
+  succeeded and published **DCMS v0.4.1** as Latest at
+  <https://github.com/biszdevelopers/dev-coins/releases/tag/v0.4.1> with:
+  - `dcms-linux-x86_64.tar.gz` (4,457,656 bytes) and `.sha256`
+  - `dcms-windows-x86_64.zip` (10,253,444 bytes) and `.sha256`
+  - `SHA256SUMS`
+- Downloaded checksum files match the release asset SHA-256 digests:
+  Linux `1a20e81c80b89b43b1376eeff5ac41a7d4e5d3659eed1f2e62f8f0d18d7fd50b`,
+  Windows `9f811453eceb4e3d2463845e6fb8f6d036284de5614ecf575721a454760edeed`.
+- Documentation workflow runs `50474879259` (docs merge) and `50475086872`
+  (release prep) both built and deployed successfully. Local builds from
+  `docs/` pass, the 41 light/41 dark screenshot gallery audit passes with no
+  broken images, and navigation audits pass from 375px through 1920px.
 
 ## 3. Build
 
