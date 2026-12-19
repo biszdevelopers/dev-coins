@@ -270,11 +270,14 @@ pnpm test:browser
 
 `pnpm build` runs TypeScript type checking, compiles to ES5, bundles with
 Rollup as an IIFE, copies CSS into `frontend/public/css`, and scans the bundle
-for ES5 parse errors and forbidden runtime APIs. The Playwright suite passed 8
-of 8 in headless Chromium at desktop width and 375px on 2026-12-11: five member
-flows and three axe-core accessibility scans in light and dark themes. The
-member flow signs in, traverses every member section, checks the narrow
-viewport, verifies logout, and opens the evaluator review workspace.
+for ES5 parse errors and forbidden runtime APIs. On 2026-12-19 the Playwright
+suite passed 13 of 13 in headless Chromium: five accessibility tests covering
+50 light/dark page scans of the login page, every member page, every tab, and
+the admin control plane, plus eight member/reviewer flows covering desktop,
+375px, 320px, dark-mode surface checks, CSP, cache headers, session expiry,
+logout, and login forms. The member flow signs in, traverses every member page
+and tab, checks narrow viewports, verifies logout, and opens the evaluator
+review workspace.
 
 `pnpm check:es5` can be run separately after a build.
 

@@ -73,6 +73,10 @@ that is understandable by beginners and rigorous enough for an auditor:
 
 ## Screenshots
 
+Captured from the local development build using synthetic smoke-test data. The
+documentation screenshot gallery covers every page, tab, and login state in
+both light and dark modes; the images below are a selection.
+
 | Member dashboard | Continuous market |
 |---|---|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Market](docs/screenshots/markets.png) |
@@ -88,6 +92,10 @@ that is understandable by beginners and rigorous enough for an auditor:
 | Index and reports | Security and privacy |
 |---|---|
 | ![Analytics](docs/screenshots/analytics.png) | ![Security](docs/screenshots/security.png) |
+
+| Dark mode dashboard | Dark mode Archive |
+|---|---|
+| ![Dark dashboard](docs/screenshots/dark-dashboard.png) | ![Dark Archive](docs/screenshots/dark-archive.png) |
 
 ## What you can do
 
@@ -265,7 +273,7 @@ environment details.
 | Content proposals suite | **4 passed** |
 | Evidence retention and scanner suite | **4 passed** |
 | Database integrity suite | **7 passed** |
-| Accessibility scans (axe-core, 3 scans, light and dark) | **passed** |
+| Accessibility scans (axe-core, 5 Playwright tests, 50 light/dark page scans including every tab) | **passed** |
 | Authenticated load test (200 requests, concurrency 8) | **0 errors, p95 24.92 ms** |
 | Live restore drill (scratch database plus second server) | **passed** |
 | TSan (WSL, 181 unit and 175 domain tests) | **passed** |
@@ -275,7 +283,7 @@ environment details.
 | Deadline suspensions suite | **2 passed** |
 | Defence suite | **4 passed** |
 | Verification record suite | **2 passed** |
-| Browser member flows (Playwright, Chromium, desktop and 375px) | **5 passed** |
+| Browser tests (Playwright, Chromium, dark/mobile/login/CSP/cache, desktop, 375px and 320px) | **13 passed** |
 | Fresh source clone and setup (`git clone`, `make setup`, `make doctor`, `pnpm build`) | **passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |

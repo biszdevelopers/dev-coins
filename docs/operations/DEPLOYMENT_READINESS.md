@@ -203,9 +203,12 @@ evidence file under `/var/lib/dcms/runtime-data`.
 
 ## Accessibility
 
-`pnpm test:browser` includes an axe-core scan of the login page and the member
-sections using WCAG 2.0/2.1 A and AA tags, in light and dark themes. It is an
-automated check, not a substitute for a manual assistive-technology review.
+`pnpm test:browser` includes axe-core scans of the login page, every member
+page and tab, and the admin control plane using WCAG 2.0/2.1 A and AA tags in
+light and dark themes, plus dark-surface, mobile overflow, CSP, cache, and
+login-flow checks. `make screenshots` captures every page and tab in both
+themes (41 views per theme). These are automated checks, not a substitute for
+a manual assistive-technology review.
 
 ## Load result
 

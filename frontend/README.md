@@ -74,6 +74,9 @@ requests and load CSS/JS only from their own origin (CSP meta tags are included)
 
 The TypeScript target is ES5 and `pnpm build` verifies ES5 parsing, but this
 frontend has **not been tested in IE11** or on a physical mobile device. It is
-exercised by the Playwright suite in headless Chromium against the real backend,
-covering login, navigation, role variants, forms, logout, and a 375px viewport.
-The ES5 parser check is not an IE11 runtime guarantee.
+exercised by the 13-test Playwright suite in headless Chromium against the real
+backend, covering login and recovery forms, every page and tab in light and dark
+themes, CSP and cache headers, role variants, logout, and 375px/320px viewports.
+The stylesheet avoids CSS custom properties, CSS Grid, flex `gap`, and modern
+selectors so the IE11 baseline remains structurally supported. The ES5 parser
+check is not an IE11 runtime guarantee.

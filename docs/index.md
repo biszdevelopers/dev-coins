@@ -38,7 +38,7 @@ may still change, and the gaps in [Known Limitations](/development/KNOWN_LIMITAT
 are not all closed. Do not use it with real money or real student data without
 the deployment gates.
 
-The current recorded baseline is 2026-12-18. The Release workflow builds and
+The current recorded baseline is 2026-12-19. The Release workflow builds and
 tests native Linux (`dcms-linux-x86_64.tar.gz`) and Windows (`dcms-windows-x86_64.zip`)
 artifacts, including 357 CTest registrations, the PostgreSQL 18 smoke suite,
 SQLite smoke and feature suites, subsystem and browser checks, sanitizer and
