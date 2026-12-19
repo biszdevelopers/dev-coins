@@ -119,6 +119,7 @@ export function renderAdmin(container: HTMLElement): void {
 
   var feedback = alertBox();
   var tabBar = el("div", "tab-bar");
+  tabBar.setAttribute("role", "tablist");
   var body = el("div");
   container.appendChild(feedback);
   container.appendChild(tabBar);
@@ -236,6 +237,7 @@ export function renderAdmin(container: HTMLElement): void {
           toggle.type = "checkbox";
           toggle.checked = feature.enabled;
           toggle.disabled = !isAdmin;
+          toggle.setAttribute("aria-label", feature.label + " enabled");
           toggle.addEventListener("change", function () {
             if (!isAdmin) {
               return;
@@ -546,7 +548,7 @@ export function renderAdmin(container: HTMLElement): void {
       var rows: Array<Array<Node | string>> = [];
       items.forEach(function (raw) {
         var item = asRecord(raw) || {};
-        var details = el("div");
+        var details = el("div", "audit-event");
         details.appendChild(paragraph(humanize(readString(item, "event_type"))));
         var payload = item["payload"];
         if (payload && typeof payload === "object") {
@@ -585,6 +587,7 @@ export function renderAdmin(container: HTMLElement): void {
     ];
     names.forEach(function (pair) {
       var button = buttonEl(pair[1], "button", "tab");
+      button.setAttribute("role", "tab");
       button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
       button.addEventListener("click", function () {
         setTab(pair[0]);

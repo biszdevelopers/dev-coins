@@ -42,7 +42,7 @@ export function renderServices(container: HTMLElement): void {
   var scope = textAreaEl("scope", 2);
   var deliverable = textAreaEl("deliverable", 2);
   var conditions = textAreaEl("completion_conditions", 2);
-  var price = inputEl("price_minor", "integer", "50");
+  var price = inputEl("price_minor", "number", "50");
   var attested = inputEl("policy_attested", "checkbox");
   var submitListing = buttonEl("Publish service", "submit", "button-primary");
   listingForm.appendChild(formField("Title", title));

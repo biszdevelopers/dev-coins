@@ -67,7 +67,6 @@ export function renderProfile(container: HTMLElement): void {
   container.appendChild(ownBody);
 
   var tracks: TrackView[] = [];
-  var ownCache: unknown = null;
 
   function loadOwn(): void {
     showLoading(ownBody, "Loading your profile...");
@@ -77,7 +76,6 @@ export function renderProfile(container: HTMLElement): void {
         setNotice(ownNotice, error.message, "error");
         return;
       }
-      ownCache = data;
       tracks = tracksFrom(data);
       setNotice(ownNotice, "", "error");
       buildOwn(data);

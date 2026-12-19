@@ -693,7 +693,7 @@ function renderAppeals(container: HTMLElement): void {
       false,
     );
     reviewNote = textAreaEl("note", 3);
-    reviewAdjustment = inputEl("adjustment_minor", "integer", "0");
+    reviewAdjustment = inputEl("adjustment_minor", "number", "0");
     reviewEnvelope = inputEl("envelope_id", "text");
     var reviewSubmit = buttonEl("Record appeal decision", "submit", "button-primary");
     reviewForm.appendChild(formField("Appeal", reviewSelect));

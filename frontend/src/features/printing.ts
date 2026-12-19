@@ -33,6 +33,7 @@ export function renderPrinting(container: HTMLElement): void {
   var admin = hasAnyRole(["ADMIN", "MARKET_ADMIN"]);
   var feedback = alertBox();
   var tabBar = el("div", "tab-bar");
+  tabBar.setAttribute("role", "tablist");
   var body = el("div");
   container.appendChild(feedback);
   container.appendChild(tabBar);
@@ -53,6 +54,7 @@ export function renderPrinting(container: HTMLElement): void {
     }
     names.forEach(function (pair) {
       var button = buttonEl(pair[1], "button", "tab");
+      button.setAttribute("role", "tab");
       button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
       button.addEventListener("click", function () {
         setTab(pair[0]);
@@ -295,7 +297,7 @@ export function renderPrinting(container: HTMLElement): void {
     var name = inputEl("name", "text");
     var price = inputEl("price", "text");
     price.setAttribute("inputmode", "decimal");
-    var limit = inputEl("quantity_limit", "integer", "20");
+    var limit = inputEl("quantity_limit", "number", "20");
     var createSubmit = buttonEl("Create draft edition", "submit", "button-primary");
     createForm.appendChild(formField("Card", cardSelect));
     createForm.appendChild(formField("Edition code", code));

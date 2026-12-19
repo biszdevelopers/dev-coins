@@ -19,7 +19,7 @@ import {
 } from "../core/dom";
 import { formatDc, humanize } from "../core/format";
 import { isRecord, readItems, readNumber, readString } from "../core/json";
-import { parseDc, readField, requireText } from "../core/validation";
+import { parseDc, requireText } from "../core/validation";
 
 function dollars(cents: number): string {
   return "$" + (cents / 100).toFixed(2);
@@ -45,6 +45,7 @@ export function renderTreasury(container: HTMLElement): void {
   var admin = hasAnyRole(["ADMIN", "MARKET_ADMIN"]);
   var feedback = alertBox();
   var tabBar = el("div", "tab-bar");
+  tabBar.setAttribute("role", "tablist");
   var body = el("div");
   container.appendChild(feedback);
   container.appendChild(tabBar);
@@ -71,6 +72,7 @@ export function renderTreasury(container: HTMLElement): void {
     }
     names.forEach(function (pair) {
       var button = buttonEl(pair[1], "button", "tab");
+      button.setAttribute("role", "tab");
       button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
       button.addEventListener("click", function () {
         setTab(pair[0]);
@@ -532,7 +534,7 @@ export function renderTreasury(container: HTMLElement): void {
     var supplier = selectEl("supplier_id", [{ value: "", label: "No supplier" }], false);
     var title = inputEl("title", "text");
     var description = textAreaEl("description", 3);
-    var quantity = inputEl("quantity", "integer", "1");
+    var quantity = inputEl("quantity", "number", "1");
     var estimate = inputEl("estimate", "text");
     estimate.setAttribute("inputmode", "decimal");
     var createSubmit = buttonEl("Submit proposal", "submit", "button-primary");
@@ -760,7 +762,7 @@ export function renderTreasury(container: HTMLElement): void {
     var condition = inputEl("condition", "text");
     var price = inputEl("price", "text");
     price.setAttribute("inputmode", "decimal");
-    var quantity = inputEl("quantity", "integer", "1");
+    var quantity = inputEl("quantity", "number", "1");
     var submit = buttonEl("List item", "submit", "button-primary");
     form.appendChild(formField("Asset", assetSelect));
     form.appendChild(formField("Shop title", title));
