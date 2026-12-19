@@ -168,10 +168,11 @@ Read the [Economic Model](/economics/ECONOMIC_MODEL) and the [Monetary Constitut
 
 ## Quick start
 
-This documentation site is a separate package and does not start the DCMS server.
+The documentation pages and VitePress site share the `docs/` directory as a
+separate package and do not start the DCMS server.
 
 ```powershell
-cd docs-site
+cd docs
 pnpm install
 pnpm dev
 ```
@@ -179,6 +180,8 @@ pnpm dev
 Production build and local preview:
 
 ```powershell
+cd docs
+pnpm install
 pnpm build
 pnpm preview
 ```

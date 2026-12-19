@@ -337,7 +337,7 @@ complete authorization matrix are still absent.
 
 ### 3.27 Documentation site is separate
 
-The VitePress documentation site under `docs-site` is deployed to GitHub Pages
+The VitePress documentation site in `docs/.vitepress` is deployed to GitHub Pages
 at <https://biszdevelopers.github.io/dev-coins/> by the Documentation workflow.
 The Markdown files under `docs/` remain the source of truth. The site is not
 versioned with a release.

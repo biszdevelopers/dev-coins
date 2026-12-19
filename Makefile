@@ -256,13 +256,13 @@ db-logs:
 	docker compose logs -f db
 
 docs:
-	cd docs-site && pnpm install --frozen-lockfile && pnpm build
+	cd docs && pnpm install --frozen-lockfile && pnpm build
 
 docs-dev:
-	cd docs-site && pnpm install --frozen-lockfile && pnpm dev
+	cd docs && pnpm install --frozen-lockfile && pnpm dev
 
 docs-preview: docs
-	cd docs-site && pnpm preview
+	cd docs && pnpm preview
 
 e2e:
 	pnpm exec playwright test
@@ -414,7 +414,7 @@ clean:
 
 distclean: clean
 	rm -rf frontend/build frontend/public/assets/app.js frontend/public/assets/login.js
-	rm -rf frontend/public/css/app.css node_modules docs-site/node_modules
+	rm -rf frontend/public/css/app.css node_modules docs/node_modules docs/.vitepress/cache docs/.vitepress/dist
 
 setup:
 	@umask 077; if [ ! -f .env ]; then cp .env.example .env; printf 'Created .env from .env.example\n'; fi; chmod 600 .env 2>/dev/null || true

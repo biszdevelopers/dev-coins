@@ -129,7 +129,7 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 - [ ] Keep [API.md](../API.md) and `docs/api/openapi.yaml` aligned with the
       controllers; the Markdown API is current, the OpenAPI file lags newer
       subsystems.
-- [x] Build the separate VitePress site under `docs-site` and link it to the
+- [x] Build the VitePress site inside `docs/.vitepress` and link it to the
       canonical Markdown files.
 - [x] Add a changelog entry for user-visible changes.
 - [ ] Replace all placeholder contacts before deployment.

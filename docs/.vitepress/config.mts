@@ -6,7 +6,7 @@ import { defineConfig } from 'vitepress'
 const base = process.env.DOCS_BASE || '/'
 const basePrefix = base === '/' ? '' : base.replace(/\/$/, '')
 const vueDir = fileURLToPath(new URL('../node_modules/vue', import.meta.url)).replace(/\\/g, '/')
-const openApiFile = fileURLToPath(new URL('../../docs/api/openapi.yaml', import.meta.url))
+const openApiFile = fileURLToPath(new URL('../api/openapi.yaml', import.meta.url))
 
 const repositoryDocTargets: Record<string, string> = {
   CONTRIBUTING: 'development/DEVELOPMENT',
@@ -60,7 +60,7 @@ export default defineConfig({
     'Documentation for the DevCoin Monetary System: a self-hostable, double-entry accounting and governance system for a small educational economy.',
   lang: 'en-US',
   base,
-  srcDir: '../docs',
+  srcExclude: ['README.md'],
   outDir: './.vitepress/dist',
   cacheDir: './.vitepress/cache',
   cleanUrls: false,

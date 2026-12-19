@@ -251,14 +251,14 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: docs-site/pnpm-lock.yaml
+          cache-dependency-path: docs/pnpm-lock.yaml
 
       - name: Install documentation dependencies
-        working-directory: docs-site
+        working-directory: docs
         run: pnpm install --frozen-lockfile
 
       - name: Build documentation site
-        working-directory: docs-site
+        working-directory: docs
         env:
           DOCS_BASE: /${{ github.event.repository.name }}/
         run: pnpm build

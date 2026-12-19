@@ -545,8 +545,7 @@ frontend/             TypeScript 5.9.3 -> ES5, Rollup IIFE, plain CSS
 tests/                GoogleTest domain/security tests, Playwright browser tests
 simulations/          Deterministic ten-scenario economic simulator
 scripts/              Smoke, extended, security, backup, SBOM, screenshot tools
-docs/                 Constitution, economics, governance, security, API, ops
-docs-site/            Separate VitePress documentation site
+docs/                 Markdown documentation source and VitePress site (.vitepress)
 infrastructure/       Docker and self-hosting assets
 ```
 
