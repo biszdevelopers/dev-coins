@@ -92,6 +92,28 @@ async function login(page, username, password, organization = "") {
   await page.waitForURL(/index\.html/, { timeout: 15000 });
 }
 
+async function expectNoHorizontalOverflow(page, label) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow, `${label} horizontal overflow`).toBeLessThanOrEqual(2);
+}
+
+async function visitSection(page, label) {
+  await page.getByRole("link", { name: label, exact: true }).click();
+  await page.waitForTimeout(300);
+  await expect(page.locator("#app-view")).not.toBeEmpty();
+}
+
+async function visitTab(page, label) {
+  await page
+    .locator(".tab-bar")
+    .getByRole("tab", { name: label, exact: true })
+    .click();
+  await page.waitForTimeout(300);
+  await expect(page.locator("#app-view")).not.toBeEmpty();
+}
+
 test.describe("DCMS member browser flow", () => {
   test("member signs in and traverses every member section", async ({ page }) => {
     const pageErrors = [];
@@ -134,13 +156,77 @@ test.describe("DCMS member browser flow", () => {
   });
 
   test("member screens remain usable at a narrow viewport", async ({ page }) => {
+    test.setTimeout(60000);
     await page.setViewportSize({ width: 375, height: 740 });
+
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto("/login.html?expired=1");
+      await expect(page.locator("#login-notice")).toBeVisible();
+      await expect(page.locator("#login-form")).toBeVisible();
+      await expect(page.locator("#register-form")).toBeVisible();
+      await expect(page.locator("#recover-form")).toBeVisible();
+      await expect(
+        page.locator("#login-form").getByRole("button", { name: "Sign in" }),
+      ).toBeVisible();
+      await expect(
+        page
+          .locator("#register-form")
+          .getByRole("button", { name: "Create account" }),
+      ).toBeVisible();
+      await expect(
+        page
+          .locator("#recover-form")
+          .getByRole("button", { name: "Reset password" }),
+      ).toBeVisible();
+      await expectNoHorizontalOverflow(page, `login ${scheme}`);
+    }
+
+    await page.emulateMedia({ colorScheme: "light" });
     await login(page, "alice", PASSWORD);
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(2);
+
+    for (const label of [
+      "Dashboard",
+      "Profile",
+      "Bounties",
+      "Wallet",
+      "Archive",
+      "Build Lab",
+      "Atlas",
+      "Evidence",
+      "AI subsidy",
+      "Markets",
+      "Treasury",
+      "Printing",
+      "Services",
+      "Governance",
+      "Assets",
+      "Analytics",
+      "Notifications",
+      "Security",
+    ]) {
+      await visitSection(page, label);
+      await expectNoHorizontalOverflow(page, label);
+    }
+
+    for (const [label, tabs] of [
+      ["Archive", ["Binder", "Catalog", "Card market", "Scratch cards", "Achievements"]],
+      ["Build Lab", ["My sessions", "Deck builder"]],
+      ["Treasury", ["My orders", "Requests"]],
+      ["Printing", ["My print orders"]],
+    ]) {
+      await visitSection(page, label);
+      for (const tab of tabs) {
+        await visitTab(page, tab);
+        await expectNoHorizontalOverflow(page, label + " / " + tab);
+      }
+    }
+
     await page.getByRole("link", { name: "Markets" }).click();
     await expect(page.locator("#app-view")).toContainText(/market/i);
     await page.getByRole("link", { name: "Archive" }).click();
@@ -149,6 +235,54 @@ test.describe("DCMS member browser flow", () => {
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(archiveOverflow).toBeLessThanOrEqual(2);
+  });
+
+  test("unauthenticated member area redirects to expired login notice", async ({
+    page,
+  }) => {
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(String(error)));
+    await page.goto("/index.html");
+    await page.waitForURL(/\/login\.html\?expired=1$/);
+    const notice = page.locator("#login-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveText("Your session expired. Sign in again.");
+    await expect(page.locator("#login-form")).toBeVisible();
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("login page CSP allows Cloudflare edge scripts without unsafe-inline", async ({
+    request,
+  }) => {
+    for (const path of ["/login.html", "/index.html"]) {
+      const response = await request.get(path);
+      expect(response.ok()).toBe(true);
+      const html = await response.text();
+      const meta = html.match(
+        /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i,
+      );
+      expect(meta, `${path} CSP meta tag`).not.toBeNull();
+      const policy = meta[1];
+      expect(policy).toContain("https://static.cloudflareinsights.com");
+      expect(policy).toContain(
+        "'sha256-NjhmJevyVrcArpq6gR0iu6Ic4koYnXLS20ESzzakUPs='",
+      );
+      expect(policy).not.toContain("'unsafe-inline'");
+      const header = response.headers()["content-security-policy"] || "";
+      expect(header).toContain("https://static.cloudflareinsights.com");
+      expect(header).not.toContain("'unsafe-inline'");
+    }
+  });
+
+  test("frontend stylesheet loads dark mode without stale caching", async ({
+    request,
+  }) => {
+    const response = await request.get("/css/app.css");
+    expect(response.ok()).toBe(true);
+    expect(response.headers()["cache-control"] || "").toContain("no-cache");
+    const css = await response.text();
+    expect(css).toContain("@media (prefers-color-scheme: dark)");
+    expect(css).toContain("color-scheme: dark");
   });
 
   test("logout clears the browser session", async ({ page }) => {
