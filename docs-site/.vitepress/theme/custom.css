@@ -641,10 +641,55 @@ body {
 
 /* Screenshots */
 
+.dcms-gallery-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 0;
+}
+
+.dcms-gallery-controls button {
+  background: #f7f7f7;
+  border: 1px solid #999999;
+  border-radius: 0;
+  color: #1a1a1a;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+}
+
+.dcms-gallery-controls button:hover {
+  background: #eeeeee;
+}
+
+.dcms-gallery-controls button.active {
+  background: #0645ad;
+  border-color: #032f75;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.dcms-gallery-controls button:focus-visible {
+  outline: 2px solid #0645ad;
+  outline-offset: 1px;
+}
+
+.dcms-gallery-group {
+  margin-top: 22px;
+}
+
+.dcms-gallery-group > h3 {
+  border-bottom: 1px solid #cccccc;
+  font-size: 16px;
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+}
+
 .dcms-gallery {
   columns: 2;
   column-gap: 18px;
-  margin: 16px 0 8px;
+  margin: 12px 0 8px;
 }
 
 .dcms-shot {
@@ -681,6 +726,29 @@ body {
 
 .dcms-shot figcaption strong {
   color: #1a1a1a;
+}
+
+.dcms-gallery[data-scheme="dark"] .dcms-shot {
+  background: #262626;
+  border-color: #555555;
+}
+
+.dcms-gallery[data-scheme="dark"] .dcms-shot img {
+  background: #1e1e1e;
+  border-color: #555555;
+}
+
+.dcms-gallery[data-scheme="dark"] .dcms-shot a:hover img,
+.dcms-gallery[data-scheme="dark"] .dcms-shot a:focus img {
+  border-color: #b8b8b8;
+}
+
+.dcms-gallery[data-scheme="dark"] .dcms-shot figcaption {
+  color: #b8b8b8;
+}
+
+.dcms-gallery[data-scheme="dark"] .dcms-shot figcaption strong {
+  color: #e8e8e8;
 }
 
 .dcms-page-shot {
