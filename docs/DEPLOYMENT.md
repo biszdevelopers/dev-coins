@@ -274,15 +274,21 @@ DCMS_DATABASE_URL="postgresql://dcms_owner:owner-secret@127.0.0.1:5432/dcms_new"
 DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-postgres \
   /opt/dcms/current/bin/dcms-server --migrate
 # 2. Copy rows, remapping UUID keys to integer identities.
+# Use scripts/transfer-db.py from a repository checkout or the release copy at
+# <prefix>/share/dcms/scripts/transfer-db.py.
 python3 scripts/transfer-db.py \
   --from "postgresql://dcms:secret@old-host/dcms" \
   --to "postgresql://dcms_owner:owner-secret@127.0.0.1:5432/dcms_new"
 # Or --to /var/lib/dcms/dcms.db for the SQLite destination.
 ```
 
-The source and destination must use the same `DCMS_MFA_KEY`, because MFA
-secrets are copied unchanged (the default audit snapshot signing key is derived
-from it). Keep the old database until the restored server has been verified.
+- Versioned asset URLs require bumping `package.json` and the `?v=` query in
+  `frontend/public/index.html` and `frontend/public/login.html` together on
+  every release; browser tests check the three versions match.
+- The source and destination must use the same `DCMS_MFA_KEY`, because MFA
+  secrets are copied unchanged (the default audit snapshot signing key is
+  derived from it). Keep the old database until the restored server has been
+  verified.
 
 The tool requires `psql`, refuses a destination that has not been migrated, and
 refuses a destination that already contains application rows. It replaces
@@ -850,6 +856,14 @@ dcms.example.edu {
 Caddy obtains and renews certificates automatically. Set
 `DCMS_TRUST_PROXY=true` when Caddy is the only ingress and overwrites the
 forwarded address header.
+
+**Behind Cloudflare:** both proxy configurations above must see the real client
+address before setting `X-Forwarded-For`. With nginx, configure
+`ngx_http_realip_module` with Cloudflare's published IP ranges and
+`real_ip_header CF-Connecting-IP;` before using `$remote_addr`. With Caddy,
+configure Cloudflare's ranges as `trusted_proxies` and use `{client_ip}`. Without
+this, every request appears to come from a Cloudflare edge address, so login
+rate limits and audit log addresses aggregate unrelated users.
 
 After enabling the proxy, verify:
 

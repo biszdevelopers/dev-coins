@@ -128,15 +128,19 @@ void Database::initialize(const Config& config)
     {
         auto rows = gDb->execSqlSync(
             "SELECT data_type FROM information_schema.columns "
-            "WHERE table_schema = 'public' AND table_name = 'organizations' "
-            "AND column_name = 'id'");
-        if (!rows.empty() &&
-            rows[0]["data_type"].as<std::string>() == "uuid")
-            throw std::runtime_error(
-                "legacy UUID-keyed schema detected; move the database with "
-                "scripts/transfer-db.py into a freshly migrated PostgreSQL or "
-                "SQLite database before starting the server (see "
-                "docs/DEPLOYMENT.md)");
+            "WHERE table_schema = 'public' AND ("
+            " (table_name = 'organizations' AND column_name = 'id') OR "
+            " (table_name = 'audit_events' AND column_name = 'actor_member_id')"
+            ")");
+        for (const auto& row : rows)
+        {
+            if (row["data_type"].as<std::string>() == "uuid")
+                throw std::runtime_error(
+                    "legacy UUID-keyed schema detected; move the database with "
+                    "scripts/transfer-db.py into a freshly migrated PostgreSQL "
+                    "or SQLite database before starting the server (see "
+                    "docs/DEPLOYMENT.md)");
+        }
     }
 }
 

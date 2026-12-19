@@ -7,6 +7,9 @@ import { expect, test } from "@playwright/test";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const secretFile = path.resolve(here, "..", "..", ".local", "smoke-secrets.json");
+const PACKAGE_VERSION = JSON.parse(
+  fs.readFileSync(path.resolve(here, "..", "..", "package.json"), "utf8"),
+).version;
 
 const PASSWORD = process.env.DCMS_SMOKE_PASSWORD || "ChangeMe!Alice1";
 const EVALUATOR_PASSWORD =
@@ -273,6 +276,12 @@ test.describe("DCMS member browser flow", () => {
       const cacheControl = response.headers()["cache-control"] || "";
       expect(cacheControl).toContain("no-cache");
       expect(cacheControl).toContain("no-transform");
+      expect(html).toContain(`/css/app.css?v=${PACKAGE_VERSION}`);
+      expect(html).toContain(
+        path === "/login.html"
+          ? `/assets/login.js?v=${PACKAGE_VERSION}`
+          : `/assets/app.js?v=${PACKAGE_VERSION}`,
+      );
     }
   });
 

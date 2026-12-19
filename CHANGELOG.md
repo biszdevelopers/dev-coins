@@ -18,9 +18,18 @@ Versioning.
 ### Fixed
 
 - Stop Cloudflare from injecting its per-request JS-detections inline script by
-  sending `Cache-Control: no-transform` on static responses, removing the stale
-  static CSP hash that caused console errors on every HTML page while keeping
-  the Web Analytics beacon origin allowed without `unsafe-inline`.
+  sending `Cache-Control: no-transform` on static and API responses, removing
+  the stale static CSP hash that caused console errors on every HTML page while
+  keeping the Web Analytics beacon origin allowed without `unsafe-inline`.
+- Version stylesheet and script URLs in both HTML pages with the package
+  version so Cloudflare and browsers cannot keep serving stale CSS/JS after a
+  deployment.
+- Fail at server startup with a clear message when any required frontend asset
+  is missing instead of silently serving an API-only deployment.
+- Fail at server startup on a legacy UUID-keyed schema even if only
+  `audit_events.actor_member_id` remains UUID-typed.
+- Include `login.html`, `login.js`, and `scripts/transfer-db.py` in release
+  archive verification and contents.
 - Legacy UUID-keyed database transfer now supports PostgreSQL and SQLite
   destinations, disables projection triggers during the copy to avoid
   double-counting XP, wallets, and other derived rows, rejects non-empty

@@ -79,9 +79,12 @@ binary="$stage/bin/dcms-server"
 for required in \
     "$binary" \
     "$stage/share/dcms/frontend/index.html" \
+    "$stage/share/dcms/frontend/login.html" \
     "$stage/share/dcms/frontend/assets/app.js" \
+    "$stage/share/dcms/frontend/assets/login.js" \
     "$stage/share/dcms/frontend/css/app.css" \
-    "$stage/share/dcms/content/scenarios/launch.json"; do
+    "$stage/share/dcms/content/scenarios/launch.json" \
+    "$stage/share/dcms/scripts/transfer-db.py"; do
     if [ ! -e "$required" ]; then
         echo "Release is incomplete: $required is missing." >&2
         exit 1
@@ -154,6 +157,7 @@ unknown_package=0
     echo "  share/dcms/migrations-postgres"
     echo "  share/dcms/migrations-sqlite"
     echo "  share/dcms/content"
+    echo "  share/dcms/scripts/transfer-db.py"
     echo "  RUNTIME-DEPENDENCIES.txt"
     echo "  verify-runtime.sh"
 } > "$stage/BUILD-INFO.txt"
@@ -226,6 +230,7 @@ fi
     echo "  <prefix>/share/dcms/migrations-postgres"
     echo "  <prefix>/share/dcms/migrations-sqlite"
     echo "  <prefix>/share/dcms/content"
+    echo "  <prefix>/share/dcms/scripts/transfer-db.py"
     echo
     echo "Required environment at minimum (PostgreSQL):"
     echo "  DCMS_DATABASE_URL=postgresql://user:password@host:5432/dcms"

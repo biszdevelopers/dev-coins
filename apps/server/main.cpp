@@ -316,10 +316,16 @@ int runServer()
 
     const auto webRoot =
         std::filesystem::absolute(envOr("DCMS_STATIC_DIR", "frontend/public"));
-    if (std::filesystem::exists(webRoot))
-        drogon::app().setDocumentRoot(webRoot.string());
-    else
-        LOG_WARN << "frontend/public not found; serving API only";
+    for (const char* required :
+         {"index.html", "login.html", "assets/app.js", "assets/login.js",
+          "css/app.css"})
+    {
+        if (!std::filesystem::is_regular_file(webRoot / required))
+            throw std::runtime_error(
+                "frontend asset missing: " + (webRoot / required).string() +
+                "; set DCMS_STATIC_DIR to the installed frontend directory");
+    }
+    drogon::app().setDocumentRoot(webRoot.string());
 
     drogon::app().setClientMaxBodySize(1024 * 1024);
     drogon::app().enableServerHeader(false);

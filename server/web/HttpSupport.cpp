@@ -85,7 +85,7 @@ void applySecurityHeaders(drogon::HttpResponsePtr& response)
     response->addHeader(
         "Permissions-Policy",
         "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
-    response->addHeader("Cache-Control", "no-store");
+    response->addHeader("Cache-Control", "no-store, no-transform");
     response->addHeader("Pragma", "no-cache");
     if (infrastructure::runtimeConfig().cookieSecure)
         response->addHeader("Strict-Transport-Security",

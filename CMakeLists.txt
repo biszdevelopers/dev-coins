@@ -152,6 +152,7 @@ install(DIRECTORY database/migrations-postgres/ DESTINATION share/dcms/migration
 install(DIRECTORY database/migrations-sqlite/ DESTINATION share/dcms/migrations-sqlite COMPONENT dcms)
 install(DIRECTORY frontend/public/ DESTINATION share/dcms/frontend COMPONENT dcms)
 install(DIRECTORY content/ DESTINATION share/dcms/content COMPONENT dcms)
+install(FILES scripts/transfer-db.py DESTINATION share/dcms/scripts COMPONENT dcms)
 
 set(CPACK_PACKAGE_NAME "dcms")
 set(CPACK_PACKAGE_VENDOR "DCMS contributors")
