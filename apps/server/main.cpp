@@ -324,6 +324,7 @@ int runServer()
     drogon::app().setClientMaxBodySize(1024 * 1024);
     drogon::app().enableServerHeader(false);
     std::vector<std::pair<std::string, std::string>> staticHeaders = {
+        {"Cache-Control", "no-cache"},
         {"X-Content-Type-Options", "nosniff"},
         {"X-Frame-Options", "DENY"},
         {"Referrer-Policy", "same-origin"},
@@ -331,10 +332,15 @@ int runServer()
         {"Cross-Origin-Resource-Policy", "same-origin"},
         {"Permissions-Policy",
          "camera=(), microphone=(), geolocation=(), payment=(), usb=()"},
+        // Cloudflare proxies auto-inject the Web Analytics beacon script and
+        // an inline JS-detections snippet; allow exactly those in script-src.
         {"Content-Security-Policy",
-         "default-src 'self'; script-src 'self'; style-src 'self'; "
-         "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
-         "base-uri 'self'; form-action 'self'; object-src 'none'"}};
+         "default-src 'self'; script-src 'self' "
+         "https://static.cloudflareinsights.com "
+         "'sha256-NjhmJevyVrcArpq6gR0iu6Ic4koYnXLS20ESzzakUPs='; "
+         "style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
+         "object-src 'none'"}};
     if (config.cookieSecure)
         staticHeaders.emplace_back("Strict-Transport-Security",
                                    "max-age=31536000; includeSubDomains");
@@ -443,8 +449,10 @@ int runServer()
             response->addHeader("Referrer-Policy", "same-origin");
             response->addHeader(
                 "Content-Security-Policy",
-                "default-src 'self'; script-src 'self'; style-src 'self'; "
-                "img-src 'self' data:; connect-src 'self'; "
+                "default-src 'self'; script-src 'self' "
+                "https://static.cloudflareinsights.com "
+                "'sha256-NjhmJevyVrcArpq6gR0iu6Ic4koYnXLS20ESzzakUPs='; "
+                "style-src 'self'; img-src 'self' data:; connect-src 'self'; "
                 "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
                 "object-src 'none'");
             if (dcms::infrastructure::runtimeConfig().cookieSecure)

@@ -1,5 +1,5 @@
 import { get, post, putBinary } from "../core/api-client";
-import { hasAnyRole, hasRole } from "../core/application";
+import { hasAnyRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -19,7 +19,6 @@ import {
 } from "../core/dom";
 import { formatUtc, humanize } from "../core/format";
 import { isRecord, readItems, readString } from "../core/json";
-import { requireText } from "../core/validation";
 
 var categoryOptions = [
   { value: "DOCUMENT", label: "Document" },

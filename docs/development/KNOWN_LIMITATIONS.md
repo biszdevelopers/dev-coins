@@ -16,7 +16,7 @@ decision.
 | Check | Result | Evidence |
 |---|---|---|
 | Debug build | Passed 2026-12-09 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
-| Release build | Passed 2026-12-18; published as `v0.3.0` | GitHub Actions Release workflow; Linux `tar.gz` and Windows `zip` checksums verified |
+| Release build | Passed 2026-12-19; published as `v0.4.0` | GitHub Actions Release workflow; Linux `tar.gz` and Windows `zip` checksums verified |
 | Database backends | PostgreSQL 18 and SQLite 3 | CTest 357/357; SQLite smoke/feature and subsystem suites; PostgreSQL smoke 23/23; restore and transfer drills |
 | Admin control plane | Implemented and tested | Overview, Features, Members, Settings, Audit tabs, 22 module flags, maintenance mode, MFA step-up, audit records |
 | Unit and security tests | Passed 181 cases | `dcms-tests`; see TEST_RESULTS.md |
@@ -50,7 +50,7 @@ decision.
 | Treasury procurement and shop | Passed 11/11 | `scripts/treasury-test.py` |
 | Print editions and fulfillment | Passed 7/7 | `scripts/printing-test.py` |
 | Sanctions | Passed 5/5 | `scripts/sanctions-test.py` |
-| Browser tests | Passed 5/5 | Playwright, headless Chromium, desktop and 375px |
+| Browser tests | Passed 13/13 | Playwright, headless Chromium, light/dark pages/tabs, desktop, 375px and 320px |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build`, `pnpm check:es5` |
 | Simulator self-test | Passed 10/10 | `dcms-sim --self-test`; deterministic same-seed reports |
 | Ledger reconciliation | 0 unbalanced, 0 wallet-cache mismatches | Supply report after live flows |
@@ -275,11 +275,13 @@ not yet part of the pipeline.
 
 ### 3.20 Frontend and accessibility
 
-The frontend is tested by Playwright in headless Chromium at desktop width and
-375px, and the ES5 bundle is parse verified. IE11 runtime is not a supported
-target. An axe-core scan covers WCAG 2.0/2.1 A and AA on the login page and the
-member sections; this is automated coverage, not a manual assistive-technology
-review, so do not claim full WCAG conformance.
+The frontend is tested by Playwright in headless Chromium at desktop width,
+375px, and 320px in light and dark modes, including every page and tab, and the
+ES5 bundle is parse verified with no flex-gap, CSS Grid, or custom-property
+dependencies. IE11 runtime is not a supported target. Axe-core scans cover WCAG
+2.0/2.1 A and AA on the login page, member pages, every member tab, and the
+admin control plane; this is automated coverage, not a manual
+assistive-technology review, so do not claim full WCAG conformance.
 
 ### 3.21 Rate limiting is per process
 

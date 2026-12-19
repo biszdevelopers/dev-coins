@@ -27,7 +27,7 @@ const shots = computed(() => pageShots[page.value.relativePath] ?? [])
         <span>Apache-2.0</span>
         <span>C++17 + PostgreSQL</span>
         <span>Self-hosted</span>
-        <span>Verified baseline 2026-12-01</span>
+        <span>Verified baseline 2026-12-19</span>
       </div>
     </template>
     <template #doc-after>

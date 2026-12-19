@@ -23,6 +23,53 @@ Versioning.
 
 - Nothing yet.
 
+## [0.4.0] - 2026-12-19
+
+### Added
+
+- Complete automatic dark mode across every page, state, tab, form, table,
+  native control, disabled field, autofill state, selection, scrollbar, and
+  progress/checkbox accent, with WCAG AA contrast verified on every page and tab.
+- Full mobile optimization: 44px touch targets, 16px inputs to prevent iOS
+  zoom, full-width login actions, horizontal table scrolling, stacked filters
+  and wrapping rows, compact login spacing, and zero horizontal overflow at
+  375px and 320px.
+- Screenshot coverage for all 41 views in both light and dark modes (82 PNGs),
+  including login and expired-session screens, every navigation page, every
+  Archive, Build Lab, Treasury, Printing, and Admin tab, and a live Build Lab
+  session; the documentation gallery groups all views and toggles light/dark.
+- Expanded browser coverage to 13 Playwright tests and 50 axe-core page scans,
+  including dark-surface assertions, every tab, 375px/320px overflow, CSP and
+  cache headers, session expiry, logout, and login forms.
+
+### Changed
+
+- Static assets send `Cache-Control: no-cache` so updated CSS and JavaScript
+  load immediately after deployment instead of stale cached versions.
+- Admin audit payloads wrap cleanly without squeezing short columns.
+- Input types use valid `number` and `date` controls with dark styling; disabled
+  inputs are visually distinct; admin feature toggles and tabs carry proper
+  accessible roles and labels.
+- README, deployment, checkout, development, limitation, security, and
+  verification documentation now describe the `0.4.0` release behavior.
+
+### Fixed
+
+- Fixed white login box and all remaining light surfaces in dark mode.
+- Fixed CSS Grid, flex `gap`, and modern-selector dependencies so the IE11
+  baseline remains structurally supported with ES5 output.
+- Fixed mobile autofocus, invalid-credential/MFA focus handling, invalid login
+  response handling, and expired-session logout redirect race.
+- Fixed unstyled integer and date inputs, unlabeled admin feature checkboxes,
+  and missing tablist/tab semantics in Admin, Treasury, and Printing.
+- Refreshed all documentation screenshots and removed unused frontend code.
+
+### Security
+
+- Cloudflare Web Analytics and the reported inline script hash are allowed in
+  both HTML meta CSP policies and both server CSP headers without
+  `unsafe-inline`.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added

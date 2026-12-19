@@ -1,8 +1,10 @@
 # Test Results
 
 Verification dates: 2026-12-10 for the original recorded suites, 2026-12-11 for
-the source and feature audit, 2026-12-14 for the dual-backend verification, and
-2026-12-18 for the `v0.3.0` release packaging and documentation verification. The results were recorded against the current working
+the source and feature audit, 2026-12-14 for the dual-backend verification,
+2026-12-18 for the `v0.3.0` release packaging and documentation verification, and
+2026-12-19 for the dark-mode, mobile, login, CSP, and full screenshot coverage
+pass. The results were recorded against the current working
 tree after the security hardening in migration 007, the session-bound MFA
 changes, the XP/Archive implementation in migrations 010-012, the Build Lab
 tables, the AI subsidy tables in migration 015, and the member lifecycle tables
@@ -90,7 +92,7 @@ the API suites.
 | Content proposals | 4 of 4 passed | `python scripts/content-proposals-test.py` |
 | Evidence retention and scanner | 4 of 4 passed | `python scripts/evidence-retention-test.py` |
 | Database integrity | 7 of 7 passed | `python tests/integration/db_integrity_test.py` |
-| Accessibility | Passed in light and dark themes | `pnpm exec playwright test tests/browser/accessibility.spec.mjs` |
+| Accessibility | 5 Playwright tests, 50 axe page scans passed in light and dark themes | `pnpm exec playwright test tests/browser/accessibility.spec.mjs` |
 | Authenticated load | 0 errors, p95 24.92 ms | `python scripts/load-test.py --requests 200 --concurrency 8` |
 | Restore drill | Passed | `python scripts/restore-drill.py` |
 | TSan (WSL) | 181 unit + 175 domain passed | `build/tsan-linux` binaries, 2026-12-10 |
@@ -100,7 +102,7 @@ the API suites.
 | Deadline suspensions | 2 of 2 passed | `python scripts/deadline-suspensions-test.py` |
 | Bounty defences | 4 of 4 passed | `python scripts/defence-test.py` |
 | Verification records | 2 of 2 passed | `python scripts/verification-test.py` |
-| Browser member flows | 5 of 5 passed | `pnpm exec playwright test tests/browser/member.spec.mjs` |
+| Browser tests | 13 of 13 Playwright tests passed | `pnpm exec playwright test tests/browser` |
 | ES5 parse and forbidden-API scan | Passed | `pnpm build` or `pnpm check:es5` |
 | Simulator self-test | 10 of 10 scenarios passed | `.build\dev\dcms-sim.exe --self-test` |
 | Backup and restore | Passed against a scratch database | `pg_dump` + `pg_restore`; organization/member/ledger/audit counts matched |
@@ -179,6 +181,48 @@ Local verification on 2026-12-18:
 - Manual Release workflow dispatch run
   [50294387601](https://github.com/biszdevelopers/dev-coins/actions/runs/50294387601)
   built and verified both platform packages before the release tag was pushed.
+
+### 2.3 Dark-mode, mobile, login, CSP and screenshot coverage (2026-12-19)
+
+Completed against the source tree built on Windows 11 with SQLite 3 test
+databases:
+
+- **Dark mode**: complete theme coverage for login, panels, tables, tabs,
+  forms, archive stats/collections/cards/badges, voucher and pity panels,
+  market/scratch/achievement/notification rows, alerts, disabled inputs, native
+  controls (`color-scheme`, `accent-color`), autofill, selection, and scrollbars;
+  no light surfaces remain on any scanned dark page or tab.
+- **Mobile and IE11 baseline**: 44px touch targets, 16px inputs, full-width
+  login actions, table horizontal scrolling, compact login spacing, stacked
+  filters/rows, and zero horizontal overflow on login (light/dark) and every
+  member page/tab at 375px, plus login and every dark member page at 320px.
+  All CSS flex `gap:` and CSS Grid usage was removed; ES5 bundle checks pass.
+- **Login and CSP**: Cloudflare Web Analytics origin and the reported inline
+  script hash are allowed in both meta tags and both server CSP headers without
+  `unsafe-inline`; static assets send `Cache-Control: no-cache` so updated CSS
+  and JS load immediately. Fixed mobile autofocus, invalid-login/MFA focus,
+  invalid response guard, expired-session logout race, invalid integer input
+  types, missing date input styling, and unlabeled admin feature toggles.
+- **Screenshots**: `scripts/capture-screenshots.mjs` captures 41 views per theme
+  (82 PNGs): login/expired login; every member page; Archive Pull, Binder,
+  Catalog, Card market, Scratch cards, Achievements; Build Lab Scenarios, My
+  sessions, Deck builder, Author, live session; Treasury Shop, My orders,
+  Requests, Budget, Procurement, Manage shop; Printing Editions, My print
+  orders, Manage; Admin Overview, Features, Members, Settings, Audit. The
+  documentation gallery has light/dark toggle and all images were refreshed.
+- **Verification**: `pnpm build` (typecheck, Rollup ES5, forbidden-API scan),
+  `pnpm lint` (0 warnings), `ctest` 357/357, SQLite smoke 23/23 and feature
+  flags 12/12, Playwright 13/13 (50 axe page scans plus dark surface, mobile
+  375px/320px overflow, CSP/cache, expiry notice, logout, and login-form
+  checks), and VitePress docs build passed. Separate browser audits verified
+  successful invitation registration, recovery reset, MFA login, and
+  expired-session logout. Screenshots were regenerated from a seeded test
+  database containing cards, achievements, notifications, services, bounties,
+  assets, governance, and admin audit history; the docs gallery audit verified
+  41 light and 41 dark images with no broken links or page errors.
+
+Not verified in this pass: real IE11 runtime execution (construction and ES5
+parse audit only) and live Cloudflare edge injection behavior.
 
 ## 3. Build
 

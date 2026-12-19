@@ -78,8 +78,8 @@ are not certified for live operation; the gates below still apply.
 |---|---|---|
 | Unreleased main branch | Development | Best effort, no stability promise |
 | Pre-release builds | Not supported | Use only for development and review |
-| Published releases (`v0.3.0` and later) | Pilot / evaluation | Use the exact GitHub Release artifact and checksum; follow the server runbook |
-| Earlier releases (`v0.2.0` and earlier) | Superseded | Use `v0.3.0` or later; the legacy UUID-keyed database needs `scripts/transfer-db.py` |
+| Published releases (`v0.4.0` and later) | Pilot / evaluation | Use the exact GitHub Release artifact and checksum; follow the server runbook |
+| Earlier releases (`v0.3.0` and earlier) | Superseded | Use `v0.4.0` or later; the legacy UUID-keyed database needs `scripts/transfer-db.py` |
 | Live deployment | Not yet authorized | Requires a pinned release and the gates below |
 
 A live deployment must pin a release tag and commit, verify the artifact

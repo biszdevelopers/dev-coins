@@ -1110,9 +1110,9 @@ function renderAssetLifecycle(container: HTMLElement): void {
   var toCustodian = inputEl("to_custodian", "text");
   var toLocation = inputEl("to_location", "text");
   var toCondition = inputEl("to_condition", "text");
-  var quantity = inputEl("quantity", "integer", "1");
-  var counted = inputEl("counted_quantity", "integer", "0");
-  var valueDelta = inputEl("value_delta_usd_cents", "integer", "0");
+  var quantity = inputEl("quantity", "number", "1");
+  var counted = inputEl("counted_quantity", "number", "0");
+  var valueDelta = inputEl("value_delta_usd_cents", "number", "0");
   var eventForm = document.createElement("form");
   eventForm.setAttribute("novalidate", "novalidate");
   eventForm.appendChild(formField("Asset", assetSelect));
@@ -1135,7 +1135,7 @@ function renderAssetLifecycle(container: HTMLElement): void {
   var disposalForm = document.createElement("form");
   disposalForm.setAttribute("novalidate", "novalidate");
   var disposalReason = textAreaEl("reason", 3);
-  var proceeds = inputEl("expected_proceeds_usd_cents", "integer", "0");
+  var proceeds = inputEl("expected_proceeds_usd_cents", "number", "0");
   disposalForm.appendChild(formField("Disposal reason", disposalReason));
   disposalForm.appendChild(formField("Expected proceeds in USD cents", proceeds));
   var propose = buttonEl("Propose disposal", "submit", "button-danger");

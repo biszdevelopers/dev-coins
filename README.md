@@ -17,7 +17,7 @@ administrative action enters a hash-chained audit log.
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml"><img alt="Security" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml/badge.svg"></a>
   <a href="https://biszdevelopers.github.io/dev-coins/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-2E8B57"></a>
-  <a href="https://github.com/biszdevelopers/dev-coins/releases"><img alt="Release: 0.3.0" src="https://img.shields.io/badge/release-0.3.0-blue"></a>
+  <a href="https://github.com/biszdevelopers/dev-coins/releases"><img alt="Release: 0.4.0" src="https://img.shields.io/badge/release-0.4.0-blue"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C">
   <img alt="Drogon" src="https://img.shields.io/badge/server-Drogon-2E8B57">
@@ -29,7 +29,7 @@ administrative action enters a hash-chained audit log.
 
 **Documentation:** <https://biszdevelopers.github.io/dev-coins/>
 
-**Status:** `0.3.0` pilot release. Features and API may change. Do not use
+**Status:** `0.4.0` pilot release. Features and API may change. Do not use
 it with real money or real student data until the deployment gates in
 [SECURITY_STATUS.md](SECURITY_STATUS.md) are closed for your environment.
 
@@ -73,6 +73,10 @@ that is understandable by beginners and rigorous enough for an auditor:
 
 ## Screenshots
 
+Captured from the local development build using synthetic smoke-test data. The
+documentation screenshot gallery covers every page, tab, and login state in
+both light and dark modes; the images below are a selection.
+
 | Member dashboard | Continuous market |
 |---|---|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Market](docs/screenshots/markets.png) |
@@ -88,6 +92,10 @@ that is understandable by beginners and rigorous enough for an auditor:
 | Index and reports | Security and privacy |
 |---|---|
 | ![Analytics](docs/screenshots/analytics.png) | ![Security](docs/screenshots/security.png) |
+
+| Dark mode dashboard | Dark mode Archive |
+|---|---|
+| ![Dark dashboard](docs/screenshots/dark-dashboard.png) | ![Dark Archive](docs/screenshots/dark-archive.png) |
 
 ## What you can do
 
@@ -265,7 +273,7 @@ environment details.
 | Content proposals suite | **4 passed** |
 | Evidence retention and scanner suite | **4 passed** |
 | Database integrity suite | **7 passed** |
-| Accessibility scans (axe-core, 3 scans, light and dark) | **passed** |
+| Accessibility scans (axe-core, 5 Playwright tests, 50 light/dark page scans including every tab) | **passed** |
 | Authenticated load test (200 requests, concurrency 8) | **0 errors, p95 24.92 ms** |
 | Live restore drill (scratch database plus second server) | **passed** |
 | TSan (WSL, 181 unit and 175 domain tests) | **passed** |
@@ -275,13 +283,13 @@ environment details.
 | Deadline suspensions suite | **2 passed** |
 | Defence suite | **4 passed** |
 | Verification record suite | **2 passed** |
-| Browser member flows (Playwright, Chromium, desktop and 375px) | **5 passed** |
+| Browser tests (Playwright, Chromium, dark/mobile/login/CSP/cache, desktop, 375px and 320px) | **13 passed** |
 | Fresh source clone and setup (`git clone`, `make setup`, `make doctor`, `pnpm build`) | **passed** |
 | ES5 bundle parse and forbidden-runtime scan | **passed** |
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
 | Ledger reconciliation after live API flows | **0 unbalanced transactions, 0 wallet-cache mismatches** |
 | GitHub Actions (Linux, Windows, frontend, ASan/UBSan, clang-tidy, dependency audit, docs) | **all jobs passed** |
-| GitHub Actions releases (`v0.3.0`) | **Linux tar.gz and Windows zip built, tested, checksummed, and published** |
+| GitHub Actions releases (`v0.4.0`) | **Linux tar.gz and Windows zip built, tested, checksummed, and published** |
 
 Not yet verified: actual IE11 runtime (the bundle is ES5-parse checked, but IE11
 is retired and not available in this environment), independent penetration
@@ -406,7 +414,7 @@ native release from a shell, verify its checksum, and follow the server runbook.
 Linux (`tar.gz`):
 
 ```bash
-VERSION=v0.3.0
+VERSION=v0.4.0
 mkdir -p "/tmp/dcms-$VERSION" && cd "/tmp/dcms-$VERSION"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
@@ -416,15 +424,15 @@ tar -xzf dcms-linux-x86_64.tar.gz
 
 ```bash
 # GitHub CLI or wget alternatives for the same assets:
-gh release download v0.3.0 --repo biszdevelopers/dev-coins \
-  --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-v0.3.0"
-wget -q https://github.com/biszdevelopers/dev-coins/releases/download/v0.3.0/dcms-linux-x86_64.tar.gz
+gh release download v0.4.0 --repo biszdevelopers/dev-coins \
+  --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-v0.4.0"
+wget -q https://github.com/biszdevelopers/dev-coins/releases/download/v0.4.0/dcms-linux-x86_64.tar.gz
 ```
 
 Windows (`zip`, PowerShell):
 
 ```powershell
-$Version = "v0.3.0"
+$Version = "v0.4.0"
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile dcms-windows-x86_64.zip
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip.sha256" -OutFile dcms-windows-x86_64.zip.sha256
 Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256

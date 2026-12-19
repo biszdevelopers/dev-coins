@@ -281,6 +281,14 @@ Performed on 2026-12-10 (see [TEST_RESULTS.md](../../TEST_RESULTS.md)):
 6. **Ledger reconciliation**: zero unbalanced transactions and zero wallet-cache
    mismatches after live API flows.
 
+Current browser baseline (2026-12-19): 13 Playwright tests pass, including 50
+axe-core WCAG 2.0/2.1 A/AA page scans across light and dark themes, all pages
+and tabs, dark-surface checks, 375px and 320px overflow checks, CSP/cache
+headers, and login/recovery/MFA/logout flows. Screenshot coverage includes all
+41 captured views in both themes. See [TEST_RESULTS.md](../../TEST_RESULTS.md)
+section 2.3. Automated checks do not replace manual assistive-technology,
+IE11-runtime, or independent security review.
+
 Not yet performed:
 
 - Sanitizers, ThreadSanitizer, static analysis, fuzzing, dependency scans, and

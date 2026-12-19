@@ -152,7 +152,16 @@ export function initLoginPage(): void {
             return;
           }
           if (error.code === "INVALID_CREDENTIALS" || error.status === 401) {
-            showAlert("Invalid username or password.");
+            showAlert(
+              mfaVisible
+                ? "Invalid username, password, or authenticator code."
+                : "Invalid username or password.",
+            );
+            if (mfaVisible) {
+              mfaEl.focus();
+            } else {
+              passwordEl.focus();
+            }
             return;
           }
           showAlert(error.message);
@@ -163,13 +172,19 @@ export function initLoginPage(): void {
           showAlert("Enter the authenticator code and sign in again.");
           return;
         }
+        if (!isRecord(data) || !data["member"]) {
+          showAlert("Sign in failed. The server response was invalid.");
+          return;
+        }
         window.location.href = "index.html";
       },
       { suppressUnauthorized: true },
     );
   });
 
-  usernameEl.focus();
+  if (window.innerWidth > 760) {
+    usernameEl.focus();
+  }
 
   var registerForm = document.getElementById("register-form") as HTMLFormElement | null;
   var registerToken = document.getElementById("register-token") as HTMLInputElement | null;

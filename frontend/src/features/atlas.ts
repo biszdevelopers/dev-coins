@@ -77,7 +77,6 @@ export function renderAtlas(container: HTMLElement): void {
   container.appendChild(reviewNotice);
   container.appendChild(reviewBody);
 
-  var challengeCache: unknown[] = [];
 
   function loadOverview(): void {
     showLoading(regionBody, "Loading campaign...");
@@ -203,7 +202,6 @@ export function renderAtlas(container: HTMLElement): void {
         return;
       }
       var records = readItems(data);
-      challengeCache = records;
       clearChildren(challengeBody);
       var index: number;
       for (index = 0; index < records.length; index += 1) {
@@ -463,8 +461,8 @@ function renderCommunityObjectives(container: HTMLElement): void {
       false,
     );
     var sourceFilter = inputEl("source_filter", "text");
-    var threshold = inputEl("threshold", "integer", "1");
-    var rewardXp = inputEl("reward_xp", "integer", "100");
+    var threshold = inputEl("threshold", "number", "1");
+    var rewardXp = inputEl("reward_xp", "number", "100");
     var startsAt = inputEl("starts_at", "datetime-local");
     var endsAt = inputEl("ends_at", "datetime-local");
     var submit = buttonEl("Create objective", "submit", "button-primary");
@@ -664,7 +662,7 @@ function renderAtlasAuthoring(container: HTMLElement): void {
   var regionCode = inputEl("code", "text");
   var regionName = inputEl("name", "text");
   var regionDescription = textAreaEl("description", 2);
-  var regionSort = inputEl("sort_order", "integer", "0");
+  var regionSort = inputEl("sort_order", "number", "0");
   var regionSeason = inputEl("season_code", "text");
   var regionStarts = inputEl("starts_at", "datetime-local");
   var regionEnds = inputEl("ends_at", "datetime-local");
@@ -705,7 +703,7 @@ function renderAtlasAuthoring(container: HTMLElement): void {
     ],
     false,
   );
-  var challengeXp = inputEl("xp_reward", "integer", "50");
+  var challengeXp = inputEl("xp_reward", "number", "50");
   var challengeEvidence = inputEl("evidence_required", "text");
   var challengeRubric = textAreaEl("rubric", 5);
   challengeRubric.value = '{"criteria":[{"name":"Evidence","weight":100,"description":"What is checked."}]}';
@@ -728,11 +726,11 @@ function renderAtlasAuthoring(container: HTMLElement): void {
   var chapterTitle = inputEl("title", "text");
   var chapterDescription = textAreaEl("description", 2);
   var chapterKnowledge = textAreaEl("knowledge_entry", 3);
-  var chapterSort = inputEl("sort_order", "integer", "0");
+  var chapterSort = inputEl("sort_order", "number", "0");
   var chapterPrerequisite = selectEl("prerequisite_code", [{ value: "", label: "None" }], false);
   var chapterScenario = selectEl("scenario_code", [{ value: "", label: "None" }], false);
   var chapterChallenge = selectEl("challenge_code", [{ value: "", label: "None" }], false);
-  var chapterXp = inputEl("xp_reward", "integer", "100");
+  var chapterXp = inputEl("xp_reward", "number", "100");
   var chapterSave = buttonEl("Save chapter draft", "submit", "button-primary");
   chapterForm.appendChild(formField("Chapter code", chapterCode));
   chapterForm.appendChild(formField("Region", chapterRegion));

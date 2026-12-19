@@ -733,7 +733,7 @@ export function renderAdmin(container: HTMLElement): void {
     );
     var reason = textAreaEl("reason", 3);
     var evidence = textAreaEl("evidence", 2);
-    var minutes = inputEl("duration_minutes", "integer", "10080");
+    var minutes = inputEl("duration_minutes", "number", "10080");
     var submit = buttonEl("Propose sanction", "submit", "button-primary");
     form.appendChild(formField("Username", username));
     form.appendChild(formField("Kind", kind));
