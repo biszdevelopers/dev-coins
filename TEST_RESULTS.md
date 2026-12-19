@@ -2,9 +2,9 @@
 
 Verification dates: 2026-12-10 for the original recorded suites, 2026-12-11 for
 the source and feature audit, 2026-12-14 for the dual-backend verification,
-2026-12-18 for the `v0.3.0` release packaging and documentation verification, and
+2026-12-18 for the `v0.3.0` release packaging and documentation verification,
 2026-12-19 for the dark-mode, mobile, login, CSP, and full screenshot coverage
-pass. The results were recorded against the current working
+pass, and 2026-12-19 for the published `v0.4.0` release verification. The results were recorded against the current working
 tree after the security hardening in migration 007, the session-bound MFA
 changes, the XP/Archive implementation in migrations 010-012, the Build Lab
 tables, the AI subsidy tables in migration 015, and the member lifecycle tables
@@ -109,7 +109,7 @@ the API suites.
 | JavaScript dependency audit | No known vulnerabilities at high severity | `pnpm audit --audit-level high` |
 | License inventory | Generated; system entries need manual review | `scripts/license-inventory.ps1` |
 | GitHub Actions | All jobs passed | Runs [48535733144](https://github.com/biszdevelopers/dev-coins/actions/runs/48535733144), [48535732939](https://github.com/biszdevelopers/dev-coins/actions/runs/48535732939) |
-| GitHub Actions release publication | `v0.3.0` Linux `tar.gz` and Windows `zip` build, package, and publish verified; `v0.2.0` historical | Release workflow run and downloaded artifacts; checksums and bundled DLL launch verified |
+| GitHub Actions release publication | `v0.4.0` Linux `tar.gz` and Windows `zip` build, package, and publish verified; `v0.3.0` historical | Release workflow run 50447726297 and downloaded artifacts; checksums and bundled DLL launch verified |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
 The 357 CTest registrations are not 357 unique test definitions.
@@ -223,6 +223,42 @@ databases:
 
 Not verified in this pass: real IE11 runtime execution (construction and ES5
 parse audit only) and live Cloudflare edge injection behavior.
+
+### 2.4 Published v0.4.0 release (2026-12-19)
+
+Pull request [#4](https://github.com/biszdevelopers/dev-coins/pull/4) merged the
+conventional commits into `main` as
+`42ded98006702d8c355470dcda519a42a174b08d`. The Release workflow run
+[50447726297](https://github.com/biszdevelopers/dev-coins/actions/runs/50447726297)
+built, tested, and published **DCMS v0.4.0** as the Latest GitHub Release at
+<https://github.com/biszdevelopers/dev-coins/releases/tag/v0.4.0> with:
+
+- `dcms-linux-x86_64.tar.gz` (4,457,663 bytes) and
+  `dcms-linux-x86_64.tar.gz.sha256`
+- `dcms-windows-x86_64.zip` (10,253,442 bytes) and
+  `dcms-windows-x86_64.zip.sha256`
+- `SHA256SUMS` covering both archives
+
+The workflow passed both platform builds, CTest, PostgreSQL 18 and SQLite
+integration suites, secret scans, packaging, metadata checks, and publication.
+The published assets were downloaded and verified:
+
+- `dcms-linux-x86_64.tar.gz`: SHA-256
+  `566211a3402580b1332a889e6490f9ebb44e0281beecec28e85e4a2f3fa15c2e`
+  matched both the `.sha256` file and `SHA256SUMS`; extraction and
+  `verify-runtime.sh` passed in WSL Ubuntu.
+- `dcms-windows-x86_64.zip`: SHA-256
+  `5ee1c1b90ca660ff83f85e20d8909e22c573acbafa81097eb3a8d601366c46d9`
+  matched both the `.sha256` file and `SHA256SUMS`; extraction and
+  `verify-runtime.cmd` passed with bundled DLLs.
+- The extracted Windows artifact migrated and seeded SQLite, served
+  `/css/app.css` with `Cache-Control: no-cache` and the dark-mode media query,
+  started successfully, and passed smoke 23/23.
+- Release notes contain Linux and Windows shell download, checksum,
+  verification, and dual-engine migration guidance for `v0.4.0`.
+
+The `v0.4.0` tag points at merge commit `42ded98`; later documentation commits
+on `main` record this verification without moving the release tag.
 
 ## 3. Build
 
