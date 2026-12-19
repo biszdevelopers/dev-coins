@@ -140,7 +140,7 @@ The order below respects dependencies. It is a suggestion, not a commitment.
 | Gate | Command or method | Result | Date | Reviewer |
 |---|---|---|---|---|
 | Debug build | `cmake --build --preset dev` | Passed | 2026-12-09 | Automated |
-| Release build | `.github/workflows/release.yml` | Passed; `v0.3.0` Linux `tar.gz` and Windows `zip` published | 2026-12-18 | Automated |
+| Release build | `.github/workflows/release.yml` | Passed; `v0.4.0` Linux `tar.gz` and Windows `zip` published | 2026-12-19 | Automated |
 | GitHub Actions release | `.github/workflows/release.yml` | Both platform artifacts, both migration engines, bundled Windows DLLs, and checksum files verified | 2026-12-18 | Automated |
 | Unit tests | `ctest --preset dev` | 357 registrations passed | 2026-12-09 | Automated |
 | Domain harness | `dcms-domain-tests.exe` | 175 cases passed | 2026-12-09 | Automated |

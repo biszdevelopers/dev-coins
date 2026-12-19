@@ -16,7 +16,7 @@ decision.
 | Check | Result | Evidence |
 |---|---|---|
 | Debug build | Passed 2026-12-09 | GCC 16.2.0, CMake/Ninja, MSYS2 UCRT64 |
-| Release build | Passed 2026-12-18; published as `v0.3.0` | GitHub Actions Release workflow; Linux `tar.gz` and Windows `zip` checksums verified |
+| Release build | Passed 2026-12-19; published as `v0.4.0` | GitHub Actions Release workflow; Linux `tar.gz` and Windows `zip` checksums verified |
 | Database backends | PostgreSQL 18 and SQLite 3 | CTest 357/357; SQLite smoke/feature and subsystem suites; PostgreSQL smoke 23/23; restore and transfer drills |
 | Admin control plane | Implemented and tested | Overview, Features, Members, Settings, Audit tabs, 22 module flags, maintenance mode, MFA step-up, audit records |
 | Unit and security tests | Passed 181 cases | `dcms-tests`; see TEST_RESULTS.md |

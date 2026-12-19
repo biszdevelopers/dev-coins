@@ -32,7 +32,7 @@ features:
 ---
 
 ::: info Verified baseline, not a certification
-DCMS `0.3.0` is a published pilot release with native Linux and Windows
+DCMS `0.4.0` is a published pilot release with native Linux and Windows
 artifacts and dual PostgreSQL 18 / SQLite 3 backends. Features and the HTTP API
 may still change, and the gaps in [Known Limitations](/development/KNOWN_LIMITATIONS)
 are not all closed. Do not use it with real money or real student data without
@@ -230,7 +230,7 @@ either PostgreSQL 18 or SQLite 3.
 
 ```bash
 # Linux shell download, checksum, and extract
-VERSION=v0.3.0
+VERSION=v0.4.0
 mkdir -p "/tmp/dcms-$VERSION" && cd "/tmp/dcms-$VERSION"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
@@ -240,14 +240,14 @@ tar -xzf dcms-linux-x86_64.tar.gz
 
 ```powershell
 # Windows PowerShell download and extract
-$Version = "v0.3.0"
+$Version = "v0.4.0"
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile dcms-windows-x86_64.zip
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/SHA256SUMS" -OutFile SHA256SUMS
 Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256
 Expand-Archive -LiteralPath .\dcms-windows-x86_64.zip -DestinationPath C:\
 ```
 
-`gh release download v0.3.0` and `wget` also work. Each archive contains
+`gh release download v0.4.0` and `wget` also work. Each archive contains
 `share/dcms/migrations-postgres` and `share/dcms/migrations-sqlite`; point
 `DCMS_MIGRATIONS_DIR` at the matching directory when running `--migrate`.
 The build and release pipeline is documented in
