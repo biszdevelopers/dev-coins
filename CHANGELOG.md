@@ -17,7 +17,18 @@ Versioning.
 
 ### Fixed
 
-- Nothing yet.
+- Stop Cloudflare from injecting its per-request JS-detections inline script by
+  sending `Cache-Control: no-transform` on static responses, removing the stale
+  static CSP hash that caused console errors on every HTML page while keeping
+  the Web Analytics beacon origin allowed without `unsafe-inline`.
+- Legacy UUID-keyed database transfer now supports PostgreSQL and SQLite
+  destinations, disables projection triggers during the copy to avoid
+  double-counting XP, wallets, and other derived rows, rejects non-empty
+  destinations, resets PostgreSQL identity sequences, and re-chains audit
+  events for the new integer identities.
+- The server refuses to start against a legacy UUID-keyed PostgreSQL schema
+  with migration guidance instead of serving a deployment whose logins fail
+  on audit inserts.
 
 ### Security
 

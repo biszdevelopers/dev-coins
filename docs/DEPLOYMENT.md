@@ -261,25 +261,45 @@ The release is not cryptographically signed; verify the checksum, review
 ### Moving an existing PostgreSQL database
 
 The integer-keyed schema is a new lineage. To move a database created by the
-previous UUID-keyed migrations (PostgreSQL or SQLite target):
+previous UUID-keyed migrations, prepare an empty destination database with the
+new migrations, then copy the old rows into it:
 
 ```bash
-# 1. Apply the new schema to an empty SQLite database.
+# 1a. SQLite destination: apply the new schema to an empty file.
 DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db \
 DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-sqlite \
-  dcms-server --migrate
+  /opt/dcms/current/bin/dcms-server --migrate
+# 1b. PostgreSQL destination: apply the new schema to an empty database.
+DCMS_DATABASE_URL="postgresql://dcms_owner:owner-secret@127.0.0.1:5432/dcms_new" \
+DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-postgres \
+  /opt/dcms/current/bin/dcms-server --migrate
 # 2. Copy rows, remapping UUID keys to integer identities.
 python3 scripts/transfer-db.py \
   --from "postgresql://dcms:secret@old-host/dcms" \
-  --to /var/lib/dcms/dcms.db
-# 3. The tool prints row counts and runs PRAGMA foreign_key_check.
+  --to "postgresql://dcms_owner:owner-secret@127.0.0.1:5432/dcms_new"
+# Or --to /var/lib/dcms/dcms.db for the SQLite destination.
 ```
 
 The source and destination must use the same `DCMS_MFA_KEY`, because MFA
-secrets and audit signatures are copied unchanged. Keep the old database until
-the restored server has been verified. The tool refuses to run against a
-destination that has not been migrated. It replaces reference rows inserted by
-the migration with the source rows.
+secrets are copied unchanged (the default audit snapshot signing key is derived
+from it). Keep the old database until the restored server has been verified.
+
+The tool requires `psql`, refuses a destination that has not been migrated, and
+refuses a destination that already contains application rows. It replaces
+reference rows inserted by the migration with the mapped source rows, disables
+projection triggers while copying so `xp_balances`, `wallets`, and other
+derived tables are not double-counted, then re-enables the triggers and
+validates foreign keys. It re-chains `audit_events` and updates `audit_heads`
+for the new integer identities so `/api/v1/audit/verify` validates the migrated
+history. Legacy `audit_snapshots` are copied as historical records but their
+signatures cover the old UUID chain and no longer verify; create a fresh
+snapshot after migration and archive the old one if needed.
+
+Upgrade order: stop the old service, back up the old database, create and
+migrate the empty destination, run `transfer-db.py` once, point the new server
+at the destination, and verify login, `/api/v1/audit/verify`, and the audit
+chain before switching traffic. Do not rerun the transfer against a destination
+that already has data.
 
 ## 3. Prepare the server
 

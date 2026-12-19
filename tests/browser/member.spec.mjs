@@ -251,7 +251,7 @@ test.describe("DCMS member browser flow", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("login page CSP allows Cloudflare edge scripts without unsafe-inline", async ({
+  test("CSP allows analytics without hashes and responses forbid edge script injection", async ({
     request,
   }) => {
     for (const path of ["/login.html", "/index.html"]) {
@@ -264,13 +264,15 @@ test.describe("DCMS member browser flow", () => {
       expect(meta, `${path} CSP meta tag`).not.toBeNull();
       const policy = meta[1];
       expect(policy).toContain("https://static.cloudflareinsights.com");
-      expect(policy).toContain(
-        "'sha256-NjhmJevyVrcArpq6gR0iu6Ic4koYnXLS20ESzzakUPs='",
-      );
       expect(policy).not.toContain("'unsafe-inline'");
+      expect(policy).not.toContain("'sha256-");
       const header = response.headers()["content-security-policy"] || "";
       expect(header).toContain("https://static.cloudflareinsights.com");
       expect(header).not.toContain("'unsafe-inline'");
+      expect(header).not.toContain("'sha256-");
+      const cacheControl = response.headers()["cache-control"] || "";
+      expect(cacheControl).toContain("no-cache");
+      expect(cacheControl).toContain("no-transform");
     }
   });
 
@@ -280,6 +282,7 @@ test.describe("DCMS member browser flow", () => {
     const response = await request.get("/css/app.css");
     expect(response.ok()).toBe(true);
     expect(response.headers()["cache-control"] || "").toContain("no-cache");
+    expect(response.headers()["cache-control"] || "").toContain("no-transform");
     const css = await response.text();
     expect(css).toContain("@media (prefers-color-scheme: dark)");
     expect(css).toContain("color-scheme: dark");

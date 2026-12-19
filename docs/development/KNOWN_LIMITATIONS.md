@@ -94,8 +94,10 @@ The remaining items are operational or external:
 - a vendor-specific print or carrier API; the CSV export and tracking fields are
   implemented (ADR-016);
 - IE11 runtime behavior; IE11 is not a supported runtime target (ADR-012);
-  legacy UUID-keyed PostgreSQL databases require `scripts/transfer-db.py` before
-  switching to the integer-keyed schema; SQLite serializes writers to one node.
+  legacy UUID-keyed PostgreSQL databases require `scripts/transfer-db.py` into
+  a freshly migrated PostgreSQL or SQLite database before switching to the
+  integer-keyed schema (legacy audit snapshots are not re-signed); SQLite
+  serializes writers to one node.
 - a manual assistive-technology review beyond the automated axe-core scan;
 - TSan has a Linux CI job and a WSL result (181 unit and 175 domain tests);
   Windows TSan is not a target;

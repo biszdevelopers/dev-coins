@@ -124,6 +124,20 @@ void Database::initialize(const Config& config)
     }
 
     gDb = std::make_unique<Db>(gWriter.get(), gReader.get(), gDialect);
+    if (gDialect == Dialect::Postgres)
+    {
+        auto rows = gDb->execSqlSync(
+            "SELECT data_type FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = 'organizations' "
+            "AND column_name = 'id'");
+        if (!rows.empty() &&
+            rows[0]["data_type"].as<std::string>() == "uuid")
+            throw std::runtime_error(
+                "legacy UUID-keyed schema detected; move the database with "
+                "scripts/transfer-db.py into a freshly migrated PostgreSQL or "
+                "SQLite database before starting the server (see "
+                "docs/DEPLOYMENT.md)");
+    }
 }
 
 Db& Database::client()
