@@ -98,6 +98,22 @@ body {
   border-bottom: 1px solid #c8c8c8;
 }
 
+/* VitePress shows the desktop menu at 768px, but the grouped navigation
+   needs the 960px sidebar layout to fit; keep hamburger navigation below 960px. */
+@media (min-width: 768px) and (max-width: 959px) {
+  .VPNavBarMenu {
+    display: none !important;
+  }
+
+  .VPNavBarHamburger {
+    display: flex !important;
+  }
+
+  .VPNavScreen {
+    display: block !important;
+  }
+}
+
 .VPNavBar.has-sidebar .curtain {
   display: none;
 }
