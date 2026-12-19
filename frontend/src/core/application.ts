@@ -204,9 +204,14 @@ function bindLogout(): void {
   button.addEventListener("click", function () {
     var target = button as HTMLButtonElement;
     target.disabled = true;
-    post<unknown>("/auth/logout", null, function () {
-      window.location.href = "login.html";
-    });
+    post<unknown>(
+      "/auth/logout",
+      null,
+      function () {
+        window.location.href = "login.html";
+      },
+      { suppressUnauthorized: true },
+    );
   });
 }
 
