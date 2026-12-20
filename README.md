@@ -17,7 +17,7 @@ administrative action enters a hash-chained audit log.
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml"><img alt="Security" src="https://github.com/biszdevelopers/dev-coins/actions/workflows/security.yml/badge.svg"></a>
   <a href="https://biszdevelopers.github.io/dev-coins/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-2E8B57"></a>
-  <a href="https://github.com/biszdevelopers/dev-coins/releases"><img alt="Release: 0.4.1" src="https://img.shields.io/badge/release-0.4.1-blue"></a>
+  <a href="https://github.com/biszdevelopers/dev-coins/releases"><img alt="Release: 0.4.2" src="https://img.shields.io/badge/release-0.4.2-blue"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C">
   <img alt="Drogon" src="https://img.shields.io/badge/server-Drogon-2E8B57">
@@ -29,7 +29,7 @@ administrative action enters a hash-chained audit log.
 
 **Documentation:** <https://biszdevelopers.github.io/dev-coins/>
 
-**Status:** `0.4.1` pilot release. Features and API may change. Do not use
+**Status:** `0.4.2` pilot release. Features and API may change. Do not use
 it with real money or real student data until the deployment gates in
 [SECURITY_STATUS.md](SECURITY_STATUS.md) are closed for your environment.
 
@@ -251,7 +251,7 @@ environment details.
 | Check | Result |
 |---|---|
 | Dual database backends (PostgreSQL 18 and SQLite 3) | **same binary, generated schemas, both-engine HTTP suites** |
-| CTest registrations (unit, domain, security, fuzz) | **357 passed** |
+| CTest registrations (unit, domain, security, fuzz) | **359 passed** |
 | Domain/security unit tests (GoogleTest) | **181 passed (includes XP, Archive, Build Lab, AI subsidy, and bounty allocation rules)** |
 | Black-box API and security smoke suite | **23 passed** |
 | Extended integration suite (MFA, revisions, teams, milestones, retirement, rejection, races, auction settlement/dispute, automatic auction close, verified index) | **12 passed** |
@@ -289,7 +289,7 @@ environment details.
 | Economic simulator self-test (10 scenarios, deterministic) | **passed** |
 | Ledger reconciliation after live API flows | **0 unbalanced transactions, 0 wallet-cache mismatches** |
 | GitHub Actions (Linux, Windows, frontend, ASan/UBSan, clang-tidy, dependency audit, docs) | **all jobs passed** |
-| GitHub Actions releases (`v0.4.1`) | **Linux tar.gz and Windows zip built, tested, checksummed, and published** |
+| GitHub Actions releases (`v0.4.2`) | **Linux tar.gz and Windows zip built, tested, checksummed, and published** |
 
 Not yet verified: actual IE11 runtime (the bundle is ES5-parse checked, but IE11
 is retired and not available in this environment), independent penetration
@@ -421,7 +421,7 @@ native release from a shell, verify its checksum, and follow the server runbook.
 Linux (`tar.gz`):
 
 ```bash
-VERSION=v0.4.1
+VERSION=v0.4.2
 mkdir -p "/tmp/dcms-$VERSION" && cd "/tmp/dcms-$VERSION"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
@@ -431,15 +431,15 @@ tar -xzf dcms-linux-x86_64.tar.gz
 
 ```bash
 # GitHub CLI or wget alternatives for the same assets:
-gh release download v0.4.1 --repo biszdevelopers/dev-coins \
-  --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-v0.4.1"
-wget -q https://github.com/biszdevelopers/dev-coins/releases/download/v0.4.1/dcms-linux-x86_64.tar.gz
+gh release download v0.4.2 --repo biszdevelopers/dev-coins \
+  --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-v0.4.2"
+wget -q https://github.com/biszdevelopers/dev-coins/releases/download/v0.4.2/dcms-linux-x86_64.tar.gz
 ```
 
 Windows (`zip`, PowerShell):
 
 ```powershell
-$Version = "v0.4.1"
+$Version = "v0.4.2"
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile dcms-windows-x86_64.zip
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip.sha256" -OutFile dcms-windows-x86_64.zip.sha256
 Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256

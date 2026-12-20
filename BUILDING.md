@@ -72,7 +72,7 @@ gh workflow run ci.yml --ref main
 ### Release: `.github/workflows/release.yml`
 
 The release workflow runs when a tag beginning with `v` is pushed, for example
-`v0.4.1`. It builds both native artifacts in parallel:
+`v0.4.2`. It builds both native artifacts in parallel:
 
 - **Linux** (`ubuntu-24.04`): builds the ES5 frontend, compiles a Release build,
   runs CTest, runs the PostgreSQL 18 and SQLite integration suites, scans for
@@ -132,8 +132,8 @@ line match; stale objects cannot silently enter a release.
 Commit the version you want to release, then create and push an annotated tag:
 
 ```bash
-git tag -a v0.4.1 -m "DCMS v0.4.1"
-git push origin v0.4.1
+git tag -a v0.4.2 -m "DCMS v0.4.2"
+git push origin v0.4.2
 ```
 
 The tag push starts `.github/workflows/release.yml` from that exact tagged
@@ -181,7 +181,7 @@ database engines.
 ### Linux
 
 ```bash
-VERSION=v0.4.1
+VERSION=v0.4.2
 mkdir -p "/tmp/dcms-$VERSION" && cd "/tmp/dcms-$VERSION"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
@@ -197,8 +197,8 @@ cat RUNTIME-DEPENDENCIES.txt
 manual URLs:
 
 ```bash
-gh release download v0.4.1 --repo biszdevelopers/dev-coins \
-  --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-v0.4.1"
+gh release download v0.4.2 --repo biszdevelopers/dev-coins \
+  --pattern 'dcms-linux-x86_64.tar.gz*' --dir "/tmp/dcms-v0.4.2"
 ```
 
 The release page also has `SHA256SUMS` covering both platforms:
@@ -215,7 +215,7 @@ checkouts are in [docs/development/SOURCE_CHECKOUT.md](docs/development/SOURCE_C
 ### Windows (PowerShell)
 
 ```powershell
-$Version = "v0.4.1"
+$Version = "v0.4.2"
 $Dir = Join-Path $env:TEMP "dcms-$Version"
 New-Item -ItemType Directory -Force $Dir | Out-Null
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile "$Dir\dcms-windows-x86_64.zip"
@@ -247,7 +247,7 @@ The authoritative runbook for both operating systems and both databases is
 A typical versioned layout is `/opt/dcms`:
 
 ```bash
-VERSION=v0.4.1
+VERSION=v0.4.2
 RELEASE_DIR="/opt/dcms/releases/$VERSION"
 sudo install -d -o root -g root -m 0755 /opt/dcms /opt/dcms/releases "$RELEASE_DIR"
 sudo tar -xzf dcms-linux-x86_64.tar.gz --strip-components=1 -C "$RELEASE_DIR"

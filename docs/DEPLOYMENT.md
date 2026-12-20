@@ -107,7 +107,7 @@ Download and verify from a shell (choose `gh`, `curl`, or `wget`; this example
 uses `curl`):
 
 ```bash
-VERSION=v0.4.1
+VERSION=v0.4.2
 mkdir -p "/tmp/dcms-$VERSION"
 curl -fL -o "/tmp/dcms-$VERSION/dcms-linux-x86_64.tar.gz" \
   "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
@@ -131,7 +131,7 @@ wget -q -O "dcms-linux-x86_64.tar.gz.sha256" \
 Install under a versioned prefix:
 
 ```bash
-VERSION=v0.4.1
+VERSION=v0.4.2
 RELEASE_DIR="/opt/dcms/releases/$VERSION"
 sudo install -d -o root -g root -m 0755 /opt/dcms /opt/dcms/releases "$RELEASE_DIR"
 sudo tar -xzf dcms-linux-x86_64.tar.gz --strip-components=1 -C "$RELEASE_DIR"
@@ -224,7 +224,7 @@ The Windows archive is self-contained for Windows 10/11 x86-64. Download it
 with PowerShell `Invoke-WebRequest`, `curl.exe`, or `gh`:
 
 ```powershell
-$Version = "v0.4.1"
+$Version = "v0.4.2"
 $Dir = Join-Path $env:TEMP "dcms-$Version"
 New-Item -ItemType Directory -Force $Dir | Out-Null
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile "$Dir\dcms-windows-x86_64.zip"
@@ -487,11 +487,11 @@ file before exposing the release.
 
 ## 5. Download, verify, and install the Linux release
 
-Set the version you are installing. The examples use `v0.4.1`; replace it with
+Set the version you are installing. The examples use `v0.4.2`; replace it with
 the release you intend to run.
 
 ```bash
-VERSION=v0.4.1
+VERSION=v0.4.2
 RELEASE_DIR="/opt/dcms/releases/$VERSION"
 mkdir -p "/tmp/dcms-$VERSION"
 curl -fL -o "/tmp/dcms-$VERSION/dcms-linux-x86_64.tar.gz" \

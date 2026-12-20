@@ -1,6 +1,6 @@
 {
   "name": "dcms",
-  "version-string": "0.4.1",
+  "version-string": "0.4.2",
   "description": "DevCoin Management System C++ server and tests",
   "dependencies": [
     {

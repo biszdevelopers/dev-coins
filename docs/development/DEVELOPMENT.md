@@ -130,7 +130,7 @@ ctest --preset dev --output-on-failure
 
 The Release build passed locally and in the GitHub Actions Linux and Windows
 Release jobs on 2026-12-19. The `dev` preset compiled the server, simulator, and
-test executables on the same toolchain; the published `v0.4.1` artifacts are the
+test executables on the same toolchain; the published `v0.4.2` artifacts are the
 production handoff.
 
 Run the development server:
@@ -530,7 +530,7 @@ Implemented and tested on 2026-12-19:
   toolchain and Linux GCC.
 - GitHub Actions Linux and Windows Release builds, CTest, native PostgreSQL 18
   and SQLite integration tests, artifact packaging, checksum generation, and the
-  `v0.4.1` GitHub Release (Linux `tar.gz` and Windows `zip`).
+  `v0.4.2` GitHub Release (Linux `tar.gz` and Windows `zip`).
 - Dual PostgreSQL 18 and SQLite 3 backends behind one persistence-neutral
   repository layer (45 repositories, zero raw SQL in services or controllers).
 - Admin control plane with overview, 22 module feature flags, maintenance mode,

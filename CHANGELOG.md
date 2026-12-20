@@ -9,6 +9,24 @@ Versioning.
 
 ### Added
 
+- Nothing yet.
+
+### Changed
+
+- Nothing yet.
+
+### Fixed
+
+- Nothing yet.
+
+### Security
+
+- Nothing yet.
+
+## [0.4.2] - 2026-12-20
+
+### Added
+
 - Add SQLite migrations `004_normalize_reference_timestamps.sql` and
   `005_wallet_balance_ledger_guard.sql` to normalize seeded UTC timestamps and
   block direct wallet balance updates outside the ledger trigger.
@@ -49,17 +67,10 @@ Versioning.
   resolution, card-market seller counter-offers, card swaps, printing
   shipment/export/admin order actions, date parsing, form validation, role
   gates, table CSS, notice styling, and tab/skip-link accessibility.
-- Neutralize CSV formula injection in print batch exports, bound money
-  arithmetic against overflow, sanitize download `Content-Disposition`
-  headers, add verified-MFA gates on treasury mutations, equalize login Argon2
-  timing, throttle logins per account including MFA prompts, validate
-  production MFA keys, preserve TOTP replay state across recovery, fail closed
-  when realtime liveness checks fail, and restrict verification record reads.
-- Fix Compose deployment issues for PostgreSQL 18 volumes, SQLite backup tooling
-  and quick-start ordering, root README startup prerequisites, release package
-  simulator exclusion, Cloudflare analytics `connect-src`, and Docker build
-  context hygiene; remove the accidentally committed empty SQLite file.
-
+- Fix Compose deployment issues for PostgreSQL 18 volumes, SQLite backup
+  tooling and quick-start ordering, root README startup prerequisites, release
+  package simulator exclusion, Cloudflare analytics `connect-src`, and Docker
+  build context hygiene; remove the accidentally committed empty SQLite file.
 - Stop Cloudflare from injecting its per-request JS-detections inline script by
   sending `Cache-Control: no-transform` on static and API responses, removing
   the stale static CSP hash that caused console errors on every HTML page while
@@ -110,7 +121,12 @@ Versioning.
 
 ### Security
 
-- Nothing yet.
+- Neutralize CSV formula injection in print batch exports, bound money
+  arithmetic against overflow, sanitize download `Content-Disposition`
+  headers, add verified-MFA gates on treasury mutations, equalize login Argon2
+  timing, throttle logins per account including MFA prompts, validate
+  production MFA keys, preserve TOTP replay state across recovery, fail closed
+  when realtime liveness checks fail, and restrict verification record reads.
 
 ## [0.4.1] - 2026-12-19
 
