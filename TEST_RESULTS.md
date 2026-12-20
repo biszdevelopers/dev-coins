@@ -6,7 +6,8 @@ the source and feature audit, 2026-12-14 for the dual-backend verification,
 2026-12-19 for the dark-mode, mobile, login, CSP, and full screenshot coverage
 pass, 2026-12-19 for the published `v0.4.0` release verification, and
 2026-12-19 for the merged docs site and published `v0.4.1` release
-verification. The results were recorded against the current working
+verification, and 2026-12-20 for the published `v0.4.2` release verification.
+The results were recorded against the current working
 tree after the security hardening in migration 007, the session-bound MFA
 changes, the XP/Archive implementation in migrations 010-012, the Build Lab
 tables, the AI subsidy tables in migration 015, and the member lifecycle tables
@@ -111,7 +112,7 @@ the API suites.
 | JavaScript dependency audit | No known vulnerabilities at high severity | `pnpm audit --audit-level high` |
 | License inventory | Generated; system entries need manual review | `scripts/license-inventory.ps1` |
 | GitHub Actions | All jobs passed | Runs [48535733144](https://github.com/biszdevelopers/dev-coins/actions/runs/48535733144), [48535732939](https://github.com/biszdevelopers/dev-coins/actions/runs/48535732939) |
-| GitHub Actions release publication | `v0.4.1` Linux `tar.gz` and Windows `zip` build, package, and publish verified; `v0.4.0` historical | Release workflow run 50475098304; checksum files match release asset SHA-256 digests; v0.4.0 runtime artifacts verified previously |
+| GitHub Actions release publication | `v0.4.2` Linux `tar.gz` and Windows `zip` build, package, and publish verified; `v0.4.1` historical | Release workflow run 50578032844; checksum files match release asset SHA-256 digests; v0.4.1 runtime artifacts verified previously |
 | Ledger reconciliation | 0 unbalanced, 0 cache mismatches | Smoke suite supply report assertion |
 
 The 357 CTest registrations are not 357 unique test definitions.
@@ -289,6 +290,34 @@ on `main` record this verification without moving the release tag.
   (release prep) both built and deployed successfully. Local builds from
   `docs/` pass, the 41 light/41 dark screenshot gallery audit passes with no
   broken images, and navigation audits pass from 375px through 1920px.
+
+### 2.6 Published v0.4.2 release (2026-12-20)
+
+- Commit `5cc2d7a` resolved the full parallel audit findings across API,
+  database/migrations, frontend, security, deployment, CI, and documentation.
+  Local verification passed: build, CTest 359/359, all 26 API suites, load and
+  SQLite integrity checks, Playwright 13/13, `pnpm typecheck`, `pnpm lint`,
+  `pnpm build`, and `pnpm check:es5`; transfer and SQLite migration regression
+  tests passed. CI run `50574464709` succeeded on Linux GCC Release, Windows
+  MSYS2 UCRT64, Frontend, Documentation, and the Docker image and Compose
+  config job; Security run `50574464663` succeeded.
+- `chore(release): prepare v0.4.2` (`1f69bd9`) bumped CMake, npm, vcpkg,
+  OpenAPI, frontend asset version queries, README, BUILDING, deployment,
+  checkout, and release records to 0.4.2 and added the 0.4.2 changelog.
+- Release workflow run
+  [50578032844](https://github.com/biszdevelopers/dev-coins/actions/runs/50578032844)
+  succeeded and published **DCMS v0.4.2** as Latest at
+  <https://github.com/biszdevelopers/dev-coins/releases/tag/v0.4.2> with:
+  - `dcms-linux-x86_64.tar.gz` (4,544,870 bytes) and `.sha256`
+  - `dcms-windows-x86_64.zip` (10,353,539 bytes) and `.sha256`
+  - `SHA256SUMS`
+- Downloaded checksum files match the release asset SHA-256 digests:
+  Linux `b06c1f0fa05d39edb77e89f8a1fb918e911ce8dd872026f1985760ce09202d43`,
+  Windows `920da58f7d48acde215f89e76816c6b7ac14b47d6369841967fa7bf6f6b11b88`.
+- The Linux and Windows release jobs passed CTest 359/359, temporary
+  PostgreSQL 18 and SQLite integration tests, secret scans, packaging,
+  runtime verification, and metadata checks. Documentation workflow run
+  `50578026617` built and deployed successfully.
 
 ## 3. Build
 
