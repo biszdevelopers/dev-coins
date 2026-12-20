@@ -158,7 +158,7 @@ db-init:
 	  printf 'Install PostgreSQL, add its bin directory to PATH, or set DCMS_PG_BIN in .env.\n' >&2; \
 	  exit 1; \
 	fi; \
-	port="$${DCMS_DB_PORT:-55433}"; \
+	port="$${DCMS_DB_PORT:-55432}"; \
 	user="$${DCMS_DB_USER:-dcms}"; \
 	db="$${DCMS_DB_NAME:-dcms}"; \
 	export PGPASSWORD="$$DCMS_DB_PASSWORD"; \
@@ -222,7 +222,7 @@ db-status:
 	@set -e; \
 	port_override="$${DCMS_DB_PORT:-}"; if [ -f .env ]; then . ./.env; fi; if [ -n "$$port_override" ]; then DCMS_DB_PORT="$$port_override"; fi; \
 	$(PG_BIN_SH) \
-	port="$${DCMS_DB_PORT:-55433}"; \
+	port="$${DCMS_DB_PORT:-55432}"; \
 	if [ -n "$$pgbin" ] && [ -x "$$pgbin/pg_isready$$suffix" ] && \
 	  "$$pgbin/pg_isready$$suffix" -h 127.0.0.1 -p "$$port" >/dev/null 2>&1; then \
 	  printf 'PostgreSQL is accepting connections on 127.0.0.1:%s.\n' "$$port"; \
@@ -237,7 +237,7 @@ db-reset:
 	. ./.env; \
 	$(PG_BIN_SH) \
 	[ -n "$$pgbin" ] || { printf 'PostgreSQL client tools were not found. Set DCMS_PG_BIN.\n' >&2; exit 1; }; \
-	port="$${DCMS_DB_PORT:-55433}"; \
+	port="$${DCMS_DB_PORT:-55432}"; \
 	user="$${DCMS_DB_USER:-dcms}"; \
 	db="$${DCMS_DB_NAME:-dcms}"; \
 	export PGPASSWORD="$$DCMS_DB_PASSWORD"; \

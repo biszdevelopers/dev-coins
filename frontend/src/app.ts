@@ -143,8 +143,15 @@ initApplication(function () {
     }
     startNavigation();
   });
+  var refreshTimer: number | null = null;
   onRealtime(function () {
-    refreshActiveSection();
+    if (refreshTimer !== null) {
+      return;
+    }
+    refreshTimer = window.setTimeout(function () {
+      refreshTimer = null;
+      refreshActiveSection();
+    }, 300);
   });
   startRealtime();
 });

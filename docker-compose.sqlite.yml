@@ -9,9 +9,14 @@ services:
     env_file:
       - .env
     environment:
-      DCMS_ENV: ${DCMS_ENV:-production}
-      DCMS_COOKIE_SECURE: ${DCMS_COOKIE_SECURE:-true}
+      # Compose-specific opt-ins/outs so development values in .env do not
+      # weaken the container defaults. See .env.example.
+      DCMS_ENV: ${DCMS_COMPOSE_ENV:-production}
+      DCMS_COOKIE_SECURE: ${DCMS_COMPOSE_COOKIE_SECURE:-true}
+      DCMS_TRUST_PROXY: ${DCMS_COMPOSE_TRUST_PROXY:-true}
+      DCMS_DATABASE_URL: ""
       DCMS_DATABASE_PATH: /var/lib/dcms/dcms.db
+      DCMS_EVIDENCE_ROOT: /var/lib/dcms/runtime-data
       DCMS_LISTEN_ADDRESS: 0.0.0.0
       DCMS_LISTEN_PORT: ${DCMS_LISTEN_PORT:-8080}
       DCMS_RUN_MIGRATIONS: ${DCMS_RUN_MIGRATIONS:-1}

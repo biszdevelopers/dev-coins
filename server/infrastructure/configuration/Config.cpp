@@ -1,5 +1,6 @@
 #include "infrastructure/configuration/Config.h"
 
+#include <cctype>
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
@@ -35,6 +36,46 @@ bool envBool(const char* name, bool fallback)
     return value == "1" || value == "true" || value == "TRUE" || value == "yes";
 }
 
+bool isHexKey64(const std::string& value)
+{
+    if (value.size() != 64)
+        return false;
+    for (const unsigned char character : value)
+    {
+        if (!std::isxdigit(character))
+            return false;
+    }
+    return true;
+}
+
+bool isPlaceholderMfaKey(const std::string& value)
+{
+    if (value.empty())
+        return true;
+    std::string lower = value;
+    for (char& character : lower)
+        character =
+            static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+    for (std::size_t period = 1; period <= lower.size() / 2; ++period)
+    {
+        if (lower.size() % period != 0)
+            continue;
+        bool periodic = true;
+        for (std::size_t index = period; index < lower.size(); ++index)
+        {
+            if (lower[index] != lower[index - period])
+            {
+                periodic = false;
+                break;
+            }
+        }
+        if (periodic)
+            return true;
+    }
+    return lower ==
+           "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+}
+
 }  // namespace
 
 Config Config::loadFromEnvironment()
@@ -58,9 +99,14 @@ Config Config::loadFromEnvironment()
         throw std::runtime_error(
             "Set DCMS_DATABASE_URL (postgresql://...) or DCMS_DATABASE_PATH "
             "(sqlite file). Example: DCMS_DATABASE_PATH=runtime-data/dcms.db");
-    if (config.mfaKeyHex.size() != 64)
+    if (!isHexKey64(config.mfaKeyHex))
         throw std::runtime_error(
             "DCMS_MFA_KEY must be 64 hexadecimal characters (32 bytes)");
+    if (config.environment == "production" &&
+        isPlaceholderMfaKey(config.mfaKeyHex))
+        throw std::runtime_error(
+            "DCMS_MFA_KEY must not be a placeholder or repeated key in "
+            "production");
     if (!config.auditSigningKeyHex.empty() &&
         config.auditSigningKeyHex.size() != 64)
         throw std::runtime_error(

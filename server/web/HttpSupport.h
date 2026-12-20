@@ -88,5 +88,7 @@ void setSessionCookie(drogon::HttpResponsePtr& response,
                       int ttlHours);
 void clearSessionCookie(drogon::HttpResponsePtr& response);
 void applySecurityHeaders(drogon::HttpResponsePtr& response);
+std::string contentDispositionHeader(const std::string& disposition,
+                                     const std::string& filename);
 
 }  // namespace dcms::web

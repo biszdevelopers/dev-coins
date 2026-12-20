@@ -54,9 +54,8 @@ SQLite needs no cluster, password, or database service:
 
 ```bash
 export DCMS_DATABASE_PATH="$PWD/runtime-data/dcms.db"
-export DCMS_MIGRATIONS_DIR="$PWD/database/migrations-sqlite"
 export DCMS_MFA_KEY="$(openssl rand -hex 32)"   # keep this value
-make compile
+make
 ./build/dev/dcms-server --migrate   # database/migrations-sqlite
 ./build/dev/dcms-server --seed-dev  # demo data only
 ./build/dev/dcms-server

@@ -23,6 +23,13 @@ const std::set<std::string>& knownRoles()
     return roles;
 }
 
+const std::set<std::string>& assignableRoles()
+{
+    static const std::set<std::string> roles = {
+        "MARKET_ADMIN", "BOUNTY_REVIEWER", "AUDITOR", "MEMBER"};
+    return roles;
+}
+
 std::int64_t intField(const Json::Value& body,
                       const char* name,
                       std::int64_t minimum,
@@ -374,14 +381,19 @@ Json::Value AdminSystemService::setMemberRoles(const AuthContext& context,
             auto target = infrastructure::repositories::AdminSystemServiceRepository::selectMembers2(transaction, memberId, context.member.organizationId);
             if (target.empty())
                 throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
+            if (target[0]["id"].as<std::string>() == context.member.id)
+                throw web::ApiError(403, "SELF_ROLE_CHANGE_FORBIDDEN",
+                                    "An administrator cannot change their own roles");
 
             auto current = infrastructure::repositories::AdminSystemServiceRepository::selectMemberRoles(transaction, memberId);
             Json::Value before(Json::arrayValue);
+            std::set<std::string> currentRoles;
             bool hadAdmin = false;
             for (const auto& row : current)
             {
                 const std::string code = row["role_code"].as<std::string>();
                 before.append(code);
+                currentRoles.insert(code);
                 hadAdmin = hadAdmin || code == "ADMIN";
             }
             const bool keepsAdmin =
@@ -393,6 +405,22 @@ Json::Value AdminSystemService::setMemberRoles(const AuthContext& context,
                 if (count <= 1)
                     throw web::ApiError(409, "LAST_ADMIN",
                                         "The last active administrator cannot lose the ADMIN role");
+            }
+            for (const auto& code : roles)
+            {
+                if (assignableRoles().count(code) == 0 &&
+                    currentRoles.count(code) == 0)
+                    throw web::ApiError(403, "ROLE_NOT_ASSIGNABLE",
+                                        "Role " + code +
+                                            " cannot be granted by an administrator");
+            }
+            for (const auto& code : currentRoles)
+            {
+                if (assignableRoles().count(code) == 0 &&
+                    std::find(roles.begin(), roles.end(), code) == roles.end())
+                    throw web::ApiError(403, "ROLE_NOT_REMOVABLE",
+                                        "Role " + code +
+                                            " cannot be changed by an administrator");
             }
 
             infrastructure::repositories::AdminSystemServiceRepository::deleteMemberRoles(transaction, memberId);

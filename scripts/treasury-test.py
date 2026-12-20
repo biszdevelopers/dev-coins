@@ -217,6 +217,18 @@ def run(base_url):
         _, listing = alice.call("GET", "/shop/items")
         require(any(row["id"] == item["id"] for row in listing["items"]),
                 "shop listing is not visible")
+        status, _ = admin.call(
+            "POST",
+            "/shop/items",
+            {
+                "asset_id": state["asset_id"],
+                "title": "Overpriced item",
+                "price_minor": 100000000001,
+                "quantity": 1,
+            },
+            expected=422,
+        )
+        require(status == 422, "an out-of-range shop item price was accepted")
         status, _ = alice.call(
             "POST",
             "/shop/items",

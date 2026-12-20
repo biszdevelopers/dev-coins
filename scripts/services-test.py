@@ -212,6 +212,43 @@ def run(base_url):
     check("an independent reviewer can refund a disputed service",
           dispute_and_refund)
 
+    def resolver_recusal():
+        _, listing = admin.call(
+            "POST",
+            "/services/listings",
+            listing_body(tag + "-admin", 1),
+            expected=201,
+        )
+        _, order = bob.call(
+            "POST",
+            f"/services/listings/{listing['id']}/orders",
+            {},
+            expected=201,
+        )
+        admin.call(
+            "POST",
+            f"/services/orders/{order['id']}/deliver",
+            {"note": "Delivered by the administrator."},
+        )
+        bob.call(
+            "POST",
+            f"/services/orders/{order['id']}/dispute",
+            {"reason": "The delivered work did not match the listing."},
+        )
+        status, _ = admin.call(
+            "POST",
+            f"/services/orders/{order['id']}/resolve",
+            {
+                "decision": "REFUND",
+                "note": "Attempting to resolve a dispute as a party.",
+            },
+            expected=403,
+        )
+        require(status == 403, "a party resolved their own dispute")
+
+    check("a reviewer party to an order cannot resolve its dispute",
+          resolver_recusal)
+
     def guardrails():
         _, listing = alice.call(
             "POST", "/services/listings", listing_body(tag + "-cancel"), expected=201

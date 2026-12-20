@@ -94,6 +94,29 @@ def run(base_url):
             expected=400,
         )
         require(status == 400, "an inverted reward range was accepted")
+        status, _ = admin.call(
+            "POST",
+            f"/content/proposals/{state['proposal']}/review",
+            {
+                "decision": "ACCEPTED",
+                "reward_min": 50,
+                "reward_max": 1000000000000001,
+            },
+            expected=400,
+        )
+        require(status == 400, "an excessive reward was accepted")
+        status, _ = admin.call(
+            "POST",
+            f"/content/proposals/{state['proposal']}/review",
+            {
+                "decision": "ACCEPTED",
+                "reward_min": 50,
+                "reward_max": 100,
+                "deadline": "not-a-timestamp",
+            },
+            expected=400,
+        )
+        require(status == 400, "a malformed deadline was accepted")
         _, accepted = admin.call(
             "POST",
             f"/content/proposals/{state['proposal']}/review",

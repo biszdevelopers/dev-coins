@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <limits>
 #include <regex>
 #include <set>
 #include <string>
@@ -114,6 +115,7 @@ Json::Value AssetLifecycleService::recordEvent(
     const Json::Value& body)
 {
     requireTreasuryAdmin(context);
+    web::requireVerifiedMfa(context);
     if (!std::regex_match(assetId, kIdPattern))
         throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
     const std::string kind = upperCopy(web::requireString(body, "kind", 40));
@@ -187,6 +189,17 @@ Json::Value AssetLifecycleService::recordEvent(
                                         "value_delta_usd_cents must be an integer");
                 const std::int64_t delta =
                     body["value_delta_usd_cents"].asInt64();
+                if (delta > 100000000000LL || delta < -100000000000LL)
+                    throw web::ApiError(
+                        422, "INVALID_FIELD",
+                        "value_delta_usd_cents is outside the supported range");
+                if ((delta > 0 &&
+                     fromValue >
+                         std::numeric_limits<long long>::max() - delta) ||
+                    (delta < 0 &&
+                     fromValue < std::numeric_limits<long long>::min() - delta))
+                    throw web::ApiError(422, "INVALID_FIELD",
+                                        "value_delta_usd_cents overflows");
                 toValue = std::max<long long>(0, fromValue + delta);
             }
 
@@ -226,6 +239,7 @@ Json::Value AssetLifecycleService::proposeDisposal(
     const Json::Value& body)
 {
     requireTreasuryAdmin(context);
+    web::requireVerifiedMfa(context);
     if (!std::regex_match(assetId, kIdPattern))
         throw web::ApiError(404, "ASSET_NOT_FOUND", "Asset not found");
     const std::string reason = web::requireString(body, "reason", 5000);

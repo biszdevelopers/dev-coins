@@ -82,12 +82,47 @@ std::vector<std::filesystem::path> migrationFiles(const std::string& directory)
     return files;
 }
 
+struct AdvisoryLock
+{
+    PGconn* connection;
+    bool held;
+
+    ~AdvisoryLock()
+    {
+        if (!held)
+            return;
+        try
+        {
+            executeRaw(connection,
+                       "SELECT pg_advisory_unlock(hashtext('dcms_migrations'))",
+                       "unlock migrations");
+        }
+        catch (...)
+        {
+        }
+    }
+
+    void release()
+    {
+        if (!held)
+            return;
+        held = false;
+        executeRaw(connection,
+                   "SELECT pg_advisory_unlock(hashtext('dcms_migrations'))",
+                   "unlock migrations");
+    }
+};
+
 void runPostgresMigrations(const std::string& databaseUrl,
                            const std::string& migrationsDirectory)
 {
     if (databaseUrl.empty())
         throw std::runtime_error("DCMS_DATABASE_URL is empty");
     auto connection = connect(databaseUrl);
+    executeRaw(connection.get(),
+               "SELECT pg_advisory_lock(hashtext('dcms_migrations'))",
+               "lock migrations");
+    AdvisoryLock lock{connection.get(), true};
     executeRaw(connection.get(),
                "CREATE TABLE IF NOT EXISTS schema_migrations ("
                "version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
@@ -96,9 +131,6 @@ void runPostgresMigrations(const std::string& databaseUrl,
                "ALTER TABLE schema_migrations "
                "ADD COLUMN IF NOT EXISTS checksum text",
                "add schema_migrations checksum");
-    executeRaw(connection.get(),
-               "SELECT pg_advisory_lock(hashtext('dcms_migrations'))",
-               "lock migrations");
 
     for (const auto& file : migrationFiles(migrationsDirectory))
     {
@@ -201,9 +233,7 @@ void runPostgresMigrations(const std::string& databaseUrl,
             throw;
         }
     }
-    executeRaw(connection.get(),
-               "SELECT pg_advisory_unlock(hashtext('dcms_migrations'))",
-               "unlock migrations");
+    lock.release();
 }
 
 struct SqliteCloser

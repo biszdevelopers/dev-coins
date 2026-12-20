@@ -134,10 +134,15 @@ export function request<T>(
       return;
     }
     if (xhr.status === 401 && !suppressUnauthorized) {
-      csrfToken = "";
-      if (unauthorizedHandler) {
-        unauthorizedHandler();
+      var unauthorized = buildError(xhr.status, payload);
+      if (unauthorized.code === "UNAUTHENTICATED") {
+        csrfToken = "";
+        if (unauthorizedHandler) {
+          unauthorizedHandler();
+        }
       }
+      complete(unauthorized, null);
+      return;
     }
     complete(buildError(xhr.status, payload), null);
   };

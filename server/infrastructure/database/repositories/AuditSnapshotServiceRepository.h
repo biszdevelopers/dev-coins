@@ -39,6 +39,13 @@ class AuditSnapshotServiceRepository
     }
 
     template <typename... Args>
+    static dcms::infrastructure::Rows selectAuditSnapshots3(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT 1 FROM audit_snapshots WHERE organization_id = $1 AND through_seq = $2";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
     static dcms::infrastructure::Rows selectOrganizations(const Db& db, Args&&... args)
     {
         static const std::string sql =  "SELECT o.id::text AS id FROM organizations o " "WHERE NOT EXISTS (" " SELECT 1 FROM audit_snapshots s " " WHERE s.organization_id = o.id " " AND s.created_at > now() - make_interval(hours => $1::int)" ") ORDER BY o.id";

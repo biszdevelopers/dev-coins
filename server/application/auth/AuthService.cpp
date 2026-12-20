@@ -45,6 +45,13 @@ Json::Value emptyPayload()
     return Json::Value(Json::objectValue);
 }
 
+const std::string& dummyPasswordHash()
+{
+    static const std::string hash =
+        infrastructure::hashPassword("dcms-dummy-password-value");
+    return hash;
+}
+
 }  // namespace
 
 LoginSession AuthService::login(const std::string& username,
@@ -56,62 +63,23 @@ LoginSession AuthService::login(const std::string& username,
                                 const std::string& previousSessionId)
 {
     auto rows = infrastructure::repositories::AuthServiceRepository::selectMembers(infrastructure::Database::client(), username, organizationSlug);
-    if (rows.empty())
+    const std::string storedHash =
+        rows.empty() ? std::string()
+                     : rows[0]["password_hash"].as<std::string>();
+    // Every login path performs exactly one password verification.
+    const bool passwordMatches = infrastructure::verifyPassword(
+        storedHash.empty() ? dummyPasswordHash() : storedHash, password);
+    if (rows.empty() || storedHash.empty() || !passwordMatches)
         throw web::ApiError(401, "INVALID_CREDENTIALS",
                             "Invalid username or password");
-
-    bool passwordMatches = false;
-    for (const auto& candidate : rows)
-    {
-        if (infrastructure::verifyPassword(
-                candidate["password_hash"].as<std::string>(), password))
-        {
-            passwordMatches = true;
-            break;
-        }
-    }
-    if (!passwordMatches)
-    {
-        // Equalize the expensive path for unknown usernames.
-        static const std::string dummyHash =
-            infrastructure::hashPassword("dcms-dummy-password-value");
-        infrastructure::verifyPassword(dummyHash, password);
-        throw web::ApiError(401, "INVALID_CREDENTIALS",
-                            "Invalid username or password");
-    }
-    // Only reveal the ambiguity after a correct password, otherwise this
-    // branch is an unauthenticated username oracle.
     if (rows.size() > 1)
-    {
-        int matchingRows = 0;
-        for (const auto& candidate : rows)
-        {
-            if (infrastructure::verifyPassword(
-                    candidate["password_hash"].as<std::string>(), password))
-                ++matchingRows;
-        }
-        if (matchingRows > 1)
-            throw web::ApiError(
-                409,
-                "ORGANIZATION_REQUIRED",
-                "This username exists in more than one organisation; supply "
-                "organization_slug when signing in");
-    }
+        throw web::ApiError(
+            409,
+            "ORGANIZATION_REQUIRED",
+            "This username exists in more than one organisation; supply "
+            "organization_slug when signing in");
 
-    std::size_t selectedIndex = 0;
-    if (rows.size() > 1)
-    {
-        for (std::size_t index = 0; index < rows.size(); ++index)
-        {
-            if (infrastructure::verifyPassword(
-                    rows[index]["password_hash"].as<std::string>(), password))
-            {
-                selectedIndex = index;
-                break;
-            }
-        }
-    }
-    const auto& row = rows[selectedIndex];
+    const auto& row = rows[0];
 
     bool mfaVerified = false;
     long long matchedStep = 0;

@@ -152,7 +152,7 @@ if(DCMS_BUILD_TESTS)
     add_test(NAME money_fuzz_driver COMMAND dcms-fuzz-money 200000)
 endif()
 
-install(TARGETS dcms-server dcms-sim RUNTIME DESTINATION bin COMPONENT dcms)
+install(TARGETS dcms-server RUNTIME DESTINATION bin COMPONENT dcms)
 install(DIRECTORY database/migrations-postgres/ DESTINATION share/dcms/migrations-postgres COMPONENT dcms)
 install(DIRECTORY database/migrations-sqlite/ DESTINATION share/dcms/migrations-sqlite COMPONENT dcms)
 install(DIRECTORY frontend/public/ DESTINATION share/dcms/frontend COMPONENT dcms)

@@ -101,8 +101,17 @@ def run(base_url):
             "DOCUMENT",
             "PRIVATE",
         )["id"]
+        state["cleared"] = upload(
+            alice,
+            state,
+            content + b"-cleared",
+            f"retention-cleared-{tag}.txt",
+            "text/plain",
+            "DOCUMENT",
+            "PRIVATE",
+        )["id"]
 
-    check("two evidence objects are uploaded", upload_pair)
+    check("evidence objects are uploaded", upload_pair)
 
     def retention():
         status, _ = alice.call(
@@ -127,6 +136,19 @@ def run(base_url):
             },
         )
         require(held["retention_hold"] is True, "the legal hold was not set")
+        admin.call(
+            "POST",
+            f"/evidence/{state['cleared']}/retention",
+            {"retention_until": "2030-01-01T00:00:00Z"},
+        )
+        _, cleared = admin.call(
+            "POST",
+            f"/evidence/{state['cleared']}/retention",
+            {"retention_until": ""},
+        )
+        require(cleared["retention_until"] is not None
+                and not str(cleared["retention_until"]).startswith("2030-01-01"),
+                "an explicit empty retention_until did not reset the date")
 
     check("administrators set retention and legal holds", retention)
 

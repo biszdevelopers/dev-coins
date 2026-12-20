@@ -1,5 +1,5 @@
 import { generateIdempotencyKey, get, post, put, withQuery } from "../core/api-client";
-import { getSession, hasAnyRole } from "../core/application";
+import { featureEnabled, getSession, hasAnyRole } from "../core/application";
 import { renderRewards } from "../core/data-view";
 import {
   alertBox,
@@ -11,6 +11,7 @@ import {
   inputEl,
   paragraph,
   selectEl,
+  setHidden,
   setNotice,
   showEmpty,
   showLoading,
@@ -215,10 +216,15 @@ export function renderBounties(container: HTMLElement): void {
     form.setAttribute("novalidate", "novalidate");
 
     var submissionOptions: Array<{ value: string; label: string }> = [];
+    var reviewSession = getSession();
+    var reviewUsername = reviewSession ? reviewSession.member.username : "";
     var index: number;
     for (index = 0; index < submissions.length; index += 1) {
       var submission = submissions[index];
-      if (!submission) {
+      if (!submission || submission.status !== "SUBMITTED") {
+        continue;
+      }
+      if (submission.member_username && submission.member_username === reviewUsername) {
         continue;
       }
       submissionOptions.push({
@@ -228,6 +234,12 @@ export function renderBounties(container: HTMLElement): void {
           " - " +
           (submission.member_username ? submission.member_username : submission.id),
       });
+    }
+    if (submissionOptions.length === 0) {
+      panel.appendChild(
+        paragraph("No submitted submissions are awaiting review.", "muted"),
+      );
+      return panel;
     }
     var submissionSelect = selectEl("submission_id", submissionOptions);
     var decision = selectEl("decision", decisionOptions);
@@ -790,8 +802,28 @@ export function renderBounties(container: HTMLElement): void {
 
     var actionsPanel = el("div", "panel");
     actionsPanel.appendChild(heading("Actions", 3));
+    var currentSession = getSession();
+    var currentMemberId =
+      currentSession && currentSession.member.id ? currentSession.member.id : "";
+    var currentUsername = currentSession ? currentSession.member.username : "";
+    var reviewerId = readString(bounty, "reviewer_id");
+    var reviewerUsername =
+      bounty.reviewer_username || readString(bounty, "reviewer_username");
+    var createdById = readString(bounty, "created_by");
+    var createdByUsername = readString(bounty, "created_by_username");
+    var isAssignedReviewer =
+      (!!reviewerId && !!currentMemberId && reviewerId === currentMemberId) ||
+      (!!reviewerUsername && !!currentUsername && reviewerUsername === currentUsername);
+    var isBountyCreator =
+      (!!createdById && !!currentMemberId && createdById === currentMemberId) ||
+      (!!createdByUsername && !!currentUsername && createdByUsername === currentUsername);
 
-    if (bounty.status === "OPEN") {
+    if (
+      bounty.status === "OPEN" &&
+      currentSession &&
+      !isAssignedReviewer &&
+      !isBountyCreator
+    ) {
       var claim = buttonEl("Claim bounty", "button", "button-primary");
       claim.addEventListener("click", function () {
         claim.disabled = true;
@@ -813,12 +845,20 @@ export function renderBounties(container: HTMLElement): void {
       actionsPanel.appendChild(claim);
     }
 
-    var submissionsClosed =
-      bounty.status === "ACCEPTED" ||
-      bounty.status === "REJECTED" ||
-      bounty.status === "CANCELLED" ||
-      bounty.status === "DRAFT";
-    if (!submissionsClosed) {
+    var claimedById = readString(bounty, "claimed_by");
+    var claimedByUsername = readString(bounty, "claimed_by_username");
+    var isClaimant =
+      (!!currentMemberId && claimedById === currentMemberId) ||
+      (!!currentUsername && claimedByUsername === currentUsername);
+    var canSubmitWork =
+      (bounty.status === "CLAIMED" || bounty.status === "REVISION_REQUESTED") &&
+      !!currentSession &&
+      isClaimant;
+    if (!canSubmitWork && data.team && data.team.viewer_joined === true) {
+      canSubmitWork =
+        bounty.status === "CLAIMED" || bounty.status === "REVISION_REQUESTED";
+    }
+    if (canSubmitWork) {
       var submitForm = document.createElement("form");
       submitForm.setAttribute("novalidate", "novalidate");
       var submitFeedback = alertBox();
@@ -925,12 +965,7 @@ export function renderBounties(container: HTMLElement): void {
       submissionsPanel.appendChild(
         wrapTable(tableEl(["Member", "Status", "Milestone", "Created", "Content"], rows)),
       );
-      var session = getSession();
-      if (
-        session &&
-        bounty.reviewer_username &&
-        bounty.reviewer_username === session.member.username
-      ) {
+      if (currentSession && isAssignedReviewer) {
         submissionsPanel.appendChild(renderReviewForm(submissions, bounty, milestones));
       }
     }
@@ -1329,7 +1364,9 @@ export function renderBounties(container: HTMLElement): void {
     container.appendChild(renderCreateForm());
   }
 
-  container.appendChild(renderContentProposals(loadBounties));
+  if (featureEnabled("content_proposals")) {
+    container.appendChild(renderContentProposals(loadBounties));
+  }
   container.appendChild(renderDefences());
   loadBounties();
   loadRewards();
@@ -1377,15 +1414,26 @@ function renderDefences(): HTMLElement {
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       var submissionId = submission.value.trim();
-      if (!submissionId || !scheduled.value) {
-        setNotice(notice, "Enter a submission id and time.", "error");
+      if (!submissionId) {
+        setNotice(notice, "Enter a submission id.", "error");
+        submission.focus();
+        return;
+      }
+      var scheduledResult = parseDateTimeLocal(scheduled.value, true);
+      if (!scheduledResult.ok || !scheduledResult.value) {
+        setNotice(
+          notice,
+          scheduledResult.ok ? "Enter a scheduled time." : scheduledResult.message,
+          "error",
+        );
+        scheduled.focus();
         return;
       }
       submit.disabled = true;
       post<unknown>(
         "/bounties/submissions/" + encodeURIComponent(submissionId) + "/defence",
         {
-          scheduled_at: new Date(scheduled.value).toISOString(),
+          scheduled_at: scheduledResult.value,
           mode: mode.value,
           notes: notes.value.trim(),
         },
@@ -1646,6 +1694,10 @@ function renderDefences(): HTMLElement {
 
 function renderContentProposals(reloadBounties: () => void): HTMLElement {
   var panel = el("div", "panel");
+  if (!featureEnabled("content_proposals")) {
+    setHidden(panel, true);
+    return panel;
+  }
   panel.appendChild(heading("Content proposals", 2));
   panel.appendChild(
     paragraph(
@@ -1688,6 +1740,8 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
   panel.appendChild(listBody);
 
   var canReview = hasAnyRole(["ADMIN", "BOUNTY_REVIEWER"]);
+  var proposalSession = getSession();
+  var proposalUsername = proposalSession ? proposalSession.member.username : "";
 
   function loadProposals(): void {
     showLoading(listBody, "Loading proposals...");
@@ -1711,7 +1765,12 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
           continue;
         }
         var actions = el("div");
-        if (canReview && readString(item, "status") === "PROPOSED") {
+        var proposalAuthor = readString(item, "author");
+        if (
+          canReview &&
+          readString(item, "status") === "PROPOSED" &&
+          (!proposalUsername || proposalAuthor !== proposalUsername)
+        ) {
           var accept = buttonEl("Accept", "button");
           accept.setAttribute("data-proposal-id", readString(item, "id"));
           accept.addEventListener("click", function (event) {
@@ -1813,6 +1872,22 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
     }
     if (descriptionText.length < 20) {
       setNotice(notice, "Describe the proposal in at least 20 characters.", "error");
+      return;
+    }
+    if (titleText.length > 200) {
+      setNotice(notice, "Title must be 200 characters or fewer.", "error");
+      return;
+    }
+    if (descriptionText.length > 20000) {
+      setNotice(notice, "Description must be 20000 characters or fewer.", "error");
+      return;
+    }
+    if (license.value.trim().length > 200) {
+      setNotice(notice, "License must be 200 characters or fewer.", "error");
+      return;
+    }
+    if (attribution.value.trim().length > 200) {
+      setNotice(notice, "Attribution must be 200 characters or fewer.", "error");
       return;
     }
     submit.disabled = true;

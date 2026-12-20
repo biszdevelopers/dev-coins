@@ -1,9 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
-const serverCommand =
-  process.platform === "win32"
-    ? "build\\dev\\dcms-server.exe"
-    : "build/dev/dcms-server";
+const port = process.env.DCMS_LISTEN_PORT || "8080";
+const externalBaseUrl = process.env.DCMS_BASE_URL || "";
+const baseURL = externalBaseUrl || `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: "tests/browser",
@@ -11,20 +10,21 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],
-  webServer: {
-    command: serverCommand,
-    url: "http://127.0.0.1:8080/api/v1/health",
-    reuseExistingServer: true,
-    timeout: 60000,
-    stdout: "pipe",
-    stderr: "pipe",
-  },
+  webServer: externalBaseUrl
+    ? undefined
+    : {
+        command: "node tests/browser/start-server.mjs",
+        url: `http://127.0.0.1:${port}/api/v1/health`,
+        reuseExistingServer: false,
+        timeout: 120000,
+        stdout: "pipe",
+        stderr: "pipe",
+      },
   use: {
-    baseURL: process.env.DCMS_BASE_URL || "http://127.0.0.1:8080",
+    baseURL: baseURL,
     headless: true,
     ignoreHTTPSErrors: false,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
 });
-

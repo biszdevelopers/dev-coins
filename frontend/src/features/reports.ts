@@ -129,7 +129,7 @@ export function renderReports(container: HTMLElement): void {
     container.appendChild(buildReportPanel("Analytics report", "/reports/analytics"));
   }
 
-  if (hasAnyRole(["ADMIN", "AUDITOR"])) {
+  if (hasAnyRole(["ADMIN", "DMC_MEMBER", "AUDITOR", "EVALUATOR"])) {
     var auditPanel = el("div", "panel");
     auditPanel.appendChild(heading("Audit events", 2));
     var auditFeedback = alertBox();

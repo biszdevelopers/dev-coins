@@ -12,6 +12,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "application/ledger/LedgerService.h"
 #include "infrastructure/audit/AuditLog.h"
@@ -597,6 +598,22 @@ Json::Value placeBid(const AuthContext& context,
                                 "BID_INCREMENT_TOO_SMALL",
                                 "The bid does not meet the minimum increment");
 
+        std::string previousWallet;
+        if (previous)
+            previousWallet =
+                requireMemberWallet(tx,
+                                    organizationId,
+                                    previous->bidderId,
+                                    "BIDDER_WALLET_REQUIRED");
+        std::vector<std::string> walletIds = {escrowWallet, bidderWallet};
+        if (!previousWallet.empty())
+            walletIds.push_back(previousWallet);
+        std::sort(walletIds.begin(), walletIds.end());
+        walletIds.erase(std::unique(walletIds.begin(), walletIds.end()),
+                        walletIds.end());
+        for (const auto& walletId : walletIds)
+            lockedWalletBalance(tx, organizationId, walletId);
+
         if (previous)
         {
             infrastructure::repositories::AuctionServiceRepository::updateAuctionBids(tx, previous->id);
@@ -606,11 +623,6 @@ Json::Value placeBid(const AuthContext& context,
                 previousEscrow.buyerId != previous->bidderId ||
                 previousEscrow.amount != previous->amount)
                 throw std::runtime_error("previous bid escrow is inconsistent");
-            const std::string previousWallet =
-                requireMemberWallet(tx,
-                                    organizationId,
-                                    previous->bidderId,
-                                    "BIDDER_WALLET_REQUIRED");
             refundEscrow(tx,
                          organizationId,
                          previousEscrow,

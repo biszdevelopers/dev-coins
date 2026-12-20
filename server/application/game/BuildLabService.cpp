@@ -282,6 +282,7 @@ void awardCompletion(Transaction& transaction,
     for (const auto& player : players)
     {
         const std::string memberId = player["member_id"].as<std::string>();
+        infrastructure::repositories::BuildLabServiceRepository::selectMemberForUpdate(transaction, memberId, organizationId);
         auto prior = infrastructure::repositories::BuildLabServiceRepository::selectGameRewards(transaction, organizationId, memberId, scenarioId);
         int xp = 0;
         if (prior.empty() && rewardXp > 0)
@@ -290,21 +291,23 @@ void awardCompletion(Transaction& transaction,
             const int already =
                 used.empty() ? 0 : static_cast<int>(used[0]["used"].as<std::int64_t>());
             xp = std::min(rewardXp, std::max(0, kWeeklyGameplayXpCap - already));
-            if (xp > 0)
-            {
-                XpService::appendEvent(transaction,
-                                       organizationId,
-                                       memberId,
-                                       xp,
-                                       0,
-                                       "GAMEPLAY",
-                                       "Build Lab: " + scenarioCode,
-                                       "GAME_SESSION",
-                                       sessionId,
-                                       memberId);
-            }
         }
-        infrastructure::repositories::BuildLabServiceRepository::insertGameRewards(transaction, organizationId, memberId, sessionId, scenarioId, xp, score);
+        auto inserted = infrastructure::repositories::BuildLabServiceRepository::insertGameRewards(transaction, organizationId, memberId, sessionId, scenarioId, xp, score);
+        if (inserted.empty())
+            continue;
+        if (xp > 0)
+        {
+            XpService::appendEvent(transaction,
+                                   organizationId,
+                                   memberId,
+                                   xp,
+                                   0,
+                                   "GAMEPLAY",
+                                   "Build Lab: " + scenarioCode,
+                                   "GAME_SESSION",
+                                   sessionId,
+                                   memberId);
+        }
         NotificationService::notify(
             transaction,
             organizationId,

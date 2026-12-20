@@ -454,7 +454,7 @@ class ArchiveServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectCardDefinitions13(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT id::text AS id, edition FROM card_definitions " "WHERE pool_eligible AND rarity = 'COMMON' " "ORDER BY code OFFSET $1 LIMIT 1";
+        static const std::string sql =  "SELECT id::text AS id, edition FROM card_definitions " "WHERE pool_eligible AND rarity = 'COMMON' " "ORDER BY code LIMIT 1 OFFSET $1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
@@ -475,7 +475,7 @@ class ArchiveServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows updateScratchEntitlements(const Db& db, Args&&... args)
     {
-        static const std::string sql = "UPDATE scratch_entitlements SET status = 'REVEALED', " "outcome_type = $2, outcome_xp = $3, outcome_fragments = $4, " "outcome_treatment = $5, outcome_instance_id = " "NULLIF($6, '')::uuid, revealed_at = now() WHERE id = $1";
+        static const std::string sql = "UPDATE scratch_entitlements SET status = 'REVEALED', " "outcome_type = $2, outcome_xp = $3, outcome_fragments = $4, " "outcome_treatment = $5, outcome_instance_id = " "NULLIF($6, '')::uuid, revealed_at = now() WHERE id = $1 " "RETURNING " + infrastructure::sqlUtc("revealed_at") + " AS revealed_at";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

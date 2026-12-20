@@ -120,6 +120,12 @@ Json::Value createForOrganization(const std::string& organizationId,
             const auto seq = head[0]["last_seq"].as<long long>();
             const std::string headHash =
                 head[0]["last_hash"].as<std::string>();
+            auto existingSnapshot = infrastructure::repositories::AuditSnapshotServiceRepository::selectAuditSnapshots3(transaction, organizationId, seq);
+            if (!existingSnapshot.empty())
+                throw web::ApiError(
+                    409,
+                    "SNAPSHOT_ALREADY_EXISTS",
+                    "A snapshot already exists for this audit head");
             const std::string createdAt = utcNowIso();
             const std::string message = organizationId + "|" +
                                         std::to_string(seq) + "|" + headHash +

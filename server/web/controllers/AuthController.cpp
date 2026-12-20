@@ -3,6 +3,7 @@
 #include <drogon/HttpRequest.h>
 #include <drogon/HttpResponse.h>
 #include <json/json.h>
+#include <trantor/utils/Logger.h>
 
 #include <algorithm>
 #include <cctype>
@@ -22,6 +23,12 @@ namespace {
 RateLimiter& loginLimiter()
 {
     static RateLimiter limiter(5, std::chrono::minutes(5));
+    return limiter;
+}
+
+RateLimiter& accountLoginLimiter()
+{
+    static RateLimiter limiter(10, std::chrono::minutes(5));
     return limiter;
 }
 
@@ -68,8 +75,12 @@ void AuthController::login(
             optionalString(body, "organization_slug", "");
 
         RateLimiter& limiter = loginLimiter();
-        const std::string key = clientIp(request) + "|" + lowerCopy(username);
-        if (limiter.blocked(key))
+        RateLimiter& accountLimiter = accountLoginLimiter();
+        const std::string ip = clientIp(request);
+        const std::string usernameKey = lowerCopy(username);
+        const std::string key = ip + "|" + usernameKey;
+        const std::string accountKey = "login-account|" + usernameKey;
+        if (limiter.blocked(key) || accountLimiter.blocked(accountKey))
             throw ApiError(429,
                            "TOO_MANY_ATTEMPTS",
                            "Too many failed login attempts; try again later");
@@ -86,10 +97,11 @@ void AuthController::login(
                 password,
                 code,
                 organizationSlug,
-                clientIp(request),
+                ip,
                 userAgent,
                 existing ? existing->sessionId : "");
             limiter.clear(key);
+            accountLimiter.clear(accountKey);
 
             Json::Value payload;
             const Json::Value profile =
@@ -106,8 +118,14 @@ void AuthController::login(
         }
         catch (const ApiError& error)
         {
-            if (error.code() == "INVALID_CREDENTIALS")
+            if (error.code() == "INVALID_CREDENTIALS" ||
+                error.code() == "MFA_REQUIRED")
+            {
                 limiter.recordFailure(key);
+                accountLimiter.recordFailure(accountKey);
+                LOG_WARN << "login failed username=" << username
+                         << " ip=" << ip << " code=" << error.code();
+            }
             throw;
         }
     });

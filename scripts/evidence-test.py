@@ -164,6 +164,26 @@ def run(base_url):
 
     check("only an administrator can verify evidence", review_verify)
 
+    def uploader_cannot_review():
+        item = upload(
+            admin,
+            state,
+            b"administrator evidence that must not be self-reviewed\n",
+            "admin-self-review.txt",
+            "text/plain",
+            "DOCUMENT",
+            "PRIVATE",
+        )
+        status, _ = admin.call(
+            "POST",
+            f"/evidence/{item['id']}/review",
+            {"status": "VERIFIED"},
+            expected=403,
+        )
+        require(status == 403, "an uploader reviewed their own evidence")
+
+    check("uploaders cannot review their own evidence", uploader_cannot_review)
+
     def private_still_restricted():
         download(bob, state["private_id"], expected=403)
 

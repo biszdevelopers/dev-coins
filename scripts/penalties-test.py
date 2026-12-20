@@ -52,10 +52,12 @@ def run(base_url):
     admin = Client(base_url)
     member = Client(base_url)
     reviewer = Client(base_url)
+    appeals = Client(base_url)
     admin.login("admin", "ChangeMe!Admin1")
     admin.enroll_mfa("admin", "ChangeMe!Admin1")
     reviewer.login("evaluator1", "ChangeMe!Eval1")
     reviewer.enroll_mfa("evaluator1", "ChangeMe!Eval1")
+    appeals.login("evaluator2", "ChangeMe!Eval2")
 
     passes = 0
     failures = 0
@@ -111,7 +113,7 @@ def run(base_url):
     check("a member with two prior violations is prepared", setup)
 
     def penalty_schedule():
-        _, proposal = admin.call(
+        _, proposal = reviewer.call(
             "POST",
             "/sanctions",
             {
@@ -156,7 +158,7 @@ def run(base_url):
             {"reason": "The prior findings should not count toward escalation."},
         )
         before = balance(member)
-        _, overturned = reviewer.call(
+        _, overturned = appeals.call(
             "POST",
             f"/sanctions/{state['sanction']}/appeal-decide",
             {

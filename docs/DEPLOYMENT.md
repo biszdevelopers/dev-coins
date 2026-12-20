@@ -51,6 +51,7 @@ dcms-linux-x86_64/
   share/dcms/migrations-postgres/
   share/dcms/migrations-sqlite/
   share/dcms/content/
+  share/dcms/scripts/transfer-db.py
   BUILD-INFO.txt
   RUNTIME-DEPENDENCIES.txt
   verify-runtime.sh
@@ -62,6 +63,7 @@ dcms-windows-x86_64/
   share/dcms/migrations-postgres/
   share/dcms/migrations-sqlite/
   share/dcms/content/
+  share/dcms/scripts/transfer-db.py
   BUILD-INFO.txt
   RUNTIME-DEPENDENCIES.txt
   verify-runtime.cmd
@@ -77,6 +79,8 @@ dcms-windows-x86_64/
   `database/migrations-sqlite`; set `DCMS_MIGRATIONS_DIR` to the matching
   directory of the installed release.
 - `share/dcms/content` contains the Build Lab and Atlas content.
+- `share/dcms/scripts/transfer-db.py` copies an existing database into a
+  freshly migrated destination; it requires Python 3 and `psql` on the host.
 - `BUILD-INFO.txt` records the release version, commit, build host, compiler,
   C++ standard, database backends, and build configuration.
 - `RUNTIME-DEPENDENCIES.txt` records every shared library on Linux (and its
@@ -159,21 +163,38 @@ complete. The workflow never performs these steps remotely.
 
 ## SQLite quick start (single node)
 
-SQLite removes the database service entirely. Skip sections 3.3 and 4, and set
-the migration directory to `migrations-sqlite`.
+SQLite removes the database service entirely. Skip sections 3.3 and 4. Create
+the service account, directories, and environment file from sections 3.2 and 6,
+and install the release from section 5. On a fresh server:
 
 ```bash
-sudo mkdir -p /var/lib/dcms
-sudo chown dcms:dcms /var/lib/dcms
+id -u dcms >/dev/null 2>&1 || sudo useradd --system --home-dir /var/lib/dcms \
+  --shell /usr/sbin/nologin --user-group dcms
+sudo install -d -o root -g root -m 0755 /opt/dcms /opt/dcms/releases
+sudo install -d -o dcms -g dcms -m 0750 /var/lib/dcms /var/lib/dcms/runtime-data
+sudo install -d -o dcms -g dcms -m 0750 /var/backups/dcms
+sudo install -d -o root -g dcms -m 0750 /etc/dcms
+sudo test -f /etc/dcms/env || \
+  sudo install -m 0640 -o root -g dcms /dev/null /etc/dcms/env
+sudoedit /etc/dcms/env
 ```
 
-Use these values in `/etc/dcms/env`:
+Use these values in `/etc/dcms/env` together with the production values from
+section 6 (`DCMS_ENV=production`, `DCMS_COOKIE_SECURE=true`, and a generated
+`DCMS_MFA_KEY`):
 
 ```dotenv
+DCMS_ENV=production
+DCMS_COOKIE_SECURE=true
+DCMS_LISTEN_ADDRESS=127.0.0.1
+DCMS_LISTEN_PORT=8080
+DCMS_MFA_KEY=<64 hexadecimal characters from openssl rand -hex 32>
 DCMS_DATABASE_PATH=/var/lib/dcms/dcms.db
 DCMS_MIGRATIONS_DIR=/opt/dcms/current/share/dcms/migrations-sqlite
 DCMS_STATIC_DIR=/opt/dcms/current/share/dcms/frontend
 DCMS_CONTENT_DIR=/opt/dcms/current/share/dcms/content
+DCMS_EVIDENCE_ROOT=/var/lib/dcms/runtime-data
+DCMS_PUBLIC_ORG_SLUG=developers-club
 ```
 
 Apply migrations as the service user with `/etc/dcms/env` loaded, then
@@ -193,7 +214,7 @@ The server opens SQLite in WAL mode with foreign keys enabled and
 `synchronous=FULL` by default; `DCMS_SQLITE_SYNCHRONOUS=NORMAL` trades
 power-loss durability of the last commits for speed when that is acceptable.
 Keep the database on a local disk, not NFS or SMB. Back up with
-`sqlite3 /var/lib/dcms/dcms.db "VACUUM INTO '/backups/dcms-$(date +%F).db'"`.
+`sudo -u dcms sqlite3 /var/lib/dcms/dcms.db "VACUUM INTO '/var/backups/dcms/dcms-$(date -u +%Y%m%dT%H%M%SZ).db'"`.
 PostgreSQL remains the right choice when several processes must write or when
 the database must live on a separate host.
 
@@ -316,7 +337,7 @@ Update the host and install the tools used by this runbook:
 ```bash
 sudo apt-get update
 sudo apt-get upgrade -y
-sudo apt-get install -y ca-certificates curl gnupg tar gzip rsync
+sudo apt-get install -y ca-certificates curl gnupg tar gzip rsync sqlite3
 sudo timedatectl set-ntp true
 timedatectl status
 uname -m
@@ -729,6 +750,26 @@ The interactive `pnpm run db:tui` is a development tool. A release-only server
 does not include Node.js or the repository, so use the CLI commands above.
 Create normal members later through **Administration -> Members** or the CLI;
 each member receives the opening position exactly once.
+
+For the Docker Compose stack in
+[Configuration](CONFIGURATION.md#docker-compose), the app runs with
+`DCMS_ENV=production` and migrations applied by the entrypoint. Bootstrap the
+first administrator and council seats inside the app container; the password
+must be at least 12 characters:
+
+```bash
+read -rsp 'Bootstrap password: ' DCMS_ADMIN_PASSWORD; echo
+docker compose exec -e DCMS_ADMIN_PASSWORD="$DCMS_ADMIN_PASSWORD" app \
+  dcms-server --add-admin admin "Club Administrator"
+docker compose exec -e DCMS_ADMIN_PASSWORD="$DCMS_ADMIN_PASSWORD" app \
+  dcms-server --bootstrap-member evaluator1 "Evaluator One" DMC_MEMBER,EVALUATOR
+docker compose exec -e DCMS_ADMIN_PASSWORD="$DCMS_ADMIN_PASSWORD" app \
+  dcms-server --bootstrap-member evaluator2 "Evaluator Two" DMC_MEMBER,EVALUATOR
+unset DCMS_ADMIN_PASSWORD
+```
+
+Use `docker compose -f docker-compose.sqlite.yml exec ...` with the SQLite
+compose file. Do not use `--seed-dev`; it is refused in production.
 
 ## 9. Install the systemd service
 

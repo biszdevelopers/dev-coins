@@ -207,8 +207,13 @@ function bindLogout(): void {
     post<unknown>(
       "/auth/logout",
       null,
-      function () {
-        window.location.href = "login.html";
+      function (error) {
+        if (!error || error.status === 401) {
+          window.location.href = "login.html";
+          return;
+        }
+        target.disabled = false;
+        showAppError(error.message);
       },
       { suppressUnauthorized: true },
     );

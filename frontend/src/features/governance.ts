@@ -12,6 +12,7 @@ import {
   inputEl,
   paragraph,
   selectEl,
+  setHidden,
   setNotice,
   showEmpty,
   showLoading,
@@ -50,6 +51,7 @@ var kindOptions = [
   { value: "ISSUANCE", label: "ISSUANCE" },
   { value: "ISSUANCE_ENVELOPE", label: "ISSUANCE_ENVELOPE" },
   { value: "RETIREMENT", label: "RETIREMENT" },
+  { value: "ASSET_ACQUISITION", label: "ASSET_ACQUISITION" },
 ];
 
 var categoryOptions = [
@@ -370,7 +372,13 @@ export function renderGovernance(container: HTMLElement): void {
       });
     }
 
-    if ((isCouncil || isAdmin) && proposal.status === "OPEN") {
+    var currentUser = getSession();
+    var currentUsername = currentUser && currentUser.member.username ? currentUser.member.username : "";
+    var canCancel =
+      (proposal.status === "OPEN" || proposal.status === "SCHEDULED") &&
+      (isAdmin ||
+        (!!proposal.proposer_username && proposal.proposer_username === currentUsername));
+    if (canCancel) {
       var cancelButton = buttonEl("Cancel proposal", "button", "button-danger");
       cancelButton.addEventListener("click", function () {
         if (!window.confirm("Cancel this proposal? This cannot be undone.")) {
@@ -508,7 +516,12 @@ export function renderGovernance(container: HTMLElement): void {
     form.appendChild(formField("Kind", kind));
     form.appendChild(formField("Category", category));
     form.appendChild(formField("Amount", amount, "DC amount."));
-    form.appendChild(formField("Recipient username", recipient, "Optional."));
+    var recipientRow = formField(
+      "Recipient username (required)",
+      recipient,
+      "Required for ISSUANCE and ASSET_ACQUISITION proposals.",
+    );
+    form.appendChild(recipientRow);
     form.appendChild(formField("Title", title));
     form.appendChild(formField("Rationale", rationale));
     form.appendChild(formField("Financial impact", financialImpact));
@@ -539,6 +552,49 @@ export function renderGovernance(container: HTMLElement): void {
     panel.appendChild(feedback);
     panel.appendChild(form);
 
+    function syncRecipient(): void {
+      var needed = kind.value === "ISSUANCE" || kind.value === "ASSET_ACQUISITION";
+      setHidden(recipientRow, !needed);
+      recipient.setAttribute("aria-required", needed ? "true" : "false");
+    }
+
+    kind.addEventListener("change", function () {
+      if (kind.value === "ASSET_ACQUISITION") {
+        category.value = "ASSET_ACQUISITION";
+      } else if (category.value === "ASSET_ACQUISITION") {
+        category.value = "EDUCATIONAL_REWARD";
+      }
+      if (
+        kind.value === "RETIREMENT" &&
+        category.value !== "RETIREMENT" &&
+        category.value !== "EXTRAORDINARY"
+      ) {
+        category.value = "RETIREMENT";
+      }
+      syncRecipient();
+    });
+
+    category.addEventListener("change", function () {
+      if (category.value === "ASSET_ACQUISITION") {
+        kind.value = "ASSET_ACQUISITION";
+      } else if (kind.value === "ASSET_ACQUISITION") {
+        kind.value = "ISSUANCE";
+      }
+      if (category.value === "GENESIS") {
+        kind.value = "ISSUANCE";
+      }
+      if (
+        kind.value === "RETIREMENT" &&
+        category.value !== "RETIREMENT" &&
+        category.value !== "EXTRAORDINARY"
+      ) {
+        kind.value = "ISSUANCE";
+      }
+      syncRecipient();
+    });
+
+    syncRecipient();
+
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       setNotice(feedback, "", "error");
@@ -563,9 +619,46 @@ export function renderGovernance(container: HTMLElement): void {
         return;
       }
 
+      var kindValue = readField(form, "kind");
+      var categoryValue = readField(form, "category");
+      if (kindValue === "ASSET_ACQUISITION" && categoryValue !== "ASSET_ACQUISITION") {
+        setNotice(feedback, "ASSET_ACQUISITION proposals require the ASSET_ACQUISITION category.", "error");
+        category.focus();
+        return;
+      }
+      if (kindValue !== "ASSET_ACQUISITION" && categoryValue === "ASSET_ACQUISITION") {
+        setNotice(feedback, "The ASSET_ACQUISITION category is reserved for ASSET_ACQUISITION proposals.", "error");
+        kind.focus();
+        return;
+      }
+      if (categoryValue === "GENESIS" && kindValue !== "ISSUANCE") {
+        setNotice(feedback, "GENESIS issuance must use the ISSUANCE kind.", "error");
+        kind.focus();
+        return;
+      }
+      if (
+        kindValue === "RETIREMENT" &&
+        categoryValue !== "RETIREMENT" &&
+        categoryValue !== "EXTRAORDINARY"
+      ) {
+        setNotice(feedback, "RETIREMENT proposals require the RETIREMENT or EXTRAORDINARY category.", "error");
+        category.focus();
+        return;
+      }
+      var needsRecipient = kindValue === "ISSUANCE" || kindValue === "ASSET_ACQUISITION";
+      var recipientText = readField(form, "recipient_username").trim();
+      if (needsRecipient) {
+        var recipientError = requireText(recipientText, "a recipient username", 100);
+        if (recipientError) {
+          setNotice(feedback, recipientError, "error");
+          recipient.focus();
+          return;
+        }
+      }
+
       var body: { [key: string]: unknown } = {
-        kind: readField(form, "kind"),
-        category: readField(form, "category"),
+        kind: kindValue,
+        category: categoryValue,
         amount: amountResult.value,
         title: titleText,
         rationale: rationaleText,
@@ -573,8 +666,7 @@ export function renderGovernance(container: HTMLElement): void {
         supply_change: readField(form, "supply_change"),
         purchasing_power_impact: readField(form, "purchasing_power_impact"),
       };
-      var recipientText = readField(form, "recipient_username").trim();
-      if (recipientText) {
+      if (needsRecipient) {
         body["recipient_username"] = recipientText;
       }
       var windows: Array<[string, string]> = [
@@ -647,7 +739,15 @@ function renderDeadlineSuspensions(container: HTMLElement): void {
   var body = el("div");
   panel.appendChild(notice);
   panel.appendChild(body);
-  if (hasRole("ADMIN")) {
+  var suspensionSession = getSession();
+  var suspensionMfa = !!(suspensionSession && suspensionSession.member.mfa_enabled === true);
+  if (hasRole("ADMIN") && !suspensionMfa) {
+    var suspensionMfaNotice = el("div", "alert alert-warning");
+    suspensionMfaNotice.setAttribute("role", "status");
+    suspensionMfaNotice.textContent =
+      "MFA is required to record deadline suspensions. Enable it on the Security page.";
+    panel.appendChild(suspensionMfaNotice);
+  } else if (hasRole("ADMIN")) {
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
     var scope = selectEl(
@@ -670,31 +770,59 @@ function renderDeadlineSuspensions(container: HTMLElement): void {
     form.appendChild(formField("Member id", memberId, "Required for an individual extension."));
     form.appendChild(formField("Bounty or milestone id", referenceId, "Required for a project-specific extension."));
     form.appendChild(formField("Original deadline", original));
-    form.appendChild(formField("Revised deadline", revised));
+    form.appendChild(formField("Revised deadline", revised, "Must be after the original deadline and in the future."));
     form.appendChild(formField("Reason", reason, "At least 20 characters."));
     form.appendChild(submit);
     panel.appendChild(form);
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      if (reason.value.trim().length < 20) {
+      setNotice(notice, "", "error");
+      var reasonText = reason.value.trim();
+      if (reasonText.length < 20) {
         setNotice(notice, "Enter a reason of at least 20 characters.", "error");
+        reason.focus();
+        return;
+      }
+      if (reasonText.length > 5000) {
+        setNotice(notice, "Reason must be 5000 characters or fewer.", "error");
+        reason.focus();
+        return;
+      }
+      var originalResult = parseDateTimeLocal(original.value, true);
+      if (!originalResult.ok || !originalResult.value) {
+        setNotice(notice, originalResult.ok ? "Enter the original deadline." : originalResult.message, "error");
+        original.focus();
+        return;
+      }
+      var revisedResult = parseDateTimeLocal(revised.value, true);
+      if (!revisedResult.ok || !revisedResult.value) {
+        setNotice(notice, revisedResult.ok ? "Enter the revised deadline." : revisedResult.message, "error");
+        revised.focus();
         return;
       }
       var payload: Record<string, unknown> = {
         scope: scope.value,
-        original_deadline: original.value
-          ? new Date(original.value).toISOString()
-          : "",
-        revised_deadline: revised.value
-          ? new Date(revised.value).toISOString()
-          : "",
-        reason: reason.value.trim(),
+        original_deadline: originalResult.value,
+        revised_deadline: revisedResult.value,
+        reason: reasonText,
       };
       if (scope.value === "INDIVIDUAL") {
-        payload["member_id"] = memberId.value.trim();
+        var memberIdText = memberId.value.trim();
+        if (!memberIdText) {
+          setNotice(notice, "Enter the member id for an individual extension.", "error");
+          memberId.focus();
+          return;
+        }
+        payload["member_id"] = memberIdText;
       }
       if (scope.value === "BOUNTY" || scope.value === "MILESTONE") {
-        payload["reference_id"] = referenceId.value.trim();
+        var referenceIdText = referenceId.value.trim();
+        if (!referenceIdText) {
+          setNotice(notice, "Enter the bounty or milestone id for a project-specific extension.", "error");
+          referenceId.focus();
+          return;
+        }
+        payload["reference_id"] = referenceIdText;
       }
       submit.disabled = true;
       post<unknown>("/deadlines/suspensions", payload, function (error) {

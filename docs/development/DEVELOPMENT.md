@@ -89,10 +89,11 @@ compiler, CMake, Ninja, PostgreSQL, Node, pnpm, Docker, and configuration
 status. Its output is a readiness report, not a test result.
 
 There is no hidden database setup. `make db-init` creates an isolated
-PostgreSQL cluster under `.local/pgdata` on `DCMS_DB_PORT` (default 55433),
+PostgreSQL cluster under `.local/pgdata` on `DCMS_DB_PORT` (default 55432),
 creates the role and database from `.env`, and starts it. Use `make db-stop`
 and `make db-start` to manage it. To use a system PostgreSQL service instead,
-skip `db-init`, set `DCMS_DATABASE_URL`, and run `make migrate`.
+skip `db-init`, set `DCMS_DATABASE_URL`, and run `make migrate`. Compose
+publishes PostgreSQL on 55433 (`DCMS_DB_HOST_PORT`).
 
 ## 3. Build
 
@@ -322,7 +323,8 @@ make migrate
 ```
 
 `make db-init` creates a PostgreSQL cluster under `.local/pgdata` on
-`DCMS_DB_PORT`, starts it, and creates the role and database from `.env`.
+`DCMS_DB_PORT` (default 55432), starts it, and creates the role and database
+from `.env`.
 `make migrate` runs the server migration runner, which applies each SQL file in
 its own transaction and records it in `schema_migrations`.
 

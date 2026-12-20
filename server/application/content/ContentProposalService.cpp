@@ -20,6 +20,8 @@ namespace
 
 const std::regex kIdPattern(
     R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
+const std::regex kIsoTimestampPattern(
+    R"(^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,9})?)?(Z|[+-]([01]\d|2[0-3]):?[0-5]\d)?)?$)");
 const std::set<std::string> kKinds = {
     "CARD_ART", "ARTWORK", "EDUCATIONAL_ENTRY", "CAMPAIGN_CHAPTER",
     "GAME_SCENARIO", "MECHANIC", "COSMETIC", "CHALLENGE", "BALANCE_CHANGE"};
@@ -149,6 +151,9 @@ Json::Value ContentProposalService::review(const AuthContext& context,
         if (rewardMax < rewardMin)
             throw web::ApiError(400, "INVALID_FIELD",
                                 "reward_max must be at least reward_min");
+        if (rewardMax > 1000000000000000LL)
+            throw web::ApiError(400, "INVALID_FIELD",
+                                "reward_max exceeds the maximum supported value");
         difficulty = upperCopy(web::optionalString(body, "difficulty"));
         if (difficulty.empty())
             difficulty = "STANDARD";
@@ -157,6 +162,9 @@ Json::Value ContentProposalService::review(const AuthContext& context,
         deadline = web::optionalString(body, "deadline");
         if (!deadline.empty())
         {
+            if (!std::regex_match(deadline, kIsoTimestampPattern))
+                throw web::ApiError(400, "INVALID_FIELD",
+                                    "deadline must be an ISO-8601 timestamp");
             auto check = infrastructure::repositories::ContentProposalServiceRepository::selectQuery4(infrastructure::Database::client(), deadline);
             if (check.empty() || !check[0]["is_future"].as<bool>())
                 throw web::ApiError(400, "INVALID_FIELD",

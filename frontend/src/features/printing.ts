@@ -1,5 +1,5 @@
 import { generateIdempotencyKey, get, post } from "../core/api-client";
-import { hasAnyRole } from "../core/application";
+import { getSession, hasAnyRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -8,6 +8,7 @@ import {
   formField,
   heading,
   inputEl,
+  linkEl,
   paragraph,
   selectEl,
   setNotice,
@@ -19,6 +20,8 @@ import {
 } from "../core/dom";
 import { formatDc, humanize } from "../core/format";
 import { isRecord, readItems, readNumber, readString } from "../core/json";
+import { renderTabs } from "../core/tabs";
+import type { TabItem } from "../core/tabs";
 import { parseDc, requireText } from "../core/validation";
 
 export function renderPrinting(container: HTMLElement): void {
@@ -44,7 +47,6 @@ export function renderPrinting(container: HTMLElement): void {
   var cards: unknown[] = [];
 
   function setTab(name: string): void {
-    clearChildren(tabBar);
     var names: Array<[string, string]> = [
       ["editions", "Editions"],
       ["orders", "My print orders"],
@@ -52,15 +54,11 @@ export function renderPrinting(container: HTMLElement): void {
     if (admin) {
       names.push(["manage", "Manage"]);
     }
+    var tabs: TabItem[] = [];
     names.forEach(function (pair) {
-      var button = buttonEl(pair[1], "button", "tab");
-      button.setAttribute("role", "tab");
-      button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
-      button.addEventListener("click", function () {
-        setTab(pair[0]);
-      });
-      tabBar.appendChild(button);
+      tabs.push({ id: pair[0], label: pair[1] });
     });
+    renderTabs(tabBar, body, "printing", tabs, name, setTab);
     if (name === "editions") {
       loadEditions();
     } else if (name === "orders") {
@@ -191,6 +189,8 @@ export function renderPrinting(container: HTMLElement): void {
         return;
       }
       var rows: Array<Array<string | HTMLElement>> = [];
+      var session = getSession();
+      var currentUsername = session && session.member ? session.member.username : "";
       var index: number;
       for (index = 0; index < orders.length; index += 1) {
         var order = orders[index];
@@ -199,7 +199,8 @@ export function renderPrinting(container: HTMLElement): void {
         }
         var orderId = readString(order, "id");
         var status = readString(order, "status");
-        var actions = el("div");
+        var orderOwner = readString(order, "username");
+        var actions = el("div", "table-actions");
         if (status === "SUBMITTED") {
           var cancel = buttonEl("Cancel", "button");
           cancel.setAttribute("data-print-order", orderId);
@@ -226,7 +227,11 @@ export function renderPrinting(container: HTMLElement): void {
           });
           actions.appendChild(cancel);
         }
-        if (status === "DELIVERED") {
+        if (
+          status === "DELIVERED" &&
+          currentUsername &&
+          orderOwner === currentUsername
+        ) {
           var reprint = buttonEl("Report defect", "button", "button-danger");
           reprint.setAttribute("data-print-order", orderId);
           reprint.addEventListener("click", function (event) {
@@ -352,9 +357,39 @@ export function renderPrinting(container: HTMLElement): void {
     orderForm.appendChild(formField("Resolution note", note));
     orderForm.appendChild(orderSubmit);
 
+    var shipmentForm = document.createElement("form");
+    shipmentForm.setAttribute("novalidate", "novalidate");
+    var shipmentOrder = selectEl(
+      "shipment_order_id",
+      [{ value: "", label: "Select a ready or delivered order" }],
+      false,
+    );
+    var carrier = inputEl("carrier", "text");
+    var tracking = inputEl("tracking_number", "text");
+    var externalReference = inputEl("external_order_reference", "text");
+    var shipmentSubmit = buttonEl("Record shipment", "submit", "button-primary");
+    shipmentForm.appendChild(formField("Order", shipmentOrder));
+    shipmentForm.appendChild(formField("Carrier", carrier));
+    shipmentForm.appendChild(formField("Tracking number", tracking));
+    shipmentForm.appendChild(
+      formField("External order reference", externalReference, "Optional."),
+    );
+    shipmentForm.appendChild(shipmentSubmit);
+
+    var exportForm = document.createElement("form");
+    exportForm.setAttribute("novalidate", "novalidate");
+    var exportBatch = inputEl("export_batch_code", "text");
+    var exportLink = linkEl("/api/v1/print/batches/", "Download batch CSV");
+    exportForm.appendChild(
+      formField("Batch code", exportBatch, "Exports the orders in a production batch as CSV."),
+    );
+    exportForm.appendChild(exportLink);
+
     panel.appendChild(createForm);
     panel.appendChild(statusForm);
     panel.appendChild(orderForm);
+    panel.appendChild(shipmentForm);
+    panel.appendChild(exportForm);
     body.appendChild(panel);
 
     function loadLists(): void {
@@ -392,21 +427,43 @@ export function renderPrinting(container: HTMLElement): void {
         if (!error) {
           orders = readItems(data);
           clearChildren(orderSelect);
+          clearChildren(shipmentOrder);
+          var blankShipment = document.createElement("option");
+          blankShipment.value = "";
+          blankShipment.textContent = "Select a ready or delivered order";
+          shipmentOrder.appendChild(blankShipment);
+          var firstBatch = "";
           var index: number;
           for (index = 0; index < orders.length; index += 1) {
             var order = orders[index];
             if (!isRecord(order)) {
               continue;
             }
+            var orderId = readString(order, "id");
+            var orderStatus = readString(order, "status");
+            var orderBatch = readString(order, "batch_code");
+            if (!firstBatch && orderBatch) {
+              firstBatch = orderBatch;
+            }
             var option = document.createElement("option");
-            option.value = readString(order, "id");
+            option.value = orderId;
             option.textContent =
               readString(order, "edition_name") +
               " / " +
               readString(order, "username") +
               " / " +
-              humanize(readString(order, "status"));
+              humanize(orderStatus);
             orderSelect.appendChild(option);
+            if (orderStatus === "READY" || orderStatus === "DELIVERED") {
+              var shipmentOption = document.createElement("option");
+              shipmentOption.value = orderId;
+              shipmentOption.textContent = option.textContent;
+              shipmentOrder.appendChild(shipmentOption);
+            }
+          }
+          if (firstBatch && !exportBatch.value) {
+            exportBatch.value = firstBatch;
+            updateExportHref();
           }
         }
       });
@@ -499,6 +556,72 @@ export function renderPrinting(container: HTMLElement): void {
           loadLists();
         },
       );
+    });
+
+    shipmentForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var id = shipmentOrder.value;
+      var carrierText = carrier.value.trim();
+      var trackingText = tracking.value.trim();
+      if (!id) {
+        setNotice(notice, "Select a ready or delivered print order.", "error");
+        shipmentOrder.focus();
+        return;
+      }
+      if (!carrierText || !trackingText) {
+        setNotice(notice, "Enter the carrier and tracking number.", "error");
+        (carrierText ? tracking : carrier).focus();
+        return;
+      }
+      shipmentSubmit.disabled = true;
+      post<unknown>(
+        "/print/orders/" + encodeURIComponent(id) + "/shipment",
+        {
+          carrier: carrierText,
+          tracking_number: trackingText,
+          external_order_reference: externalReference.value.trim(),
+        },
+        function (error) {
+          shipmentSubmit.disabled = false;
+          if (error) {
+            setNotice(notice, error.message, "error");
+            return;
+          }
+          setNotice(notice, "Shipment recorded.", "success");
+          shipmentForm.reset();
+          loadLists();
+        },
+      );
+    });
+
+    exportForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      exportLink.click();
+    });
+
+    function updateExportHref(): void {
+      var batchCode = exportBatch.value.trim();
+      if (batchCode) {
+        exportLink.href =
+          "/api/v1/print/batches/" + encodeURIComponent(batchCode) + "/export";
+        exportLink.setAttribute("download", "print-batch-" + batchCode + ".csv");
+      } else {
+        exportLink.href = "/api/v1/print/batches/";
+        exportLink.removeAttribute("download");
+      }
+    }
+
+    exportBatch.addEventListener("input", updateExportHref);
+    exportBatch.addEventListener("change", updateExportHref);
+
+    exportLink.addEventListener("click", function (event) {
+      if (!exportBatch.value.trim()) {
+        event.preventDefault();
+        setNotice(notice, "Enter a batch code to export.", "error");
+        exportBatch.focus();
+        return;
+      }
+      updateExportHref();
     });
 
     orderForm.addEventListener("submit", function (event) {

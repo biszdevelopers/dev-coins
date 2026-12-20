@@ -95,6 +95,24 @@ def run(base_url):
 
     check("an organization-wide suspension is announced", organization_suspension)
 
+    def reference_validation():
+        for scope in ("BOUNTY", "MILESTONE"):
+            status, _ = admin.call(
+                "POST",
+                "/deadlines/suspensions",
+                {
+                    "scope": scope,
+                    "reference_id": str(uuid.uuid4()),
+                    "original_deadline": iso_in(1),
+                    "revised_deadline": iso_in(2),
+                    "reason": "A suspension must reference an existing obligation " + tag,
+                },
+                expected=404,
+            )
+            require(status == 404, f"unknown {scope} reference was accepted")
+
+    check("bounty and milestone references must exist", reference_validation)
+
     def individual_suspension():
         _, members = admin.call("GET", "/members")
         match = [item for item in members["items"] if item["username"] == "bob"]

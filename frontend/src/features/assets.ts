@@ -1,5 +1,5 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
-import { getSession, hasAnyRole, hasRole } from "../core/application";
+import { featureEnabled, getSession, hasAnyRole, hasRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -101,8 +101,9 @@ export function renderAssets(container: HTMLElement): void {
   var canAddAssets = hasAnyRole(["DMC_MEMBER", "ADMIN"]);
   var canValueAssets = hasAnyRole(["DMC_MEMBER", "EVALUATOR"]);
   var canAcquire = hasRole("DMC_MEMBER");
-  var canCloseAuctions = hasAnyRole(["DMC_MEMBER", "MARKET_ADMIN"]);
-  var canCreateAuctions = hasRole("DMC_MEMBER");
+  var auctionsEnabled = featureEnabled("auction");
+  var canCloseAuctions = auctionsEnabled && hasAnyRole(["DMC_MEMBER", "MARKET_ADMIN"]);
+  var canCreateAuctions = auctionsEnabled && hasRole("DMC_MEMBER");
 
   container.appendChild(heading("Inventory", 2));
   var inventoryPanel = el("div", "panel");
@@ -143,9 +144,9 @@ export function renderAssets(container: HTMLElement): void {
     var submit = buttonEl("Save valuation", "submit", "button-primary");
 
     form.appendChild(formField("Value in USD", value, "For example 1250.00."));
-    form.appendChild(formField("Method", method, "For example: comparable sales, appraisal."));
+    form.appendChild(formField("Method", method, "For example: comparable sales, appraisal. Up to 50 characters."));
     form.appendChild(formField("Condition grade", condition));
-    form.appendChild(formField("Evidence", evidence));
+    form.appendChild(formField("Evidence", evidence, "Required."));
     form.appendChild(submit);
     panel.appendChild(feedback);
     panel.appendChild(form);
@@ -159,11 +160,18 @@ export function renderAssets(container: HTMLElement): void {
         value.focus();
         return;
       }
-      var methodText = readField(form, "method");
-      var methodError = requireText(methodText, "a valuation method", 200);
+      var methodText = readField(form, "method").trim();
+      var methodError = requireText(methodText, "a valuation method", 50);
       if (methodError) {
         setNotice(feedback, methodError, "error");
         method.focus();
+        return;
+      }
+      var evidenceText = readField(form, "evidence");
+      var evidenceError = requireText(evidenceText, "evidence", 8000);
+      if (evidenceError) {
+        setNotice(feedback, evidenceError, "error");
+        evidence.focus();
         return;
       }
       var originalLabel = submit.textContent;
@@ -175,7 +183,7 @@ export function renderAssets(container: HTMLElement): void {
           usd_value_cents: parsedValue.value,
           method: methodText,
           condition_grade: readField(form, "condition_grade"),
-          evidence: readField(form, "evidence"),
+          evidence: evidenceText,
         },
         function (error) {
           submit.disabled = false;
@@ -454,9 +462,9 @@ export function renderAssets(container: HTMLElement): void {
     form.appendChild(formField("Custodian", custodian));
     form.appendChild(formField("Location", location));
     form.appendChild(formField("USD value", value, "USD amount before haircut."));
-    form.appendChild(formField("Haircut", haircut, "Basis points, 0 to 10000. Defaults to 1000."));
+    form.appendChild(formField("Haircut", haircut, "Basis points, 0 to 5000. Defaults to 1000."));
     form.appendChild(procurement);
-    form.appendChild(formField("Evidence", evidence));
+    form.appendChild(formField("Evidence", evidence, "Required."));
     form.appendChild(submit);
     panel.appendChild(feedback);
     panel.appendChild(form);
@@ -539,15 +547,22 @@ export function renderAssets(container: HTMLElement): void {
       var parsedHaircut = parseNonNegativeInteger(
         readField(form, "haircut_bps").trim() ? readField(form, "haircut_bps") : "1000",
       );
-      if (!parsedHaircut.ok || parsedHaircut.value > 10000) {
+      if (!parsedHaircut.ok || parsedHaircut.value > 5000) {
         setNotice(
           feedback,
           parsedHaircut.ok
-            ? "Haircut must be between 0 and 10000 basis points."
+            ? "Haircut must be between 0 and 5000 basis points."
             : parsedHaircut.message,
           "error",
         );
         haircut.focus();
+        return;
+      }
+      var evidenceText = readField(form, "evidence");
+      var evidenceError = requireText(evidenceText, "evidence", 8000);
+      if (evidenceError) {
+        setNotice(feedback, evidenceError, "error");
+        evidence.focus();
         return;
       }
 
@@ -570,7 +585,7 @@ export function renderAssets(container: HTMLElement): void {
           usd_value_cents: parsedValue.value,
           haircut_bps: parsedHaircut.value,
           procurement: readChecked(form, "procurement"),
-          evidence: readField(form, "evidence"),
+          evidence: evidenceText,
         },
         function (error) {
           submit.disabled = false;
@@ -597,22 +612,23 @@ export function renderAssets(container: HTMLElement): void {
     container.appendChild(buildAcquisitionForm());
   }
 
-  container.appendChild(heading("Auctions", 2));
   var auctionCreateNotice = alertBox();
   var auctionCreateHost = el("div");
-  if (canCreateAuctions) {
-    container.appendChild(auctionCreateNotice);
-    container.appendChild(auctionCreateHost);
-  }
   var auctionPanel = el("div", "panel");
   var auctionBody = el("div");
   auctionPanel.appendChild(auctionBody);
-  container.appendChild(auctionPanel);
-
   var auctionNotice = alertBox();
-  container.appendChild(auctionNotice);
   var auctionDetail = el("div");
-  container.appendChild(auctionDetail);
+  if (auctionsEnabled) {
+    container.appendChild(heading("Auctions", 2));
+    if (canCreateAuctions) {
+      container.appendChild(auctionCreateNotice);
+      container.appendChild(auctionCreateHost);
+    }
+    container.appendChild(auctionPanel);
+    container.appendChild(auctionNotice);
+    container.appendChild(auctionDetail);
+  }
 
   var selectedAuctionId = "";
 
@@ -799,6 +815,15 @@ export function renderAssets(container: HTMLElement): void {
     var panel = el("div", "panel");
     panel.appendChild(heading("Auction actions", 3));
     var toolbar = el("div", "toolbar");
+    var current = getSession();
+    var username = current && current.member ? current.member.username : "";
+    var winner = readString(auction, "winner_username");
+    var isWinner = !!winner && winner === username;
+    var canResolveDispute =
+      auction.status === "PENDING_RECEIPT" &&
+      !!winner &&
+      !isWinner &&
+      hasAnyRole(["ADMIN", "DMC_MEMBER"]);
 
     if (auction.status === "OPEN" && canCloseAuctions) {
       var close = buttonEl("Close auction", "button", "button-danger");
@@ -824,7 +849,7 @@ export function renderAssets(container: HTMLElement): void {
       toolbar.appendChild(close);
     }
 
-    if (auction.status === "PENDING_RECEIPT") {
+    if (auction.status === "PENDING_RECEIPT" && isWinner) {
       var confirm = buttonEl("Confirm receipt", "button", "button-primary");
       confirm.addEventListener("click", function () {
         if (!window.confirm("Confirm receipt and settle this auction?")) {
@@ -850,7 +875,7 @@ export function renderAssets(container: HTMLElement): void {
 
     panel.appendChild(toolbar);
 
-    if (auction.status === "PENDING_RECEIPT") {
+    if (auction.status === "PENDING_RECEIPT" && isWinner) {
       var feedback = alertBox();
       var form = document.createElement("form");
       form.setAttribute("novalidate", "novalidate");
@@ -883,6 +908,49 @@ export function renderAssets(container: HTMLElement): void {
             }
             setNotice(auctionNotice, "Dispute opened.", "success");
             form.reset();
+            refreshAuctions();
+          },
+        );
+      });
+    }
+
+    if (canResolveDispute) {
+      var resolveFeedback = alertBox();
+      var resolveForm = document.createElement("form");
+      resolveForm.setAttribute("novalidate", "novalidate");
+      var resolution = selectEl("resolution", [
+        { value: "RESOLVED_BUYER", label: "Resolve for buyer (refund and fail auction)" },
+        { value: "RESOLVED_SELLER", label: "Resolve for seller (settle auction)" },
+      ]);
+      var notes = textAreaEl("notes", 3);
+      var resolveSubmit = buttonEl("Resolve dispute", "submit", "button-danger");
+      resolveForm.appendChild(formField("Resolution", resolution));
+      resolveForm.appendChild(formField("Resolution notes", notes, "Required."));
+      resolveForm.appendChild(resolveSubmit);
+      panel.appendChild(resolveFeedback);
+      panel.appendChild(resolveForm);
+      resolveForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        setNotice(resolveFeedback, "", "error");
+        var notesText = readField(resolveForm, "notes");
+        var notesError = requireText(notesText, "resolution notes", 4000);
+        if (notesError) {
+          setNotice(resolveFeedback, notesError, "error");
+          notes.focus();
+          return;
+        }
+        resolveSubmit.disabled = true;
+        post<unknown>(
+          "/auctions/" + encodeURIComponent(auction.id) + "/resolve-dispute",
+          { resolution: readField(resolveForm, "resolution"), notes: notesText },
+          function (error) {
+            resolveSubmit.disabled = false;
+            if (error) {
+              setNotice(resolveFeedback, error.message, "error");
+              return;
+            }
+            setNotice(auctionNotice, "Dispute resolved.", "success");
+            resolveForm.reset();
             refreshAuctions();
           },
         );
@@ -960,10 +1028,15 @@ export function renderAssets(container: HTMLElement): void {
     var current = getSession();
     var username = current && current.member ? current.member.username : "";
     var winner = readString(auction, "winner_username");
+    var isWinner = !!winner && winner === username;
+    var canResolveDispute =
+      auction.status === "PENDING_RECEIPT" &&
+      !!winner &&
+      !isWinner &&
+      hasAnyRole(["ADMIN", "DMC_MEMBER"]);
     var showAuctionActions =
       (auction.status === "OPEN" && canCloseAuctions) ||
-      (auction.status === "PENDING_RECEIPT" &&
-        (!winner || winner === username));
+      (auction.status === "PENDING_RECEIPT" && (isWinner || canResolveDispute));
     if (showAuctionActions) {
       auctionDetail.appendChild(buildAuctionActions(auction));
     }
@@ -1079,7 +1152,9 @@ export function renderAssets(container: HTMLElement): void {
   container.appendChild(lifecycleHost);
   renderAssetLifecycle(lifecycleHost);
   loadAssets();
-  loadAuctions();
+  if (auctionsEnabled) {
+    loadAuctions();
+  }
 }
 
 function renderAssetLifecycle(container: HTMLElement): void {

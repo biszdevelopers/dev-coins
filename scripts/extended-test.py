@@ -297,6 +297,48 @@ def main():
     suite.check("password, MFA, suspension, and anonymization lifecycle",
                 password_and_mfa_lifecycle)
 
+    def mfa_required_throttle():
+        username = "mfathrottle" + uuid.uuid4().hex[:8]
+        initial = "StartPass!1234"
+        admin.call(
+            "POST",
+            "/members",
+            {
+                "username": username,
+                "display_name": "MFA Throttle Test",
+                "password": initial,
+                "roles": ["MEMBER"],
+            },
+            expected=[200, 201],
+        )
+        member = ApiClient(args.base_url)
+        login, error = member.login(username, initial)
+        require(login is not None, f"throttle member login failed: {error}")
+        _, enrollment = member.call(
+            "POST",
+            "/auth/mfa/enroll",
+            {"current_password": initial},
+            expected=[200, 201],
+        )
+        member.call(
+            "POST",
+            "/auth/mfa/confirm",
+            {"code": totp(enrollment["secret"])},
+            expected=200,
+        )
+        attacker = ApiClient(args.base_url)
+        codes = []
+        for _ in range(6):
+            _, failure = attacker.login(username, initial)
+            codes.append((failure or {}).get("code"))
+        require(
+            codes[-1] == "TOO_MANY_ATTEMPTS",
+            f"missing-MFA logins were not throttled: {codes}",
+        )
+
+    suite.check("missing-MFA login attempts are throttled",
+                mfa_required_throttle)
+
     def find_envelope():
         _, listing = admin.call(
             "GET", "/governance/proposals?status=APPROVED", expected=200

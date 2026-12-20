@@ -113,6 +113,13 @@ def run(base_url):
         require(defence["status"] == "SCHEDULED", "the defence was not scheduled")
         require(defence["mode"] == "REMOTE", "the defence mode is wrong")
         state["defence"] = defence["id"]
+        status, _ = admin.call(
+            "POST",
+            f"/bounties/submissions/{state['submission']}/defence",
+            {"scheduled_at": iso_in(1)},
+            expected=409,
+        )
+        require(status == 409, "a second defence was scheduled for the submission")
 
     check("the assigned reviewer schedules within five days", schedule)
 

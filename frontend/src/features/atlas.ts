@@ -1,5 +1,5 @@
 import { get, post } from "../core/api-client";
-import { hasRole } from "../core/application";
+import { featureEnabled, hasRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -19,7 +19,7 @@ import {
 } from "../core/dom";
 import { formatUtc, humanize } from "../core/format";
 import { isRecord, readItems, readString } from "../core/json";
-import { requireText } from "../core/validation";
+import { parseDateTimeLocal, parsePositiveInteger, requireText } from "../core/validation";
 
 interface ChapterView {
   code: string;
@@ -429,11 +429,16 @@ export function renderAtlas(container: HTMLElement): void {
   loadOverview();
   loadChallenges();
   loadReviewQueue();
-  renderCommunityObjectives(container);
+  if (featureEnabled("community")) {
+    renderCommunityObjectives(container);
+  }
   renderAtlasAuthoring(container);
 }
 
 function renderCommunityObjectives(container: HTMLElement): void {
+  if (!featureEnabled("community")) {
+    return;
+  }
   var panel = el("div", "panel");
   panel.appendChild(heading("Community objectives", 2));
   panel.appendChild(
@@ -491,25 +496,79 @@ function renderCommunityObjectives(container: HTMLElement): void {
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var reward = parseInt(rewardXp.value, 10);
-      if (reward < 100 || reward > 400) {
-        setNotice(notice, "Reward XP must be between 100 and 400.", "error");
+      setNotice(notice, "", "error");
+      var codeText = code.value.trim();
+      if (!/^[a-z0-9][a-z0-9-]{2,79}$/.test(codeText)) {
+        setNotice(notice, "Code must be a lowercase slug of 3 to 80 characters.", "error");
+        code.focus();
         return;
       }
+      var titleText = title.value.trim();
+      var titleError = requireText(titleText, "a title", 200);
+      if (titleError) {
+        setNotice(notice, titleError, "error");
+        title.focus();
+        return;
+      }
+      var thresholdResult = parsePositiveInteger(threshold.value);
+      if (!thresholdResult.ok || thresholdResult.value > 100000) {
+        setNotice(
+          notice,
+          thresholdResult.ok ? "Threshold must be between 1 and 100000." : thresholdResult.message,
+          "error",
+        );
+        threshold.focus();
+        return;
+      }
+      var rewardResult = parsePositiveInteger(rewardXp.value);
+      if (!rewardResult.ok || rewardResult.value < 100 || rewardResult.value > 400) {
+        setNotice(
+          notice,
+          rewardResult.ok ? "Reward XP must be between 100 and 400." : rewardResult.message,
+          "error",
+        );
+        rewardXp.focus();
+        return;
+      }
+      var startsResult = parseDateTimeLocal(startsAt.value, false);
+      if (!startsResult.ok) {
+        setNotice(notice, startsResult.message, "error");
+        startsAt.focus();
+        return;
+      }
+      var endsResult = parseDateTimeLocal(endsAt.value, false);
+      if (!endsResult.ok) {
+        setNotice(notice, endsResult.message, "error");
+        endsAt.focus();
+        return;
+      }
+      if (endsResult.value) {
+        var endsMs = new Date(endsResult.value).getTime();
+        if (endsMs <= Date.now()) {
+          setNotice(notice, "End date must be in the future.", "error");
+          endsAt.focus();
+          return;
+        }
+        if (startsResult.value && endsMs <= new Date(startsResult.value).getTime()) {
+          setNotice(notice, "End date must be after the start date.", "error");
+          endsAt.focus();
+          return;
+        }
+      }
       var payload: Record<string, unknown> = {
-        code: code.value.trim(),
-        title: title.value.trim(),
+        code: codeText,
+        title: titleText,
         description: description.value.trim(),
         source_type: sourceType.value,
         source_filter: sourceFilter.value.trim(),
-        threshold: parseInt(threshold.value, 10) || 1,
-        reward_xp: reward,
+        threshold: thresholdResult.value,
+        reward_xp: rewardResult.value,
       };
-      if (startsAt.value) {
-        payload["starts_at"] = new Date(startsAt.value).toISOString();
+      if (startsResult.value) {
+        payload["starts_at"] = startsResult.value;
       }
-      if (endsAt.value) {
-        payload["ends_at"] = new Date(endsAt.value).toISOString();
+      if (endsResult.value) {
+        payload["ends_at"] = endsResult.value;
       }
       submit.disabled = true;
       post<unknown>("/community/objectives", payload, function (error) {
@@ -889,6 +948,19 @@ function renderAtlasAuthoring(container: HTMLElement): void {
 
   regionForm.addEventListener("submit", function (event) {
     event.preventDefault();
+    setNotice(notice, "", "error");
+    var regionStartsResult = parseDateTimeLocal(regionStarts.value, false);
+    if (!regionStartsResult.ok) {
+      setNotice(notice, regionStartsResult.message, "error");
+      regionStarts.focus();
+      return;
+    }
+    var regionEndsResult = parseDateTimeLocal(regionEnds.value, false);
+    if (!regionEndsResult.ok) {
+      setNotice(notice, regionEndsResult.message, "error");
+      regionEnds.focus();
+      return;
+    }
     regionSave.disabled = true;
     post<unknown>(
       "/atlas/admin/regions",
@@ -898,12 +970,8 @@ function renderAtlasAuthoring(container: HTMLElement): void {
         description: regionDescription.value.trim(),
         sort_order: parseInt(regionSort.value, 10) || 0,
         season_code: regionSeason.value.trim(),
-        starts_at: regionStarts.value
-          ? new Date(regionStarts.value).toISOString()
-          : "",
-        ends_at: regionEnds.value
-          ? new Date(regionEnds.value).toISOString()
-          : "",
+        starts_at: regionStartsResult.value ? regionStartsResult.value : "",
+        ends_at: regionEndsResult.value ? regionEndsResult.value : "",
       },
       function (error) {
         regionSave.disabled = false;

@@ -123,6 +123,17 @@ export function renderProfile(container: HTMLElement): void {
     );
     var avatar = selectEl("avatar_evidence_id", [{ value: "", label: "No picture" }], false);
     var favorite = selectEl("favorite_card_code", [{ value: "", label: "No favorite card" }], false);
+    var favoriteCollection = isRecord(data["collection"]) ? data["collection"] : null;
+    var initialFavorite = favoriteCollection
+      ? readString(favoriteCollection, "favorite_card")
+      : readString(data, "favorite_card_code");
+    var favoriteName = favoriteCollection
+      ? readString(favoriteCollection, "favorite_card_name")
+      : "";
+    var favoriteChanged = false;
+    favorite.addEventListener("change", function () {
+      favoriteChanged = true;
+    });
     var visibility = selectEl(
       "profile_visibility",
       [
@@ -208,6 +219,7 @@ export function renderProfile(container: HTMLElement): void {
         return;
       }
       var cards = readItems(catalog);
+      var hasFavoriteOption = false;
       var index: number;
       for (index = 0; index < cards.length; index += 1) {
         var card = cards[index];
@@ -218,9 +230,18 @@ export function renderProfile(container: HTMLElement): void {
         var code = readString(card, "code") || readString(card, "id");
         cardOption.value = code;
         cardOption.textContent = readString(card, "name") || code;
+        if (initialFavorite && code === initialFavorite) {
+          hasFavoriteOption = true;
+        }
         favorite.appendChild(cardOption);
       }
-      favorite.value = readString(data, "favorite_card_code");
+      if (initialFavorite && !hasFavoriteOption) {
+        var currentOption = document.createElement("option");
+        currentOption.value = initialFavorite;
+        currentOption.textContent = favoriteName || initialFavorite;
+        favorite.appendChild(currentOption);
+      }
+      favorite.value = initialFavorite;
     });
 
     form.addEventListener("submit", function (event) {
@@ -234,18 +255,21 @@ export function renderProfile(container: HTMLElement): void {
         }
       }
       save.disabled = true;
+      var profileBody: { [key: string]: unknown } = {
+        biography: biography.value.trim(),
+        avatar_evidence_id: avatar.value,
+        profile_visibility: visibility.value,
+        show_contributions: showContributions.checked,
+        show_collection: showCollection.checked,
+        show_achievements: showAchievements.checked,
+        selected_mastery_tracks: chosen,
+      };
+      if (favoriteChanged) {
+        profileBody["favorite_card_code"] = favorite.value;
+      }
       put<unknown>(
         "/profiles/me",
-        {
-          biography: biography.value.trim(),
-          avatar_evidence_id: avatar.value,
-          favorite_card_code: favorite.value,
-          profile_visibility: visibility.value,
-          show_contributions: showContributions.checked,
-          show_collection: showCollection.checked,
-          show_achievements: showAchievements.checked,
-          selected_mastery_tracks: chosen,
-        },
+        profileBody,
         function (saveError) {
           save.disabled = false;
           if (saveError) {

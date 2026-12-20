@@ -348,11 +348,17 @@ clone troubleshooting, see [Source checkout](docs/development/SOURCE_CHECKOUT.md
 #### SQLite (no database service)
 
 ```bash
-export DCMS_DATABASE_PATH=runtime-data/dcms.db
+export DCMS_DATABASE_PATH="$PWD/runtime-data/dcms.db"
+export DCMS_MFA_KEY="$(openssl rand -hex 32)"   # keep this value stable
+make        # build the server, tests, and ES5 frontend assets
 ./build/dev/dcms-server --migrate
 ./build/dev/dcms-server --seed-dev
 ./build/dev/dcms-server
 ```
+
+`make setup` also generates a persistent `DCMS_MFA_KEY` in `.env`; either use
+that value or export the generated key above. `make` builds the ES5 frontend
+assets the server needs when it starts.
 
 The same binary also runs on PostgreSQL: set `DCMS_DATABASE_URL` instead of
 `DCMS_DATABASE_PATH`. For containers, use `docker-compose.yml` (PostgreSQL) or
@@ -379,10 +385,11 @@ make seed       # development data only; refuses production
 make run        # http://127.0.0.1:8080/
 ```
 
-Or, if you prefer Docker instead of a local cluster:
+Or, if you prefer the Compose PostgreSQL service instead of a local cluster:
 
 ```bash
 make setup
+# Edit DCMS_DATABASE_URL in .env to use 127.0.0.1:55433 (the Compose host port)
 make db-up
 make migrate
 make seed

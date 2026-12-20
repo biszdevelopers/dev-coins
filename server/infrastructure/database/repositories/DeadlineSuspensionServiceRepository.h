@@ -32,6 +32,20 @@ class DeadlineSuspensionServiceRepository
     }
 
     template <typename... Args>
+    static dcms::infrastructure::Rows selectReferences(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT 1 FROM bounties WHERE id = $1 AND organization_id = $2";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+    static dcms::infrastructure::Rows selectMilestones(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT 1 FROM bounty_milestones WHERE id = $1 AND organization_id = $2";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
     static dcms::infrastructure::Rows insertDeadlineSuspensions(const Db& db, Args&&... args)
     {
         static const std::string sql =  "INSERT INTO deadline_suspensions " "(organization_id, scope, member_id, reference_type, reference_id, " " original_deadline, revised_deadline, reason, authorized_by) " "VALUES ($1, $2, NULLIF($3, '')::uuid, $4, " " NULLIF($5, '')::uuid, $6::timestamptz, " " $7::timestamptz, $8, $9) " "RETURNING id::text AS id";

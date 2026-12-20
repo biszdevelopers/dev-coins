@@ -141,7 +141,12 @@ export function renderEvidence(container: HTMLElement): void {
   );
   uploadForm.appendChild(formField("Category", category));
   uploadForm.appendChild(formField("Visibility", visibility));
-  uploadForm.appendChild(formField("Progress", progress));
+  var progressRow = el("div", "form-row");
+  var progressLabel = document.createElement("label");
+  progressLabel.textContent = "Upload progress";
+  progressRow.appendChild(progressLabel);
+  progressRow.appendChild(progress);
+  uploadForm.appendChild(progressRow);
   uploadForm.appendChild(submit);
   uploadPanel.appendChild(uploadNotice);
   uploadPanel.appendChild(uploadForm);

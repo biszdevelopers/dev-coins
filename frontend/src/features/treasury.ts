@@ -17,8 +17,10 @@ import {
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatDc, humanize } from "../core/format";
+import { formatDc, formatUtc, humanize } from "../core/format";
 import { isRecord, readItems, readNumber, readString } from "../core/json";
+import { renderTabs } from "../core/tabs";
+import type { TabItem } from "../core/tabs";
 import { parseDc, requireText } from "../core/validation";
 
 function dollars(cents: number): string {
@@ -59,7 +61,6 @@ export function renderTreasury(container: HTMLElement): void {
   var requests: unknown[] = [];
 
   function setTab(name: string): void {
-    clearChildren(tabBar);
     var names: Array<[string, string]> = [
       ["shop", "Shop"],
       ["orders", "My orders"],
@@ -70,15 +71,11 @@ export function renderTreasury(container: HTMLElement): void {
       names.push(["procurement", "Procurement"]);
       names.push(["manage", "Manage shop"]);
     }
+    var tabs: TabItem[] = [];
     names.forEach(function (pair) {
-      var button = buttonEl(pair[1], "button", "tab");
-      button.setAttribute("role", "tab");
-      button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
-      button.addEventListener("click", function () {
-        setTab(pair[0]);
-      });
-      tabBar.appendChild(button);
+      tabs.push({ id: pair[0], label: pair[1] });
     });
+    renderTabs(tabBar, body, "treasury", tabs, name, setTab);
     if (name === "shop") {
       loadShop();
     } else if (name === "orders") {
@@ -220,7 +217,7 @@ export function renderTreasury(container: HTMLElement): void {
         if (!isRecord(order)) {
           continue;
         }
-        var actions = el("div");
+        var actions = el("div", "table-actions");
         var orderId = readString(order, "id");
         var status = readString(order, "status");
         if (status === "RESERVED") {
@@ -303,12 +300,77 @@ export function renderTreasury(container: HTMLElement): void {
           });
           actions.appendChild(dispute);
         }
+        if (status === "DISPUTED" && admin) {
+          var refundOrder = buttonEl("Refund", "button", "button-danger");
+          refundOrder.setAttribute("data-order-id", orderId);
+          refundOrder.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var id = button.getAttribute("data-order-id");
+            if (!id) {
+              return;
+            }
+            if (!window.confirm("Refund this disputed order and return DC to the buyer?")) {
+              return;
+            }
+            var note = window.prompt("Resolution note (optional):", "");
+            if (note === null) {
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/shop/orders/" + encodeURIComponent(id) + "/resolve",
+              { action: "REFUND", note: note.trim() },
+              function (resolveError) {
+                button.disabled = false;
+                if (resolveError) {
+                  setNotice(notice, resolveError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Disputed order refunded.", "success");
+                loadOrders();
+              },
+            );
+          });
+          actions.appendChild(refundOrder);
+
+          var completeOrder = buttonEl("Complete delivery", "button");
+          completeOrder.setAttribute("data-order-id", orderId);
+          completeOrder.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var id = button.getAttribute("data-order-id");
+            if (!id) {
+              return;
+            }
+            if (!window.confirm("Resolve this dispute by delivering the item and completing the order?")) {
+              return;
+            }
+            var note = window.prompt("Resolution note (optional):", "");
+            if (note === null) {
+              return;
+            }
+            button.disabled = true;
+            post<unknown>(
+              "/shop/orders/" + encodeURIComponent(id) + "/resolve",
+              { action: "COMPLETE", note: note.trim() },
+              function (resolveError) {
+                button.disabled = false;
+                if (resolveError) {
+                  setNotice(notice, resolveError.message, "error");
+                  return;
+                }
+                setNotice(notice, "Disputed order completed.", "success");
+                loadOrders();
+              },
+            );
+          });
+          actions.appendChild(completeOrder);
+        }
         rows.push([
           readString(order, "item_title"),
           String(readNumber(order, "quantity")),
           formatDc(readNumber(order, "total_minor")),
           humanize(status),
-          readString(order, "created_at"),
+          formatUtc(readString(order, "created_at")),
           actions,
         ]);
       }

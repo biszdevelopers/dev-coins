@@ -62,7 +62,14 @@ class BuildLabServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectGameSessionPlayers2(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT member_id::text AS member_id FROM game_session_players " "WHERE session_id = $1 AND organization_id = $2 AND status = 'JOINED'";
+        static const std::string sql =  "SELECT member_id::text AS member_id FROM game_session_players " "WHERE session_id = $1 AND organization_id = $2 AND status = 'JOINED' " "ORDER BY member_id";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+    static dcms::infrastructure::Rows selectMemberForUpdate(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT 1 FROM members WHERE id = $1 AND organization_id = $2 FOR UPDATE";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
@@ -83,7 +90,7 @@ class BuildLabServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows insertGameRewards(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "INSERT INTO game_rewards " "(organization_id, member_id, session_id, scenario_id, xp_awarded, " " score) VALUES ($1, $2, $3, $4, $5, $6) " "ON CONFLICT (organization_id, member_id, session_id) DO NOTHING";
+        static const std::string sql =  "INSERT INTO game_rewards " "(organization_id, member_id, session_id, scenario_id, xp_awarded, " " score) VALUES ($1, $2, $3, $4, $5, $6) " "ON CONFLICT DO NOTHING RETURNING session_id::text AS session_id";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

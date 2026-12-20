@@ -116,6 +116,39 @@ export function parseDateTimeLocal(text: string, required: boolean): DateTimeRes
     }
     return { ok: true, value: null };
   }
+  var local = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?$/.exec(
+    trimmed,
+  );
+  if (local) {
+    var year = parseInt(local[1] || "", 10);
+    var month = parseInt(local[2] || "", 10);
+    var day = parseInt(local[3] || "", 10);
+    var hour = parseInt(local[4] || "", 10);
+    var minute = parseInt(local[5] || "", 10);
+    var second = local[6] ? parseInt(local[6], 10) : 0;
+    var fraction = local[7] ? local[7] : "";
+    while (fraction.length < 3) {
+      fraction += "0";
+    }
+    var millisecond = parseInt(fraction.substring(0, 3), 10);
+    var localDate = new Date(year, month - 1, day, hour, minute, second, millisecond);
+    if (
+      localDate.getFullYear() !== year ||
+      localDate.getMonth() !== month - 1 ||
+      localDate.getDate() !== day ||
+      localDate.getHours() !== hour ||
+      localDate.getMinutes() !== minute ||
+      localDate.getSeconds() !== second
+    ) {
+      return { ok: false, message: "Enter a valid date and time." };
+    }
+    try {
+      return { ok: true, value: localDate.toISOString() };
+    } catch (error) {
+      void error;
+      return { ok: false, message: "Enter a valid date and time." };
+    }
+  }
   var date = new Date(trimmed);
   if (isNaN(date.getTime())) {
     return { ok: false, message: "Enter a valid date and time." };

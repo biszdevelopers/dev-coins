@@ -145,6 +145,20 @@ async function expectNoLightSurfaces(page, label) {
   expect(offenders, `${label} light surfaces in dark mode`).toEqual([]);
 }
 
+async function waitForReady(page) {
+  await expect(page.locator("#app-view")).not.toBeEmpty();
+  await expect(
+    page.locator("#app-view p.muted").filter({ hasText: /^Loading/ }),
+  ).toHaveCount(0);
+}
+
+async function openSection(page, label) {
+  await page.getByRole("link", { name: label, exact: true }).click();
+  await expect(page.locator("#nav-links a.active")).toHaveText(label);
+  await expect(page.locator("#app-view h1")).toBeVisible();
+  await waitForReady(page);
+}
+
 async function scan(page, label) {
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
@@ -177,8 +191,7 @@ test("member sections meet WCAG A and AA checks", async ({ page }) => {
     "Governance",
     "Security",
   ]) {
-    await page.getByRole("link", { name: label }).click();
-    await page.waitForTimeout(500);
+    await openSection(page, label);
     await scan(page, label);
   }
 });
@@ -196,11 +209,12 @@ test("dark mode login page meets WCAG A and AA checks", async ({ page }) => {
 });
 
 async function clickTab(page, label) {
-  await page
+  const tab = page
     .locator(".tab-bar")
-    .getByRole("tab", { name: label, exact: true })
-    .click();
-  await page.waitForTimeout(500);
+    .getByRole("tab", { name: label, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await waitForReady(page);
 }
 
 test("dark mode meets WCAG A and AA checks", async ({ page }) => {
@@ -226,8 +240,7 @@ test("dark mode meets WCAG A and AA checks", async ({ page }) => {
     "Notifications",
     "Security",
   ]) {
-    await page.getByRole("link", { name: label }).click();
-    await page.waitForTimeout(500);
+    await openSection(page, label);
     await scan(page, label + " dark");
     await expectNoLightSurfaces(page, label + " dark");
   }
@@ -237,8 +250,7 @@ test("dark mode meets WCAG A and AA checks", async ({ page }) => {
     ["Treasury", ["My orders", "Requests"]],
     ["Printing", ["My print orders"]],
   ]) {
-    await page.getByRole("link", { name: label, exact: true }).click();
-    await page.waitForTimeout(500);
+    await openSection(page, label);
     for (const tab of tabs) {
       await clickTab(page, tab);
       const name = label + " / " + tab + " dark";
@@ -252,10 +264,9 @@ test("dark mode admin page meets WCAG A and AA checks", async ({ page }) => {
   test.setTimeout(120000);
   await page.emulateMedia({ colorScheme: "dark" });
   await login(page, "admin", ADMIN_PASSWORD);
-  await page.getByRole("link", { name: "Admin" }).click();
+  await openSection(page, "Admin");
   await expect(page.getByRole("heading", { name: "Administration" })).toBeVisible();
   await expect(page.locator(".tab-bar")).toBeVisible();
-  await page.waitForTimeout(500);
   await scan(page, "Admin dark");
   await expectNoLightSurfaces(page, "Admin dark");
   for (const tab of ["Features", "Members", "Settings", "Audit", "Operations"]) {
@@ -269,8 +280,7 @@ test("dark mode admin page meets WCAG A and AA checks", async ({ page }) => {
     ["Treasury", ["Budget", "Procurement", "Manage shop"]],
     ["Printing", ["Manage"]],
   ]) {
-    await page.getByRole("link", { name: label, exact: true }).click();
-    await page.waitForTimeout(500);
+    await openSection(page, label);
     for (const tab of tabs) {
       await clickTab(page, tab);
       const name = label + " / " + tab + " dark";

@@ -42,7 +42,7 @@ void closeLater(const std::vector<drogon::WebSocketConnectionPtr>& connections)
 }
 
 // Returns true and fills `live` when the check succeeded. On a database
-// error the caller keeps existing sockets rather than disconnecting everyone.
+// error the caller fails closed and disconnects organisation sockets.
 bool liveSessions(const std::vector<std::string>& sessionIds,
                   std::unordered_set<std::string>& live)
 {
@@ -130,11 +130,15 @@ void RealtimeHub::publish(const std::string& organizationId,
         }
         else
         {
-            for (const auto& entry : gConnections)
+            for (auto it = gConnections.begin(); it != gConnections.end();)
             {
-                if (entry.second.organizationId == organizationId &&
-                    entry.second.connection->connected())
-                    targets.push_back(entry.second.connection);
+                if (it->second.organizationId != organizationId)
+                {
+                    ++it;
+                    continue;
+                }
+                closing.push_back(it->second.connection);
+                it = gConnections.erase(it);
             }
         }
     }

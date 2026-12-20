@@ -9,7 +9,10 @@ services:
       POSTGRES_PASSWORD: ${DCMS_DB_PASSWORD:?set DCMS_DB_PASSWORD in .env}
       POSTGRES_DB: ${DCMS_DB_NAME:-dcms}
     volumes:
-      - dcms-pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18 stores data under /var/lib/postgresql/18/docker and
+      # declares /var/lib/postgresql as its volume; mounting the old data path
+      # breaks startup.
+      - dcms-pgdata:/var/lib/postgresql
     ports:
       - "${DCMS_DB_BIND_ADDRESS:-127.0.0.1}:${DCMS_DB_HOST_PORT:-55433}:5432"
     healthcheck:
@@ -30,11 +33,14 @@ services:
     env_file:
       - .env
     environment:
-      # Secure defaults. A LAN-only deployment over plain HTTP must opt out
-      # explicitly and knowingly: DCMS_ENV=development DCMS_COOKIE_SECURE=false
-      DCMS_ENV: ${DCMS_ENV:-production}
-      DCMS_COOKIE_SECURE: ${DCMS_COOKIE_SECURE:-true}
+      # Compose-specific opt-ins/outs so development values in .env do not
+      # weaken the container defaults. See .env.example.
+      DCMS_ENV: ${DCMS_COMPOSE_ENV:-production}
+      DCMS_COOKIE_SECURE: ${DCMS_COMPOSE_COOKIE_SECURE:-true}
+      DCMS_TRUST_PROXY: ${DCMS_COMPOSE_TRUST_PROXY:-true}
+      DCMS_DATABASE_PATH: ""
       DCMS_DATABASE_URL: postgresql://${DCMS_DB_USER:-dcms}:${DCMS_DB_PASSWORD}@db:5432/${DCMS_DB_NAME:-dcms}
+      DCMS_EVIDENCE_ROOT: /var/lib/dcms/runtime-data
       DCMS_LISTEN_ADDRESS: 0.0.0.0
       DCMS_LISTEN_PORT: ${DCMS_LISTEN_PORT:-8080}
       DCMS_RUN_MIGRATIONS: ${DCMS_RUN_MIGRATIONS:-1}
@@ -42,8 +48,10 @@ services:
     ports:
       - "${DCMS_APP_BIND_ADDRESS:-127.0.0.1}:${DCMS_HOST_PORT:-8080}:${DCMS_LISTEN_PORT:-8080}"
     volumes:
+      - dcms-data:/var/lib/dcms
       - dcms-backups:/backups
 
 volumes:
   dcms-pgdata:
+  dcms-data:
   dcms-backups:

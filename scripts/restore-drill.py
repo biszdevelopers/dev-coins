@@ -125,8 +125,13 @@ def sqlite_count(path, table):
         connection.close()
 
 
+def sql_string(value):
+    return "'" + value.replace("'", "''") + "'"
+
+
 def sqlite_restore(database_path):
     backup = ROOT / ".local" / "restore-drill.sqlite"
+    backup.parent.mkdir(parents=True, exist_ok=True)
     for suffix in ("", "-wal", "-shm"):
         candidate = pathlib.Path(str(backup) + suffix)
         if candidate.exists():
@@ -138,7 +143,8 @@ def sqlite_restore(database_path):
             binary = candidate
     if not binary:
         raise RuntimeError("sqlite3 is required")
-    run([binary, database_path, f"VACUUM INTO '{backup.as_posix()}'"], dict(os.environ))
+    run([binary, database_path,
+         f"VACUUM INTO {sql_string(backup.as_posix())}"], dict(os.environ))
 
     tables = ["members", "ledger_entries", "evidence_items", "audit_events"]
     comparisons = {}

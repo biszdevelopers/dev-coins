@@ -249,6 +249,32 @@ def run(base_url):
 
     check("register test model prices", register_models)
 
+    def model_validation():
+        status, _ = admin.call(
+            "POST",
+            "/ai/models",
+            {
+                "provider": "test-suite",
+                "model_name": "invalid-discount",
+                "discount_bps": 10001,
+            },
+            expected=400,
+        )
+        require(status == 400, "an out-of-range discount was accepted")
+        status, _ = admin.call(
+            "POST",
+            "/ai/models",
+            {
+                "provider": "test-suite",
+                "model_name": "invalid-price",
+                "input_price_micro_per_mtok": 1000000000000001,
+            },
+            expected=400,
+        )
+        require(status == 400, "an excessive model price was accepted")
+
+    check("model pricing inputs are bounded", model_validation)
+
     def find_envelope():
         nonlocal envelope_id
         _, proposals = admin.call("GET", "/governance/proposals?status=APPROVED&limit=200")
@@ -382,6 +408,29 @@ def run(base_url):
         require(status == 409, "duplicate usage claim accepted")
 
     check("duplicate usage is rejected", duplicate_rejected)
+
+    def claim_validation():
+        status, _ = alice.call(
+            "POST",
+            "/ai/claims",
+            {
+                "bounty_id": bounty_id,
+                "submission_id": submission_id,
+                "model_id": model_id,
+                "comparator_model_id": comparator_id,
+                "period_start": "2027-01-01",
+                "period_end": "2027-01-07",
+                "input_tokens": 1,
+                "functionality": 4294967297,
+                "quality": 1,
+                "understanding": 1,
+            },
+            expected=400,
+            idempotency=key(),
+        )
+        require(status == 400, "an overflowing quality score was accepted")
+
+    check("claim inputs are bounded", claim_validation)
 
     def self_review_rejected():
         status, _ = alice.call(

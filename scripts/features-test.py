@@ -123,6 +123,18 @@ def main() -> int:
         target = next(item for item in listing["items"]
                       if item["username"] == "bob")
         original = sorted(target["roles"])
+        status, _ = client.call(
+            "PUT", f"/admin/members/{target['id']}/roles",
+            {"roles": sorted(set(original) | {"ADMIN"})}, expected=403)
+        assert status == 403, "privileged ADMIN role was grantable"
+        status, _ = client.call(
+            "PUT", f"/admin/members/{target['id']}/roles",
+            {"roles": sorted(set(original) | {"DMC_MEMBER"})}, expected=403)
+        assert status == 403, "privileged DMC_MEMBER role was grantable"
+        status, _ = client.call(
+            "PUT", f"/admin/members/{client.member['id']}/roles",
+            {"roles": ["ADMIN"]}, expected=403)
+        assert status == 403, "an administrator changed their own roles"
         updated = sorted(set(original) | {"AUDITOR"})
         client.call("PUT", f"/admin/members/{target['id']}/roles",
                     {"roles": updated}, expected=200)

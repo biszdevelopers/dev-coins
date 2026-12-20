@@ -24,6 +24,7 @@ namespace
 
 const std::regex kIdPattern(
     R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
+constexpr std::int64_t kMaximumMinor = 100000000000LL;
 
 bool treasuryAdmin(const AuthContext& context)
 {
@@ -49,13 +50,6 @@ void requireTreasuryAdminWithMfa(const AuthContext& context)
 {
     requireTreasuryAdmin(context);
     web::requireVerifiedMfa(context);
-}
-
-std::string optionalText(const dcms::infrastructure::Row& row,
-                         const std::string& column)
-{
-    return row[column].isNull() ? std::string()
-                                : row[column].as<std::string>();
 }
 
 Json::Value nullable(const dcms::infrastructure::Row& row, const std::string& column)
@@ -214,6 +208,20 @@ Json::Value orderJson(const dcms::infrastructure::Row& row)
 }
 
 
+std::int64_t lockTwoWallets(infrastructure::Transaction& transaction,
+                            const std::string& organizationId,
+                            const std::string& leftWallet,
+                            const std::string& rightWallet,
+                            const std::string& balanceWallet)
+{
+    const bool leftFirst = leftWallet < rightWallet;
+    const std::int64_t leftBalance = lockedWalletBalance(
+        transaction, organizationId, leftFirst ? leftWallet : rightWallet);
+    const std::int64_t rightBalance = lockedWalletBalance(
+        transaction, organizationId, leftFirst ? rightWallet : leftWallet);
+    return balanceWallet == leftWallet ? leftBalance : rightBalance;
+}
+
 void deliverInventory(infrastructure::Transaction& transaction,
                       const std::string& organizationId,
                       const std::string& orderId)
@@ -265,8 +273,9 @@ void refundOrder(infrastructure::Transaction& transaction,
         systemWalletId(transaction, context.member.organizationId, "TREASURY");
     const std::string buyerWallet =
         memberWalletId(transaction, context.member.organizationId, buyer);
-    const std::int64_t treasuryBalance = lockedWalletBalance(
-        transaction, context.member.organizationId, treasuryWallet);
+    const std::int64_t treasuryBalance = lockTwoWallets(
+        transaction, context.member.organizationId,
+        treasuryWallet, buyerWallet, treasuryWallet);
     if (treasuryBalance < total)
         throw web::ApiError(409, "INSUFFICIENT_TREASURY",
                             "The treasury cannot fund this refund");
@@ -309,7 +318,7 @@ Json::Value TreasuryCommerceService::listSuppliers(const AuthContext& context)
 Json::Value TreasuryCommerceService::createSupplier(const AuthContext& context,
                                                     const Json::Value& body)
 {
-    requireTreasuryAdmin(context);
+    requireTreasuryAdminWithMfa(context);
     const std::string name = web::requireString(body, "name", 200);
     const std::string contact = web::optionalString(body, "contact", "");
     const std::string notes = web::optionalString(body, "notes", "");
@@ -347,7 +356,7 @@ Json::Value TreasuryCommerceService::listProcurement(const AuthContext& context,
 Json::Value TreasuryCommerceService::createProcurement(
     const AuthContext& context, const Json::Value& body)
 {
-    requireTreasuryAdmin(context);
+    requireTreasuryAdminWithMfa(context);
     const std::string category =
         web::requireString(body, "category_code", 40);
     const std::string title = web::requireString(body, "title", 200);
@@ -520,7 +529,7 @@ Json::Value TreasuryCommerceService::receiveProcurement(
 Json::Value TreasuryCommerceService::cancelProcurement(
     const AuthContext& context, const std::string& id, const Json::Value& body)
 {
-    requireTreasuryAdmin(context);
+    requireTreasuryAdminWithMfa(context);
     const std::string reason = web::requireString(body, "reason", 500);
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
@@ -569,7 +578,7 @@ Json::Value TreasuryCommerceService::createRequest(
 Json::Value TreasuryCommerceService::decideRequest(
     const AuthContext& context, const std::string& id, const Json::Value& body)
 {
-    requireTreasuryAdmin(context);
+    requireTreasuryAdminWithMfa(context);
     const std::string decision =
         upperCopy(web::requireString(body, "status", 20));
     if (decision != "ACCEPTED" && decision != "DECLINED" &&
@@ -601,7 +610,7 @@ Json::Value TreasuryCommerceService::listShopItems(const AuthContext& context)
 Json::Value TreasuryCommerceService::createShopItem(
     const AuthContext& context, const Json::Value& body)
 {
-    requireTreasuryAdmin(context);
+    requireTreasuryAdminWithMfa(context);
     const std::string assetId = web::requireString(body, "asset_id", 36);
     if (!std::regex_match(assetId, kIdPattern))
         throw web::ApiError(400, "INVALID_FIELD", "asset_id must be a UUID");
@@ -610,6 +619,9 @@ Json::Value TreasuryCommerceService::createShopItem(
     const std::string condition = web::optionalString(body, "condition", "");
     const std::string image = web::optionalString(body, "image_reference", "");
     const std::int64_t price = web::requireInt64(body, "price_minor", 1);
+    if (price > kMaximumMinor)
+        throw web::ApiError(422, "INVALID_FIELD",
+                            "price_minor is outside the supported range");
     const std::int64_t quantity = web::requireInt64(body, "quantity", 1);
 
     return infrastructure::inTransaction(
@@ -657,7 +669,7 @@ Json::Value TreasuryCommerceService::createShopItem(
 Json::Value TreasuryCommerceService::withdrawShopItem(
     const AuthContext& context, const std::string& id)
 {
-    requireTreasuryAdmin(context);
+    requireTreasuryAdminWithMfa(context);
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = infrastructure::repositories::TreasuryCommerceServiceRepository::updateTreasuryShopItems3(transaction, id, context.member.organizationId);
@@ -713,20 +725,29 @@ Json::Value TreasuryCommerceService::createOrder(
             if (items[0]["status"].as<std::string>() != "ACTIVE")
                 throw web::ApiError(409, "SHOP_ITEM_WITHDRAWN",
                                     "The shop item is not available");
-            const int available = items[0]["quantity_available"].as<int>() -
-                                  items[0]["quantity_reserved"].as<int>();
+            const std::int64_t available =
+                static_cast<std::int64_t>(
+                    items[0]["quantity_available"].as<int>()) -
+                static_cast<std::int64_t>(
+                    items[0]["quantity_reserved"].as<int>());
             if (quantity > available)
                 throw web::ApiError(409, "INSUFFICIENT_STOCK",
                                     "The requested quantity is not available");
             const std::int64_t unit = items[0]["price_minor"].as<std::int64_t>();
+            if (unit <= 0 || unit > kMaximumMinor ||
+                quantity > kMaximumMinor / unit)
+                throw web::ApiError(422, "INVALID_FIELD",
+                                    "order total is too large");
             const std::int64_t total = unit * quantity;
             const std::string buyerWallet = memberWalletId(
                 transaction, context.member.organizationId, context.member.id);
             const std::string treasuryWallet = systemWalletId(
                 transaction, context.member.organizationId, "TREASURY");
-            if (lockedWalletBalance(transaction,
-                                    context.member.organizationId,
-                                    buyerWallet) < total)
+            if (lockTwoWallets(transaction,
+                               context.member.organizationId,
+                               buyerWallet,
+                               treasuryWallet,
+                               buyerWallet) < total)
                 throw web::ApiError(409, "INSUFFICIENT_FUNDS",
                                     "The buyer does not have enough DC");
             auto inserted = infrastructure::repositories::TreasuryCommerceServiceRepository::insertTreasuryShopOrders(transaction, context.member.organizationId, itemId, context.member.id, static_cast<int>(quantity), std::to_string(unit), std::to_string(total));
@@ -774,10 +795,13 @@ Json::Value TreasuryCommerceService::confirmDelivery(
             auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders3(transaction, orderId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
-            if (rows[0]["buyer"].as<std::string>() != context.member.id &&
-                !treasuryAdmin(context))
+            const bool buyer =
+                rows[0]["buyer"].as<std::string>() == context.member.id;
+            if (!buyer && !treasuryAdmin(context))
                 throw web::ApiError(403, "FORBIDDEN",
                                     "Only the buyer or a treasury administrator may confirm");
+            if (!buyer)
+                web::requireVerifiedMfa(context);
             if (rows[0]["status"].as<std::string>() != "RESERVED")
                 throw web::ApiError(409, "ORDER_NOT_RESERVED",
                                     "Only a reserved order can be delivered");
@@ -798,10 +822,13 @@ Json::Value TreasuryCommerceService::cancelOrder(const AuthContext& context,
             auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders4(transaction, orderId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
-            if (rows[0]["buyer"].as<std::string>() != context.member.id &&
-                !treasuryAdmin(context))
+            const bool buyer =
+                rows[0]["buyer"].as<std::string>() == context.member.id;
+            if (!buyer && !treasuryAdmin(context))
                 throw web::ApiError(403, "FORBIDDEN",
                                     "Only the buyer or a treasury administrator may cancel");
+            if (!buyer)
+                web::requireVerifiedMfa(context);
             if (rows[0]["status"].as<std::string>() != "RESERVED")
                 throw web::ApiError(409, "ORDER_NOT_CANCELLABLE",
                                     "Only a reserved order can be cancelled");
@@ -835,19 +862,22 @@ Json::Value TreasuryCommerceService::disputeOrder(
 Json::Value TreasuryCommerceService::resolveDispute(
     const AuthContext& context, const std::string& orderId, const Json::Value& body)
 {
-    requireTreasuryAdmin(context);
+    requireTreasuryAdminWithMfa(context);
     const std::string action = upperCopy(web::requireString(body, "action", 20));
     const std::string note = web::optionalString(body, "note", "");
     if (action != "REFUND" && action != "COMPLETE")
         throw web::ApiError(400, "INVALID_FIELD", "action must be REFUND or COMPLETE");
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
-            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders6(transaction, orderId, context.member.organizationId);
+            auto rows = infrastructure::repositories::TreasuryCommerceServiceRepository::selectTreasuryShopOrders5(transaction, orderId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "ORDER_NOT_FOUND", "Order not found");
             if (rows[0]["status"].as<std::string>() != "DISPUTED")
                 throw web::ApiError(409, "ORDER_NOT_DISPUTED",
                                     "Only a disputed order can be resolved");
+            if (rows[0]["buyer"].as<std::string>() == context.member.id)
+                throw web::ApiError(403, "SELF_REVIEW_FORBIDDEN",
+                                    "A buyer may not resolve their own dispute");
             if (action == "REFUND")
             {
                 refundOrder(transaction, context, orderId,

@@ -9,13 +9,56 @@ Versioning.
 
 ### Added
 
-- Nothing yet.
+- Add SQLite migrations `004_normalize_reference_timestamps.sql` and
+  `005_wallet_balance_ledger_guard.sql` to normalize seeded UTC timestamps and
+  block direct wallet balance updates outside the ledger trigger.
+- Add database migration/transfer regression tests, the Dialect unit test, and
+  a self-contained SQLite-backed Playwright browser server harness.
 
 ### Changed
 
-- Nothing yet.
+- Production Compose defaults now use dedicated `DCMS_COMPOSE_*` overrides so
+  copying `.env.example` cannot weaken container security; clear the unused
+  engine variable, persist evidence on a volume, fix the PostgreSQL 18 data
+  mount, and document first-administrator bootstrap and consistent ports.
+- Browser tests start an isolated temporary SQLite server instead of reading
+  `.env`, wait deterministically for rendered sections, and no longer flake on
+  async accessibility scans.
+- CI now fixes the ccache path, runs frontend lint/typecheck/ES5 checks, and
+  validates both Compose files plus a Docker image build; Docs Pages
+  deployments no longer cancel in-flight deploys or deploy non-main refs.
 
 ### Fixed
+
+- Lock AI subsidy bounty cap checks, only recalculate unsettled AI claims on
+  GET, make sanction approval independent and proposer-restricted, reactivate
+  only overturned/expired suspensions, block service/treasury dispute
+  self-resolution, restrict admin role grants to assignable roles, reject
+  evidence self-review, include pending uploads in quotas, serialize Build Lab
+  reward caps, validate deadline suspension references, return 409 for
+  duplicate defences, and avoid orphaned audit snapshot anchors.
+- Fix Atlas chapter XP double-award, scratch reveal timestamp and SQLite
+  `OFFSET/LIMIT` query, evidence retention reset, archive storage of code-based
+  foreign keys and polymorphic references in `transfer-db.py`, SQLite seeded
+  timestamp offsets, PostgreSQL migration advisory lock ordering, SQLite epoch
+  millisecond precision, and restore-drill SQLite directory creation.
+- Fix frontend 401 session-expiry handling on wrong password/TOTP, the
+  MFA-enabled Security page crash, favorite-card clearing on profile saves,
+  logout redirect on failure, destructive realtime re-renders, feature-flag
+  gaps, governance asset-acquisition proposals, shop/auction dispute
+  resolution, card-market seller counter-offers, card swaps, printing
+  shipment/export/admin order actions, date parsing, form validation, role
+  gates, table CSS, notice styling, and tab/skip-link accessibility.
+- Neutralize CSV formula injection in print batch exports, bound money
+  arithmetic against overflow, sanitize download `Content-Disposition`
+  headers, add verified-MFA gates on treasury mutations, equalize login Argon2
+  timing, throttle logins per account including MFA prompts, validate
+  production MFA keys, preserve TOTP replay state across recovery, fail closed
+  when realtime liveness checks fail, and restrict verification record reads.
+- Fix Compose deployment issues for PostgreSQL 18 volumes, SQLite backup tooling
+  and quick-start ordering, root README startup prerequisites, release package
+  simulator exclusion, Cloudflare analytics `connect-src`, and Docker build
+  context hygiene; remove the accidentally committed empty SQLite file.
 
 - Stop Cloudflare from injecting its per-request JS-detections inline script by
   sending `Cache-Control: no-transform` on static and API responses, removing

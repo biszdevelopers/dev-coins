@@ -126,6 +126,20 @@ Json::Value DeadlineSuspensionService::create(const AuthContext& context,
                     throw web::ApiError(404, "MEMBER_NOT_FOUND",
                                         "Active member not found");
             }
+            if (scope == "BOUNTY")
+            {
+                auto bounty = infrastructure::repositories::DeadlineSuspensionServiceRepository::selectReferences(transaction, referenceId, context.member.organizationId);
+                if (bounty.empty())
+                    throw web::ApiError(404, "BOUNTY_NOT_FOUND",
+                                        "Bounty not found");
+            }
+            else if (scope == "MILESTONE")
+            {
+                auto milestone = infrastructure::repositories::DeadlineSuspensionServiceRepository::selectMilestones(transaction, referenceId, context.member.organizationId);
+                if (milestone.empty())
+                    throw web::ApiError(404, "MILESTONE_NOT_FOUND",
+                                        "Milestone not found");
+            }
             auto inserted = infrastructure::repositories::DeadlineSuspensionServiceRepository::insertDeadlineSuspensions(transaction, context.member.organizationId, scope, memberId, referenceType, referenceId, original, revised, reason, context.member.id);
             if (inserted.empty())
                 throw web::ApiError(500, "SUSPENSION_FAILED",

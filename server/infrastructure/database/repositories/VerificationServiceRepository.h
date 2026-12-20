@@ -13,7 +13,7 @@ class VerificationServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectSubmissions(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT s.id::text AS id, s.member_id::text AS member_id, " "b.reviewer_id::text AS reviewer_id " "FROM submissions s JOIN bounties b ON b.id = s.bounty_id " "WHERE s.id = $1 AND s.organization_id = $2";
+        static const std::string sql =  "SELECT s.id::text AS id, s.member_id::text AS member_id, " "b.claimed_by::text AS claimant_id, b.reviewer_id::text AS reviewer_id " "FROM submissions s JOIN bounties b ON b.id = s.bounty_id " "WHERE s.id = $1 AND s.organization_id = $2";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

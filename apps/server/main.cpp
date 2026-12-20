@@ -350,7 +350,7 @@ int runServer()
         {"Content-Security-Policy",
          "default-src 'self'; script-src 'self' "
          "https://static.cloudflareinsights.com; "
-         "style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+         "style-src 'self'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; "
          "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
          "object-src 'none'"}};
     if (config.cookieSecure)
@@ -463,7 +463,7 @@ int runServer()
                 "Content-Security-Policy",
                 "default-src 'self'; script-src 'self' "
                 "https://static.cloudflareinsights.com; "
-                "style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+                "style-src 'self'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; "
                 "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
                 "object-src 'none'");
             if (dcms::infrastructure::runtimeConfig().cookieSecure)

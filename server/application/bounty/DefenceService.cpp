@@ -140,6 +140,12 @@ Json::Value DefenceService::schedule(const AuthContext& context,
             if (!canReview(context, submission["reviewer_id"].as<std::string>()))
                 throw web::ApiError(403, "FORBIDDEN",
                                     "Only the assigned reviewer may schedule a defence");
+            const std::string submissionStatus =
+                submission["status"].as<std::string>();
+            if (submissionStatus != "SUBMITTED" &&
+                submissionStatus != "UNDER_REVIEW")
+                throw web::ApiError(409, "SUBMISSION_NOT_DEFENSIBLE",
+                                    "A defence can only be scheduled while the submission is under review");
             auto timing = infrastructure::repositories::DefenceServiceRepository::selectQuery5(transaction, scheduledAt);
             if (timing.empty() || !timing[0]["future"].as<bool>() ||
                 !timing[0]["within_five_days"].as<bool>())
@@ -147,8 +153,8 @@ Json::Value DefenceService::schedule(const AuthContext& context,
                                     "A defence is ordinarily scheduled within five days");
             auto inserted = infrastructure::repositories::DefenceServiceRepository::insertBountyDefences(transaction, context.member.organizationId, submission["bounty_id"].as<std::string>(), submissionId, submission["member_id"].as<std::string>(), context.member.id, mode, scheduledAt, notes);
             if (inserted.empty())
-                throw web::ApiError(500, "DEFENCE_FAILED",
-                                    "Could not schedule the defence");
+                throw web::ApiError(409, "DEFENCE_EXISTS",
+                                    "A defence is already scheduled for this submission");
             Json::Value payload;
             payload["defence_id"] = inserted[0]["id"].as<std::string>();
             payload["submission_id"] = submissionId;

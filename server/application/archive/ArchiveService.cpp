@@ -1147,7 +1147,7 @@ Json::Value ArchiveService::revealScratch(const AuthContext& context,
                 }
             }
 
-            infrastructure::repositories::ArchiveServiceRepository::updateScratchEntitlements(transaction, entitlementId, outcome.type, outcome.xp, outcome.fragments, outcome.treatment, instanceId);
+            auto updated = infrastructure::repositories::ArchiveServiceRepository::updateScratchEntitlements(transaction, entitlementId, outcome.type, outcome.xp, outcome.fragments, outcome.treatment, instanceId);
             tryGrantAchievement(transaction, context.member.organizationId, context.member.id,
                                 "FIRST_SCRATCH", entitlementId);
             NotificationService::notify(
@@ -1163,7 +1163,9 @@ Json::Value ArchiveService::revealScratch(const AuthContext& context,
             result["outcome_xp"] = number(outcome.xp);
             result["outcome_fragments"] = number(outcome.fragments);
             result["outcome_treatment"] = outcome.treatment;
-            result["revealed_at"] = Json::Value::null;
+            result["revealed_at"] = updated.empty()
+                                        ? Json::Value::null
+                                        : optionalText(updated[0], "revealed_at");
             result["xp"] =
                 xpSnapshot(transaction, context.member.organizationId, context.member.id);
             if (!instanceId.empty())

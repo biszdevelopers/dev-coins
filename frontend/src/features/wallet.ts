@@ -1,5 +1,6 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
 import type { ApiError } from "../core/api-client";
+import { featureEnabled } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -123,10 +124,13 @@ function xpEventRows(items: XpEvent[]): string[][] {
 }
 
 export function renderWallet(container: HTMLElement): void {
+  var xpEnabled = featureEnabled("profiles");
   container.appendChild(heading("Wallet", 1));
   container.appendChild(
     paragraph(
-      "DC pays for physical goods and services. Earned XP funds randomized pulls. Deterministic-use XP funds direct purchases, crafting, and trading. Verified experience records learning and cannot be spent.",
+      xpEnabled
+        ? "DC pays for physical goods and services. Earned XP funds randomized pulls. Deterministic-use XP funds direct purchases, crafting, and trading. Verified experience records learning and cannot be spent."
+        : "DC pays for physical goods and services. The XP and profile features are currently disabled by an administrator.",
       "muted",
     ),
   );
@@ -163,7 +167,9 @@ export function renderWallet(container: HTMLElement): void {
   conversionPanel.appendChild(conversionForm);
   var quoteBody = el("div", "quote-panel");
   conversionPanel.appendChild(quoteBody);
-  container.appendChild(conversionPanel);
+  if (xpEnabled) {
+    container.appendChild(conversionPanel);
+  }
 
   var historyPanel = el("div", "panel");
   historyPanel.appendChild(heading("XP history", 2));
@@ -174,7 +180,9 @@ export function renderWallet(container: HTMLElement): void {
   historyPanel.appendChild(historyToolbar);
   var historyBody = el("div");
   historyPanel.appendChild(historyBody);
-  container.appendChild(historyPanel);
+  if (xpEnabled) {
+    container.appendChild(historyPanel);
+  }
 
   var pendingQuote: Quote | null = null;
 
@@ -213,7 +221,16 @@ export function renderWallet(container: HTMLElement): void {
     });
   }
 
+  function renderDcOnly(): void {
+    clearChildren(summaryBody);
+    summaryBody.appendChild(dcLine);
+  }
+
   function loadSummary(): void {
+    if (!xpEnabled) {
+      renderDcOnly();
+      return;
+    }
     showLoading(summaryBody, "Loading balances...");
     get<unknown>("/xp", function (error, data) {
       if (error) {
@@ -231,6 +248,9 @@ export function renderWallet(container: HTMLElement): void {
   }
 
   function loadHistory(): void {
+    if (!xpEnabled) {
+      return;
+    }
     showLoading(historyBody, "Loading XP history...");
     get<unknown>(
       withQuery("/xp/history", [
@@ -395,7 +415,11 @@ export function renderWallet(container: HTMLElement): void {
     loadHistory();
   });
 
-  loadSummary();
+  if (xpEnabled) {
+    loadSummary();
+    loadHistory();
+  } else {
+    renderDcOnly();
+  }
   loadDcBalance();
-  loadHistory();
 }

@@ -1,6 +1,6 @@
 import { get, post } from "../core/api-client";
 import type { ApiError } from "../core/api-client";
-import { getSession, refreshSession } from "../core/application";
+import { featureEnabled, getSession, refreshSession } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -20,7 +20,7 @@ import {
   wrapTable,
 } from "../core/dom";
 import { isRecord, readString } from "../core/json";
-import { humanize } from "../core/format";
+import { formatUtc, humanize } from "../core/format";
 import type { PrivacyDeletionResponse } from "../core/models";
 import { readField, requireText } from "../core/validation";
 
@@ -297,8 +297,8 @@ export function renderSecurity(container: HTMLElement): void {
   passwordForm.appendChild(formField("Current password", currentPassword));
   passwordForm.appendChild(formField("New password", newPassword, "At least 12 characters."));
   passwordForm.appendChild(formField("Confirm new password", confirmPassword));
-  syncPasswordMfaField();
   passwordForm.appendChild(passwordSubmit);
+  syncPasswordMfaField();
   passwordPanel.appendChild(passwordFeedback);
   passwordPanel.appendChild(passwordForm);
   container.appendChild(passwordPanel);
@@ -456,6 +456,9 @@ export function renderSecurity(container: HTMLElement): void {
 }
 
 function renderSanctions(container: HTMLElement): void {
+  if (!featureEnabled("sanctions")) {
+    return;
+  }
   var panel = el("div", "panel");
   panel.appendChild(heading("Sanctions", 2));
   panel.appendChild(
@@ -527,8 +530,8 @@ function renderSanctions(container: HTMLElement): void {
           humanize(readString(item, "kind")),
           humanize(readString(item, "status")),
           readString(item, "reason"),
-          readString(item, "starts_at"),
-          readString(item, "ends_at"),
+          formatUtc(readString(item, "starts_at")),
+          formatUtc(readString(item, "ends_at")),
         ]);
         if (readString(item, "status") === "ACTIVE") {
           var option = document.createElement("option");

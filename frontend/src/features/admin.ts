@@ -1,5 +1,5 @@
 import { get, post, put } from "../core/api-client";
-import { hasAnyRole, hasRole } from "../core/application";
+import { getSession, hasAnyRole, hasRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -17,6 +17,8 @@ import {
 } from "../core/dom";
 import { formatUtc, humanize } from "../core/format";
 import { isRecord, jsonText, readNumber, readString } from "../core/json";
+import { renderTabs } from "../core/tabs";
+import type { TabItem } from "../core/tabs";
 import { renderAdminOperations } from "./utilities";
 
 var ROLE_CODES = [
@@ -32,6 +34,11 @@ var ROLE_CODES = [
   "APPEAL_REVIEWER",
   "MODERATOR",
 ];
+
+var ASSIGNABLE_ROLES = ["MARKET_ADMIN", "BOUNTY_REVIEWER", "AUDITOR", "MEMBER"];
+var READ_ONLY_ROLES = ROLE_CODES.filter(function (code) {
+  return ASSIGNABLE_ROLES.indexOf(code) < 0;
+});
 
 interface FeatureRow {
   code: string;
@@ -69,15 +76,36 @@ function roleEditor(
   var panel = el("div", "panel");
   panel.appendChild(heading("Roles for " + username, 3));
   var checks = el("div");
-  ROLE_CODES.forEach(function (code) {
+  var preserved: string[] = [];
+  READ_ONLY_ROLES.forEach(function (code) {
+    if (current.indexOf(code) < 0) {
+      return;
+    }
+    preserved.push(code);
+    var row = checkboxField(code, code, true);
+    var input = row.querySelector('input[name="' + code + '"]') as HTMLInputElement | null;
+    if (input) {
+      input.disabled = true;
+    }
+    checks.appendChild(row);
+  });
+  ASSIGNABLE_ROLES.forEach(function (code) {
     checks.appendChild(checkboxField(code, code, current.indexOf(code) >= 0));
   });
   panel.appendChild(checks);
+  if (preserved.length > 0) {
+    panel.appendChild(
+      paragraph(
+        "Roles outside the assignable set are read-only here.",
+        "muted small",
+      ),
+    );
+  }
 
   var save = buttonEl("Save roles", "button");
   save.addEventListener("click", function () {
-    var selected: string[] = [];
-    ROLE_CODES.forEach(function (code) {
+    var selected: string[] = preserved.slice();
+    ASSIGNABLE_ROLES.forEach(function (code) {
       var input = checks.querySelector(
         'input[name="' + code + '"]',
       ) as HTMLInputElement | null;
@@ -238,10 +266,14 @@ export function renderAdmin(container: HTMLElement): void {
           var toggle = document.createElement("input");
           toggle.type = "checkbox";
           toggle.checked = feature.enabled;
-          toggle.disabled = !isAdmin;
+          toggle.disabled = !isAdmin || !feature.can_disable;
+          toggle.title = feature.can_disable
+            ? ""
+            : "This feature is required and cannot be disabled.";
           toggle.setAttribute("aria-label", feature.label + " enabled");
           toggle.addEventListener("change", function () {
-            if (!isAdmin) {
+            if (!isAdmin || !feature.can_disable) {
+              toggle.checked = feature.enabled;
               return;
             }
             var desired = toggle.checked;
@@ -281,6 +313,11 @@ export function renderAdmin(container: HTMLElement): void {
           featureName.textContent = feature.label;
           details.appendChild(featureName);
           details.appendChild(paragraph(feature.description, "muted small"));
+          if (!feature.can_disable) {
+            details.appendChild(
+              paragraph("Required feature; cannot be disabled.", "muted small"),
+            );
+          }
           if (feature.updated_at) {
             details.appendChild(
               paragraph(
@@ -400,7 +437,13 @@ export function renderAdmin(container: HTMLElement): void {
           ? (item["roles"] as unknown[]).map(String).join(", ")
           : "";
         var actions = el("div", "table-actions");
-        if (isAdmin) {
+        var session = getSession();
+        var selfUsername =
+          session && session.member && session.member.username
+            ? session.member.username
+            : "";
+        var isSelf = !!selfUsername && readString(item, "username") === selfUsername;
+        if (isAdmin && !isSelf) {
           var suspend = buttonEl(
             readString(item, "status") === "ACTIVE" ? "Suspend" : "Reactivate",
             "button",
@@ -432,6 +475,62 @@ export function renderAdmin(container: HTMLElement): void {
             loadMembers();
           });
           actions.appendChild(edit);
+
+          var memberIdValue = readString(item, "id");
+          var memberNameValue = readString(item, "username");
+          var revoke = buttonEl("Revoke sessions", "button");
+          revoke.addEventListener("click", function () {
+            if (
+              !window.confirm(
+                "Sign " + memberNameValue + " out of every active session?",
+              )
+            ) {
+              return;
+            }
+            revoke.disabled = true;
+            post<unknown>(
+              "/members/" + encodeURIComponent(memberIdValue) + "/revoke-sessions",
+              {},
+              function (revokeError) {
+                revoke.disabled = false;
+                if (revokeError) {
+                  setNotice(feedback, revokeError.message, "error");
+                  return;
+                }
+                setNotice(feedback, "Member sessions revoked.", "success");
+              },
+            );
+          });
+          actions.appendChild(revoke);
+
+          var anonymize = buttonEl("Anonymize", "button", "button-danger");
+          anonymize.addEventListener("click", function () {
+            var confirmation = window.prompt(
+              "Type ANONYMIZE to permanently anonymize " + memberNameValue + ":",
+              "",
+            );
+            if (confirmation !== "ANONYMIZE") {
+              return;
+            }
+            anonymize.disabled = true;
+            post<unknown>(
+              "/members/" + encodeURIComponent(memberIdValue) + "/anonymize",
+              { confirmation: "ANONYMIZE" },
+              function (anonymizeError) {
+                anonymize.disabled = false;
+                if (anonymizeError) {
+                  setNotice(feedback, anonymizeError.message, "error");
+                  return;
+                }
+                setNotice(feedback, "Member anonymized.", "success");
+                loadMembers();
+              },
+            );
+          });
+          actions.appendChild(anonymize);
+        }
+        if (isAdmin && isSelf) {
+          actions.appendChild(paragraph("Current account", "muted small"));
         }
         rows.push([
           readString(item, "username"),
@@ -578,7 +677,6 @@ export function renderAdmin(container: HTMLElement): void {
   }
 
   function setTab(name: string): void {
-    clearChildren(tabBar);
     clearChildren(body);
     setNotice(feedback, "", "muted");
     var names: Array<[string, string]> = [
@@ -589,18 +687,14 @@ export function renderAdmin(container: HTMLElement): void {
       ["audit", "Audit"],
       ["operations", "Operations"],
     ];
+    var tabs: TabItem[] = [];
     names.forEach(function (pair) {
       if (pair[0] !== "operations" && !canControlPlane) {
         return;
       }
-      var button = buttonEl(pair[1], "button", "tab");
-      button.setAttribute("role", "tab");
-      button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
-      button.addEventListener("click", function () {
-        setTab(pair[0]);
-      });
-      tabBar.appendChild(button);
+      tabs.push({ id: pair[0], label: pair[1] });
     });
+    renderTabs(tabBar, body, "admin", tabs, name, setTab);
     if (name === "overview" && canControlPlane) {
       loadOverview();
     } else if (name === "features" && canControlPlane) {

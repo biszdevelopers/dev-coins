@@ -62,7 +62,7 @@ class SanctionServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectMemberSanctions3(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT id::text AS id, member_id::text AS member_id, kind, " "status, proposed_minutes " "FROM member_sanctions WHERE id = $1 AND organization_id = $2 " "FOR UPDATE";
+        static const std::string sql =  "SELECT id::text AS id, member_id::text AS member_id, kind, " "status, proposed_by::text AS proposed_by, proposed_minutes " "FROM member_sanctions WHERE id = $1 AND organization_id = $2 " "FOR UPDATE";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
@@ -167,7 +167,7 @@ class SanctionServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectMemberSanctions6(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT id::text AS id, organization_id::text AS organization_id, " "member_id::text AS member_id FROM member_sanctions " "WHERE status = 'ACTIVE' AND ends_at IS NOT NULL AND ends_at <= now() " "LIMIT 50";
+        static const std::string sql =  "SELECT id::text AS id, organization_id::text AS organization_id, " "member_id::text AS member_id, kind FROM member_sanctions " "WHERE status = 'ACTIVE' AND ends_at IS NOT NULL AND ends_at <= now() " "LIMIT 50";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

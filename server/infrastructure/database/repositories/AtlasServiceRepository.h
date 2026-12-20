@@ -69,7 +69,7 @@ class AtlasServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows insertAtlasProgress(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "INSERT INTO atlas_progress " "(organization_id, member_id, chapter_code, reward_claimed_at, xp_awarded) " "VALUES ($1, $2, $3, now(), $4)";
+        static const std::string sql =  "INSERT INTO atlas_progress " "(organization_id, member_id, chapter_code, reward_claimed_at, xp_awarded) " "VALUES ($1, $2, $3, now(), $4) " "ON CONFLICT DO NOTHING RETURNING 1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
@@ -139,7 +139,7 @@ class AtlasServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows insertAtlasProgress2(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "INSERT INTO atlas_progress " "(organization_id, member_id, chapter_code, reward_claimed_at, " " xp_awarded) VALUES ($1, $2, $3, now(), $4) " "ON CONFLICT DO NOTHING";
+        static const std::string sql =  "INSERT INTO atlas_progress " "(organization_id, member_id, chapter_code, reward_claimed_at, " " xp_awarded) VALUES ($1, $2, $3, now(), $4) " "ON CONFLICT DO NOTHING RETURNING 1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

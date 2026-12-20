@@ -62,10 +62,31 @@ Json::Value VerificationService::get(const AuthContext& context,
 {
     if (!std::regex_match(submissionId, kIdPattern))
         throw web::ApiError(404, "SUBMISSION_NOT_FOUND", "Submission not found");
-    auto rows = infrastructure::repositories::VerificationServiceRepository::query2(infrastructure::Database::client(), context.member.organizationId, submissionId);
-    if (rows.empty())
-        return Json::Value::null;
-    return verificationJson(rows[0]);
+    return infrastructure::inTransaction(
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            const auto submission = loadSubmission(
+                transaction, context.member.organizationId, submissionId);
+            const bool participant =
+                submission["member_id"].as<std::string>() == context.member.id;
+            const bool claimant =
+                !submission["claimant_id"].isNull() &&
+                submission["claimant_id"].as<std::string>() ==
+                    context.member.id;
+            const bool reviewer =
+                !submission["reviewer_id"].isNull() &&
+                submission["reviewer_id"].as<std::string>() ==
+                    context.member.id;
+            if (!participant && !claimant && !reviewer &&
+                !context.member.hasRole("ADMIN"))
+                throw web::ApiError(
+                    403, "FORBIDDEN",
+                    "Only the participant, assigned reviewer, or an "
+                    "administrator may read this verification record");
+            auto rows = infrastructure::repositories::VerificationServiceRepository::query2(transaction, context.member.organizationId, submissionId);
+            if (rows.empty())
+                return Json::Value::null;
+            return verificationJson(rows[0]);
+        });
 }
 
 Json::Value VerificationService::save(const AuthContext& context,

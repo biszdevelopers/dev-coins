@@ -19,6 +19,7 @@ import {
 } from "../core/dom";
 import { formatInteger, formatUtc, humanize, toNumber } from "../core/format";
 import { isRecord, readString } from "../core/json";
+import { renderTabs } from "../core/tabs";
 
 interface Scenario {
   code: string;
@@ -392,24 +393,15 @@ export function renderBuildLab(container: HTMLElement): void {
 
   function setTab(name: string): void {
     activeSessionId = "";
-    clearChildren(tabBar);
-    var names: Array<[string, string]> = [
-      ["scenarios", "Scenarios"],
-      ["sessions", "My sessions"],
-      ["deck", "Deck builder"],
+    var names: Array<{ id: string; label: string }> = [
+      { id: "scenarios", label: "Scenarios" },
+      { id: "sessions", label: "My sessions" },
+      { id: "deck", label: "Deck builder" },
     ];
     if (hasRole("ADMIN")) {
-      names.push(["author", "Author"]);
+      names.push({ id: "author", label: "Author" });
     }
-    names.forEach(function (pair) {
-      var button = buttonEl(pair[1], "button", "tab");
-      button.setAttribute("role", "tab");
-      button.setAttribute("aria-selected", pair[0] === name ? "true" : "false");
-      button.addEventListener("click", function () {
-        setTab(pair[0]);
-      });
-      tabBar.appendChild(button);
-    });
+    renderTabs(tabBar, body, "buildlab", names, name, setTab);
     if (name === "scenarios") {
       loadScenarios();
     } else if (name === "deck") {
@@ -624,6 +616,10 @@ export function renderBuildLab(container: HTMLElement): void {
           editingCode ? "New draft version saved." : "Scenario draft created.",
           "success",
         );
+        if (!editingCode) {
+          editingCode = codeText;
+          code.disabled = true;
+        }
         loadAuthoring();
       });
     });
@@ -706,10 +702,13 @@ export function renderBuildLab(container: HTMLElement): void {
     });
   }
 
-  function startScenario(code: string, mode: string): void {
+  function startScenario(code: string, mode: string, trigger?: HTMLButtonElement): void {
+    if (trigger) {
+      trigger.disabled = true;
+    }
     var deckSelect = document.getElementById("build-lab-deck") as HTMLSelectElement | null;
     var deckId = deckSelect && deckSelect.value ? deckSelect.value : undefined;
-    var payload: { [key: string]: unknown } = { scenario_code: code, mode: mode };
+    var payload: { [key: string]: string } = { scenario_code: code, mode: mode };
     if (deckId) {
       payload["deck_id"] = deckId;
     }
@@ -718,11 +717,17 @@ export function renderBuildLab(container: HTMLElement): void {
       payload,
       function (error, data) {
         if (error) {
+          if (trigger) {
+            trigger.disabled = false;
+          }
           setNotice(feedback, error.message, "error");
           return;
         }
         var response = parseSession(data);
         if (!response) {
+          if (trigger) {
+            trigger.disabled = false;
+          }
           setNotice(feedback, "The session response was invalid.", "error");
           return;
         }
@@ -749,15 +754,15 @@ export function renderBuildLab(container: HTMLElement): void {
       var actions = el("div", "table-actions");
       var solo = buttonEl("Solo", "button", "button-primary");
       solo.addEventListener("click", function () {
-        startScenario(scenario.code, "SOLO");
+        startScenario(scenario.code, "SOLO", solo);
       });
       var coop = buttonEl("Co-op", "button");
       coop.addEventListener("click", function () {
-        startScenario(scenario.code, "COOPERATIVE");
+        startScenario(scenario.code, "COOPERATIVE", coop);
       });
       var competitive = buttonEl("Duel", "button");
       competitive.addEventListener("click", function () {
-        startScenario(scenario.code, "COMPETITIVE");
+        startScenario(scenario.code, "COMPETITIVE", competitive);
       });
       actions.appendChild(solo);
       actions.appendChild(coop);
@@ -985,25 +990,66 @@ export function renderBuildLab(container: HTMLElement): void {
     header.appendChild(paragraph("Players: " + (players.join(", ") || "none"), "small"));
     body.appendChild(header);
 
+    var isHost = !!session.host_member_id && session.host_member_id === currentMemberId();
+    if (isHost && (session.status === "LOBBY" || session.status === "ACTIVE")) {
+      var abandon = buttonEl("Abandon session", "button", "button-danger");
+      abandon.addEventListener("click", function () {
+        if (!window.confirm("Abandon this session? This cannot be undone.")) {
+          return;
+        }
+        abandon.disabled = true;
+        post<unknown>(
+          "/build-lab/sessions/" + encodeURIComponent(session.id) + "/abandon",
+          {},
+          function (error) {
+            abandon.disabled = false;
+            if (error) {
+              setNotice(feedback, error.message, "error");
+              return;
+            }
+            setNotice(feedback, "Session abandoned.", "success");
+            openSession(session.id);
+          },
+        );
+      });
+      body.appendChild(abandon);
+    }
+
+    if (session.status === "ABANDONED") {
+      var abandonedPanel = el("div", "panel");
+      abandonedPanel.appendChild(heading("Session abandoned", 2));
+      abandonedPanel.appendChild(
+        paragraph("This session was abandoned by its host and can no longer be played.", "muted"),
+      );
+      body.appendChild(abandonedPanel);
+      return;
+    }
+
     if (session.status === "LOBBY") {
       var lobby = el("div", "panel");
       lobby.appendChild(heading("Lobby", 2));
       lobby.appendChild(
         paragraph("Share this session id. The host starts when everyone has joined: " + session.id, "small"),
       );
-      var start = buttonEl("Start session", "button", "button-primary");
-      start.addEventListener("click", function () {
-        start.disabled = true;
-        post<unknown>("/build-lab/sessions/" + encodeURIComponent(session.id) + "/start", {}, function (error) {
-          start.disabled = false;
-          if (error) {
-            setNotice(feedback, error.message, "error");
-            return;
-          }
-          openSession(session.id);
+      if (isHost) {
+        var start = buttonEl("Start session", "button", "button-primary");
+        start.addEventListener("click", function () {
+          start.disabled = true;
+          post<unknown>("/build-lab/sessions/" + encodeURIComponent(session.id) + "/start", {}, function (error) {
+            start.disabled = false;
+            if (error) {
+              setNotice(feedback, error.message, "error");
+              return;
+            }
+            openSession(session.id);
+          });
         });
-      });
-      lobby.appendChild(start);
+        lobby.appendChild(start);
+      } else {
+        lobby.appendChild(
+          paragraph("Only the host can start this session. Waiting for the host.", "muted"),
+        );
+      }
       body.appendChild(lobby);
       return;
     }

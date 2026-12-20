@@ -283,7 +283,18 @@ Json::Value AtlasService::completeChapter(const AuthContext& context,
             }
 
             const int xp = chapter["xp_reward"].as<int>();
-            infrastructure::repositories::AtlasServiceRepository::insertAtlasProgress(transaction, context.member.organizationId, context.member.id, chapterCode, xp);
+            auto inserted = infrastructure::repositories::AtlasServiceRepository::insertAtlasProgress(transaction, context.member.organizationId, context.member.id, chapterCode, xp);
+            if (inserted.empty())
+            {
+                auto completed = infrastructure::repositories::AtlasServiceRepository::selectAtlasProgress2(transaction, context.member.organizationId, context.member.id, chapterCode);
+                Json::Value result;
+                result["status"] = "COMPLETED";
+                result["already_completed"] = true;
+                result["xp_awarded"] = completed.empty()
+                                           ? 0
+                                           : completed[0]["xp_awarded"].as<int>();
+                return result;
+            }
             if (xp > 0)
             {
                 XpService::appendEvent(transaction,
@@ -516,7 +527,9 @@ Json::Value AtlasService::reviewSubmission(const AuthContext& context,
                         continue;
 
                     const int chapterXp = chapter["xp_reward"].as<int>();
-                    infrastructure::repositories::AtlasServiceRepository::insertAtlasProgress2(transaction, context.member.organizationId, row["member_id"].as<std::string>(), chapter["code"].as<std::string>(), chapterXp);
+                    auto inserted = infrastructure::repositories::AtlasServiceRepository::insertAtlasProgress2(transaction, context.member.organizationId, row["member_id"].as<std::string>(), chapter["code"].as<std::string>(), chapterXp);
+                    if (inserted.empty())
+                        continue;
                     if (chapterXp > 0)
                     {
                         XpService::appendEvent(

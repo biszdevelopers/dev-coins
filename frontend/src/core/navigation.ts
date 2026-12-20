@@ -1,6 +1,10 @@
 import { featureEnabled, hasAnyRole } from "./application";
 import { clearChildren, linkEl } from "./dom";
 
+interface DirtyElement extends HTMLElement {
+  __dcmsDirty?: boolean;
+}
+
 export interface SectionDefinition {
   id: string;
   label: string;
@@ -12,6 +16,7 @@ export interface SectionDefinition {
 
 var sections: SectionDefinition[] = [];
 var activeSection: SectionDefinition | null = null;
+var viewObserversAttached = false;
 
 export function registerSection(section: SectionDefinition): void {
   sections.push(section);
@@ -78,7 +83,7 @@ function setActiveLink(id: string): void {
   }
 }
 
-function loadSection(section: SectionDefinition): void {
+function loadSection(section: SectionDefinition, focusView?: boolean): void {
   var view = document.getElementById("app-view");
   if (!view) {
     return;
@@ -92,15 +97,22 @@ function loadSection(section: SectionDefinition): void {
   document.title = section.label + " - DCMS";
   window.scrollTo(0, 0);
   section.load(view);
+  if (focusView) {
+    view.focus();
+  }
 }
 
-function route(): void {
+function route(focusView?: boolean): void {
   var view = document.getElementById("app-view");
   if (!view) {
     return;
   }
   var hash = window.location.hash;
   var target = hash.charAt(0) === "#" ? hash.substring(1) : "";
+  if (target === "app-view") {
+    view.focus();
+    return;
+  }
   var section: SectionDefinition | null = null;
 
   if (!target) {
@@ -119,7 +131,75 @@ function route(): void {
     }
   }
 
-  loadSection(section);
+  loadSection(section, focusView);
+}
+
+function markEdited(event: Event): void {
+  var target = event.target as DirtyElement | null;
+  if (!target || !target.tagName) {
+    return;
+  }
+  var tag = target.tagName.toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    target.__dcmsDirty = true;
+  }
+}
+
+function hasPendingEdits(view: HTMLElement): boolean {
+  var controls = view.querySelectorAll("input, textarea, select");
+  var index: number;
+  for (index = 0; index < controls.length; index += 1) {
+    var control = controls[index] as DirtyElement | null;
+    if (control && control.__dcmsDirty === true) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasActiveControl(): boolean {
+  var focused = document.activeElement as HTMLElement | null;
+  if (!focused || !focused.tagName) {
+    return false;
+  }
+  if (focused.isContentEditable === true) {
+    return true;
+  }
+  var tag = focused.tagName.toUpperCase();
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+function hasActiveSelection(view: HTMLElement): boolean {
+  if (!window.getSelection) {
+    return false;
+  }
+  var selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+    return false;
+  }
+  var anchor = selection.anchorNode;
+  return !!(anchor && view.contains(anchor));
+}
+
+function restoreScroll(
+  view: HTMLElement,
+  section: SectionDefinition,
+  x: number,
+  y: number,
+): void {
+  var attempts = 0;
+  function apply(): void {
+    if (activeSection !== section || document.getElementById("app-view") !== view) {
+      return;
+    }
+    window.scrollTo(x, y);
+    attempts += 1;
+    var top = window.pageYOffset || document.documentElement.scrollTop || 0;
+    if (attempts < 4 && top < y) {
+      window.setTimeout(apply, 150);
+    }
+  }
+  apply();
 }
 
 export function refreshActiveSection(): void {
@@ -127,23 +207,42 @@ export function refreshActiveSection(): void {
   if (!view || !activeSection) {
     return;
   }
-  var focused = document.activeElement;
-  if (focused && focused.tagName) {
-    var tag = focused.tagName.toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
-      return;
-    }
+  if (hasActiveControl() || hasPendingEdits(view) || hasActiveSelection(view)) {
+    return;
   }
-  if (activeSection.leave) {
-    activeSection.leave();
+  var section = activeSection;
+  var scrollX = window.pageXOffset || document.documentElement.scrollLeft || 0;
+  var scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+  if (section.leave) {
+    section.leave();
   }
   clearChildren(view);
-  activeSection.load(view);
+  section.load(view);
+  restoreScroll(view, section, scrollX, scrollY);
 }
 
 export function startNavigation(): void {
   renderNavigation();
-  window.addEventListener("hashchange", route);
+  var view = document.getElementById("app-view");
+  if (view && !viewObserversAttached) {
+    view.addEventListener("input", markEdited, false);
+    view.addEventListener("change", markEdited, false);
+    viewObserversAttached = true;
+  }
+  var skipLink = document.querySelector(".skip-link") as HTMLAnchorElement | null;
+  if (skipLink) {
+    skipLink.addEventListener("click", function (event) {
+      var target = document.getElementById("app-view");
+      if (!target) {
+        return;
+      }
+      event.preventDefault();
+      target.focus();
+    });
+  }
+  window.addEventListener("hashchange", function () {
+    route(true);
+  });
   if (!window.location.hash) {
     route();
     return;

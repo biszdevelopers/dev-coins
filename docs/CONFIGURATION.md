@@ -17,7 +17,7 @@ production passes the same variables through the process manager.
 ```dotenv
 DCMS_ENV=development
 DCMS_LISTEN_PORT=8080
-DCMS_DATABASE_URL=postgresql://dcms:secret@127.0.0.1:55433/dcms
+DCMS_DATABASE_URL=postgresql://dcms:secret@127.0.0.1:55432/dcms
 DCMS_MFA_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ```
 
@@ -28,7 +28,7 @@ and MFA key. It never overwrites an existing `.env`.
 
 | Variable | Meaning |
 |---|---|
-| `DCMS_DATABASE_URL` | PostgreSQL URI, for example `postgresql://dcms:secret@127.0.0.1:55433/dcms`. Percent-encode reserved characters in the password. |
+| `DCMS_DATABASE_URL` | PostgreSQL URI, for example `postgresql://dcms:secret@127.0.0.1:55432/dcms` (project-local cluster). Percent-encode reserved characters in the password. |
 | `DCMS_DATABASE_PATH` | SQLite database file, for example `/var/lib/dcms/dcms.db`. When set it takes precedence over `DCMS_DATABASE_URL`. |
 | `DCMS_SQLITE_SYNCHRONOUS` | `FULL` (default) or `NORMAL`. `NORMAL` can lose recent commits on power loss; use it only when that trade is acceptable. |
 | `DCMS_MFA_KEY` | Exactly 64 hexadecimal characters (32 bytes). Encrypts TOTP secrets. Rotating it invalidates existing enrollments. |
@@ -99,7 +99,7 @@ Use absolute paths for services and containers.
 ## Local PostgreSQL with no Docker
 
 `make db-init` creates a project-local PostgreSQL cluster in `.local/pgdata`,
-starts it on `DCMS_DB_HOST:DCMS_DB_PORT` (default `127.0.0.1:55433`), creates
+starts it on `DCMS_DB_HOST:DCMS_DB_PORT` (default `127.0.0.1:55432`), creates
 the role and database from `.env`, and prints the connection URI. It needs the
 PostgreSQL server binaries, not only the client.
 
@@ -157,7 +157,7 @@ sudo systemctl enable --now postgresql
 ```
 
 Create the role and database with `sudo -u postgres psql`, or run
-`make db-init` to create an isolated cluster on port 55433. `libpq-dev` is
+`make db-init` to create an isolated cluster on port 55432. `libpq-dev` is
 needed only on a build host, not on the release server. The release server needs
 `postgresql-client-18` for `psql`, `pg_dump`, and `pg_restore`, plus the runtime
 packages listed in the artifact's `RUNTIME-DEPENDENCIES.txt`.
@@ -195,8 +195,8 @@ Then set:
 DCMS_DATABASE_URL=postgresql://dcms:choose-a-password@127.0.0.1:5432/dcms
 ```
 
-Port 5432 is the usual service port; `make db-init` uses 55433 to avoid
-conflicts with an installed service.
+Port 5432 is the usual service port; `make db-init` uses 55432 to avoid
+conflicts with an installed service, and Compose publishes 55433.
 
 ## Docker Compose
 
@@ -215,23 +215,54 @@ inside the container. Compose builds `DCMS_DATABASE_URL` for the app service.
 | `DCMS_DB_PASSWORD` | required | PostgreSQL password. `make setup` generates it. |
 | `DCMS_DB_NAME` | `dcms` | Database created on first start. |
 | `DCMS_DB_HOST` | `127.0.0.1` | Local cluster and direct client host. |
-| `DCMS_DB_PORT` | `55433` | Local cluster port; must match `DCMS_DATABASE_URL`. |
+| `DCMS_DB_PORT` | `55432` | Local cluster port; must match `DCMS_DATABASE_URL`. |
 | `DCMS_DB_HOST_PORT` | `55433` | Host port mapped to container port 5432. |
 | `DCMS_HOST_PORT` | `8080` | Host port mapped to the container listener. |
 | `DCMS_DB_BIND_ADDRESS` | `127.0.0.1` | Host bind address for PostgreSQL. |
 | `DCMS_APP_BIND_ADDRESS` | `127.0.0.1` | Host bind address for the app. |
 | `DCMS_RUN_MIGRATIONS` | `1` | Container entrypoint applies migrations before start. |
 | `DCMS_BACKUP_DIR` | `backups` | Backup output directory; the container uses `/backups`. |
+| `DCMS_COMPOSE_ENV` | `production` | Compose-only override for `DCMS_ENV`; development values in `.env` do not leak in. |
+| `DCMS_COMPOSE_COOKIE_SECURE` | `true` | Compose-only override for `DCMS_COOKIE_SECURE`. |
+| `DCMS_COMPOSE_TRUST_PROXY` | `true` | Compose-only override for `DCMS_TRUST_PROXY`. |
 
 Changing `DCMS_DB_PASSWORD` after the volume exists does not change the password
 inside PostgreSQL. Recreate the development volume deliberately with
 `docker compose down -v` (this deletes its data), or run `ALTER ROLE`.
 
-`docker compose` defaults to `DCMS_ENV=production` and
-`DCMS_COOKIE_SECURE=true`. Browsers treat `http://localhost` as a secure
-context, so a local compose stack still works. A host on a LAN address over
-plain HTTP must opt out explicitly (`DCMS_ENV=development`,
-`DCMS_COOKIE_SECURE=false`) or, preferably, terminate TLS in front of it.
+`docker compose` defaults to `DCMS_ENV=production`, `DCMS_COOKIE_SECURE=true`,
+and `DCMS_TRUST_PROXY=true` regardless of the local `.env` values. To opt out
+explicitly, set `DCMS_COMPOSE_ENV`, `DCMS_COMPOSE_COOKIE_SECURE`, or
+`DCMS_COMPOSE_TRUST_PROXY` (for example `DCMS_COMPOSE_ENV=development` and
+`DCMS_COMPOSE_COOKIE_SECURE=false` for a LAN address over plain HTTP). Browsers
+treat `http://localhost` as a secure context, so a local compose stack still
+works with the defaults. Terminate TLS at a proxy in front of the app.
+
+Both compose files set `DCMS_EVIDENCE_ROOT=/var/lib/dcms/runtime-data` on a
+persistent volume (`dcms-data` for PostgreSQL, `dcms-sqlite` for SQLite). The
+PostgreSQL compose file clears `DCMS_DATABASE_PATH` and the SQLite compose file
+clears `DCMS_DATABASE_URL`, so the selected engine cannot be overridden by the
+other engine's `.env` setting.
+
+After `docker compose up -d`, the database is migrated but no accounts exist;
+`--seed-dev` is refused in production. Bootstrap the first administrator and at
+least two council seats inside the app container (password minimum 12
+characters):
+
+```bash
+read -rsp 'Bootstrap password: ' DCMS_ADMIN_PASSWORD; echo
+docker compose exec -e DCMS_ADMIN_PASSWORD="$DCMS_ADMIN_PASSWORD" app \
+  dcms-server --add-admin admin "Club Administrator"
+docker compose exec -e DCMS_ADMIN_PASSWORD="$DCMS_ADMIN_PASSWORD" app \
+  dcms-server --bootstrap-member evaluator1 "Evaluator One" DMC_MEMBER,EVALUATOR
+docker compose exec -e DCMS_ADMIN_PASSWORD="$DCMS_ADMIN_PASSWORD" app \
+  dcms-server --bootstrap-member evaluator2 "Evaluator Two" DMC_MEMBER,EVALUATOR
+unset DCMS_ADMIN_PASSWORD
+```
+
+Use `docker compose -f docker-compose.sqlite.yml exec ...` with the SQLite
+compose file. Sign in at <http://127.0.0.1:8080/>, change the password, and
+enroll MFA.
 
 ## Examples
 
@@ -239,6 +270,7 @@ plain HTTP must opt out explicitly (`DCMS_ENV=development`,
 
 ```bash
 make setup
+# Edit .env so DCMS_DATABASE_URL uses 127.0.0.1:55433 (the Compose host port)
 make db-up
 make migrate
 make seed
@@ -246,8 +278,9 @@ make run
 ```
 
 `make setup` generates the password and key. `make db-up` starts PostgreSQL on
-`127.0.0.1:55433` and waits for its health check. The default
-`DCMS_DATABASE_URL` already points there.
+`127.0.0.1:55433` (the `DCMS_DB_HOST_PORT` default) and waits for its health
+check. `.env.example` points `DCMS_DATABASE_URL` at the project-local cluster on
+55432, so change that port to 55433 for this Docker path.
 
 ### Local development with an existing PostgreSQL
 
@@ -417,6 +450,7 @@ $env:DCMS_LISTEN_PORT = "9090"; make run
 
 Run `make doctor` for toolchain and configuration status, and
 `GET /api/v1/health` for a live database probe. `dcms-server --migrate` validates
-the database URI and key before applying migrations.
+the selected database URI or path before applying migrations; the server
+validates `DCMS_MFA_KEY` and production cookie settings at startup.
 
 See [Deployment](DEPLOYMENT.md) for packaging, TLS, backups, and operations.

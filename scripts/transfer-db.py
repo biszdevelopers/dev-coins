@@ -186,13 +186,17 @@ def foreign_keys(constraints):
         columns = [part.strip().strip('"')
                    for part in match.group(1).split(",")]
         target = match.group(2).split(".")[-1].strip('"')
-        result.append((item["table"], columns[0], target))
+        target_columns = [part.strip().strip('"')
+                          for part in match.group(3).split(",")]
+        result.extend(
+            (item["table"], column, target, target_column)
+            for column, target_column in zip(columns, target_columns))
     return result
 
 
 def ordered_tables(tables, fks):
     depends = {table: set() for table in tables}
-    for table, _column, target in fks:
+    for table, _column, target, _target_column in fks:
         if table in depends and target in depends and table != target:
             depends[table].add(target)
     ordered, remaining = [], set(tables)
@@ -262,17 +266,23 @@ def pg_literal(value) -> str:
 
 def map_value(table, name, value, row, pk, id_maps, global_map, fk_map):
     if name in pk and table in id_maps:
-        return id_maps[table].get(str(value))
+        mapped = id_maps[table].get(str(value))
+        if mapped is not None:
+            return mapped
     if (table, name) in fk_map and isinstance(value, str):
-        target_map = id_maps.get(fk_map[(table, name)])
-        if target_map is not None:
-            return target_map.get(value)
+        target, _target_column = fk_map[(table, name)]
+        if target in id_maps:
+            mapped = id_maps[target].get(value)
+            if mapped is not None:
+                return mapped
     if isinstance(value, str) and UUID_PATTERN.match(value):
         type_column = POLYMORPHIC.get((table, name))
         reference_type = row.get(type_column, "") if type_column else ""
         target = TYPE_TO_TABLE.get(str(reference_type).lower())
-        if target and target in id_maps:
-            return id_maps[target].get(value)
+        if target in id_maps:
+            mapped = id_maps[target].get(value)
+            if mapped is not None:
+                return mapped
         if value in global_map:
             return global_map[value]
     return value
@@ -289,22 +299,28 @@ def prepare(source_url, tables, source_columns, source_pks, fks,
         for column in source_columns
     }
     order = ordered_tables(tables, fks)
-    fk_map = {}
-    for table, column, target in fks:
-        fk_map[(table, column)] = target
+    fk_columns = {(table, column) for table, column, _target, _tcol in fks}
     rows_by_table = {}
     id_maps = {}
     for table in order:
         rows = source_rows(source_url, table, by_table[table])
         rows_by_table[table] = rows
         pk = source_pks.get(table, [])
-        if len(pk) == 1 and (table, pk[0]) not in fk_map:
+        if len(pk) == 1 and (table, pk[0]) not in fk_columns:
             source_pk = next((column for column in by_table[table]
                               if column["column"] == pk[0]), None)
             if source_pk and source_pk["udt"] == "uuid":
                 id_maps[table] = {
                     str(row[pk[0]]): index + 1
                     for index, row in enumerate(rows)}
+
+    fk_map = {}
+    for table, column, target, target_column in fks:
+        target_pk = source_pks.get(target, [])
+        mapped = target if (
+            target in id_maps and len(target_pk) == 1
+            and target_column == target_pk[0]) else None
+        fk_map[(table, column)] = (mapped, target_column)
 
     global_map = {}
     for mapping in id_maps.values():

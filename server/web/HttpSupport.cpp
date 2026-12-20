@@ -397,4 +397,39 @@ void clearSessionCookie(drogon::HttpResponsePtr& response)
     response->addHeader("Set-Cookie", cookie);
 }
 
+std::string contentDispositionHeader(const std::string& disposition,
+                                     const std::string& filename)
+{
+    std::string fallback;
+    std::string encoded;
+    static const char hex[] = "0123456789ABCDEF";
+    for (const unsigned char character : filename)
+    {
+        const bool safeFallback =
+            character >= 0x20 && character < 0x7f && character != '"' &&
+            character != '\\' && character != '/' && character != ';';
+        fallback += safeFallback ? static_cast<char>(character) : '_';
+        const bool attribute =
+            (character >= 'A' && character <= 'Z') ||
+            (character >= 'a' && character <= 'z') ||
+            (character >= '0' && character <= '9') ||
+            character == '!' || character == '#' || character == '$' ||
+            character == '&' || character == '+' || character == '-' ||
+            character == '.' || character == '^' || character == '_' ||
+            character == '`' || character == '|' || character == '~';
+        if (attribute)
+            encoded += static_cast<char>(character);
+        else
+        {
+            encoded += '%';
+            encoded += hex[character >> 4];
+            encoded += hex[character & 0x0f];
+        }
+    }
+    if (fallback.empty())
+        fallback = "download";
+    return disposition + "; filename=\"" + fallback +
+           "\"; filename*=UTF-8''" + encoded;
+}
+
 }  // namespace dcms::web

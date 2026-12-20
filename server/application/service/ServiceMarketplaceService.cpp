@@ -100,6 +100,11 @@ std::string settleOrder(infrastructure::Transaction& transaction,
         throw web::ApiError(404, "SERVICE_ORDER_NOT_FOUND",
                             "Service order not found");
     const auto& order = rows[0];
+    if (resolution &&
+        (order["buyer_id"].as<std::string>() == context.member.id ||
+         order["provider_id"].as<std::string>() == context.member.id))
+        throw web::ApiError(403, "SELF_REVIEW_FORBIDDEN",
+                            "A party to the order may not resolve its dispute");
     if (!resolution &&
         order["buyer_id"].as<std::string>() != context.member.id)
         throw web::ApiError(403, "FORBIDDEN",
@@ -414,6 +419,7 @@ Json::Value ServiceMarketplaceService::resolve(
     if (!resolver(context))
         throw web::ApiError(403, "FORBIDDEN",
                             "An administrator or evaluator may resolve service disputes");
+    web::requireVerifiedMfa(context);
     if (!std::regex_match(orderId, kIdPattern))
         throw web::ApiError(404, "SERVICE_ORDER_NOT_FOUND",
                             "Service order not found");

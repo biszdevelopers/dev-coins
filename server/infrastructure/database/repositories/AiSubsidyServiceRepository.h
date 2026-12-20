@@ -139,7 +139,7 @@ class AiSubsidyServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectBounties(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT reward_max FROM bounties WHERE id = $1 AND organization_id = $2";
+        static const std::string sql =  "SELECT reward_max FROM bounties WHERE id = $1 AND organization_id = $2 FOR UPDATE";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

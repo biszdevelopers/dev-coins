@@ -1,6 +1,6 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
 import type { ApiError } from "../core/api-client";
-import { getSession, hasAnyRole } from "../core/application";
+import { featureEnabled, getSession, hasAnyRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -17,6 +17,7 @@ import {
 } from "../core/dom";
 import { countLabel, formatInteger, humanize, toNumber } from "../core/format";
 import { isRecord, readString } from "../core/json";
+import { parsePositiveInteger } from "../core/validation";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -1222,28 +1223,42 @@ export function renderArchive(container: HTMLElement): void {
       });
       actions.push(customize);
 
-      var price = inputEl("price_xp", "number");
-      price.setAttribute("min", "1");
-      actions.push(formField("List on the card market", price, "Whole XP price."));
-      var list = buttonEl("List card", "button");
-      list.addEventListener("click", function () {
-        list.disabled = true;
-        post<unknown>(
-          "/card-market/listings",
-          { instance_id: card.instance_id, price_xp: Number(price.value) },
-          function (error) {
-            list.disabled = false;
-            if (error) {
-              setNotice(status, error.message, "error");
-              return;
-            }
-            setNotice(status, "Listing created.", "success");
-            refreshAll();
-          },
-          { idempotencyKey: generateIdempotencyKey() },
-        );
-      });
-      actions.push(list);
+      if (featureEnabled("card_market")) {
+        var price = inputEl("price_xp", "number");
+        price.setAttribute("min", "1");
+        actions.push(formField("List on the card market", price, "Whole XP price."));
+        var list = buttonEl("List card", "button");
+        list.addEventListener("click", function () {
+          setNotice(status, "", "error");
+          var priceResult = parsePositiveInteger(price.value);
+          if (!priceResult.ok) {
+            setNotice(status, priceResult.message, "error");
+            price.focus();
+            return;
+          }
+          if (priceResult.value > 1000000000) {
+            setNotice(status, "Price must be 1000000000 XP or less.", "error");
+            price.focus();
+            return;
+          }
+          list.disabled = true;
+          post<unknown>(
+            "/card-market/listings",
+            { instance_id: card.instance_id, price_xp: priceResult.value },
+            function (error) {
+              list.disabled = false;
+              if (error) {
+                setNotice(status, error.message, "error");
+                return;
+              }
+              setNotice(status, "Listing created.", "success");
+              refreshAll();
+            },
+            { idempotencyKey: generateIdempotencyKey() },
+          );
+        });
+        actions.push(list);
+      }
     }
     openDetail(card, actions);
   }
@@ -1410,6 +1425,10 @@ export function renderArchive(container: HTMLElement): void {
   }
 
   function loadMarket(): void {
+    if (!featureEnabled("card_market")) {
+      showEmpty(body, "The card market is disabled.");
+      return;
+    }
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Card market", 2));
@@ -1517,54 +1536,30 @@ export function renderArchive(container: HTMLElement): void {
     price.textContent = formatInteger(listing.price_xp) + " XP";
     row.appendChild(price);
     var actions = el("div", "market-actions");
+    if (listing.seller_username === currentUsername()) {
+      row.appendChild(actions);
+      return row;
+    }
     var buy = buttonEl("Buy", "button", "button-primary");
-    var offer = buttonEl("Make offer", "button");
-    offer.addEventListener("click", function () {
-      var value = window.prompt("Offer in whole XP", String(listing.price_xp));
-      if (!value) {
-        return;
-      }
-      offer.disabled = true;
+    buy.addEventListener("click", function () {
+      buy.disabled = true;
       post<unknown>(
-        "/card-market/offers",
-        { instance_id: listing.instance_id, price_xp: Number(value) },
+        "/card-market/listings/" + encodeURIComponent(listing.id) + "/buy",
+        {},
         function (error) {
-          offer.disabled = false;
           if (error) {
             setNotice(feedback, error.message, "error");
+            buy.disabled = false;
             return;
           }
-          setNotice(feedback, "Offer submitted.", "success");
+          setNotice(feedback, "Card purchased.", "success");
+          loadOverview();
           loadMarket();
         },
         { idempotencyKey: generateIdempotencyKey() },
       );
     });
-    if (listing.seller_username === currentUsername()) {
-      buy.disabled = true;
-      offer.disabled = true;
-    } else {
-      buy.addEventListener("click", function () {
-        buy.disabled = true;
-        post<unknown>(
-          "/card-market/listings/" + encodeURIComponent(listing.id) + "/buy",
-          {},
-          function (error) {
-            if (error) {
-              setNotice(feedback, error.message, "error");
-              buy.disabled = false;
-              return;
-            }
-            setNotice(feedback, "Card purchased.", "success");
-            loadOverview();
-            loadMarket();
-          },
-          { idempotencyKey: generateIdempotencyKey() },
-        );
-      });
-    }
     actions.appendChild(buy);
-    actions.appendChild(offer);
     row.appendChild(actions);
     return row;
   }
@@ -1632,22 +1627,19 @@ export function renderArchive(container: HTMLElement): void {
       }
       var received = isRecord(data) ? data["received"] : null;
       var sent = isRecord(data) ? data["sent"] : null;
-      renderOfferList(section, "Received", received, true);
-      renderOfferList(section, "Sent", sent, false);
+      renderOfferList(section, "Received", received);
+      renderOfferList(section, "Sent", sent);
     });
   }
 
-  function renderOfferList(
-    parent: HTMLElement,
-    label: string,
-    source: unknown,
-    canRespond: boolean,
-  ): void {
+  function renderOfferList(parent: HTMLElement, label: string, source: unknown): void {
     parent.appendChild(heading(label, 4));
     if (!Array.isArray(source) || source.length === 0) {
       parent.appendChild(paragraph("None.", "muted"));
       return;
     }
+    var current = getSession();
+    var currentUser = current ? current.member.username : "";
     var items = source as unknown[];
     var index: number;
     for (index = 0; index < items.length; index += 1) {
@@ -1655,58 +1647,104 @@ export function renderArchive(container: HTMLElement): void {
       if (!isRecord(raw)) {
         continue;
       }
+      var offerStatus = text(raw, "status");
+      var offerType = text(raw, "offer_type");
+      var buyerUsername = text(raw, "buyer_username");
+      var ownerUsername = text(raw, "owner_username");
       var row = el("div", "market-row");
       var info = el("div", "market-info");
       info.appendChild(el("strong", "")).textContent = text(raw, "name");
-      info.appendChild(
-        paragraph(
-          text(raw, "buyer_username") + " offered " +
-            formatInteger(asNumber(raw["price_xp"])) + " XP  " +
-            humanize(text(raw, "status")),
-          "muted small",
-        ),
-      );
+      var detail =
+        buyerUsername + " offered " +
+          formatInteger(asNumber(raw["price_xp"])) + " XP to " + ownerUsername;
+      var counterPrice = raw["counter_price_xp"];
+      if (typeof counterPrice === "number" || typeof counterPrice === "string") {
+        detail += "  counter " + formatInteger(asNumber(counterPrice)) + " XP";
+      }
+      detail += "  " + humanize(offerType) + "  " + humanize(offerStatus);
+      info.appendChild(paragraph(detail, "muted small"));
       row.appendChild(info);
-      if (canRespond && text(raw, "status") === "PENDING") {
-        var accept = buttonEl("Accept", "button", "button-primary");
-        var reject = buttonEl("Reject", "button");
-        var counter = buttonEl("Counter", "button");
-        (function (offerId: string, offerType: string) {
-          function respond(action: string, counterPrice?: number): void {
-            post<unknown>(
-              "/card-market/offers/" + encodeURIComponent(offerId) + "/respond",
-              { action: action, counter_price_xp: counterPrice || 0 },
-              function (error) {
-                if (error) {
-                  setNotice(feedback, error.message, "error");
+      if (offerStatus === "PENDING") {
+        var isBuyerOffer = offerType === "BUYER_OFFER";
+        var addressedToMe =
+          !!currentUser &&
+          (isBuyerOffer ? ownerUsername === currentUser : buyerUsername === currentUser);
+        if (addressedToMe) {
+          var accept = buttonEl("Accept", "button", "button-primary");
+          var reject = buttonEl("Reject", "button");
+          var counter = buttonEl("Counter", "button");
+          (function (offerId: string, allowCounter: boolean) {
+            var buttons = allowCounter ? [accept, reject, counter] : [accept, reject];
+            function setDisabled(disabled: boolean): void {
+              var buttonIndex: number;
+              for (buttonIndex = 0; buttonIndex < buttons.length; buttonIndex += 1) {
+                var button = buttons[buttonIndex];
+                if (button) {
+                  button.disabled = disabled;
+                }
+              }
+            }
+            function respond(action: string, counterPriceXp: number): void {
+              setDisabled(true);
+              var payload: { [key: string]: unknown } = { action: action };
+              if (action === "counter") {
+                payload["counter_price_xp"] = counterPriceXp;
+              }
+              post<unknown>(
+                "/card-market/offers/" + encodeURIComponent(offerId) + "/respond",
+                payload,
+                function (error) {
+                  setDisabled(false);
+                  if (error) {
+                    setNotice(feedback, error.message, "error");
+                    return;
+                  }
+                  setNotice(feedback, "Offer " + action + "ed.", "success");
+                  loadMarket();
+                },
+                { idempotencyKey: generateIdempotencyKey() },
+              );
+            }
+            accept.addEventListener("click", function () {
+              respond("accept", 0);
+            });
+            reject.addEventListener("click", function () {
+              respond("reject", 0);
+            });
+            if (allowCounter) {
+              counter.addEventListener("click", function () {
+                var value = window.prompt("Counter price in whole XP");
+                if (value === null) {
                   return;
                 }
-                setNotice(feedback, "Offer " + action + "ed.", "success");
-                loadMarket();
-              },
-              { idempotencyKey: generateIdempotencyKey() },
-            );
-          }
-          accept.addEventListener("click", function () {
-            respond("accept");
-          });
-          reject.addEventListener("click", function () {
-            respond("reject");
-          });
-          counter.addEventListener("click", function () {
-            var value = window.prompt("Counter price in whole XP");
-            if (!value) {
-              return;
+                var parsed = parsePositiveInteger(value);
+                if (!parsed.ok) {
+                  setNotice(feedback, parsed.message, "error");
+                  return;
+                }
+                if (parsed.value > 1000000000) {
+                  setNotice(feedback, "Counter price must be 1000000000 XP or less.", "error");
+                  return;
+                }
+                respond("counter", parsed.value);
+              });
             }
-            respond("counter", Number(value));
-          });
-          if (offerType === "SELLER_COUNTER") {
-            counter.disabled = true;
+          })(text(raw, "id"), isBuyerOffer);
+          row.appendChild(accept);
+          row.appendChild(reject);
+          if (isBuyerOffer) {
+            row.appendChild(counter);
           }
-        })(text(raw, "id"), text(raw, "offer_type"));
-        row.appendChild(accept);
-        row.appendChild(reject);
-        row.appendChild(counter);
+        } else {
+          info.appendChild(
+            paragraph(
+              isBuyerOffer
+                ? "Waiting for the card owner to respond."
+                : "Waiting for the buyer to respond.",
+              "muted small",
+            ),
+          );
+        }
       }
       parent.appendChild(row);
     }
@@ -1716,6 +1754,85 @@ export function renderArchive(container: HTMLElement): void {
     var section = el("div", "market-section");
     section.appendChild(heading("Direct swaps", 3));
     parent.appendChild(section);
+    var formHost = el("div");
+    section.appendChild(formHost);
+    get<unknown>(
+      withQuery("/archive/binder", [
+        ["limit", 200],
+        ["offset", 0],
+      ]),
+      function (binderError, binderData) {
+        if (binderError) {
+          formHost.appendChild(
+            paragraph("Could not load your binder for swap proposals.", "muted small"),
+          );
+          return;
+        }
+        var owned = parseCards(binderData).filter(function (card) {
+          return !!card.instance_id && !card.locked && card.tradable;
+        });
+        if (owned.length === 0) {
+          formHost.appendChild(
+            paragraph(
+              "You need an unlocked, tradable card in your binder to propose a swap.",
+              "muted small",
+            ),
+          );
+          return;
+        }
+        var offeredOptions = owned.map(function (card) {
+          return {
+            value: card.instance_id!,
+            label: card.name + (card.treatment ? " (" + card.treatment + ")" : ""),
+          };
+        });
+        var offeredSelect = selectEl("offered_instance_id", offeredOptions);
+        var requestedInput = inputEl("requested_instance_id", "text");
+        var propose = buttonEl("Propose swap", "button");
+        var swapStatus = alertBox();
+        formHost.appendChild(formField("Your card", offeredSelect));
+        formHost.appendChild(
+          formField(
+            "Requested card instance id",
+            requestedInput,
+            "The exact instance id of another member's unlocked card.",
+          ),
+        );
+        formHost.appendChild(propose);
+        formHost.appendChild(swapStatus);
+        propose.addEventListener("click", function () {
+          setNotice(swapStatus, "", "error");
+          var offeredId = offeredSelect.value;
+          var requestedId = requestedInput.value.trim();
+          if (!requestedId) {
+            setNotice(swapStatus, "Enter the requested card instance id.", "error");
+            requestedInput.focus();
+            return;
+          }
+          if (offeredId === requestedId) {
+            setNotice(swapStatus, "Choose two different cards for a swap.", "error");
+            requestedInput.focus();
+            return;
+          }
+          propose.disabled = true;
+          post<unknown>(
+            "/card-market/swaps",
+            { offered_instance_id: offeredId, requested_instance_id: requestedId },
+            function (error) {
+              propose.disabled = false;
+              if (error) {
+                setNotice(swapStatus, error.message, "error");
+                return;
+              }
+              setNotice(swapStatus, "Swap proposed.", "success");
+              requestedInput.value = "";
+              loadMarket();
+            },
+            { idempotencyKey: generateIdempotencyKey() },
+          );
+        });
+      },
+    );
     get<unknown>("/card-market/swaps", function (error, data) {
       if (error) {
         section.appendChild(paragraph(error.message, "muted"));
@@ -1731,6 +1848,9 @@ export function renderArchive(container: HTMLElement): void {
         return;
       }
       var items = data["items"] as unknown[];
+      var swapSession = getSession();
+      var swapUsername = swapSession ? swapSession.member.username : "";
+      var swapMemberId = swapSession && swapSession.member.id ? swapSession.member.id : "";
       var index: number;
       for (index = 0; index < items.length; index += 1) {
         var raw = items[index];
@@ -1750,15 +1870,27 @@ export function renderArchive(container: HTMLElement): void {
           ),
         );
         row.appendChild(info);
-        if (text(raw, "status") === "PENDING") {
+        var recipientMemberId = text(raw, "recipient_member_id");
+        var isRecipient =
+          !!swapUsername &&
+          (recipientMemberId
+            ? !!swapMemberId && recipientMemberId === swapMemberId
+            : text(raw, "recipient_username") === swapUsername);
+        if (text(raw, "status") === "PENDING" && isRecipient) {
           var accept = buttonEl("Accept", "button", "button-primary");
           var reject = buttonEl("Reject", "button");
           (function (swapId: string) {
+            function setSwapDisabled(disabled: boolean): void {
+              accept.disabled = disabled;
+              reject.disabled = disabled;
+            }
             function respond(action: string): void {
+              setSwapDisabled(true);
               post<unknown>(
                 "/card-market/swaps/" + encodeURIComponent(swapId) + "/respond",
                 { action: action },
                 function (error) {
+                  setSwapDisabled(false);
                   if (error) {
                     setNotice(feedback, error.message, "error");
                     return;
@@ -1778,6 +1910,10 @@ export function renderArchive(container: HTMLElement): void {
           })(text(raw, "id"));
           row.appendChild(accept);
           row.appendChild(reject);
+        } else if (text(raw, "status") === "PENDING") {
+          info.appendChild(
+            paragraph("Waiting for the recipient to respond.", "muted small"),
+          );
         }
         section.appendChild(row);
       }
@@ -2038,7 +2174,9 @@ export function renderArchive(container: HTMLElement): void {
   addTab("pull", "Pull", renderPullTab);
   addTab("binder", "Binder", loadBinder);
   addTab("catalog", "Catalog", loadCatalog);
-  addTab("market", "Card market", loadMarket);
+  if (featureEnabled("card_market")) {
+    addTab("market", "Card market", loadMarket);
+  }
   addTab("scratch", "Scratch cards", loadScratch);
   addTab("achievements", "Achievements", loadAchievements);
 

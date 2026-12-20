@@ -25,6 +25,8 @@ using dcms::infrastructure::Row;
 using infrastructure::Transaction;
 using infrastructure::Database;
 
+constexpr std::int64_t kMaximumNumericValue = 1000000000000000LL;
+
 bool looksLikeId(const std::string& value)
 {
     bool numeric = !value.empty() && value.size() <= 18;
@@ -181,7 +183,20 @@ std::int64_t parsePrice(const Json::Value& body, const std::string& field)
 {
     if (!body.isMember(field) || body[field].isNull())
         return 0;
-    return web::requireInt64(body, field, 0);
+    const auto value = web::requireInt64(body, field, 0);
+    if (value > kMaximumNumericValue)
+        throw web::ApiError(400, "INVALID_FIELD", field + " is too large");
+    return value;
+}
+
+std::int64_t boundedValue(const Json::Value& body,
+                          const std::string& field,
+                          std::int64_t fallback)
+{
+    const auto value = web::optionalInt64(body, field, fallback);
+    if (value > kMaximumNumericValue)
+        throw web::ApiError(400, "INVALID_FIELD", field + " is too large");
+    return value;
 }
 
 domain::AiPrice priceFromRow(const Row& row)
@@ -230,7 +245,8 @@ domain::AiUsage usageFromClaim(const Row& row)
 
 Json::Value calculateClaim(Transaction& transaction,
                            const std::string& organizationId,
-                           const std::string& claimId)
+                           const std::string& claimId,
+                           bool persist = true)
 {
     auto row = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaims(transaction, claimId, organizationId);
     if (row.empty())
@@ -238,42 +254,57 @@ Json::Value calculateClaim(Transaction& transaction,
 
     const domain::AiUsage usage = usageFromClaim(row[0]);
     const domain::AiPrice price = priceFromRow(row[0]);
-    const auto actual = domain::actualAiCostMicro(usage, price);
-    std::int64_t comparatorCost = actual;
-    if (!row[0]["comparator_model_id"].isNull())
+    std::int64_t actual = 0;
+    std::int64_t comparatorCost = 0;
+    std::int64_t recognized = 0;
+    double normalized = 0.0;
+    double ceiling = 0.0;
+    std::int64_t subsidy = 0;
+    try
     {
-        domain::AiPrice comparatorPrice;
-        comparatorPrice.inputMicroPerMtok =
-            row[0]["c_input"].as<std::int64_t>();
-        comparatorPrice.outputMicroPerMtok =
-            row[0]["c_output"].as<std::int64_t>();
-        comparatorPrice.cachedInputMicroPerMtok =
-            row[0]["c_cached"].as<std::int64_t>();
-        comparatorPrice.reasoningMicroPerUnit =
-            row[0]["c_reasoning"].as<std::int64_t>();
-        comparatorPrice.toolMicroPerUnit =
-            row[0]["c_tool"].as<std::int64_t>();
-        comparatorPrice.discountBps = row[0]["c_discount"].as<int>();
-        comparatorPrice.creditMicro = row[0]["c_credit"].as<std::int64_t>();
-        comparatorCost = domain::comparatorAiCostMicro(usage, comparatorPrice);
+        actual = domain::actualAiCostMicro(usage, price);
+        comparatorCost = actual;
+        if (!row[0]["comparator_model_id"].isNull())
+        {
+            domain::AiPrice comparatorPrice;
+            comparatorPrice.inputMicroPerMtok =
+                row[0]["c_input"].as<std::int64_t>();
+            comparatorPrice.outputMicroPerMtok =
+                row[0]["c_output"].as<std::int64_t>();
+            comparatorPrice.cachedInputMicroPerMtok =
+                row[0]["c_cached"].as<std::int64_t>();
+            comparatorPrice.reasoningMicroPerUnit =
+                row[0]["c_reasoning"].as<std::int64_t>();
+            comparatorPrice.toolMicroPerUnit =
+                row[0]["c_tool"].as<std::int64_t>();
+            comparatorPrice.discountBps = row[0]["c_discount"].as<int>();
+            comparatorPrice.creditMicro = row[0]["c_credit"].as<std::int64_t>();
+            comparatorCost = domain::comparatorAiCostMicro(usage, comparatorPrice);
+        }
+        recognized = std::max<std::int64_t>(0, actual - comparatorCost);
+        const int functionality = row[0]["functionality"].as<int>();
+        const int quality = row[0]["quality"].as<int>();
+        const int understanding = row[0]["understanding"].as<int>();
+        normalized =
+            domain::normalizedCoreQuality(functionality, quality, understanding);
+        ceiling = domain::qualitySubsidyCeiling(normalized);
+        subsidy = domain::aiSubsidyMinorUnits(
+            row[0]["base_reward_minor"].as<std::int64_t>(),
+            ceiling,
+            recognized,
+            row[0]["reference_usd_micro_per_dc"].as<std::int64_t>());
     }
-    const auto recognized =
-        std::max<std::int64_t>(0, actual - comparatorCost);
-    const int functionality = row[0]["functionality"].as<int>();
-    const int quality = row[0]["quality"].as<int>();
-    const int understanding = row[0]["understanding"].as<int>();
-    const double normalized =
-        domain::normalizedCoreQuality(functionality, quality, understanding);
-    const double ceiling = domain::qualitySubsidyCeiling(normalized);
-    const auto subsidy = domain::aiSubsidyMinorUnits(
-        row[0]["base_reward_minor"].as<std::int64_t>(),
-        ceiling,
-        recognized,
-        row[0]["reference_usd_micro_per_dc"].as<std::int64_t>());
+    catch (const std::exception&)
+    {
+        throw web::ApiError(422, "CALCULATION_OVERFLOW",
+                            "AI usage and prices exceed the supported calculation range");
+    }
 
-    infrastructure::repositories::AiSubsidyServiceRepository::updateAiClaims(transaction, claimId, organizationId, actual, comparatorCost, recognized, normalized, static_cast<std::int64_t>(std::floor(
-            static_cast<double>(row[0]["base_reward_minor"].as<std::int64_t>()) *
-            ceiling)), subsidy);
+    const std::string status = row[0]["status"].as<std::string>();
+    if (persist && (status == "SUBMITTED" || status == "UNDER_REVIEW"))
+        infrastructure::repositories::AiSubsidyServiceRepository::updateAiClaims(transaction, claimId, organizationId, actual, comparatorCost, recognized, normalized, static_cast<std::int64_t>(std::floor(
+                static_cast<double>(row[0]["base_reward_minor"].as<std::int64_t>()) *
+                ceiling)), subsidy);
 
     Json::Value result;
     result["actual_cost_micro"] = number(actual);
@@ -382,7 +413,11 @@ Json::Value AiSubsidyService::createModel(const AuthContext& context,
     const std::string official =
         web::optionalString(body, "official_reference");
     const std::string notes = web::optionalString(body, "notes");
-    auto rows = infrastructure::repositories::AiSubsidyServiceRepository::insertAiModels(Database::client(), provider, modelName, modelVersion, billingPeriod, parsePrice(body, "input_price_micro_per_mtok"), parsePrice(body, "output_price_micro_per_mtok"), parsePrice(body, "cached_input_price_micro_per_mtok"), parsePrice(body, "reasoning_price_micro_per_unit"), parsePrice(body, "tool_price_micro_per_unit"), static_cast<int>(web::optionalInt64(body, "discount_bps", 0)), web::optionalInt64(body, "credit_micro", 0), official, notes, context.member.id);
+    const auto discountBps = web::optionalInt64(body, "discount_bps", 0);
+    if (discountBps > 10000)
+        throw web::ApiError(400, "INVALID_FIELD",
+                            "discount_bps must be between 0 and 10000");
+    auto rows = infrastructure::repositories::AiSubsidyServiceRepository::insertAiModels(Database::client(), provider, modelName, modelVersion, billingPeriod, parsePrice(body, "input_price_micro_per_mtok"), parsePrice(body, "output_price_micro_per_mtok"), parsePrice(body, "cached_input_price_micro_per_mtok"), parsePrice(body, "reasoning_price_micro_per_unit"), parsePrice(body, "tool_price_micro_per_unit"), static_cast<int>(discountBps), boundedValue(body, "credit_micro", 0), official, notes, context.member.id);
     Json::Value result;
     result["model"] = modelJson(rows[0]);
     return result;
@@ -439,7 +474,8 @@ Json::Value AiSubsidyService::claim(const AuthContext& context,
             Json::Value result;
             result["claim"] = claimJson(row);
             result["calculation"] =
-                calculateClaim(transaction, context.member.organizationId, claimId);
+                calculateClaim(transaction, context.member.organizationId,
+                               claimId, false);
             return result;
         });
 }
@@ -516,30 +552,39 @@ Json::Value AiSubsidyService::createClaim(const AuthContext& context,
             const auto reference =
                 referencePriceMicro(transaction, context.member.organizationId);
             const std::int64_t inputTokens =
-                web::optionalInt64(body, "input_tokens", 0);
+                boundedValue(body, "input_tokens", 0);
             const std::int64_t outputTokens =
-                web::optionalInt64(body, "output_tokens", 0);
+                boundedValue(body, "output_tokens", 0);
             const std::int64_t cachedTokens =
-                web::optionalInt64(body, "cached_input_tokens", 0);
+                boundedValue(body, "cached_input_tokens", 0);
             const std::int64_t reasoningUnits =
-                web::optionalInt64(body, "reasoning_units", 0);
+                boundedValue(body, "reasoning_units", 0);
             const std::int64_t toolUnits =
-                web::optionalInt64(body, "tool_units", 0);
-            if (inputTokens + outputTokens + cachedTokens + reasoningUnits +
-                    toolUnits <=
-                0)
+                boundedValue(body, "tool_units", 0);
+            const std::int64_t toolCostMicro =
+                boundedValue(body, "tool_cost_micro", 0);
+            const std::int64_t discountMicro =
+                boundedValue(body, "discount_micro", 0);
+            const __int128 usageTotal =
+                static_cast<__int128>(inputTokens) + outputTokens +
+                cachedTokens + reasoningUnits + toolUnits;
+            if (usageTotal <= 0)
                 throw web::ApiError(400, "INVALID_FIELD",
                                     "At least one usage quantity is required");
-            const int functionality =
-                static_cast<int>(web::requireInt64(body, "functionality", 0));
-            const int quality =
-                static_cast<int>(web::requireInt64(body, "quality", 0));
-            const int understanding =
-                static_cast<int>(web::requireInt64(body, "understanding", 0));
-            if (functionality > 35 || quality > 25 || understanding > 25)
+            const std::int64_t functionalityValue =
+                web::requireInt64(body, "functionality", 0);
+            const std::int64_t qualityValue =
+                web::requireInt64(body, "quality", 0);
+            const std::int64_t understandingValue =
+                web::requireInt64(body, "understanding", 0);
+            if (functionalityValue > 35 || qualityValue > 25 ||
+                understandingValue > 25)
                 throw web::ApiError(400, "INVALID_FIELD",
                                     "Quality scores exceed the rubric maximum");
-            auto inserted = infrastructure::repositories::AiSubsidyServiceRepository::insertAiClaims(transaction, context.member.organizationId, context.member.id, bountyId, submissionId, modelId, comparatorId, periodStart, periodEnd, inputTokens, outputTokens, cachedTokens, reasoningUnits, toolUnits, web::optionalInt64(body, "tool_cost_micro", 0), web::optionalInt64(body, "discount_micro", 0), evidence, explanation, functionality, quality, understanding, reference, baseReward);
+            const int functionality = static_cast<int>(functionalityValue);
+            const int quality = static_cast<int>(qualityValue);
+            const int understanding = static_cast<int>(understandingValue);
+            auto inserted = infrastructure::repositories::AiSubsidyServiceRepository::insertAiClaims(transaction, context.member.organizationId, context.member.id, bountyId, submissionId, modelId, comparatorId, periodStart, periodEnd, inputTokens, outputTokens, cachedTokens, reasoningUnits, toolUnits, toolCostMicro, discountMicro, evidence, explanation, functionality, quality, understanding, reference, baseReward);
             if (inserted.empty())
                 throw std::runtime_error("AI claim insert failed");
             const std::string claimId = inserted[0]["id"].as<std::string>();
@@ -571,6 +616,7 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
     if (!looksLikeId(claimId))
         throw web::ApiError(404, "CLAIM_NOT_FOUND", "AI claim not found");
     web::requireAnyRole(context, {"BOUNTY_REVIEWER", "ADMIN", "EVALUATOR"});
+    web::requireVerifiedMfa(context);
     const std::string action = web::requireString(body, "action", 20);
     if (action != "approve" && action != "reject")
         throw web::ApiError(400, "INVALID_FIELD",
@@ -603,22 +649,25 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
                                     "A settled claim cannot be reviewed again; "
                                     "open an appeal instead");
 
-            const int functionality = body.isMember("functionality")
-                                          ? static_cast<int>(web::requireInt64(
-                                                body, "functionality", 0))
-                                          : row["functionality"].as<int>();
-            const int quality = body.isMember("quality")
-                                    ? static_cast<int>(web::requireInt64(
-                                          body, "quality", 0))
-                                    : row["quality"].as<int>();
-            const int understanding =
+            const std::int64_t functionalityValue =
+                body.isMember("functionality")
+                    ? web::requireInt64(body, "functionality", 0)
+                    : static_cast<std::int64_t>(row["functionality"].as<int>());
+            const std::int64_t qualityValue =
+                body.isMember("quality")
+                    ? web::requireInt64(body, "quality", 0)
+                    : static_cast<std::int64_t>(row["quality"].as<int>());
+            const std::int64_t understandingValue =
                 body.isMember("understanding")
-                    ? static_cast<int>(web::requireInt64(
-                          body, "understanding", 0))
-                    : row["understanding"].as<int>();
-            if (functionality > 35 || quality > 25 || understanding > 25)
+                    ? web::requireInt64(body, "understanding", 0)
+                    : static_cast<std::int64_t>(row["understanding"].as<int>());
+            if (functionalityValue > 35 || qualityValue > 25 ||
+                understandingValue > 25)
                 throw web::ApiError(400, "INVALID_FIELD",
                                     "Quality scores exceed the rubric maximum");
+            const int functionality = static_cast<int>(functionalityValue);
+            const int quality = static_cast<int>(qualityValue);
+            const int understanding = static_cast<int>(understandingValue);
 
             const std::string comparatorId =
                 body.isMember("comparator_model_id")
@@ -689,10 +738,10 @@ Json::Value AiSubsidyService::reviewClaim(const AuthContext& context,
                 throw web::ApiError(409, "INSUFFICIENT_ENVELOPE",
                                     "The funding envelope has insufficient room");
 
-            auto aggregate = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaims3(transaction, context.member.organizationId, row["bounty_id"].as<std::string>(), claimId);
             auto bounty = infrastructure::repositories::AiSubsidyServiceRepository::selectBounties(transaction, row["bounty_id"].as<std::string>(), context.member.organizationId);
             if (bounty.empty())
                 throw web::ApiError(404, "BOUNTY_NOT_FOUND", "Bounty not found");
+            auto aggregate = infrastructure::repositories::AiSubsidyServiceRepository::selectAiClaims3(transaction, context.member.organizationId, row["bounty_id"].as<std::string>(), claimId);
             const auto used =
                 aggregate.empty() ? 0 : aggregate[0]["used"].as<std::int64_t>();
             const auto cap =
@@ -894,6 +943,7 @@ Json::Value AiSubsidyService::decideAppeal(const AuthContext& context,
         throw web::ApiError(404, "APPEAL_NOT_FOUND", "Appeal not found");
     if (!reviewer(context))
         throw web::ApiError(403, "FORBIDDEN", "A reviewer role is required");
+    web::requireVerifiedMfa(context);
     const std::string decision =
         upperCopy(web::requireString(body, "decision", 20));
     if (decision != "UPHELD" && decision != "OVERTURNED" &&
@@ -971,13 +1021,26 @@ Json::Value AiSubsidyService::decideAppeal(const AuthContext& context,
                 const std::string memberWallet = memberWalletId(
                     transaction, context.member.organizationId,
                     row["member_id"].as<std::string>());
-                if (lockedWalletBalance(transaction,
-                                        context.member.organizationId,
-                                        memberWallet) < amount)
-                    throw web::ApiError(409, "INSUFFICIENT_FUNDS",
-                                        "The member cannot fund this clawback");
                 const std::string issuanceWallet = systemWalletId(
                     transaction, context.member.organizationId, "ISSUANCE_CONTROL");
+                std::int64_t memberBalance = 0;
+                if (memberWallet < issuanceWallet)
+                {
+                    memberBalance = lockedWalletBalance(
+                        transaction, context.member.organizationId, memberWallet);
+                    lockedWalletBalance(transaction,
+                                        context.member.organizationId, issuanceWallet);
+                }
+                else
+                {
+                    lockedWalletBalance(transaction,
+                                        context.member.organizationId, issuanceWallet);
+                    memberBalance = lockedWalletBalance(
+                        transaction, context.member.organizationId, memberWallet);
+                }
+                if (memberBalance < amount)
+                    throw web::ApiError(409, "INSUFFICIENT_FUNDS",
+                                        "The member cannot fund this clawback");
                 LedgerTransactionSpec spec;
                 spec.organizationId = context.member.organizationId;
                 spec.kind = "ADJUSTMENT";

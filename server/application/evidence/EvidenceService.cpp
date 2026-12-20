@@ -342,18 +342,32 @@ Json::Value EvidenceService::createUpload(const AuthContext& context,
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
             requireAssociationAccess(transaction, context, associationType, associationId);
+            infrastructure::repositories::EvidenceServiceRepository::lockOrganization(transaction, context.member.organizationId);
+            infrastructure::repositories::EvidenceServiceRepository::lockMember(transaction, context.member.id, context.member.organizationId);
 
             const std::int64_t used = tableSize(transaction,
                                                 context.member.organizationId,
                                                 context.member.id);
-            if (used + expectedSize > 500LL * 1024 * 1024)
+            auto memberPendingRows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceUploads5(transaction, context.member.organizationId, context.member.id);
+            const std::int64_t memberPending =
+                memberPendingRows.empty() ? 0
+                                          : memberPendingRows[0]["total"].as<std::int64_t>();
+            if (static_cast<__int128>(used) + memberPending + expectedSize >
+                500LL * 1024 * 1024)
                 throw web::ApiError(413, "MEMBER_QUOTA_EXCEEDED",
                                     "The member evidence quota would be exceeded");
             auto organizationUse = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems2(transaction, context.member.organizationId);
             const std::int64_t organizationUsed =
                 organizationUse.empty() ? 0
                                         : organizationUse[0]["total"].as<std::int64_t>();
-            if (organizationUsed + expectedSize > 5LL * 1024 * 1024 * 1024)
+            auto organizationPendingRows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceUploads6(transaction, context.member.organizationId);
+            const std::int64_t organizationPending =
+                organizationPendingRows.empty()
+                    ? 0
+                    : organizationPendingRows[0]["total"].as<std::int64_t>();
+            if (static_cast<__int128>(organizationUsed) + organizationPending +
+                    expectedSize >
+                5LL * 1024 * 1024 * 1024)
                 throw web::ApiError(413, "ORGANIZATION_QUOTA_EXCEEDED",
                                     "The organization evidence quota would be exceeded");
             std::error_code spaceError;
@@ -449,6 +463,7 @@ Json::Value EvidenceService::completeUpload(const AuthContext& context,
 
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
+            infrastructure::repositories::EvidenceServiceRepository::lockOrganization(transaction, context.member.organizationId);
             auto rows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceUploads2(transaction, uploadId, context.member.organizationId);
             if (rows.empty())
                 throw web::ApiError(404, "UPLOAD_NOT_FOUND", "Upload not found");
@@ -456,6 +471,7 @@ Json::Value EvidenceService::completeUpload(const AuthContext& context,
             if (row["member_id"].as<std::string>() != context.member.id)
                 throw web::ApiError(403, "FORBIDDEN",
                                     "This upload belongs to another member");
+            infrastructure::repositories::EvidenceServiceRepository::lockMember(transaction, context.member.id, context.member.organizationId);
             if (row["status"].as<std::string>() != "UPLOADING")
                 throw web::ApiError(409, "UPLOAD_NOT_ACTIVE",
                                     "The upload is not active");
@@ -467,6 +483,31 @@ Json::Value EvidenceService::completeUpload(const AuthContext& context,
             if (receivedChunks(directory) != static_cast<std::size_t>(total))
                 throw web::ApiError(409, "UPLOAD_INCOMPLETE",
                                     "Not every chunk has been received");
+
+            const std::int64_t memberUsed =
+                tableSize(transaction, context.member.organizationId,
+                          context.member.id);
+            auto memberPendingRows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceUploads5(transaction, context.member.organizationId, context.member.id);
+            const std::int64_t memberPending =
+                memberPendingRows.empty() ? 0
+                                          : memberPendingRows[0]["total"].as<std::int64_t>();
+            if (static_cast<__int128>(memberUsed) + memberPending >
+                500LL * 1024 * 1024)
+                throw web::ApiError(413, "MEMBER_QUOTA_EXCEEDED",
+                                    "The member evidence quota would be exceeded");
+            auto organizationUse = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceItems2(transaction, context.member.organizationId);
+            const std::int64_t organizationUsed =
+                organizationUse.empty() ? 0
+                                        : organizationUse[0]["total"].as<std::int64_t>();
+            auto organizationPendingRows = infrastructure::repositories::EvidenceServiceRepository::selectEvidenceUploads6(transaction, context.member.organizationId);
+            const std::int64_t organizationPending =
+                organizationPendingRows.empty()
+                    ? 0
+                    : organizationPendingRows[0]["total"].as<std::int64_t>();
+            if (static_cast<__int128>(organizationUsed) + organizationPending >
+                5LL * 1024 * 1024 * 1024)
+                throw web::ApiError(413, "ORGANIZATION_QUOTA_EXCEEDED",
+                                    "The organization evidence quota would be exceeded");
 
             const auto assembled = directory / "assembled.bin";
             {
@@ -676,6 +717,9 @@ Json::Value EvidenceService::review(const AuthContext& context,
             if (rows.empty())
                 throw web::ApiError(404, "EVIDENCE_NOT_FOUND",
                                     "Evidence not found");
+            if (rows[0]["member_id"].as<std::string>() == context.member.id)
+                throw web::ApiError(403, "SELF_REVIEW_FORBIDDEN",
+                                    "A member may not review their own evidence");
 
             const std::string storedReason =
                 decision == "VERIFIED" ? std::string() : reason;
@@ -743,7 +787,7 @@ Json::Value EvidenceService::setRetention(const AuthContext& context,
             if (rows.empty())
                 throw web::ApiError(404, "EVIDENCE_NOT_FOUND",
                                     "Evidence not found");
-            infrastructure::repositories::EvidenceServiceRepository::updateEvidenceItems2(transaction, evidenceId, hasHold, hasHold ? body["retention_hold"].asBool() : false, until);
+            infrastructure::repositories::EvidenceServiceRepository::updateEvidenceItems2(transaction, evidenceId, hasHold, hasHold ? body["retention_hold"].asBool() : false, until, hasUntil);
             Json::Value payload;
             payload["evidence_id"] = evidenceId;
             payload["retention_hold"] = hasHold

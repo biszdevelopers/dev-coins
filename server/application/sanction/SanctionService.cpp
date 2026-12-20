@@ -29,6 +29,12 @@ bool privileged(const AuthContext& context)
            context.member.hasRole("AUDITOR");
 }
 
+bool canManage(const AuthContext& context)
+{
+    return context.member.hasRole("ADMIN") ||
+           context.member.hasRole("EVALUATOR");
+}
+
 std::string upperCopy(std::string value)
 {
     std::transform(value.begin(), value.end(), value.begin(),
@@ -92,14 +98,14 @@ Json::Value SanctionService::list(const AuthContext& context)
         items.append(sanctionJson(row));
     Json::Value result;
     result["items"] = items;
-    result["can_manage"] = admin;
+    result["can_manage"] = canManage(context);
     return result;
 }
 
 Json::Value SanctionService::propose(const AuthContext& context,
                                      const Json::Value& body)
 {
-    if (!privileged(context))
+    if (!canManage(context))
         throw web::ApiError(403, "FORBIDDEN",
                             "An evaluator or administrator role is required");
     const std::string memberId = web::requireString(body, "member_id", 36);
@@ -167,6 +173,9 @@ Json::Value SanctionService::approve(const AuthContext& context,
             if (rows[0]["status"].as<std::string>() != "PROPOSED")
                 throw web::ApiError(409, "SANCTION_NOT_PROPOSED",
                                     "Only a proposed sanction can be approved");
+            if (rows[0]["proposed_by"].as<std::string>() == context.member.id)
+                throw web::ApiError(403, "SELF_REVIEW_FORBIDDEN",
+                                    "A member may not approve their own sanction proposal");
             const std::string kind = rows[0]["kind"].as<std::string>();
             const std::string memberId = rows[0]["member_id"].as<std::string>();
             const int duration = rows[0]["proposed_minutes"].as<int>();
@@ -241,7 +250,7 @@ Json::Value SanctionService::reject(const AuthContext& context,
                                     const std::string& id,
                                     const Json::Value& body)
 {
-    if (!privileged(context))
+    if (!canManage(context))
         throw web::ApiError(403, "FORBIDDEN",
                             "A reviewer role is required");
     const std::string note = web::requireString(body, "note", 5000);
@@ -301,9 +310,10 @@ Json::Value SanctionService::decideAppeal(const AuthContext& context,
             infrastructure::repositories::SanctionServiceRepository::updateMemberSanctions5(transaction, id, decision == "OVERTURNED" ? "OVERTURNED" : "ACTIVE", note);
             if (decision == "OVERTURNED")
             {
-                reactivateIfClear(transaction,
-                                  context.member.organizationId,
-                                  rows[0]["member_id"].as<std::string>());
+                if (rows[0]["kind"].as<std::string>() == "SUSPENSION")
+                    reactivateIfClear(transaction,
+                                      context.member.organizationId,
+                                      rows[0]["member_id"].as<std::string>());
                 const long long penalty =
                     rows[0]["penalty_minor"].as<long long>();
                 if (penalty > 0 && rows[0]["penalty_refund"].isNull())
@@ -353,9 +363,10 @@ int SanctionService::expireSanctions()
         {
             infrastructure::inTransaction([&](infrastructure::Transaction& transaction) {
                 infrastructure::repositories::SanctionServiceRepository::updateMemberSanctions7(transaction, row["id"].as<std::string>());
-                reactivateIfClear(transaction,
-                                  row["organization_id"].as<std::string>(),
-                                  row["member_id"].as<std::string>());
+                if (row["kind"].as<std::string>() == "SUSPENSION")
+                    reactivateIfClear(transaction,
+                                      row["organization_id"].as<std::string>(),
+                                      row["member_id"].as<std::string>());
             });
             ++expired;
         }

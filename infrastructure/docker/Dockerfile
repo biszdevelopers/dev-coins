@@ -49,11 +49,16 @@ RUN cmake -S . -B build/release -G Ninja \
 
 FROM ubuntu:24.04 AS runtime
 ENV DEBIAN_FRONTEND=noninteractive
+# `postgresql-client` supplies psql (v16 on Ubuntu 24.04) for the entrypoint
+# readiness checks. Its pg_dump/pg_restore are v16 and cannot back up
+# PostgreSQL 18: use the db container or host postgresql-client-18 for dumps.
+# `sqlite3` provides the documented online SQLite VACUUM INTO backup.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
         postgresql-client \
+        sqlite3 \
         libstdc++6 \
         libpq5 \
         libsqlite3-0 \
@@ -67,7 +72,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --system --uid 10001 --create-home --home-dir /var/lib/dcms dcms \
-    && mkdir -p /app /backups /var/lib/dcms \
+    && mkdir -p /app /backups /var/lib/dcms/runtime-data \
     && chown -R dcms:dcms /app /backups /var/lib/dcms
 
 WORKDIR /app
@@ -84,7 +89,8 @@ USER dcms
 ENV DCMS_ENV=production \
     DCMS_LISTEN_ADDRESS=0.0.0.0 \
     DCMS_LISTEN_PORT=8080 \
-    DCMS_RUN_MIGRATIONS=0
+    DCMS_RUN_MIGRATIONS=0 \
+    DCMS_EVIDENCE_ROOT=/var/lib/dcms/runtime-data
 EXPOSE 8080
 VOLUME ["/backups", "/var/lib/dcms"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

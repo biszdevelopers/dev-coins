@@ -342,14 +342,18 @@ Json::Value XpService::convert(const AuthContext& context, const std::string& id
 
             const std::string memberWallet =
                 memberWalletId(transaction, context.member.organizationId, context.member.id);
-            auto wallet = infrastructure::repositories::XpServiceRepository::selectWallets(transaction, memberWallet, context.member.organizationId);
-            if (wallet.empty())
-                throw web::ApiError(422, "WALLET_NOT_FOUND", "Member wallet not found");
-            if (wallet[0]["balance"].as<std::int64_t>() < dcAmountMinor)
-                throw web::ApiError(422, "INSUFFICIENT_FUNDS", "Insufficient available DC");
-
             const std::string treasuryWallet =
                 systemWalletId(transaction, context.member.organizationId, "TREASURY");
+            const bool memberFirst = memberWallet < treasuryWallet;
+            const std::int64_t firstBalance = lockedWalletBalance(
+                transaction, context.member.organizationId,
+                memberFirst ? memberWallet : treasuryWallet);
+            const std::int64_t secondBalance = lockedWalletBalance(
+                transaction, context.member.organizationId,
+                memberFirst ? treasuryWallet : memberWallet);
+            if ((memberFirst ? firstBalance : secondBalance) < dcAmountMinor)
+                throw web::ApiError(422, "INSUFFICIENT_FUNDS", "Insufficient available DC");
+
             const std::string ledgerTransactionId = postLedgerTransaction(
                 transaction, {context.member.organizationId,
                               "TRANSFER",

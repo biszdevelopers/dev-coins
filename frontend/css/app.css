@@ -234,6 +234,10 @@ main {
   padding-bottom: 20px;
 }
 
+#app-view:focus {
+  outline: none;
+}
+
 .panel {
   margin: 0 0 12px;
   padding: 10px 12px;
@@ -314,11 +318,6 @@ th {
   white-space: nowrap;
 }
 
-td:last-child,
-th:last-child {
-  white-space: nowrap;
-}
-
 td button {
   white-space: nowrap;
 }
@@ -347,6 +346,20 @@ tr.selected td {
   border: 1px solid #808080;
   background: #f5f5f5;
   color: #000000;
+}
+
+.notice {
+  margin: 0 0 12px;
+  padding: 7px 9px;
+  border: 1px solid #808080;
+  background: #f5f5f5;
+  color: #000000;
+}
+
+.notice-success {
+  border-color: #008000;
+  background: #ddffdd;
+  color: #003300;
 }
 
 .alert-error {

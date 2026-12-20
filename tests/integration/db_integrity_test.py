@@ -102,6 +102,23 @@ def run():
 
     check("a negative wallet balance is rejected", negative_wallet_rejected)
 
+    def direct_wallet_balance_update_rejected():
+        expect_failure(
+            f"BEGIN; UPDATE wallets SET balance = balance + 1 "
+            f"WHERE id = '{wallet_id}'; COMMIT;",
+            "a direct wallet balance update",
+        )
+
+    if SQLITE and psql(
+        "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' "
+        "AND name = 'wallets_balance_ledger_only'"
+    ) == "0":
+        skip("direct wallet balance updates are rejected",
+             "database lacks migration 005_wallet_balance_ledger_guard.sql")
+    else:
+        check("direct wallet balance updates are rejected",
+              direct_wallet_balance_update_rejected)
+
     def xp_events_immutable():
         expect_failure(
             "UPDATE xp_events SET description = 'tampered' "

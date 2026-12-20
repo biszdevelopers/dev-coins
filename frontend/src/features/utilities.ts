@@ -1,5 +1,5 @@
 import { get, post, withQuery } from "../core/api-client";
-import { hasAnyRole, hasRole } from "../core/application";
+import { featureEnabled, hasAnyRole, hasRole } from "../core/application";
 import {
   alertBox,
   buttonEl,
@@ -761,7 +761,7 @@ export function renderAdminOperations(container: HTMLElement): void {
           if (!isRecord(record)) {
             continue;
           }
-          var actions = el("div");
+          var actions = el("div", "table-actions");
           var id = readString(record, "id");
           var status = readString(record, "status");
           if (status === "PROPOSED") {
@@ -955,7 +955,9 @@ export function renderAdminOperations(container: HTMLElement): void {
     memberPanel.appendChild(buildMemberForm());
     container.appendChild(buildInvitationPanel());
     container.appendChild(buildRecoveryForm());
-    container.appendChild(buildSanctionPanel());
+    if (featureEnabled("sanctions")) {
+      container.appendChild(buildSanctionPanel());
+    }
     container.appendChild(buildDisclosureForm());
     loadMembers();
   }
@@ -1019,7 +1021,7 @@ function buildAbusePanel(): HTMLElement {
           continue;
         }
         var status = readString(item, "status");
-        var actions = el("div");
+        var actions = el("div", "table-actions");
         if (status === "OPEN") {
           var reviewed = buttonEl("Mark reviewed", "button");
           reviewed.setAttribute("data-flag-id", readString(item, "id"));

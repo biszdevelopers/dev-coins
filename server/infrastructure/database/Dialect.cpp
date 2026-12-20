@@ -122,12 +122,13 @@ std::string rewriteForSqlite(std::string sql)
         sql,
         std::regex(R"(extract\(\s*epoch\s+from\s+now\(\)\s*\))",
                    std::regex::icase),
-        "CAST(strftime('%s','now') AS REAL)");
+        "CAST(strftime('%s','now') || substr(strftime('%f','now'), 3) "
+        "AS REAL)");
     sql = replaceAll(
         sql,
         std::regex(R"(extract\(\s*epoch\s+from\s+([A-Za-z_][\w.]*)\s*\))",
                    std::regex::icase),
-        "CAST(strftime('%s', $1) AS REAL)");
+        "CAST(strftime('%s', $1) || substr(strftime('%f', $1), 3) AS REAL)");
     sql = replaceAll(
         sql,
         std::regex(R"(date_trunc\(\s*'week'\s*,\s*now\(\)\s*\))",

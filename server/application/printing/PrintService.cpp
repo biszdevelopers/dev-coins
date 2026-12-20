@@ -22,6 +22,7 @@ namespace
 
 const std::regex kIdPattern(
     R"(^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$)");
+constexpr std::int64_t kMaximumMinor = 100000000000LL;
 
 bool treasuryAdmin(const AuthContext& context)
 {
@@ -123,6 +124,20 @@ Json::Value orderJson(const dcms::infrastructure::Row& row)
 }
 
 
+std::int64_t lockTwoWallets(infrastructure::Transaction& transaction,
+                            const std::string& organizationId,
+                            const std::string& leftWallet,
+                            const std::string& rightWallet,
+                            const std::string& balanceWallet)
+{
+    const bool leftFirst = leftWallet < rightWallet;
+    const std::int64_t leftBalance = lockedWalletBalance(
+        transaction, organizationId, leftFirst ? leftWallet : rightWallet);
+    const std::int64_t rightBalance = lockedWalletBalance(
+        transaction, organizationId, leftFirst ? rightWallet : leftWallet);
+    return balanceWallet == leftWallet ? leftBalance : rightBalance;
+}
+
 void refundOrder(infrastructure::Transaction& transaction,
                  const AuthContext& context,
                  const std::string& orderId,
@@ -139,9 +154,11 @@ void refundOrder(infrastructure::Transaction& transaction,
         transaction, context.member.organizationId, "TREASURY");
     const std::string memberWallet = memberWalletId(
         transaction, context.member.organizationId, memberId);
-    if (lockedWalletBalance(transaction,
-                            context.member.organizationId,
-                            treasuryWallet) < total)
+    if (lockTwoWallets(transaction,
+                       context.member.organizationId,
+                       treasuryWallet,
+                       memberWallet,
+                       treasuryWallet) < total)
         throw web::ApiError(409, "INSUFFICIENT_TREASURY",
                             "The treasury cannot fund this print refund");
     LedgerTransactionSpec spec;
@@ -156,8 +173,13 @@ void refundOrder(infrastructure::Transaction& transaction,
     infrastructure::repositories::PrintServiceRepository::updatePrintOrders(transaction, orderId, note, transactionId);
 }
 
-std::string csvField(const std::string& value)
+std::string csvField(const std::string& raw)
 {
+    const bool neutralize =
+        !raw.empty() &&
+        (raw.front() == '=' || raw.front() == '+' || raw.front() == '-' ||
+         raw.front() == '@' || raw.front() == '\t' || raw.front() == '\r');
+    const std::string value = neutralize ? "'" + raw : raw;
     bool quoted = value.find_first_of(",\"\r\n") != std::string::npos;
     if (!quoted)
         return value;
@@ -192,6 +214,7 @@ Json::Value PrintService::createEdition(const AuthContext& context,
                                         const Json::Value& body)
 {
     requireTreasuryAdmin(context);
+    web::requireVerifiedMfa(context);
     const std::string cardId =
         web::requireString(body, "card_definition_id", 36);
     if (!std::regex_match(cardId, kIdPattern))
@@ -203,6 +226,9 @@ Json::Value PrintService::createEdition(const AuthContext& context,
                             "code must be a lowercase slug");
     const std::string name = web::requireString(body, "name", 200);
     const std::int64_t price = web::requireInt64(body, "price_minor", 1);
+    if (price > kMaximumMinor)
+        throw web::ApiError(422, "INVALID_FIELD",
+                            "price_minor is outside the supported range");
     const std::int64_t quantityLimit =
         web::optionalInt64(body, "quantity_limit", 20);
     if (quantityLimit < 1 || quantityLimit > 100)
@@ -360,14 +386,20 @@ Json::Value PrintService::createOrder(const AuthContext& context,
                 throw web::ApiError(422, "QUANTITY_LIMIT_EXCEEDED",
                                     "The quantity exceeds this edition's limit");
             const std::int64_t unit = editions[0]["price_minor"].as<std::int64_t>();
+            if (unit <= 0 || unit > kMaximumMinor ||
+                quantity > kMaximumMinor / unit)
+                throw web::ApiError(422, "INVALID_FIELD",
+                                    "order total is too large");
             const std::int64_t total = unit * quantity;
             const std::string memberWallet = memberWalletId(
                 transaction, context.member.organizationId, context.member.id);
             const std::string treasuryWallet = systemWalletId(
                 transaction, context.member.organizationId, "TREASURY");
-            if (lockedWalletBalance(transaction,
-                                    context.member.organizationId,
-                                    memberWallet) < total)
+            if (lockTwoWallets(transaction,
+                               context.member.organizationId,
+                               memberWallet,
+                               treasuryWallet,
+                               memberWallet) < total)
                 throw web::ApiError(409, "INSUFFICIENT_FUNDS",
                                     "The member does not have enough DC");
             auto inserted = infrastructure::repositories::PrintServiceRepository::insertPrintOrders(transaction, context.member.organizationId, editionId, context.member.id, static_cast<int>(quantity), std::to_string(unit), std::to_string(total), address);
@@ -427,6 +459,7 @@ Json::Value PrintService::startBatch(const AuthContext& context,
                                      const Json::Value& body)
 {
     requireTreasuryAdmin(context);
+    web::requireVerifiedMfa(context);
     const std::string batch = web::requireString(body, "batch_code", 80);
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
@@ -443,6 +476,7 @@ Json::Value PrintService::markReady(const AuthContext& context,
                                     const std::string& orderId)
 {
     requireTreasuryAdmin(context);
+    web::requireVerifiedMfa(context);
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
             auto updated = infrastructure::repositories::PrintServiceRepository::updatePrintOrders5(transaction, orderId, context.member.organizationId);
@@ -459,6 +493,7 @@ Json::Value PrintService::markDelivered(const AuthContext& context,
                                         const Json::Value& body)
 {
     requireTreasuryAdmin(context);
+    web::requireVerifiedMfa(context);
     const std::string note = web::optionalString(body, "note", "");
     return infrastructure::inTransaction(
         [&](infrastructure::Transaction& transaction) -> Json::Value {
@@ -487,6 +522,8 @@ Json::Value PrintService::cancelOrder(const AuthContext& context,
             if (!owner && !admin)
                 throw web::ApiError(403, "FORBIDDEN",
                                     "Only the buyer or treasury may cancel");
+            if (admin && !(owner && status == "SUBMITTED"))
+                web::requireVerifiedMfa(context);
             if (owner && !admin && status != "SUBMITTED")
                 throw web::ApiError(409, "PRINT_ORDER_NOT_CANCELLABLE",
                                     "The buyer may cancel only a submitted order");
@@ -520,6 +557,7 @@ Json::Value PrintService::resolveDefect(const AuthContext& context,
                                         const Json::Value& body)
 {
     requireTreasuryAdmin(context);
+    web::requireVerifiedMfa(context);
     const std::string action = upperCopy(web::requireString(body, "action", 20));
     const std::string note = web::optionalString(body, "note", "");
     if (action != "REPRINT" && action != "REFUND")
@@ -554,6 +592,7 @@ Json::Value PrintService::setShipment(const AuthContext& context,
                                       const Json::Value& body)
 {
     requireTreasuryAdmin(context);
+    web::requireVerifiedMfa(context);
     const std::string carrier = web::requireString(body, "carrier", 120);
     const std::string tracking =
         web::requireString(body, "tracking_number", 200);

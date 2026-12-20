@@ -113,6 +113,19 @@ def run(base_url):
         )
         state["edition_id"] = payload["id"]
         require(payload["status"] == "DRAFT", "edition is not a draft")
+        status, _ = admin.call(
+            "POST",
+            "/print/editions",
+            {
+                "card_definition_id": state["card_id"],
+                "code": state["edition_code"] + "-large",
+                "name": "Overpriced print edition",
+                "price_minor": 100000000001,
+                "quantity_limit": 1,
+            },
+            expected=422,
+        )
+        require(status == 422, "an out-of-range print edition price was accepted")
         _, listing = alice.call("GET", "/print/editions")
         require(
             not any(item["id"] == payload["id"] for item in listing["items"]),
@@ -141,7 +154,7 @@ def run(base_url):
         _, order = alice.call(
             "POST",
             f"/print/editions/{state['edition_id']}/orders",
-            {"quantity": 1, "delivery_address": "Club room, test shelf"},
+            {"quantity": 1, "delivery_address": "=Club room, test shelf"},
             expected=201,
             idempotency=key(),
         )
@@ -197,6 +210,8 @@ def run(base_url):
         require("order_id" in csv_text, "batch export is missing a header")
         require("TRACK-1" in csv_text, "batch export is missing the tracking number")
         require("Club room" in csv_text, "batch export is missing the address")
+        require("'=Club room" in csv_text,
+                "a formula-like delivery address was not neutralized in CSV")
         _, delivered = admin.call(
             "POST",
             f"/print/orders/{state['order_id']}/deliver",

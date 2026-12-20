@@ -65,7 +65,7 @@ def run(base_url):
     check("only reviewers propose sanctions", authorization)
 
     def propose_warning():
-        _, payload = admin.call(
+        _, payload = reviewer.call(
             "POST",
             "/sanctions",
             {
@@ -79,7 +79,7 @@ def run(base_url):
         )
         state["warning_id"] = payload["id"]
         require(payload["status"] == "PROPOSED", "warning was not proposed")
-        status, _ = admin.call(
+        status, _ = reviewer.call(
             "POST",
             "/sanctions",
             {
@@ -101,6 +101,28 @@ def run(base_url):
             expected=403,
         )
         require(status == 403, "a member approved a sanction")
+        _, own = admin.call(
+            "POST",
+            "/sanctions",
+            {
+                "member_id": bob.member["id"],
+                "kind": "RESTRICTION",
+                "reason": "A restriction proposed for the self-approval check.",
+            },
+            expected=201,
+        )
+        status, _ = admin.call(
+            "POST",
+            f"/sanctions/{own['id']}/approve",
+            {"note": "Self approval must be refused."},
+            expected=403,
+        )
+        require(status == 403, "a proposer approved their own sanction")
+        admin.call(
+            "POST",
+            f"/sanctions/{own['id']}/reject",
+            {"note": "Withdrawn after the self-approval check."},
+        )
         _, payload = admin.call(
             "POST",
             f"/sanctions/{state['warning_id']}/approve",
@@ -131,7 +153,14 @@ def run(base_url):
             expected=403,
         )
         require(status == 403, "a member decided their own appeal")
-        _, decided = reviewer.call(
+        status, _ = reviewer.call(
+            "POST",
+            f"/sanctions/{state['warning_id']}/appeal-decide",
+            {"decision": "OVERTURNED", "note": "The proposer decided the appeal."},
+            expected=403,
+        )
+        require(status == 403, "the proposer decided the appeal")
+        _, decided = admin.call(
             "POST",
             f"/sanctions/{state['warning_id']}/appeal-decide",
             {"decision": "OVERTURNED", "note": "The notice was sent to the wrong address."},
@@ -141,7 +170,7 @@ def run(base_url):
     check("an independent appeal can overturn a sanction", appeal)
 
     def suspension_expiry():
-        _, payload = admin.call(
+        _, payload = reviewer.call(
             "POST",
             "/sanctions",
             {

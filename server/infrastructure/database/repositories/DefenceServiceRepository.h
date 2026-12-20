@@ -34,7 +34,7 @@ class DefenceServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectSubmissions(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "SELECT s.id::text AS id, s.bounty_id::text AS bounty_id, " "s.member_id::text AS member_id, " "b.reviewer_id::text AS reviewer_id, b.title " "FROM submissions s JOIN bounties b ON b.id = s.bounty_id " "WHERE s.id = $1 AND s.organization_id = $2 FOR UPDATE OF s";
+        static const std::string sql =  "SELECT s.id::text AS id, s.bounty_id::text AS bounty_id, " "s.member_id::text AS member_id, s.status, " "b.reviewer_id::text AS reviewer_id, b.title " "FROM submissions s JOIN bounties b ON b.id = s.bounty_id " "WHERE s.id = $1 AND s.organization_id = $2 FOR UPDATE OF s";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 
@@ -48,7 +48,7 @@ class DefenceServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows insertBountyDefences(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "INSERT INTO bounty_defences " "(organization_id, bounty_id, submission_id, member_id, requested_by, " " mode, scheduled_at, notes) " "VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8) " "RETURNING id::text AS id";
+        static const std::string sql =  "INSERT INTO bounty_defences " "(organization_id, bounty_id, submission_id, member_id, requested_by, " " mode, scheduled_at, notes) " "VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8) " "ON CONFLICT (submission_id) DO NOTHING RETURNING id::text AS id";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

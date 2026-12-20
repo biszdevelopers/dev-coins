@@ -168,7 +168,8 @@ void PrintController::exportBatch(
                          result->setContentTypeString("text/csv; charset=utf-8");
                          result->addHeader(
                              "Content-Disposition",
-                             "attachment; filename=\"" + file.filename + "\"");
+                             contentDispositionHeader("attachment",
+                                                      file.filename));
                          result->addHeader("X-Content-Type-Options", "nosniff");
                          result->setBody(file.csv);
                          return result;

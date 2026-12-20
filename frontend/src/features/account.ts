@@ -645,6 +645,7 @@ export function renderDashboard(container: HTMLElement): void {
       }
       if (!data || !data.items) {
         showEmpty(summaryBody, "No wallets are available for this member.");
+        showEmpty(activityBody, "No transactions yet.");
         return;
       }
       var computedTotal = 0;

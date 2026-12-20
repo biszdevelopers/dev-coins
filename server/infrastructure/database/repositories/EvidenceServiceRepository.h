@@ -60,6 +60,34 @@ class EvidenceServiceRepository
     }
 
     template <typename... Args>
+    static dcms::infrastructure::Rows selectEvidenceUploads5(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT COALESCE(SUM(expected_size), 0) AS total " "FROM evidence_uploads WHERE organization_id = $1 " "AND member_id = $2 AND status = 'UPLOADING' AND expires_at > now()";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+    static dcms::infrastructure::Rows selectEvidenceUploads6(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT COALESCE(SUM(expected_size), 0) AS total " "FROM evidence_uploads WHERE organization_id = $1 " "AND status = 'UPLOADING' AND expires_at > now()";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+    static dcms::infrastructure::Rows lockOrganization(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+    static dcms::infrastructure::Rows lockMember(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "SELECT 1 FROM members WHERE id = $1 AND organization_id = $2 FOR UPDATE";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
     static dcms::infrastructure::Rows insertEvidenceUploads(const Db& db, Args&&... args)
     {
         static const std::string sql =  "INSERT INTO evidence_uploads " "(organization_id, member_id, filename, content_type, category, " " visibility, association_type, association_id, expected_size, " " chunk_size, total_chunks) " "VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, " " $9::bigint, $10::int, $11::int) " "RETURNING id::text AS id, expires_at";
@@ -153,7 +181,7 @@ class EvidenceServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows updateEvidenceItems2(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "UPDATE evidence_items SET " "retention_hold = CASE WHEN $2::bool THEN $3::boolean " " ELSE retention_hold END, " "retention_until = COALESCE(NULLIF($4, '')::timestamptz, " " retention_until) " "WHERE id = $1";
+        static const std::string sql =  "UPDATE evidence_items SET " "retention_hold = CASE WHEN $2::bool THEN $3::boolean " " ELSE retention_hold END, " "retention_until = CASE WHEN $5::bool THEN " "CASE WHEN NULLIF($4, '') IS NULL " "THEN now() + interval '365 days' " "ELSE NULLIF($4, '')::timestamptz END " "ELSE retention_until END WHERE id = $1";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

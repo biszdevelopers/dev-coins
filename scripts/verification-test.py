@@ -26,9 +26,11 @@ require = _LIFECYCLE.require
 def run(base_url):
     admin = Client(base_url)
     alice = Client(base_url)
+    bob = Client(base_url)
     admin.login("admin", "ChangeMe!Admin1")
     admin.enroll_mfa("admin", "ChangeMe!Admin1")
     alice.login("alice", "ChangeMe!Alice1")
+    bob.login("bob", "ChangeMe!Bob1")
 
     passes = 0
     failures = 0
@@ -108,6 +110,12 @@ def run(base_url):
         )
         require(readback["acceptance_checklist"] == payload["acceptance_checklist"],
                 "the checklist was not readable by the participant")
+        status, _ = bob.call(
+            "GET",
+            f"/bounties/submissions/{state['submission']}/verification",
+            expected=403,
+        )
+        require(status == 403, "an unrelated member read the verification record")
 
     check("the assigned reviewer records structured verification evidence", save)
 
