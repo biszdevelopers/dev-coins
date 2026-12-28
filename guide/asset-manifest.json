@@ -1,0 +1,3350 @@
+{
+  "base": "/guide/",
+  "adminBase": "/guide/admin/",
+  "appUrl": "/",
+  "public": {
+    "base": "/guide/",
+    "outputDir": "frontend/public/guide",
+    "pages": {
+      "index": {
+        "title": "DCMS member guide",
+        "section": "Get started",
+        "source": "guide/public/index.md",
+        "output": "frontend/public/guide/index.html",
+        "html": "index.html",
+        "screenshots": [],
+        "videos": [],
+        "requiredFiles": []
+      },
+      "getting-started": {
+        "title": "Getting started",
+        "section": "Get started",
+        "source": "guide/public/getting-started.md",
+        "output": "frontend/public/guide/getting-started.html",
+        "html": "getting-started.html",
+        "screenshots": [
+          "getting-started-overview"
+        ],
+        "videos": [
+          "theme-and-simple-mode",
+          "member-tour"
+        ],
+        "requiredFiles": [
+          "media/member-tour.jpg",
+          "media/member-tour.mp4",
+          "media/member-tour.txt",
+          "media/member-tour.vtt",
+          "media/theme-and-simple-mode.jpg",
+          "media/theme-and-simple-mode.mp4",
+          "media/theme-and-simple-mode.txt",
+          "media/theme-and-simple-mode.vtt",
+          "screenshots/getting-started-overview-dark.png",
+          "screenshots/getting-started-overview-light.png"
+        ]
+      },
+      "sign-in": {
+        "title": "Sign in, invitations, and account recovery",
+        "section": "Get started",
+        "source": "guide/public/sign-in.md",
+        "output": "frontend/public/guide/sign-in.html",
+        "html": "sign-in.html",
+        "screenshots": [
+          "sign-in-overview",
+          "sign-in-mfa",
+          "sign-in-invitation-form",
+          "sign-in-invitation-result",
+          "sign-in-first-password-change",
+          "sign-in-recover-form",
+          "sign-in-recover-result"
+        ],
+        "videos": [
+          "redeem-invitation",
+          "sign-in",
+          "recover-account"
+        ],
+        "requiredFiles": [
+          "media/recover-account.jpg",
+          "media/recover-account.mp4",
+          "media/recover-account.txt",
+          "media/recover-account.vtt",
+          "media/redeem-invitation.jpg",
+          "media/redeem-invitation.mp4",
+          "media/redeem-invitation.txt",
+          "media/redeem-invitation.vtt",
+          "media/sign-in.jpg",
+          "media/sign-in.mp4",
+          "media/sign-in.txt",
+          "media/sign-in.vtt",
+          "screenshots/sign-in-first-password-change-dark.png",
+          "screenshots/sign-in-first-password-change-light.png",
+          "screenshots/sign-in-invitation-form-dark.png",
+          "screenshots/sign-in-invitation-form-light.png",
+          "screenshots/sign-in-invitation-result-dark.png",
+          "screenshots/sign-in-invitation-result-light.png",
+          "screenshots/sign-in-mfa-dark.png",
+          "screenshots/sign-in-mfa-light.png",
+          "screenshots/sign-in-overview-dark.png",
+          "screenshots/sign-in-overview-light.png",
+          "screenshots/sign-in-recover-form-dark.png",
+          "screenshots/sign-in-recover-form-light.png",
+          "screenshots/sign-in-recover-result-dark.png",
+          "screenshots/sign-in-recover-result-light.png"
+        ]
+      },
+      "dashboard": {
+        "title": "Dashboard",
+        "section": "Start",
+        "source": "guide/public/dashboard.md",
+        "output": "frontend/public/guide/dashboard.html",
+        "html": "dashboard.html",
+        "screenshots": [
+          "dashboard-overview",
+          "wallet-send-dc-form",
+          "wallet-send-dc-result",
+          "dashboard-complaint-form",
+          "dashboard-complaint-result"
+        ],
+        "videos": [
+          "dashboard-overview",
+          "wallet-send-dc"
+        ],
+        "requiredFiles": [
+          "media/dashboard-overview.jpg",
+          "media/dashboard-overview.mp4",
+          "media/dashboard-overview.txt",
+          "media/dashboard-overview.vtt",
+          "media/wallet-send-dc.jpg",
+          "media/wallet-send-dc.mp4",
+          "media/wallet-send-dc.txt",
+          "media/wallet-send-dc.vtt",
+          "screenshots/dashboard-complaint-form-dark.png",
+          "screenshots/dashboard-complaint-form-light.png",
+          "screenshots/dashboard-complaint-result-dark.png",
+          "screenshots/dashboard-complaint-result-light.png",
+          "screenshots/dashboard-overview-dark.png",
+          "screenshots/dashboard-overview-light.png",
+          "screenshots/wallet-send-dc-form-dark.png",
+          "screenshots/wallet-send-dc-form-light.png",
+          "screenshots/wallet-send-dc-result-dark.png",
+          "screenshots/wallet-send-dc-result-light.png"
+        ]
+      },
+      "wallet": {
+        "title": "Wallet",
+        "section": "Money",
+        "source": "guide/public/wallet.md",
+        "output": "frontend/public/guide/wallet.html",
+        "html": "wallet.html",
+        "screenshots": [
+          "wallet-overview",
+          "wallet-send-dc-form",
+          "wallet-send-dc-result",
+          "wallet-convert-quote",
+          "wallet-convert-result"
+        ],
+        "videos": [
+          "wallet-send-dc",
+          "wallet-xp-conversion"
+        ],
+        "requiredFiles": [
+          "media/wallet-send-dc.jpg",
+          "media/wallet-send-dc.mp4",
+          "media/wallet-send-dc.txt",
+          "media/wallet-send-dc.vtt",
+          "media/wallet-xp-conversion.jpg",
+          "media/wallet-xp-conversion.mp4",
+          "media/wallet-xp-conversion.txt",
+          "media/wallet-xp-conversion.vtt",
+          "screenshots/wallet-convert-quote-dark.png",
+          "screenshots/wallet-convert-quote-light.png",
+          "screenshots/wallet-convert-result-dark.png",
+          "screenshots/wallet-convert-result-light.png",
+          "screenshots/wallet-overview-dark.png",
+          "screenshots/wallet-overview-light.png",
+          "screenshots/wallet-send-dc-form-dark.png",
+          "screenshots/wallet-send-dc-form-light.png",
+          "screenshots/wallet-send-dc-result-dark.png",
+          "screenshots/wallet-send-dc-result-light.png"
+        ]
+      },
+      "markets": {
+        "title": "Markets",
+        "section": "Money",
+        "source": "guide/public/markets.md",
+        "output": "frontend/public/guide/markets.html",
+        "html": "markets.html",
+        "screenshots": [
+          "markets-overview",
+          "markets-order-form",
+          "markets-order-result",
+          "markets-cancel-order",
+          "markets-treasury-order"
+        ],
+        "videos": [
+          "markets-place-order",
+          "markets-cancel-order"
+        ],
+        "requiredFiles": [
+          "media/markets-cancel-order.jpg",
+          "media/markets-cancel-order.mp4",
+          "media/markets-cancel-order.txt",
+          "media/markets-cancel-order.vtt",
+          "media/markets-place-order.jpg",
+          "media/markets-place-order.mp4",
+          "media/markets-place-order.txt",
+          "media/markets-place-order.vtt",
+          "screenshots/markets-cancel-order-dark.png",
+          "screenshots/markets-cancel-order-light.png",
+          "screenshots/markets-order-form-dark.png",
+          "screenshots/markets-order-form-light.png",
+          "screenshots/markets-order-result-dark.png",
+          "screenshots/markets-order-result-light.png",
+          "screenshots/markets-overview-dark.png",
+          "screenshots/markets-overview-light.png",
+          "screenshots/markets-treasury-order-dark.png",
+          "screenshots/markets-treasury-order-light.png"
+        ]
+      },
+      "treasury": {
+        "title": "Treasury",
+        "section": "Money",
+        "source": "guide/public/treasury.md",
+        "output": "frontend/public/guide/treasury.html",
+        "html": "treasury.html",
+        "screenshots": [
+          "treasury-overview",
+          "treasury-order-result",
+          "treasury-request-form",
+          "treasury-admin-procurement",
+          "treasury-admin-manage"
+        ],
+        "videos": [
+          "treasury-shop-order"
+        ],
+        "requiredFiles": [
+          "media/treasury-shop-order.jpg",
+          "media/treasury-shop-order.mp4",
+          "media/treasury-shop-order.txt",
+          "media/treasury-shop-order.vtt",
+          "screenshots/treasury-admin-manage-dark.png",
+          "screenshots/treasury-admin-manage-light.png",
+          "screenshots/treasury-admin-procurement-dark.png",
+          "screenshots/treasury-admin-procurement-light.png",
+          "screenshots/treasury-order-result-dark.png",
+          "screenshots/treasury-order-result-light.png",
+          "screenshots/treasury-overview-dark.png",
+          "screenshots/treasury-overview-light.png",
+          "screenshots/treasury-request-form-dark.png",
+          "screenshots/treasury-request-form-light.png"
+        ]
+      },
+      "printing": {
+        "title": "Printing",
+        "section": "Money",
+        "source": "guide/public/printing.md",
+        "output": "frontend/public/guide/printing.html",
+        "html": "printing.html",
+        "screenshots": [
+          "printing-overview",
+          "printing-order-result",
+          "printing-defect-report",
+          "printing-admin-manage"
+        ],
+        "videos": [
+          "printing-order"
+        ],
+        "requiredFiles": [
+          "media/printing-order.jpg",
+          "media/printing-order.mp4",
+          "media/printing-order.txt",
+          "media/printing-order.vtt",
+          "screenshots/printing-admin-manage-dark.png",
+          "screenshots/printing-admin-manage-light.png",
+          "screenshots/printing-defect-report-dark.png",
+          "screenshots/printing-defect-report-light.png",
+          "screenshots/printing-order-result-dark.png",
+          "screenshots/printing-order-result-light.png",
+          "screenshots/printing-overview-dark.png",
+          "screenshots/printing-overview-light.png"
+        ]
+      },
+      "services": {
+        "title": "Services",
+        "section": "Money",
+        "source": "guide/public/services.md",
+        "output": "frontend/public/guide/services.html",
+        "html": "services.html",
+        "screenshots": [
+          "services-overview",
+          "services-offer-form",
+          "services-order-result",
+          "services-dispute-form",
+          "services-admin-resolve"
+        ],
+        "videos": [
+          "services-offer",
+          "services-order",
+          "services-dispute"
+        ],
+        "requiredFiles": [
+          "media/services-dispute.jpg",
+          "media/services-dispute.mp4",
+          "media/services-dispute.txt",
+          "media/services-dispute.vtt",
+          "media/services-offer.jpg",
+          "media/services-offer.mp4",
+          "media/services-offer.txt",
+          "media/services-offer.vtt",
+          "media/services-order.jpg",
+          "media/services-order.mp4",
+          "media/services-order.txt",
+          "media/services-order.vtt",
+          "screenshots/services-admin-resolve-dark.png",
+          "screenshots/services-admin-resolve-light.png",
+          "screenshots/services-dispute-form-dark.png",
+          "screenshots/services-dispute-form-light.png",
+          "screenshots/services-offer-form-dark.png",
+          "screenshots/services-offer-form-light.png",
+          "screenshots/services-order-result-dark.png",
+          "screenshots/services-order-result-light.png",
+          "screenshots/services-overview-dark.png",
+          "screenshots/services-overview-light.png"
+        ]
+      },
+      "assets": {
+        "title": "Assets",
+        "section": "Money",
+        "source": "guide/public/assets.md",
+        "output": "frontend/public/guide/assets.html",
+        "html": "assets.html",
+        "screenshots": [
+          "assets-overview",
+          "assets-valuation-form",
+          "assets-bid-form",
+          "assets-bid-result",
+          "assets-acquire-form",
+          "assets-lifecycle-form"
+        ],
+        "videos": [
+          "assets-auction-bid"
+        ],
+        "requiredFiles": [
+          "media/assets-auction-bid.jpg",
+          "media/assets-auction-bid.mp4",
+          "media/assets-auction-bid.txt",
+          "media/assets-auction-bid.vtt",
+          "screenshots/assets-acquire-form-dark.png",
+          "screenshots/assets-acquire-form-light.png",
+          "screenshots/assets-bid-form-dark.png",
+          "screenshots/assets-bid-form-light.png",
+          "screenshots/assets-bid-result-dark.png",
+          "screenshots/assets-bid-result-light.png",
+          "screenshots/assets-lifecycle-form-dark.png",
+          "screenshots/assets-lifecycle-form-light.png",
+          "screenshots/assets-overview-dark.png",
+          "screenshots/assets-overview-light.png",
+          "screenshots/assets-valuation-form-dark.png",
+          "screenshots/assets-valuation-form-light.png"
+        ]
+      },
+      "bounties": {
+        "title": "Bounties",
+        "section": "Contribute",
+        "source": "guide/public/bounties.md",
+        "output": "frontend/public/guide/bounties.html",
+        "html": "bounties.html",
+        "screenshots": [
+          "bounties-overview",
+          "bounties-claim-form",
+          "bounties-submit-work",
+          "bounties-team-panel",
+          "bounties-defence-panel",
+          "bounties-review-form",
+          "bounties-content-proposal"
+        ],
+        "videos": [
+          "bounties-browse",
+          "bounties-claim-submit",
+          "bounties-team",
+          "bounties-defence"
+        ],
+        "requiredFiles": [
+          "media/bounties-browse.jpg",
+          "media/bounties-browse.mp4",
+          "media/bounties-browse.txt",
+          "media/bounties-browse.vtt",
+          "media/bounties-claim-submit.jpg",
+          "media/bounties-claim-submit.mp4",
+          "media/bounties-claim-submit.txt",
+          "media/bounties-claim-submit.vtt",
+          "media/bounties-defence.jpg",
+          "media/bounties-defence.mp4",
+          "media/bounties-defence.txt",
+          "media/bounties-defence.vtt",
+          "media/bounties-team.jpg",
+          "media/bounties-team.mp4",
+          "media/bounties-team.txt",
+          "media/bounties-team.vtt",
+          "screenshots/bounties-claim-form-dark.png",
+          "screenshots/bounties-claim-form-light.png",
+          "screenshots/bounties-content-proposal-dark.png",
+          "screenshots/bounties-content-proposal-light.png",
+          "screenshots/bounties-defence-panel-dark.png",
+          "screenshots/bounties-defence-panel-light.png",
+          "screenshots/bounties-overview-dark.png",
+          "screenshots/bounties-overview-light.png",
+          "screenshots/bounties-review-form-dark.png",
+          "screenshots/bounties-review-form-light.png",
+          "screenshots/bounties-submit-work-dark.png",
+          "screenshots/bounties-submit-work-light.png",
+          "screenshots/bounties-team-panel-dark.png",
+          "screenshots/bounties-team-panel-light.png"
+        ]
+      },
+      "evidence": {
+        "title": "Evidence",
+        "section": "Contribute",
+        "source": "guide/public/evidence.md",
+        "output": "frontend/public/guide/evidence.html",
+        "html": "evidence.html",
+        "screenshots": [
+          "evidence-overview",
+          "evidence-upload-form",
+          "evidence-upload-result",
+          "evidence-review-form"
+        ],
+        "videos": [
+          "evidence-upload"
+        ],
+        "requiredFiles": [
+          "media/evidence-upload.jpg",
+          "media/evidence-upload.mp4",
+          "media/evidence-upload.txt",
+          "media/evidence-upload.vtt",
+          "screenshots/evidence-overview-dark.png",
+          "screenshots/evidence-overview-light.png",
+          "screenshots/evidence-review-form-dark.png",
+          "screenshots/evidence-review-form-light.png",
+          "screenshots/evidence-upload-form-dark.png",
+          "screenshots/evidence-upload-form-light.png",
+          "screenshots/evidence-upload-result-dark.png",
+          "screenshots/evidence-upload-result-light.png"
+        ]
+      },
+      "ai-subsidy": {
+        "title": "AI subsidy",
+        "section": "Contribute",
+        "source": "guide/public/ai-subsidy.md",
+        "output": "frontend/public/guide/ai-subsidy.html",
+        "html": "ai-subsidy.html",
+        "screenshots": [
+          "ai-subsidy-overview",
+          "ai-subsidy-claim-form",
+          "ai-subsidy-claim-result",
+          "ai-subsidy-appeal-form",
+          "ai-subsidy-review"
+        ],
+        "videos": [
+          "ai-subsidy-claim",
+          "ai-subsidy-appeal"
+        ],
+        "requiredFiles": [
+          "media/ai-subsidy-appeal.jpg",
+          "media/ai-subsidy-appeal.mp4",
+          "media/ai-subsidy-appeal.txt",
+          "media/ai-subsidy-appeal.vtt",
+          "media/ai-subsidy-claim.jpg",
+          "media/ai-subsidy-claim.mp4",
+          "media/ai-subsidy-claim.txt",
+          "media/ai-subsidy-claim.vtt",
+          "screenshots/ai-subsidy-appeal-form-dark.png",
+          "screenshots/ai-subsidy-appeal-form-light.png",
+          "screenshots/ai-subsidy-claim-form-dark.png",
+          "screenshots/ai-subsidy-claim-form-light.png",
+          "screenshots/ai-subsidy-claim-result-dark.png",
+          "screenshots/ai-subsidy-claim-result-light.png",
+          "screenshots/ai-subsidy-overview-dark.png",
+          "screenshots/ai-subsidy-overview-light.png",
+          "screenshots/ai-subsidy-review-dark.png",
+          "screenshots/ai-subsidy-review-light.png"
+        ]
+      },
+      "governance": {
+        "title": "Governance",
+        "section": "Contribute",
+        "source": "guide/public/governance.md",
+        "output": "frontend/public/guide/governance.html",
+        "html": "governance.html",
+        "screenshots": [
+          "governance-overview",
+          "governance-vote-form",
+          "governance-proposal-form",
+          "governance-suspension-form"
+        ],
+        "videos": [
+          "governance-vote",
+          "governance-proposal"
+        ],
+        "requiredFiles": [
+          "media/governance-proposal.jpg",
+          "media/governance-proposal.mp4",
+          "media/governance-proposal.txt",
+          "media/governance-proposal.vtt",
+          "media/governance-vote.jpg",
+          "media/governance-vote.mp4",
+          "media/governance-vote.txt",
+          "media/governance-vote.vtt",
+          "screenshots/governance-overview-dark.png",
+          "screenshots/governance-overview-light.png",
+          "screenshots/governance-proposal-form-dark.png",
+          "screenshots/governance-proposal-form-light.png",
+          "screenshots/governance-suspension-form-dark.png",
+          "screenshots/governance-suspension-form-light.png",
+          "screenshots/governance-vote-form-dark.png",
+          "screenshots/governance-vote-form-light.png"
+        ]
+      },
+      "archive": {
+        "title": "Archive",
+        "section": "Learn and collect",
+        "source": "guide/public/archive.md",
+        "output": "frontend/public/guide/archive.html",
+        "html": "archive.html",
+        "screenshots": [
+          "archive-overview",
+          "archive-pull-result",
+          "archive-binder",
+          "archive-catalog",
+          "archive-market",
+          "archive-scratch",
+          "archive-achievements"
+        ],
+        "videos": [
+          "archive-pull",
+          "archive-card-market",
+          "archive-scratch"
+        ],
+        "requiredFiles": [
+          "media/archive-card-market.jpg",
+          "media/archive-card-market.mp4",
+          "media/archive-card-market.txt",
+          "media/archive-card-market.vtt",
+          "media/archive-pull.jpg",
+          "media/archive-pull.mp4",
+          "media/archive-pull.txt",
+          "media/archive-pull.vtt",
+          "media/archive-scratch.jpg",
+          "media/archive-scratch.mp4",
+          "media/archive-scratch.txt",
+          "media/archive-scratch.vtt",
+          "screenshots/archive-achievements-dark.png",
+          "screenshots/archive-achievements-light.png",
+          "screenshots/archive-binder-dark.png",
+          "screenshots/archive-binder-light.png",
+          "screenshots/archive-catalog-dark.png",
+          "screenshots/archive-catalog-light.png",
+          "screenshots/archive-market-dark.png",
+          "screenshots/archive-market-light.png",
+          "screenshots/archive-overview-dark.png",
+          "screenshots/archive-overview-light.png",
+          "screenshots/archive-pull-result-dark.png",
+          "screenshots/archive-pull-result-light.png",
+          "screenshots/archive-scratch-dark.png",
+          "screenshots/archive-scratch-light.png"
+        ]
+      },
+      "build-lab": {
+        "title": "Build Lab",
+        "section": "Learn and collect",
+        "source": "guide/public/build-lab.md",
+        "output": "frontend/public/guide/build-lab.html",
+        "html": "build-lab.html",
+        "screenshots": [
+          "build-lab-overview",
+          "build-lab-session",
+          "build-lab-deck",
+          "build-lab-author"
+        ],
+        "videos": [
+          "build-lab-play",
+          "build-lab-author"
+        ],
+        "requiredFiles": [
+          "media/build-lab-author.jpg",
+          "media/build-lab-author.mp4",
+          "media/build-lab-author.txt",
+          "media/build-lab-author.vtt",
+          "media/build-lab-play.jpg",
+          "media/build-lab-play.mp4",
+          "media/build-lab-play.txt",
+          "media/build-lab-play.vtt",
+          "screenshots/build-lab-author-dark.png",
+          "screenshots/build-lab-author-light.png",
+          "screenshots/build-lab-deck-dark.png",
+          "screenshots/build-lab-deck-light.png",
+          "screenshots/build-lab-overview-dark.png",
+          "screenshots/build-lab-overview-light.png",
+          "screenshots/build-lab-session-dark.png",
+          "screenshots/build-lab-session-light.png"
+        ]
+      },
+      "atlas": {
+        "title": "Atlas",
+        "section": "Learn and collect",
+        "source": "guide/public/atlas.md",
+        "output": "frontend/public/guide/atlas.html",
+        "html": "atlas.html",
+        "screenshots": [
+          "atlas-overview",
+          "atlas-chapter-complete",
+          "atlas-challenge-submit",
+          "atlas-objective-create",
+          "atlas-review-queue"
+        ],
+        "videos": [
+          "atlas-objective"
+        ],
+        "requiredFiles": [
+          "media/atlas-objective.jpg",
+          "media/atlas-objective.mp4",
+          "media/atlas-objective.txt",
+          "media/atlas-objective.vtt",
+          "screenshots/atlas-challenge-submit-dark.png",
+          "screenshots/atlas-challenge-submit-light.png",
+          "screenshots/atlas-chapter-complete-dark.png",
+          "screenshots/atlas-chapter-complete-light.png",
+          "screenshots/atlas-objective-create-dark.png",
+          "screenshots/atlas-objective-create-light.png",
+          "screenshots/atlas-overview-dark.png",
+          "screenshots/atlas-overview-light.png",
+          "screenshots/atlas-review-queue-dark.png",
+          "screenshots/atlas-review-queue-light.png"
+        ]
+      },
+      "profile": {
+        "title": "Profile",
+        "section": "Your account",
+        "source": "guide/public/profile.md",
+        "output": "frontend/public/guide/profile.html",
+        "html": "profile.html",
+        "screenshots": [
+          "profile-overview",
+          "profile-edit-result",
+          "profile-lookup-result",
+          "profile-mastery-award"
+        ],
+        "videos": [
+          "profile-edit"
+        ],
+        "requiredFiles": [
+          "media/profile-edit.jpg",
+          "media/profile-edit.mp4",
+          "media/profile-edit.txt",
+          "media/profile-edit.vtt",
+          "screenshots/profile-edit-result-dark.png",
+          "screenshots/profile-edit-result-light.png",
+          "screenshots/profile-lookup-result-dark.png",
+          "screenshots/profile-lookup-result-light.png",
+          "screenshots/profile-mastery-award-dark.png",
+          "screenshots/profile-mastery-award-light.png",
+          "screenshots/profile-overview-dark.png",
+          "screenshots/profile-overview-light.png"
+        ]
+      },
+      "notifications": {
+        "title": "Notifications",
+        "section": "Your account",
+        "source": "guide/public/notifications.md",
+        "output": "frontend/public/guide/notifications.html",
+        "html": "notifications.html",
+        "screenshots": [
+          "notifications-overview",
+          "notifications-read-result"
+        ],
+        "videos": [
+          "notifications-read"
+        ],
+        "requiredFiles": [
+          "media/notifications-read.jpg",
+          "media/notifications-read.mp4",
+          "media/notifications-read.txt",
+          "media/notifications-read.vtt",
+          "screenshots/notifications-overview-dark.png",
+          "screenshots/notifications-overview-light.png",
+          "screenshots/notifications-read-result-dark.png",
+          "screenshots/notifications-read-result-light.png"
+        ]
+      },
+      "analytics": {
+        "title": "Analytics",
+        "section": "Your account",
+        "source": "guide/public/analytics.md",
+        "output": "frontend/public/guide/analytics.html",
+        "html": "analytics.html",
+        "screenshots": [
+          "analytics-overview",
+          "analytics-reports"
+        ],
+        "videos": [
+          "analytics-reports"
+        ],
+        "requiredFiles": [
+          "media/analytics-reports.jpg",
+          "media/analytics-reports.mp4",
+          "media/analytics-reports.txt",
+          "media/analytics-reports.vtt",
+          "screenshots/analytics-overview-dark.png",
+          "screenshots/analytics-overview-light.png",
+          "screenshots/analytics-reports-dark.png",
+          "screenshots/analytics-reports-light.png"
+        ]
+      },
+      "security": {
+        "title": "Security and privacy",
+        "section": "Your account",
+        "source": "guide/public/security.md",
+        "output": "frontend/public/guide/security.html",
+        "html": "security.html",
+        "screenshots": [
+          "security-overview",
+          "security-mfa-enroll",
+          "security-password-result"
+        ],
+        "videos": [
+          "security-enable-mfa",
+          "security-change-password"
+        ],
+        "requiredFiles": [
+          "media/security-change-password.jpg",
+          "media/security-change-password.mp4",
+          "media/security-change-password.txt",
+          "media/security-change-password.vtt",
+          "media/security-enable-mfa.jpg",
+          "media/security-enable-mfa.mp4",
+          "media/security-enable-mfa.txt",
+          "media/security-enable-mfa.vtt",
+          "screenshots/security-mfa-enroll-dark.png",
+          "screenshots/security-mfa-enroll-light.png",
+          "screenshots/security-overview-dark.png",
+          "screenshots/security-overview-light.png",
+          "screenshots/security-password-result-dark.png",
+          "screenshots/security-password-result-light.png"
+        ]
+      },
+      "glossary": {
+        "title": "Glossary",
+        "section": "Reference",
+        "source": "guide/public/glossary.md",
+        "output": "frontend/public/guide/glossary.html",
+        "html": "glossary.html",
+        "screenshots": [],
+        "videos": [],
+        "requiredFiles": []
+      },
+      "statuses": {
+        "title": "Statuses",
+        "section": "Reference",
+        "source": "guide/public/statuses.md",
+        "output": "frontend/public/guide/statuses.html",
+        "html": "statuses.html",
+        "screenshots": [],
+        "videos": [],
+        "requiredFiles": []
+      },
+      "troubleshooting": {
+        "title": "Troubleshooting",
+        "section": "Reference",
+        "source": "guide/public/troubleshooting.md",
+        "output": "frontend/public/guide/troubleshooting.html",
+        "html": "troubleshooting.html",
+        "screenshots": [],
+        "videos": [],
+        "requiredFiles": []
+      }
+    },
+    "screenshots": {
+      "ai-subsidy-appeal-form": {
+        "pages": [
+          "ai-subsidy"
+        ],
+        "files": [
+          "screenshots/ai-subsidy-appeal-form-light.png",
+          "screenshots/ai-subsidy-appeal-form-dark.png"
+        ]
+      },
+      "ai-subsidy-claim-form": {
+        "pages": [
+          "ai-subsidy"
+        ],
+        "files": [
+          "screenshots/ai-subsidy-claim-form-light.png",
+          "screenshots/ai-subsidy-claim-form-dark.png"
+        ]
+      },
+      "ai-subsidy-claim-result": {
+        "pages": [
+          "ai-subsidy"
+        ],
+        "files": [
+          "screenshots/ai-subsidy-claim-result-light.png",
+          "screenshots/ai-subsidy-claim-result-dark.png"
+        ]
+      },
+      "ai-subsidy-overview": {
+        "pages": [
+          "ai-subsidy"
+        ],
+        "files": [
+          "screenshots/ai-subsidy-overview-light.png",
+          "screenshots/ai-subsidy-overview-dark.png"
+        ]
+      },
+      "ai-subsidy-review": {
+        "pages": [
+          "ai-subsidy"
+        ],
+        "files": [
+          "screenshots/ai-subsidy-review-light.png",
+          "screenshots/ai-subsidy-review-dark.png"
+        ]
+      },
+      "analytics-overview": {
+        "pages": [
+          "analytics"
+        ],
+        "files": [
+          "screenshots/analytics-overview-light.png",
+          "screenshots/analytics-overview-dark.png"
+        ]
+      },
+      "analytics-reports": {
+        "pages": [
+          "analytics"
+        ],
+        "files": [
+          "screenshots/analytics-reports-light.png",
+          "screenshots/analytics-reports-dark.png"
+        ]
+      },
+      "archive-achievements": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "screenshots/archive-achievements-light.png",
+          "screenshots/archive-achievements-dark.png"
+        ]
+      },
+      "archive-binder": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "screenshots/archive-binder-light.png",
+          "screenshots/archive-binder-dark.png"
+        ]
+      },
+      "archive-catalog": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "screenshots/archive-catalog-light.png",
+          "screenshots/archive-catalog-dark.png"
+        ]
+      },
+      "archive-market": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "screenshots/archive-market-light.png",
+          "screenshots/archive-market-dark.png"
+        ]
+      },
+      "archive-overview": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "screenshots/archive-overview-light.png",
+          "screenshots/archive-overview-dark.png"
+        ]
+      },
+      "archive-pull-result": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "screenshots/archive-pull-result-light.png",
+          "screenshots/archive-pull-result-dark.png"
+        ]
+      },
+      "archive-scratch": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "screenshots/archive-scratch-light.png",
+          "screenshots/archive-scratch-dark.png"
+        ]
+      },
+      "assets-acquire-form": {
+        "pages": [
+          "assets"
+        ],
+        "files": [
+          "screenshots/assets-acquire-form-light.png",
+          "screenshots/assets-acquire-form-dark.png"
+        ]
+      },
+      "assets-bid-form": {
+        "pages": [
+          "assets"
+        ],
+        "files": [
+          "screenshots/assets-bid-form-light.png",
+          "screenshots/assets-bid-form-dark.png"
+        ]
+      },
+      "assets-bid-result": {
+        "pages": [
+          "assets"
+        ],
+        "files": [
+          "screenshots/assets-bid-result-light.png",
+          "screenshots/assets-bid-result-dark.png"
+        ]
+      },
+      "assets-lifecycle-form": {
+        "pages": [
+          "assets"
+        ],
+        "files": [
+          "screenshots/assets-lifecycle-form-light.png",
+          "screenshots/assets-lifecycle-form-dark.png"
+        ]
+      },
+      "assets-overview": {
+        "pages": [
+          "assets"
+        ],
+        "files": [
+          "screenshots/assets-overview-light.png",
+          "screenshots/assets-overview-dark.png"
+        ]
+      },
+      "assets-valuation-form": {
+        "pages": [
+          "assets"
+        ],
+        "files": [
+          "screenshots/assets-valuation-form-light.png",
+          "screenshots/assets-valuation-form-dark.png"
+        ]
+      },
+      "atlas-challenge-submit": {
+        "pages": [
+          "atlas"
+        ],
+        "files": [
+          "screenshots/atlas-challenge-submit-light.png",
+          "screenshots/atlas-challenge-submit-dark.png"
+        ]
+      },
+      "atlas-chapter-complete": {
+        "pages": [
+          "atlas"
+        ],
+        "files": [
+          "screenshots/atlas-chapter-complete-light.png",
+          "screenshots/atlas-chapter-complete-dark.png"
+        ]
+      },
+      "atlas-objective-create": {
+        "pages": [
+          "atlas"
+        ],
+        "files": [
+          "screenshots/atlas-objective-create-light.png",
+          "screenshots/atlas-objective-create-dark.png"
+        ]
+      },
+      "atlas-overview": {
+        "pages": [
+          "atlas"
+        ],
+        "files": [
+          "screenshots/atlas-overview-light.png",
+          "screenshots/atlas-overview-dark.png"
+        ]
+      },
+      "atlas-review-queue": {
+        "pages": [
+          "atlas"
+        ],
+        "files": [
+          "screenshots/atlas-review-queue-light.png",
+          "screenshots/atlas-review-queue-dark.png"
+        ]
+      },
+      "bounties-claim-form": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "screenshots/bounties-claim-form-light.png",
+          "screenshots/bounties-claim-form-dark.png"
+        ]
+      },
+      "bounties-content-proposal": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "screenshots/bounties-content-proposal-light.png",
+          "screenshots/bounties-content-proposal-dark.png"
+        ]
+      },
+      "bounties-defence-panel": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "screenshots/bounties-defence-panel-light.png",
+          "screenshots/bounties-defence-panel-dark.png"
+        ]
+      },
+      "bounties-overview": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "screenshots/bounties-overview-light.png",
+          "screenshots/bounties-overview-dark.png"
+        ]
+      },
+      "bounties-review-form": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "screenshots/bounties-review-form-light.png",
+          "screenshots/bounties-review-form-dark.png"
+        ]
+      },
+      "bounties-submit-work": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "screenshots/bounties-submit-work-light.png",
+          "screenshots/bounties-submit-work-dark.png"
+        ]
+      },
+      "bounties-team-panel": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "screenshots/bounties-team-panel-light.png",
+          "screenshots/bounties-team-panel-dark.png"
+        ]
+      },
+      "build-lab-author": {
+        "pages": [
+          "build-lab"
+        ],
+        "files": [
+          "screenshots/build-lab-author-light.png",
+          "screenshots/build-lab-author-dark.png"
+        ]
+      },
+      "build-lab-deck": {
+        "pages": [
+          "build-lab"
+        ],
+        "files": [
+          "screenshots/build-lab-deck-light.png",
+          "screenshots/build-lab-deck-dark.png"
+        ]
+      },
+      "build-lab-overview": {
+        "pages": [
+          "build-lab"
+        ],
+        "files": [
+          "screenshots/build-lab-overview-light.png",
+          "screenshots/build-lab-overview-dark.png"
+        ]
+      },
+      "build-lab-session": {
+        "pages": [
+          "build-lab"
+        ],
+        "files": [
+          "screenshots/build-lab-session-light.png",
+          "screenshots/build-lab-session-dark.png"
+        ]
+      },
+      "dashboard-complaint-form": {
+        "pages": [
+          "dashboard"
+        ],
+        "files": [
+          "screenshots/dashboard-complaint-form-light.png",
+          "screenshots/dashboard-complaint-form-dark.png"
+        ]
+      },
+      "dashboard-complaint-result": {
+        "pages": [
+          "dashboard"
+        ],
+        "files": [
+          "screenshots/dashboard-complaint-result-light.png",
+          "screenshots/dashboard-complaint-result-dark.png"
+        ]
+      },
+      "dashboard-overview": {
+        "pages": [
+          "dashboard"
+        ],
+        "files": [
+          "screenshots/dashboard-overview-light.png",
+          "screenshots/dashboard-overview-dark.png"
+        ]
+      },
+      "evidence-overview": {
+        "pages": [
+          "evidence"
+        ],
+        "files": [
+          "screenshots/evidence-overview-light.png",
+          "screenshots/evidence-overview-dark.png"
+        ]
+      },
+      "evidence-review-form": {
+        "pages": [
+          "evidence"
+        ],
+        "files": [
+          "screenshots/evidence-review-form-light.png",
+          "screenshots/evidence-review-form-dark.png"
+        ]
+      },
+      "evidence-upload-form": {
+        "pages": [
+          "evidence"
+        ],
+        "files": [
+          "screenshots/evidence-upload-form-light.png",
+          "screenshots/evidence-upload-form-dark.png"
+        ]
+      },
+      "evidence-upload-result": {
+        "pages": [
+          "evidence"
+        ],
+        "files": [
+          "screenshots/evidence-upload-result-light.png",
+          "screenshots/evidence-upload-result-dark.png"
+        ]
+      },
+      "getting-started-overview": {
+        "pages": [
+          "getting-started"
+        ],
+        "files": [
+          "screenshots/getting-started-overview-light.png",
+          "screenshots/getting-started-overview-dark.png"
+        ]
+      },
+      "governance-overview": {
+        "pages": [
+          "governance"
+        ],
+        "files": [
+          "screenshots/governance-overview-light.png",
+          "screenshots/governance-overview-dark.png"
+        ]
+      },
+      "governance-proposal-form": {
+        "pages": [
+          "governance"
+        ],
+        "files": [
+          "screenshots/governance-proposal-form-light.png",
+          "screenshots/governance-proposal-form-dark.png"
+        ]
+      },
+      "governance-suspension-form": {
+        "pages": [
+          "governance"
+        ],
+        "files": [
+          "screenshots/governance-suspension-form-light.png",
+          "screenshots/governance-suspension-form-dark.png"
+        ]
+      },
+      "governance-vote-form": {
+        "pages": [
+          "governance"
+        ],
+        "files": [
+          "screenshots/governance-vote-form-light.png",
+          "screenshots/governance-vote-form-dark.png"
+        ]
+      },
+      "markets-cancel-order": {
+        "pages": [
+          "markets"
+        ],
+        "files": [
+          "screenshots/markets-cancel-order-light.png",
+          "screenshots/markets-cancel-order-dark.png"
+        ]
+      },
+      "markets-order-form": {
+        "pages": [
+          "markets"
+        ],
+        "files": [
+          "screenshots/markets-order-form-light.png",
+          "screenshots/markets-order-form-dark.png"
+        ]
+      },
+      "markets-order-result": {
+        "pages": [
+          "markets"
+        ],
+        "files": [
+          "screenshots/markets-order-result-light.png",
+          "screenshots/markets-order-result-dark.png"
+        ]
+      },
+      "markets-overview": {
+        "pages": [
+          "markets"
+        ],
+        "files": [
+          "screenshots/markets-overview-light.png",
+          "screenshots/markets-overview-dark.png"
+        ]
+      },
+      "markets-treasury-order": {
+        "pages": [
+          "markets"
+        ],
+        "files": [
+          "screenshots/markets-treasury-order-light.png",
+          "screenshots/markets-treasury-order-dark.png"
+        ]
+      },
+      "notifications-overview": {
+        "pages": [
+          "notifications"
+        ],
+        "files": [
+          "screenshots/notifications-overview-light.png",
+          "screenshots/notifications-overview-dark.png"
+        ]
+      },
+      "notifications-read-result": {
+        "pages": [
+          "notifications"
+        ],
+        "files": [
+          "screenshots/notifications-read-result-light.png",
+          "screenshots/notifications-read-result-dark.png"
+        ]
+      },
+      "printing-admin-manage": {
+        "pages": [
+          "printing"
+        ],
+        "files": [
+          "screenshots/printing-admin-manage-light.png",
+          "screenshots/printing-admin-manage-dark.png"
+        ]
+      },
+      "printing-defect-report": {
+        "pages": [
+          "printing"
+        ],
+        "files": [
+          "screenshots/printing-defect-report-light.png",
+          "screenshots/printing-defect-report-dark.png"
+        ]
+      },
+      "printing-order-result": {
+        "pages": [
+          "printing"
+        ],
+        "files": [
+          "screenshots/printing-order-result-light.png",
+          "screenshots/printing-order-result-dark.png"
+        ]
+      },
+      "printing-overview": {
+        "pages": [
+          "printing"
+        ],
+        "files": [
+          "screenshots/printing-overview-light.png",
+          "screenshots/printing-overview-dark.png"
+        ]
+      },
+      "profile-edit-result": {
+        "pages": [
+          "profile"
+        ],
+        "files": [
+          "screenshots/profile-edit-result-light.png",
+          "screenshots/profile-edit-result-dark.png"
+        ]
+      },
+      "profile-lookup-result": {
+        "pages": [
+          "profile"
+        ],
+        "files": [
+          "screenshots/profile-lookup-result-light.png",
+          "screenshots/profile-lookup-result-dark.png"
+        ]
+      },
+      "profile-mastery-award": {
+        "pages": [
+          "profile"
+        ],
+        "files": [
+          "screenshots/profile-mastery-award-light.png",
+          "screenshots/profile-mastery-award-dark.png"
+        ]
+      },
+      "profile-overview": {
+        "pages": [
+          "profile"
+        ],
+        "files": [
+          "screenshots/profile-overview-light.png",
+          "screenshots/profile-overview-dark.png"
+        ]
+      },
+      "security-mfa-enroll": {
+        "pages": [
+          "security"
+        ],
+        "files": [
+          "screenshots/security-mfa-enroll-light.png",
+          "screenshots/security-mfa-enroll-dark.png"
+        ]
+      },
+      "security-overview": {
+        "pages": [
+          "security"
+        ],
+        "files": [
+          "screenshots/security-overview-light.png",
+          "screenshots/security-overview-dark.png"
+        ]
+      },
+      "security-password-result": {
+        "pages": [
+          "security"
+        ],
+        "files": [
+          "screenshots/security-password-result-light.png",
+          "screenshots/security-password-result-dark.png"
+        ]
+      },
+      "services-admin-resolve": {
+        "pages": [
+          "services"
+        ],
+        "files": [
+          "screenshots/services-admin-resolve-light.png",
+          "screenshots/services-admin-resolve-dark.png"
+        ]
+      },
+      "services-dispute-form": {
+        "pages": [
+          "services"
+        ],
+        "files": [
+          "screenshots/services-dispute-form-light.png",
+          "screenshots/services-dispute-form-dark.png"
+        ]
+      },
+      "services-offer-form": {
+        "pages": [
+          "services"
+        ],
+        "files": [
+          "screenshots/services-offer-form-light.png",
+          "screenshots/services-offer-form-dark.png"
+        ]
+      },
+      "services-order-result": {
+        "pages": [
+          "services"
+        ],
+        "files": [
+          "screenshots/services-order-result-light.png",
+          "screenshots/services-order-result-dark.png"
+        ]
+      },
+      "services-overview": {
+        "pages": [
+          "services"
+        ],
+        "files": [
+          "screenshots/services-overview-light.png",
+          "screenshots/services-overview-dark.png"
+        ]
+      },
+      "sign-in-first-password-change": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "screenshots/sign-in-first-password-change-light.png",
+          "screenshots/sign-in-first-password-change-dark.png"
+        ]
+      },
+      "sign-in-invitation-form": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "screenshots/sign-in-invitation-form-light.png",
+          "screenshots/sign-in-invitation-form-dark.png"
+        ]
+      },
+      "sign-in-invitation-result": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "screenshots/sign-in-invitation-result-light.png",
+          "screenshots/sign-in-invitation-result-dark.png"
+        ]
+      },
+      "sign-in-mfa": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "screenshots/sign-in-mfa-light.png",
+          "screenshots/sign-in-mfa-dark.png"
+        ]
+      },
+      "sign-in-overview": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "screenshots/sign-in-overview-light.png",
+          "screenshots/sign-in-overview-dark.png"
+        ]
+      },
+      "sign-in-recover-form": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "screenshots/sign-in-recover-form-light.png",
+          "screenshots/sign-in-recover-form-dark.png"
+        ]
+      },
+      "sign-in-recover-result": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "screenshots/sign-in-recover-result-light.png",
+          "screenshots/sign-in-recover-result-dark.png"
+        ]
+      },
+      "treasury-admin-manage": {
+        "pages": [
+          "treasury"
+        ],
+        "files": [
+          "screenshots/treasury-admin-manage-light.png",
+          "screenshots/treasury-admin-manage-dark.png"
+        ]
+      },
+      "treasury-admin-procurement": {
+        "pages": [
+          "treasury"
+        ],
+        "files": [
+          "screenshots/treasury-admin-procurement-light.png",
+          "screenshots/treasury-admin-procurement-dark.png"
+        ]
+      },
+      "treasury-order-result": {
+        "pages": [
+          "treasury"
+        ],
+        "files": [
+          "screenshots/treasury-order-result-light.png",
+          "screenshots/treasury-order-result-dark.png"
+        ]
+      },
+      "treasury-overview": {
+        "pages": [
+          "treasury"
+        ],
+        "files": [
+          "screenshots/treasury-overview-light.png",
+          "screenshots/treasury-overview-dark.png"
+        ]
+      },
+      "treasury-request-form": {
+        "pages": [
+          "treasury"
+        ],
+        "files": [
+          "screenshots/treasury-request-form-light.png",
+          "screenshots/treasury-request-form-dark.png"
+        ]
+      },
+      "wallet-convert-quote": {
+        "pages": [
+          "wallet"
+        ],
+        "files": [
+          "screenshots/wallet-convert-quote-light.png",
+          "screenshots/wallet-convert-quote-dark.png"
+        ]
+      },
+      "wallet-convert-result": {
+        "pages": [
+          "wallet"
+        ],
+        "files": [
+          "screenshots/wallet-convert-result-light.png",
+          "screenshots/wallet-convert-result-dark.png"
+        ]
+      },
+      "wallet-overview": {
+        "pages": [
+          "wallet"
+        ],
+        "files": [
+          "screenshots/wallet-overview-light.png",
+          "screenshots/wallet-overview-dark.png"
+        ]
+      },
+      "wallet-send-dc-form": {
+        "pages": [
+          "dashboard",
+          "wallet"
+        ],
+        "files": [
+          "screenshots/wallet-send-dc-form-light.png",
+          "screenshots/wallet-send-dc-form-dark.png"
+        ]
+      },
+      "wallet-send-dc-result": {
+        "pages": [
+          "dashboard",
+          "wallet"
+        ],
+        "files": [
+          "screenshots/wallet-send-dc-result-light.png",
+          "screenshots/wallet-send-dc-result-dark.png"
+        ]
+      }
+    },
+    "videos": {
+      "ai-subsidy-appeal": {
+        "pages": [
+          "ai-subsidy"
+        ],
+        "files": [
+          "media/ai-subsidy-appeal.jpg",
+          "media/ai-subsidy-appeal.mp4",
+          "media/ai-subsidy-appeal.vtt",
+          "media/ai-subsidy-appeal.txt"
+        ]
+      },
+      "ai-subsidy-claim": {
+        "pages": [
+          "ai-subsidy"
+        ],
+        "files": [
+          "media/ai-subsidy-claim.jpg",
+          "media/ai-subsidy-claim.mp4",
+          "media/ai-subsidy-claim.vtt",
+          "media/ai-subsidy-claim.txt"
+        ]
+      },
+      "analytics-reports": {
+        "pages": [
+          "analytics"
+        ],
+        "files": [
+          "media/analytics-reports.jpg",
+          "media/analytics-reports.mp4",
+          "media/analytics-reports.vtt",
+          "media/analytics-reports.txt"
+        ]
+      },
+      "archive-card-market": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "media/archive-card-market.jpg",
+          "media/archive-card-market.mp4",
+          "media/archive-card-market.vtt",
+          "media/archive-card-market.txt"
+        ]
+      },
+      "archive-pull": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "media/archive-pull.jpg",
+          "media/archive-pull.mp4",
+          "media/archive-pull.vtt",
+          "media/archive-pull.txt"
+        ]
+      },
+      "archive-scratch": {
+        "pages": [
+          "archive"
+        ],
+        "files": [
+          "media/archive-scratch.jpg",
+          "media/archive-scratch.mp4",
+          "media/archive-scratch.vtt",
+          "media/archive-scratch.txt"
+        ]
+      },
+      "assets-auction-bid": {
+        "pages": [
+          "assets"
+        ],
+        "files": [
+          "media/assets-auction-bid.jpg",
+          "media/assets-auction-bid.mp4",
+          "media/assets-auction-bid.vtt",
+          "media/assets-auction-bid.txt"
+        ]
+      },
+      "atlas-objective": {
+        "pages": [
+          "atlas"
+        ],
+        "files": [
+          "media/atlas-objective.jpg",
+          "media/atlas-objective.mp4",
+          "media/atlas-objective.vtt",
+          "media/atlas-objective.txt"
+        ]
+      },
+      "bounties-browse": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "media/bounties-browse.jpg",
+          "media/bounties-browse.mp4",
+          "media/bounties-browse.vtt",
+          "media/bounties-browse.txt"
+        ]
+      },
+      "bounties-claim-submit": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "media/bounties-claim-submit.jpg",
+          "media/bounties-claim-submit.mp4",
+          "media/bounties-claim-submit.vtt",
+          "media/bounties-claim-submit.txt"
+        ]
+      },
+      "bounties-defence": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "media/bounties-defence.jpg",
+          "media/bounties-defence.mp4",
+          "media/bounties-defence.vtt",
+          "media/bounties-defence.txt"
+        ]
+      },
+      "bounties-team": {
+        "pages": [
+          "bounties"
+        ],
+        "files": [
+          "media/bounties-team.jpg",
+          "media/bounties-team.mp4",
+          "media/bounties-team.vtt",
+          "media/bounties-team.txt"
+        ]
+      },
+      "build-lab-author": {
+        "pages": [
+          "build-lab"
+        ],
+        "files": [
+          "media/build-lab-author.jpg",
+          "media/build-lab-author.mp4",
+          "media/build-lab-author.vtt",
+          "media/build-lab-author.txt"
+        ]
+      },
+      "build-lab-play": {
+        "pages": [
+          "build-lab"
+        ],
+        "files": [
+          "media/build-lab-play.jpg",
+          "media/build-lab-play.mp4",
+          "media/build-lab-play.vtt",
+          "media/build-lab-play.txt"
+        ]
+      },
+      "dashboard-overview": {
+        "pages": [
+          "dashboard"
+        ],
+        "files": [
+          "media/dashboard-overview.jpg",
+          "media/dashboard-overview.mp4",
+          "media/dashboard-overview.vtt",
+          "media/dashboard-overview.txt"
+        ]
+      },
+      "evidence-upload": {
+        "pages": [
+          "evidence"
+        ],
+        "files": [
+          "media/evidence-upload.jpg",
+          "media/evidence-upload.mp4",
+          "media/evidence-upload.vtt",
+          "media/evidence-upload.txt"
+        ]
+      },
+      "governance-proposal": {
+        "pages": [
+          "governance"
+        ],
+        "files": [
+          "media/governance-proposal.jpg",
+          "media/governance-proposal.mp4",
+          "media/governance-proposal.vtt",
+          "media/governance-proposal.txt"
+        ]
+      },
+      "governance-vote": {
+        "pages": [
+          "governance"
+        ],
+        "files": [
+          "media/governance-vote.jpg",
+          "media/governance-vote.mp4",
+          "media/governance-vote.vtt",
+          "media/governance-vote.txt"
+        ]
+      },
+      "markets-cancel-order": {
+        "pages": [
+          "markets"
+        ],
+        "files": [
+          "media/markets-cancel-order.jpg",
+          "media/markets-cancel-order.mp4",
+          "media/markets-cancel-order.vtt",
+          "media/markets-cancel-order.txt"
+        ]
+      },
+      "markets-place-order": {
+        "pages": [
+          "markets"
+        ],
+        "files": [
+          "media/markets-place-order.jpg",
+          "media/markets-place-order.mp4",
+          "media/markets-place-order.vtt",
+          "media/markets-place-order.txt"
+        ]
+      },
+      "member-tour": {
+        "pages": [
+          "getting-started"
+        ],
+        "files": [
+          "media/member-tour.jpg",
+          "media/member-tour.mp4",
+          "media/member-tour.vtt",
+          "media/member-tour.txt"
+        ]
+      },
+      "notifications-read": {
+        "pages": [
+          "notifications"
+        ],
+        "files": [
+          "media/notifications-read.jpg",
+          "media/notifications-read.mp4",
+          "media/notifications-read.vtt",
+          "media/notifications-read.txt"
+        ]
+      },
+      "printing-order": {
+        "pages": [
+          "printing"
+        ],
+        "files": [
+          "media/printing-order.jpg",
+          "media/printing-order.mp4",
+          "media/printing-order.vtt",
+          "media/printing-order.txt"
+        ]
+      },
+      "profile-edit": {
+        "pages": [
+          "profile"
+        ],
+        "files": [
+          "media/profile-edit.jpg",
+          "media/profile-edit.mp4",
+          "media/profile-edit.vtt",
+          "media/profile-edit.txt"
+        ]
+      },
+      "recover-account": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "media/recover-account.jpg",
+          "media/recover-account.mp4",
+          "media/recover-account.vtt",
+          "media/recover-account.txt"
+        ]
+      },
+      "redeem-invitation": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "media/redeem-invitation.jpg",
+          "media/redeem-invitation.mp4",
+          "media/redeem-invitation.vtt",
+          "media/redeem-invitation.txt"
+        ]
+      },
+      "security-change-password": {
+        "pages": [
+          "security"
+        ],
+        "files": [
+          "media/security-change-password.jpg",
+          "media/security-change-password.mp4",
+          "media/security-change-password.vtt",
+          "media/security-change-password.txt"
+        ]
+      },
+      "security-enable-mfa": {
+        "pages": [
+          "security"
+        ],
+        "files": [
+          "media/security-enable-mfa.jpg",
+          "media/security-enable-mfa.mp4",
+          "media/security-enable-mfa.vtt",
+          "media/security-enable-mfa.txt"
+        ]
+      },
+      "services-dispute": {
+        "pages": [
+          "services"
+        ],
+        "files": [
+          "media/services-dispute.jpg",
+          "media/services-dispute.mp4",
+          "media/services-dispute.vtt",
+          "media/services-dispute.txt"
+        ]
+      },
+      "services-offer": {
+        "pages": [
+          "services"
+        ],
+        "files": [
+          "media/services-offer.jpg",
+          "media/services-offer.mp4",
+          "media/services-offer.vtt",
+          "media/services-offer.txt"
+        ]
+      },
+      "services-order": {
+        "pages": [
+          "services"
+        ],
+        "files": [
+          "media/services-order.jpg",
+          "media/services-order.mp4",
+          "media/services-order.vtt",
+          "media/services-order.txt"
+        ]
+      },
+      "sign-in": {
+        "pages": [
+          "sign-in"
+        ],
+        "files": [
+          "media/sign-in.jpg",
+          "media/sign-in.mp4",
+          "media/sign-in.vtt",
+          "media/sign-in.txt"
+        ]
+      },
+      "theme-and-simple-mode": {
+        "pages": [
+          "getting-started"
+        ],
+        "files": [
+          "media/theme-and-simple-mode.jpg",
+          "media/theme-and-simple-mode.mp4",
+          "media/theme-and-simple-mode.vtt",
+          "media/theme-and-simple-mode.txt"
+        ]
+      },
+      "treasury-shop-order": {
+        "pages": [
+          "treasury"
+        ],
+        "files": [
+          "media/treasury-shop-order.jpg",
+          "media/treasury-shop-order.mp4",
+          "media/treasury-shop-order.vtt",
+          "media/treasury-shop-order.txt"
+        ]
+      },
+      "wallet-send-dc": {
+        "pages": [
+          "dashboard",
+          "wallet"
+        ],
+        "files": [
+          "media/wallet-send-dc.jpg",
+          "media/wallet-send-dc.mp4",
+          "media/wallet-send-dc.vtt",
+          "media/wallet-send-dc.txt"
+        ]
+      },
+      "wallet-xp-conversion": {
+        "pages": [
+          "wallet"
+        ],
+        "files": [
+          "media/wallet-xp-conversion.jpg",
+          "media/wallet-xp-conversion.mp4",
+          "media/wallet-xp-conversion.vtt",
+          "media/wallet-xp-conversion.txt"
+        ]
+      }
+    },
+    "requiredFiles": [
+      "media/ai-subsidy-appeal.jpg",
+      "media/ai-subsidy-appeal.mp4",
+      "media/ai-subsidy-appeal.txt",
+      "media/ai-subsidy-appeal.vtt",
+      "media/ai-subsidy-claim.jpg",
+      "media/ai-subsidy-claim.mp4",
+      "media/ai-subsidy-claim.txt",
+      "media/ai-subsidy-claim.vtt",
+      "media/analytics-reports.jpg",
+      "media/analytics-reports.mp4",
+      "media/analytics-reports.txt",
+      "media/analytics-reports.vtt",
+      "media/archive-card-market.jpg",
+      "media/archive-card-market.mp4",
+      "media/archive-card-market.txt",
+      "media/archive-card-market.vtt",
+      "media/archive-pull.jpg",
+      "media/archive-pull.mp4",
+      "media/archive-pull.txt",
+      "media/archive-pull.vtt",
+      "media/archive-scratch.jpg",
+      "media/archive-scratch.mp4",
+      "media/archive-scratch.txt",
+      "media/archive-scratch.vtt",
+      "media/assets-auction-bid.jpg",
+      "media/assets-auction-bid.mp4",
+      "media/assets-auction-bid.txt",
+      "media/assets-auction-bid.vtt",
+      "media/atlas-objective.jpg",
+      "media/atlas-objective.mp4",
+      "media/atlas-objective.txt",
+      "media/atlas-objective.vtt",
+      "media/bounties-browse.jpg",
+      "media/bounties-browse.mp4",
+      "media/bounties-browse.txt",
+      "media/bounties-browse.vtt",
+      "media/bounties-claim-submit.jpg",
+      "media/bounties-claim-submit.mp4",
+      "media/bounties-claim-submit.txt",
+      "media/bounties-claim-submit.vtt",
+      "media/bounties-defence.jpg",
+      "media/bounties-defence.mp4",
+      "media/bounties-defence.txt",
+      "media/bounties-defence.vtt",
+      "media/bounties-team.jpg",
+      "media/bounties-team.mp4",
+      "media/bounties-team.txt",
+      "media/bounties-team.vtt",
+      "media/build-lab-author.jpg",
+      "media/build-lab-author.mp4",
+      "media/build-lab-author.txt",
+      "media/build-lab-author.vtt",
+      "media/build-lab-play.jpg",
+      "media/build-lab-play.mp4",
+      "media/build-lab-play.txt",
+      "media/build-lab-play.vtt",
+      "media/dashboard-overview.jpg",
+      "media/dashboard-overview.mp4",
+      "media/dashboard-overview.txt",
+      "media/dashboard-overview.vtt",
+      "media/evidence-upload.jpg",
+      "media/evidence-upload.mp4",
+      "media/evidence-upload.txt",
+      "media/evidence-upload.vtt",
+      "media/governance-proposal.jpg",
+      "media/governance-proposal.mp4",
+      "media/governance-proposal.txt",
+      "media/governance-proposal.vtt",
+      "media/governance-vote.jpg",
+      "media/governance-vote.mp4",
+      "media/governance-vote.txt",
+      "media/governance-vote.vtt",
+      "media/markets-cancel-order.jpg",
+      "media/markets-cancel-order.mp4",
+      "media/markets-cancel-order.txt",
+      "media/markets-cancel-order.vtt",
+      "media/markets-place-order.jpg",
+      "media/markets-place-order.mp4",
+      "media/markets-place-order.txt",
+      "media/markets-place-order.vtt",
+      "media/member-tour.jpg",
+      "media/member-tour.mp4",
+      "media/member-tour.txt",
+      "media/member-tour.vtt",
+      "media/notifications-read.jpg",
+      "media/notifications-read.mp4",
+      "media/notifications-read.txt",
+      "media/notifications-read.vtt",
+      "media/printing-order.jpg",
+      "media/printing-order.mp4",
+      "media/printing-order.txt",
+      "media/printing-order.vtt",
+      "media/profile-edit.jpg",
+      "media/profile-edit.mp4",
+      "media/profile-edit.txt",
+      "media/profile-edit.vtt",
+      "media/recover-account.jpg",
+      "media/recover-account.mp4",
+      "media/recover-account.txt",
+      "media/recover-account.vtt",
+      "media/redeem-invitation.jpg",
+      "media/redeem-invitation.mp4",
+      "media/redeem-invitation.txt",
+      "media/redeem-invitation.vtt",
+      "media/security-change-password.jpg",
+      "media/security-change-password.mp4",
+      "media/security-change-password.txt",
+      "media/security-change-password.vtt",
+      "media/security-enable-mfa.jpg",
+      "media/security-enable-mfa.mp4",
+      "media/security-enable-mfa.txt",
+      "media/security-enable-mfa.vtt",
+      "media/services-dispute.jpg",
+      "media/services-dispute.mp4",
+      "media/services-dispute.txt",
+      "media/services-dispute.vtt",
+      "media/services-offer.jpg",
+      "media/services-offer.mp4",
+      "media/services-offer.txt",
+      "media/services-offer.vtt",
+      "media/services-order.jpg",
+      "media/services-order.mp4",
+      "media/services-order.txt",
+      "media/services-order.vtt",
+      "media/sign-in.jpg",
+      "media/sign-in.mp4",
+      "media/sign-in.txt",
+      "media/sign-in.vtt",
+      "media/theme-and-simple-mode.jpg",
+      "media/theme-and-simple-mode.mp4",
+      "media/theme-and-simple-mode.txt",
+      "media/theme-and-simple-mode.vtt",
+      "media/treasury-shop-order.jpg",
+      "media/treasury-shop-order.mp4",
+      "media/treasury-shop-order.txt",
+      "media/treasury-shop-order.vtt",
+      "media/wallet-send-dc.jpg",
+      "media/wallet-send-dc.mp4",
+      "media/wallet-send-dc.txt",
+      "media/wallet-send-dc.vtt",
+      "media/wallet-xp-conversion.jpg",
+      "media/wallet-xp-conversion.mp4",
+      "media/wallet-xp-conversion.txt",
+      "media/wallet-xp-conversion.vtt",
+      "screenshots/ai-subsidy-appeal-form-dark.png",
+      "screenshots/ai-subsidy-appeal-form-light.png",
+      "screenshots/ai-subsidy-claim-form-dark.png",
+      "screenshots/ai-subsidy-claim-form-light.png",
+      "screenshots/ai-subsidy-claim-result-dark.png",
+      "screenshots/ai-subsidy-claim-result-light.png",
+      "screenshots/ai-subsidy-overview-dark.png",
+      "screenshots/ai-subsidy-overview-light.png",
+      "screenshots/ai-subsidy-review-dark.png",
+      "screenshots/ai-subsidy-review-light.png",
+      "screenshots/analytics-overview-dark.png",
+      "screenshots/analytics-overview-light.png",
+      "screenshots/analytics-reports-dark.png",
+      "screenshots/analytics-reports-light.png",
+      "screenshots/archive-achievements-dark.png",
+      "screenshots/archive-achievements-light.png",
+      "screenshots/archive-binder-dark.png",
+      "screenshots/archive-binder-light.png",
+      "screenshots/archive-catalog-dark.png",
+      "screenshots/archive-catalog-light.png",
+      "screenshots/archive-market-dark.png",
+      "screenshots/archive-market-light.png",
+      "screenshots/archive-overview-dark.png",
+      "screenshots/archive-overview-light.png",
+      "screenshots/archive-pull-result-dark.png",
+      "screenshots/archive-pull-result-light.png",
+      "screenshots/archive-scratch-dark.png",
+      "screenshots/archive-scratch-light.png",
+      "screenshots/assets-acquire-form-dark.png",
+      "screenshots/assets-acquire-form-light.png",
+      "screenshots/assets-bid-form-dark.png",
+      "screenshots/assets-bid-form-light.png",
+      "screenshots/assets-bid-result-dark.png",
+      "screenshots/assets-bid-result-light.png",
+      "screenshots/assets-lifecycle-form-dark.png",
+      "screenshots/assets-lifecycle-form-light.png",
+      "screenshots/assets-overview-dark.png",
+      "screenshots/assets-overview-light.png",
+      "screenshots/assets-valuation-form-dark.png",
+      "screenshots/assets-valuation-form-light.png",
+      "screenshots/atlas-challenge-submit-dark.png",
+      "screenshots/atlas-challenge-submit-light.png",
+      "screenshots/atlas-chapter-complete-dark.png",
+      "screenshots/atlas-chapter-complete-light.png",
+      "screenshots/atlas-objective-create-dark.png",
+      "screenshots/atlas-objective-create-light.png",
+      "screenshots/atlas-overview-dark.png",
+      "screenshots/atlas-overview-light.png",
+      "screenshots/atlas-review-queue-dark.png",
+      "screenshots/atlas-review-queue-light.png",
+      "screenshots/bounties-claim-form-dark.png",
+      "screenshots/bounties-claim-form-light.png",
+      "screenshots/bounties-content-proposal-dark.png",
+      "screenshots/bounties-content-proposal-light.png",
+      "screenshots/bounties-defence-panel-dark.png",
+      "screenshots/bounties-defence-panel-light.png",
+      "screenshots/bounties-overview-dark.png",
+      "screenshots/bounties-overview-light.png",
+      "screenshots/bounties-review-form-dark.png",
+      "screenshots/bounties-review-form-light.png",
+      "screenshots/bounties-submit-work-dark.png",
+      "screenshots/bounties-submit-work-light.png",
+      "screenshots/bounties-team-panel-dark.png",
+      "screenshots/bounties-team-panel-light.png",
+      "screenshots/build-lab-author-dark.png",
+      "screenshots/build-lab-author-light.png",
+      "screenshots/build-lab-deck-dark.png",
+      "screenshots/build-lab-deck-light.png",
+      "screenshots/build-lab-overview-dark.png",
+      "screenshots/build-lab-overview-light.png",
+      "screenshots/build-lab-session-dark.png",
+      "screenshots/build-lab-session-light.png",
+      "screenshots/dashboard-complaint-form-dark.png",
+      "screenshots/dashboard-complaint-form-light.png",
+      "screenshots/dashboard-complaint-result-dark.png",
+      "screenshots/dashboard-complaint-result-light.png",
+      "screenshots/dashboard-overview-dark.png",
+      "screenshots/dashboard-overview-light.png",
+      "screenshots/evidence-overview-dark.png",
+      "screenshots/evidence-overview-light.png",
+      "screenshots/evidence-review-form-dark.png",
+      "screenshots/evidence-review-form-light.png",
+      "screenshots/evidence-upload-form-dark.png",
+      "screenshots/evidence-upload-form-light.png",
+      "screenshots/evidence-upload-result-dark.png",
+      "screenshots/evidence-upload-result-light.png",
+      "screenshots/getting-started-overview-dark.png",
+      "screenshots/getting-started-overview-light.png",
+      "screenshots/governance-overview-dark.png",
+      "screenshots/governance-overview-light.png",
+      "screenshots/governance-proposal-form-dark.png",
+      "screenshots/governance-proposal-form-light.png",
+      "screenshots/governance-suspension-form-dark.png",
+      "screenshots/governance-suspension-form-light.png",
+      "screenshots/governance-vote-form-dark.png",
+      "screenshots/governance-vote-form-light.png",
+      "screenshots/markets-cancel-order-dark.png",
+      "screenshots/markets-cancel-order-light.png",
+      "screenshots/markets-order-form-dark.png",
+      "screenshots/markets-order-form-light.png",
+      "screenshots/markets-order-result-dark.png",
+      "screenshots/markets-order-result-light.png",
+      "screenshots/markets-overview-dark.png",
+      "screenshots/markets-overview-light.png",
+      "screenshots/markets-treasury-order-dark.png",
+      "screenshots/markets-treasury-order-light.png",
+      "screenshots/notifications-overview-dark.png",
+      "screenshots/notifications-overview-light.png",
+      "screenshots/notifications-read-result-dark.png",
+      "screenshots/notifications-read-result-light.png",
+      "screenshots/printing-admin-manage-dark.png",
+      "screenshots/printing-admin-manage-light.png",
+      "screenshots/printing-defect-report-dark.png",
+      "screenshots/printing-defect-report-light.png",
+      "screenshots/printing-order-result-dark.png",
+      "screenshots/printing-order-result-light.png",
+      "screenshots/printing-overview-dark.png",
+      "screenshots/printing-overview-light.png",
+      "screenshots/profile-edit-result-dark.png",
+      "screenshots/profile-edit-result-light.png",
+      "screenshots/profile-lookup-result-dark.png",
+      "screenshots/profile-lookup-result-light.png",
+      "screenshots/profile-mastery-award-dark.png",
+      "screenshots/profile-mastery-award-light.png",
+      "screenshots/profile-overview-dark.png",
+      "screenshots/profile-overview-light.png",
+      "screenshots/security-mfa-enroll-dark.png",
+      "screenshots/security-mfa-enroll-light.png",
+      "screenshots/security-overview-dark.png",
+      "screenshots/security-overview-light.png",
+      "screenshots/security-password-result-dark.png",
+      "screenshots/security-password-result-light.png",
+      "screenshots/services-admin-resolve-dark.png",
+      "screenshots/services-admin-resolve-light.png",
+      "screenshots/services-dispute-form-dark.png",
+      "screenshots/services-dispute-form-light.png",
+      "screenshots/services-offer-form-dark.png",
+      "screenshots/services-offer-form-light.png",
+      "screenshots/services-order-result-dark.png",
+      "screenshots/services-order-result-light.png",
+      "screenshots/services-overview-dark.png",
+      "screenshots/services-overview-light.png",
+      "screenshots/sign-in-first-password-change-dark.png",
+      "screenshots/sign-in-first-password-change-light.png",
+      "screenshots/sign-in-invitation-form-dark.png",
+      "screenshots/sign-in-invitation-form-light.png",
+      "screenshots/sign-in-invitation-result-dark.png",
+      "screenshots/sign-in-invitation-result-light.png",
+      "screenshots/sign-in-mfa-dark.png",
+      "screenshots/sign-in-mfa-light.png",
+      "screenshots/sign-in-overview-dark.png",
+      "screenshots/sign-in-overview-light.png",
+      "screenshots/sign-in-recover-form-dark.png",
+      "screenshots/sign-in-recover-form-light.png",
+      "screenshots/sign-in-recover-result-dark.png",
+      "screenshots/sign-in-recover-result-light.png",
+      "screenshots/treasury-admin-manage-dark.png",
+      "screenshots/treasury-admin-manage-light.png",
+      "screenshots/treasury-admin-procurement-dark.png",
+      "screenshots/treasury-admin-procurement-light.png",
+      "screenshots/treasury-order-result-dark.png",
+      "screenshots/treasury-order-result-light.png",
+      "screenshots/treasury-overview-dark.png",
+      "screenshots/treasury-overview-light.png",
+      "screenshots/treasury-request-form-dark.png",
+      "screenshots/treasury-request-form-light.png",
+      "screenshots/wallet-convert-quote-dark.png",
+      "screenshots/wallet-convert-quote-light.png",
+      "screenshots/wallet-convert-result-dark.png",
+      "screenshots/wallet-convert-result-light.png",
+      "screenshots/wallet-overview-dark.png",
+      "screenshots/wallet-overview-light.png",
+      "screenshots/wallet-send-dc-form-dark.png",
+      "screenshots/wallet-send-dc-form-light.png",
+      "screenshots/wallet-send-dc-result-dark.png",
+      "screenshots/wallet-send-dc-result-light.png"
+    ],
+    "missingFiles": []
+  },
+  "admin": {
+    "base": "/guide/admin/",
+    "outputDir": "frontend/guide-admin",
+    "pages": {
+      "index": {
+        "title": "Admin guide",
+        "section": "Start here",
+        "source": "guide/admin/index.md",
+        "output": "frontend/guide-admin/index.html",
+        "html": "index.html",
+        "screenshots": [
+          "admin-overview"
+        ],
+        "videos": [
+          "admin-tour"
+        ],
+        "requiredFiles": [
+          "media/admin-tour.jpg",
+          "media/admin-tour.mp4",
+          "media/admin-tour.txt",
+          "media/admin-tour.vtt",
+          "screenshots/admin-overview-dark.png",
+          "screenshots/admin-overview-light.png"
+        ]
+      },
+      "members": {
+        "title": "Members and accounts",
+        "section": "People",
+        "source": "guide/admin/members.md",
+        "output": "frontend/guide-admin/members.html",
+        "html": "members.html",
+        "screenshots": [
+          "admin-members-overview",
+          "admin-members-add",
+          "admin-members-invite",
+          "admin-members-recovery",
+          "admin-members-reset",
+          "admin-members-suspend",
+          "admin-members-sessions",
+          "admin-members-anonymize"
+        ],
+        "videos": [
+          "admin-invite-member",
+          "admin-recovery-code",
+          "admin-reset-password",
+          "admin-suspend-member"
+        ],
+        "requiredFiles": [
+          "media/admin-invite-member.jpg",
+          "media/admin-invite-member.mp4",
+          "media/admin-invite-member.txt",
+          "media/admin-invite-member.vtt",
+          "media/admin-recovery-code.jpg",
+          "media/admin-recovery-code.mp4",
+          "media/admin-recovery-code.txt",
+          "media/admin-recovery-code.vtt",
+          "media/admin-reset-password.jpg",
+          "media/admin-reset-password.mp4",
+          "media/admin-reset-password.txt",
+          "media/admin-reset-password.vtt",
+          "media/admin-suspend-member.jpg",
+          "media/admin-suspend-member.mp4",
+          "media/admin-suspend-member.txt",
+          "media/admin-suspend-member.vtt",
+          "screenshots/admin-members-add-dark.png",
+          "screenshots/admin-members-add-light.png",
+          "screenshots/admin-members-anonymize-dark.png",
+          "screenshots/admin-members-anonymize-light.png",
+          "screenshots/admin-members-invite-dark.png",
+          "screenshots/admin-members-invite-light.png",
+          "screenshots/admin-members-overview-dark.png",
+          "screenshots/admin-members-overview-light.png",
+          "screenshots/admin-members-recovery-dark.png",
+          "screenshots/admin-members-recovery-light.png",
+          "screenshots/admin-members-reset-dark.png",
+          "screenshots/admin-members-reset-light.png",
+          "screenshots/admin-members-sessions-dark.png",
+          "screenshots/admin-members-sessions-light.png",
+          "screenshots/admin-members-suspend-dark.png",
+          "screenshots/admin-members-suspend-light.png"
+        ]
+      },
+      "roles": {
+        "title": "Roles and permissions",
+        "section": "People",
+        "source": "guide/admin/roles.md",
+        "output": "frontend/guide-admin/roles.html",
+        "html": "roles.html",
+        "screenshots": [
+          "admin-roles-editor",
+          "admin-roles-saved"
+        ],
+        "videos": [
+          "admin-roles"
+        ],
+        "requiredFiles": [
+          "media/admin-roles.jpg",
+          "media/admin-roles.mp4",
+          "media/admin-roles.txt",
+          "media/admin-roles.vtt",
+          "screenshots/admin-roles-editor-dark.png",
+          "screenshots/admin-roles-editor-light.png",
+          "screenshots/admin-roles-saved-dark.png",
+          "screenshots/admin-roles-saved-light.png"
+        ]
+      },
+      "reviews": {
+        "title": "Reviews, complaints, and sanctions",
+        "section": "Review",
+        "source": "guide/admin/reviews.md",
+        "output": "frontend/guide-admin/reviews.html",
+        "html": "reviews.html",
+        "screenshots": [
+          "admin-complaints",
+          "admin-complaints-resolve",
+          "admin-sanctions-propose",
+          "admin-sanctions",
+          "admin-abuse-flags",
+          "admin-evidence-review",
+          "admin-bounty-review",
+          "admin-bounty-defence",
+          "admin-subsidy-review",
+          "admin-mastery-award"
+        ],
+        "videos": [
+          "admin-complaints",
+          "admin-sanctions",
+          "admin-abuse-review",
+          "admin-evidence-review",
+          "admin-bounty-review"
+        ],
+        "requiredFiles": [
+          "media/admin-abuse-review.jpg",
+          "media/admin-abuse-review.mp4",
+          "media/admin-abuse-review.txt",
+          "media/admin-abuse-review.vtt",
+          "media/admin-bounty-review.jpg",
+          "media/admin-bounty-review.mp4",
+          "media/admin-bounty-review.txt",
+          "media/admin-bounty-review.vtt",
+          "media/admin-complaints.jpg",
+          "media/admin-complaints.mp4",
+          "media/admin-complaints.txt",
+          "media/admin-complaints.vtt",
+          "media/admin-evidence-review.jpg",
+          "media/admin-evidence-review.mp4",
+          "media/admin-evidence-review.txt",
+          "media/admin-evidence-review.vtt",
+          "media/admin-sanctions.jpg",
+          "media/admin-sanctions.mp4",
+          "media/admin-sanctions.txt",
+          "media/admin-sanctions.vtt",
+          "screenshots/admin-abuse-flags-dark.png",
+          "screenshots/admin-abuse-flags-light.png",
+          "screenshots/admin-bounty-defence-dark.png",
+          "screenshots/admin-bounty-defence-light.png",
+          "screenshots/admin-bounty-review-dark.png",
+          "screenshots/admin-bounty-review-light.png",
+          "screenshots/admin-complaints-dark.png",
+          "screenshots/admin-complaints-light.png",
+          "screenshots/admin-complaints-resolve-dark.png",
+          "screenshots/admin-complaints-resolve-light.png",
+          "screenshots/admin-evidence-review-dark.png",
+          "screenshots/admin-evidence-review-light.png",
+          "screenshots/admin-mastery-award-dark.png",
+          "screenshots/admin-mastery-award-light.png",
+          "screenshots/admin-sanctions-dark.png",
+          "screenshots/admin-sanctions-light.png",
+          "screenshots/admin-sanctions-propose-dark.png",
+          "screenshots/admin-sanctions-propose-light.png",
+          "screenshots/admin-subsidy-review-dark.png",
+          "screenshots/admin-subsidy-review-light.png"
+        ]
+      },
+      "money": {
+        "title": "Money, treasury, printing, and assets",
+        "section": "Money",
+        "source": "guide/admin/money.md",
+        "output": "frontend/guide-admin/money.html",
+        "html": "money.html",
+        "screenshots": [
+          "admin-treasury-shop",
+          "admin-treasury-orders",
+          "admin-treasury-budget",
+          "admin-treasury-procurement",
+          "admin-printing-manage",
+          "admin-assets-add",
+          "admin-assets-lifecycle"
+        ],
+        "videos": [
+          "admin-treasury-shop",
+          "admin-budget",
+          "admin-procurement",
+          "admin-printing"
+        ],
+        "requiredFiles": [
+          "media/admin-budget.jpg",
+          "media/admin-budget.mp4",
+          "media/admin-budget.txt",
+          "media/admin-budget.vtt",
+          "media/admin-printing.jpg",
+          "media/admin-printing.mp4",
+          "media/admin-printing.txt",
+          "media/admin-printing.vtt",
+          "media/admin-procurement.jpg",
+          "media/admin-procurement.mp4",
+          "media/admin-procurement.txt",
+          "media/admin-procurement.vtt",
+          "media/admin-treasury-shop.jpg",
+          "media/admin-treasury-shop.mp4",
+          "media/admin-treasury-shop.txt",
+          "media/admin-treasury-shop.vtt",
+          "screenshots/admin-assets-add-dark.png",
+          "screenshots/admin-assets-add-light.png",
+          "screenshots/admin-assets-lifecycle-dark.png",
+          "screenshots/admin-assets-lifecycle-light.png",
+          "screenshots/admin-printing-manage-dark.png",
+          "screenshots/admin-printing-manage-light.png",
+          "screenshots/admin-treasury-budget-dark.png",
+          "screenshots/admin-treasury-budget-light.png",
+          "screenshots/admin-treasury-orders-dark.png",
+          "screenshots/admin-treasury-orders-light.png",
+          "screenshots/admin-treasury-procurement-dark.png",
+          "screenshots/admin-treasury-procurement-light.png",
+          "screenshots/admin-treasury-shop-dark.png",
+          "screenshots/admin-treasury-shop-light.png"
+        ]
+      },
+      "records": {
+        "title": "Records, disclosures, and audit",
+        "section": "Records and system",
+        "source": "guide/admin/records.md",
+        "output": "frontend/guide-admin/records.html",
+        "html": "records.html",
+        "screenshots": [
+          "admin-disclosures",
+          "admin-disclosures-published",
+          "admin-audit",
+          "admin-reports"
+        ],
+        "videos": [
+          "admin-disclosures",
+          "admin-audit"
+        ],
+        "requiredFiles": [
+          "media/admin-audit.jpg",
+          "media/admin-audit.mp4",
+          "media/admin-audit.txt",
+          "media/admin-audit.vtt",
+          "media/admin-disclosures.jpg",
+          "media/admin-disclosures.mp4",
+          "media/admin-disclosures.txt",
+          "media/admin-disclosures.vtt",
+          "screenshots/admin-audit-dark.png",
+          "screenshots/admin-audit-light.png",
+          "screenshots/admin-disclosures-dark.png",
+          "screenshots/admin-disclosures-light.png",
+          "screenshots/admin-disclosures-published-dark.png",
+          "screenshots/admin-disclosures-published-light.png",
+          "screenshots/admin-reports-dark.png",
+          "screenshots/admin-reports-light.png"
+        ]
+      },
+      "system": {
+        "title": "System settings and content tools",
+        "section": "Records and system",
+        "source": "guide/admin/system.md",
+        "output": "frontend/guide-admin/system.html",
+        "html": "system.html",
+        "screenshots": [
+          "admin-features",
+          "admin-feature-toggle",
+          "admin-maintenance",
+          "admin-settings",
+          "admin-settings-saved",
+          "admin-deadlines",
+          "admin-buildlab-author",
+          "admin-atlas-author",
+          "admin-ai-models"
+        ],
+        "videos": [
+          "admin-feature-flags",
+          "admin-maintenance"
+        ],
+        "requiredFiles": [
+          "media/admin-feature-flags.jpg",
+          "media/admin-feature-flags.mp4",
+          "media/admin-feature-flags.txt",
+          "media/admin-feature-flags.vtt",
+          "media/admin-maintenance.jpg",
+          "media/admin-maintenance.mp4",
+          "media/admin-maintenance.txt",
+          "media/admin-maintenance.vtt",
+          "screenshots/admin-ai-models-dark.png",
+          "screenshots/admin-ai-models-light.png",
+          "screenshots/admin-atlas-author-dark.png",
+          "screenshots/admin-atlas-author-light.png",
+          "screenshots/admin-buildlab-author-dark.png",
+          "screenshots/admin-buildlab-author-light.png",
+          "screenshots/admin-deadlines-dark.png",
+          "screenshots/admin-deadlines-light.png",
+          "screenshots/admin-feature-toggle-dark.png",
+          "screenshots/admin-feature-toggle-light.png",
+          "screenshots/admin-features-dark.png",
+          "screenshots/admin-features-light.png",
+          "screenshots/admin-maintenance-dark.png",
+          "screenshots/admin-maintenance-light.png",
+          "screenshots/admin-settings-dark.png",
+          "screenshots/admin-settings-light.png",
+          "screenshots/admin-settings-saved-dark.png",
+          "screenshots/admin-settings-saved-light.png"
+        ]
+      }
+    },
+    "screenshots": {
+      "admin-abuse-flags": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-abuse-flags-light.png",
+          "screenshots/admin-abuse-flags-dark.png"
+        ]
+      },
+      "admin-ai-models": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "screenshots/admin-ai-models-light.png",
+          "screenshots/admin-ai-models-dark.png"
+        ]
+      },
+      "admin-assets-add": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "screenshots/admin-assets-add-light.png",
+          "screenshots/admin-assets-add-dark.png"
+        ]
+      },
+      "admin-assets-lifecycle": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "screenshots/admin-assets-lifecycle-light.png",
+          "screenshots/admin-assets-lifecycle-dark.png"
+        ]
+      },
+      "admin-atlas-author": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "screenshots/admin-atlas-author-light.png",
+          "screenshots/admin-atlas-author-dark.png"
+        ]
+      },
+      "admin-audit": {
+        "pages": [
+          "records"
+        ],
+        "files": [
+          "screenshots/admin-audit-light.png",
+          "screenshots/admin-audit-dark.png"
+        ]
+      },
+      "admin-bounty-defence": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-bounty-defence-light.png",
+          "screenshots/admin-bounty-defence-dark.png"
+        ]
+      },
+      "admin-bounty-review": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-bounty-review-light.png",
+          "screenshots/admin-bounty-review-dark.png"
+        ]
+      },
+      "admin-buildlab-author": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "screenshots/admin-buildlab-author-light.png",
+          "screenshots/admin-buildlab-author-dark.png"
+        ]
+      },
+      "admin-complaints": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-complaints-light.png",
+          "screenshots/admin-complaints-dark.png"
+        ]
+      },
+      "admin-complaints-resolve": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-complaints-resolve-light.png",
+          "screenshots/admin-complaints-resolve-dark.png"
+        ]
+      },
+      "admin-deadlines": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "screenshots/admin-deadlines-light.png",
+          "screenshots/admin-deadlines-dark.png"
+        ]
+      },
+      "admin-disclosures": {
+        "pages": [
+          "records"
+        ],
+        "files": [
+          "screenshots/admin-disclosures-light.png",
+          "screenshots/admin-disclosures-dark.png"
+        ]
+      },
+      "admin-disclosures-published": {
+        "pages": [
+          "records"
+        ],
+        "files": [
+          "screenshots/admin-disclosures-published-light.png",
+          "screenshots/admin-disclosures-published-dark.png"
+        ]
+      },
+      "admin-evidence-review": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-evidence-review-light.png",
+          "screenshots/admin-evidence-review-dark.png"
+        ]
+      },
+      "admin-feature-toggle": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "screenshots/admin-feature-toggle-light.png",
+          "screenshots/admin-feature-toggle-dark.png"
+        ]
+      },
+      "admin-features": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "screenshots/admin-features-light.png",
+          "screenshots/admin-features-dark.png"
+        ]
+      },
+      "admin-maintenance": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "screenshots/admin-maintenance-light.png",
+          "screenshots/admin-maintenance-dark.png"
+        ]
+      },
+      "admin-mastery-award": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-mastery-award-light.png",
+          "screenshots/admin-mastery-award-dark.png"
+        ]
+      },
+      "admin-members-add": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "screenshots/admin-members-add-light.png",
+          "screenshots/admin-members-add-dark.png"
+        ]
+      },
+      "admin-members-anonymize": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "screenshots/admin-members-anonymize-light.png",
+          "screenshots/admin-members-anonymize-dark.png"
+        ]
+      },
+      "admin-members-invite": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "screenshots/admin-members-invite-light.png",
+          "screenshots/admin-members-invite-dark.png"
+        ]
+      },
+      "admin-members-overview": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "screenshots/admin-members-overview-light.png",
+          "screenshots/admin-members-overview-dark.png"
+        ]
+      },
+      "admin-members-recovery": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "screenshots/admin-members-recovery-light.png",
+          "screenshots/admin-members-recovery-dark.png"
+        ]
+      },
+      "admin-members-reset": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "screenshots/admin-members-reset-light.png",
+          "screenshots/admin-members-reset-dark.png"
+        ]
+      },
+      "admin-members-sessions": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "screenshots/admin-members-sessions-light.png",
+          "screenshots/admin-members-sessions-dark.png"
+        ]
+      },
+      "admin-members-suspend": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "screenshots/admin-members-suspend-light.png",
+          "screenshots/admin-members-suspend-dark.png"
+        ]
+      },
+      "admin-overview": {
+        "pages": [
+          "index"
+        ],
+        "files": [
+          "screenshots/admin-overview-light.png",
+          "screenshots/admin-overview-dark.png"
+        ]
+      },
+      "admin-printing-manage": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "screenshots/admin-printing-manage-light.png",
+          "screenshots/admin-printing-manage-dark.png"
+        ]
+      },
+      "admin-reports": {
+        "pages": [
+          "records"
+        ],
+        "files": [
+          "screenshots/admin-reports-light.png",
+          "screenshots/admin-reports-dark.png"
+        ]
+      },
+      "admin-roles-editor": {
+        "pages": [
+          "roles"
+        ],
+        "files": [
+          "screenshots/admin-roles-editor-light.png",
+          "screenshots/admin-roles-editor-dark.png"
+        ]
+      },
+      "admin-roles-saved": {
+        "pages": [
+          "roles"
+        ],
+        "files": [
+          "screenshots/admin-roles-saved-light.png",
+          "screenshots/admin-roles-saved-dark.png"
+        ]
+      },
+      "admin-sanctions": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-sanctions-light.png",
+          "screenshots/admin-sanctions-dark.png"
+        ]
+      },
+      "admin-sanctions-propose": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-sanctions-propose-light.png",
+          "screenshots/admin-sanctions-propose-dark.png"
+        ]
+      },
+      "admin-settings": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "screenshots/admin-settings-light.png",
+          "screenshots/admin-settings-dark.png"
+        ]
+      },
+      "admin-settings-saved": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "screenshots/admin-settings-saved-light.png",
+          "screenshots/admin-settings-saved-dark.png"
+        ]
+      },
+      "admin-subsidy-review": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "screenshots/admin-subsidy-review-light.png",
+          "screenshots/admin-subsidy-review-dark.png"
+        ]
+      },
+      "admin-treasury-budget": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "screenshots/admin-treasury-budget-light.png",
+          "screenshots/admin-treasury-budget-dark.png"
+        ]
+      },
+      "admin-treasury-orders": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "screenshots/admin-treasury-orders-light.png",
+          "screenshots/admin-treasury-orders-dark.png"
+        ]
+      },
+      "admin-treasury-procurement": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "screenshots/admin-treasury-procurement-light.png",
+          "screenshots/admin-treasury-procurement-dark.png"
+        ]
+      },
+      "admin-treasury-shop": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "screenshots/admin-treasury-shop-light.png",
+          "screenshots/admin-treasury-shop-dark.png"
+        ]
+      }
+    },
+    "videos": {
+      "admin-abuse-review": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "media/admin-abuse-review.jpg",
+          "media/admin-abuse-review.mp4",
+          "media/admin-abuse-review.vtt",
+          "media/admin-abuse-review.txt"
+        ]
+      },
+      "admin-audit": {
+        "pages": [
+          "records"
+        ],
+        "files": [
+          "media/admin-audit.jpg",
+          "media/admin-audit.mp4",
+          "media/admin-audit.vtt",
+          "media/admin-audit.txt"
+        ]
+      },
+      "admin-bounty-review": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "media/admin-bounty-review.jpg",
+          "media/admin-bounty-review.mp4",
+          "media/admin-bounty-review.vtt",
+          "media/admin-bounty-review.txt"
+        ]
+      },
+      "admin-budget": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "media/admin-budget.jpg",
+          "media/admin-budget.mp4",
+          "media/admin-budget.vtt",
+          "media/admin-budget.txt"
+        ]
+      },
+      "admin-complaints": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "media/admin-complaints.jpg",
+          "media/admin-complaints.mp4",
+          "media/admin-complaints.vtt",
+          "media/admin-complaints.txt"
+        ]
+      },
+      "admin-disclosures": {
+        "pages": [
+          "records"
+        ],
+        "files": [
+          "media/admin-disclosures.jpg",
+          "media/admin-disclosures.mp4",
+          "media/admin-disclosures.vtt",
+          "media/admin-disclosures.txt"
+        ]
+      },
+      "admin-evidence-review": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "media/admin-evidence-review.jpg",
+          "media/admin-evidence-review.mp4",
+          "media/admin-evidence-review.vtt",
+          "media/admin-evidence-review.txt"
+        ]
+      },
+      "admin-feature-flags": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "media/admin-feature-flags.jpg",
+          "media/admin-feature-flags.mp4",
+          "media/admin-feature-flags.vtt",
+          "media/admin-feature-flags.txt"
+        ]
+      },
+      "admin-invite-member": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "media/admin-invite-member.jpg",
+          "media/admin-invite-member.mp4",
+          "media/admin-invite-member.vtt",
+          "media/admin-invite-member.txt"
+        ]
+      },
+      "admin-maintenance": {
+        "pages": [
+          "system"
+        ],
+        "files": [
+          "media/admin-maintenance.jpg",
+          "media/admin-maintenance.mp4",
+          "media/admin-maintenance.vtt",
+          "media/admin-maintenance.txt"
+        ]
+      },
+      "admin-printing": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "media/admin-printing.jpg",
+          "media/admin-printing.mp4",
+          "media/admin-printing.vtt",
+          "media/admin-printing.txt"
+        ]
+      },
+      "admin-procurement": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "media/admin-procurement.jpg",
+          "media/admin-procurement.mp4",
+          "media/admin-procurement.vtt",
+          "media/admin-procurement.txt"
+        ]
+      },
+      "admin-recovery-code": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "media/admin-recovery-code.jpg",
+          "media/admin-recovery-code.mp4",
+          "media/admin-recovery-code.vtt",
+          "media/admin-recovery-code.txt"
+        ]
+      },
+      "admin-reset-password": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "media/admin-reset-password.jpg",
+          "media/admin-reset-password.mp4",
+          "media/admin-reset-password.vtt",
+          "media/admin-reset-password.txt"
+        ]
+      },
+      "admin-roles": {
+        "pages": [
+          "roles"
+        ],
+        "files": [
+          "media/admin-roles.jpg",
+          "media/admin-roles.mp4",
+          "media/admin-roles.vtt",
+          "media/admin-roles.txt"
+        ]
+      },
+      "admin-sanctions": {
+        "pages": [
+          "reviews"
+        ],
+        "files": [
+          "media/admin-sanctions.jpg",
+          "media/admin-sanctions.mp4",
+          "media/admin-sanctions.vtt",
+          "media/admin-sanctions.txt"
+        ]
+      },
+      "admin-suspend-member": {
+        "pages": [
+          "members"
+        ],
+        "files": [
+          "media/admin-suspend-member.jpg",
+          "media/admin-suspend-member.mp4",
+          "media/admin-suspend-member.vtt",
+          "media/admin-suspend-member.txt"
+        ]
+      },
+      "admin-tour": {
+        "pages": [
+          "index"
+        ],
+        "files": [
+          "media/admin-tour.jpg",
+          "media/admin-tour.mp4",
+          "media/admin-tour.vtt",
+          "media/admin-tour.txt"
+        ]
+      },
+      "admin-treasury-shop": {
+        "pages": [
+          "money"
+        ],
+        "files": [
+          "media/admin-treasury-shop.jpg",
+          "media/admin-treasury-shop.mp4",
+          "media/admin-treasury-shop.vtt",
+          "media/admin-treasury-shop.txt"
+        ]
+      }
+    },
+    "requiredFiles": [
+      "media/admin-abuse-review.jpg",
+      "media/admin-abuse-review.mp4",
+      "media/admin-abuse-review.txt",
+      "media/admin-abuse-review.vtt",
+      "media/admin-audit.jpg",
+      "media/admin-audit.mp4",
+      "media/admin-audit.txt",
+      "media/admin-audit.vtt",
+      "media/admin-bounty-review.jpg",
+      "media/admin-bounty-review.mp4",
+      "media/admin-bounty-review.txt",
+      "media/admin-bounty-review.vtt",
+      "media/admin-budget.jpg",
+      "media/admin-budget.mp4",
+      "media/admin-budget.txt",
+      "media/admin-budget.vtt",
+      "media/admin-complaints.jpg",
+      "media/admin-complaints.mp4",
+      "media/admin-complaints.txt",
+      "media/admin-complaints.vtt",
+      "media/admin-disclosures.jpg",
+      "media/admin-disclosures.mp4",
+      "media/admin-disclosures.txt",
+      "media/admin-disclosures.vtt",
+      "media/admin-evidence-review.jpg",
+      "media/admin-evidence-review.mp4",
+      "media/admin-evidence-review.txt",
+      "media/admin-evidence-review.vtt",
+      "media/admin-feature-flags.jpg",
+      "media/admin-feature-flags.mp4",
+      "media/admin-feature-flags.txt",
+      "media/admin-feature-flags.vtt",
+      "media/admin-invite-member.jpg",
+      "media/admin-invite-member.mp4",
+      "media/admin-invite-member.txt",
+      "media/admin-invite-member.vtt",
+      "media/admin-maintenance.jpg",
+      "media/admin-maintenance.mp4",
+      "media/admin-maintenance.txt",
+      "media/admin-maintenance.vtt",
+      "media/admin-printing.jpg",
+      "media/admin-printing.mp4",
+      "media/admin-printing.txt",
+      "media/admin-printing.vtt",
+      "media/admin-procurement.jpg",
+      "media/admin-procurement.mp4",
+      "media/admin-procurement.txt",
+      "media/admin-procurement.vtt",
+      "media/admin-recovery-code.jpg",
+      "media/admin-recovery-code.mp4",
+      "media/admin-recovery-code.txt",
+      "media/admin-recovery-code.vtt",
+      "media/admin-reset-password.jpg",
+      "media/admin-reset-password.mp4",
+      "media/admin-reset-password.txt",
+      "media/admin-reset-password.vtt",
+      "media/admin-roles.jpg",
+      "media/admin-roles.mp4",
+      "media/admin-roles.txt",
+      "media/admin-roles.vtt",
+      "media/admin-sanctions.jpg",
+      "media/admin-sanctions.mp4",
+      "media/admin-sanctions.txt",
+      "media/admin-sanctions.vtt",
+      "media/admin-suspend-member.jpg",
+      "media/admin-suspend-member.mp4",
+      "media/admin-suspend-member.txt",
+      "media/admin-suspend-member.vtt",
+      "media/admin-tour.jpg",
+      "media/admin-tour.mp4",
+      "media/admin-tour.txt",
+      "media/admin-tour.vtt",
+      "media/admin-treasury-shop.jpg",
+      "media/admin-treasury-shop.mp4",
+      "media/admin-treasury-shop.txt",
+      "media/admin-treasury-shop.vtt",
+      "screenshots/admin-abuse-flags-dark.png",
+      "screenshots/admin-abuse-flags-light.png",
+      "screenshots/admin-ai-models-dark.png",
+      "screenshots/admin-ai-models-light.png",
+      "screenshots/admin-assets-add-dark.png",
+      "screenshots/admin-assets-add-light.png",
+      "screenshots/admin-assets-lifecycle-dark.png",
+      "screenshots/admin-assets-lifecycle-light.png",
+      "screenshots/admin-atlas-author-dark.png",
+      "screenshots/admin-atlas-author-light.png",
+      "screenshots/admin-audit-dark.png",
+      "screenshots/admin-audit-light.png",
+      "screenshots/admin-bounty-defence-dark.png",
+      "screenshots/admin-bounty-defence-light.png",
+      "screenshots/admin-bounty-review-dark.png",
+      "screenshots/admin-bounty-review-light.png",
+      "screenshots/admin-buildlab-author-dark.png",
+      "screenshots/admin-buildlab-author-light.png",
+      "screenshots/admin-complaints-dark.png",
+      "screenshots/admin-complaints-light.png",
+      "screenshots/admin-complaints-resolve-dark.png",
+      "screenshots/admin-complaints-resolve-light.png",
+      "screenshots/admin-deadlines-dark.png",
+      "screenshots/admin-deadlines-light.png",
+      "screenshots/admin-disclosures-dark.png",
+      "screenshots/admin-disclosures-light.png",
+      "screenshots/admin-disclosures-published-dark.png",
+      "screenshots/admin-disclosures-published-light.png",
+      "screenshots/admin-evidence-review-dark.png",
+      "screenshots/admin-evidence-review-light.png",
+      "screenshots/admin-feature-toggle-dark.png",
+      "screenshots/admin-feature-toggle-light.png",
+      "screenshots/admin-features-dark.png",
+      "screenshots/admin-features-light.png",
+      "screenshots/admin-maintenance-dark.png",
+      "screenshots/admin-maintenance-light.png",
+      "screenshots/admin-mastery-award-dark.png",
+      "screenshots/admin-mastery-award-light.png",
+      "screenshots/admin-members-add-dark.png",
+      "screenshots/admin-members-add-light.png",
+      "screenshots/admin-members-anonymize-dark.png",
+      "screenshots/admin-members-anonymize-light.png",
+      "screenshots/admin-members-invite-dark.png",
+      "screenshots/admin-members-invite-light.png",
+      "screenshots/admin-members-overview-dark.png",
+      "screenshots/admin-members-overview-light.png",
+      "screenshots/admin-members-recovery-dark.png",
+      "screenshots/admin-members-recovery-light.png",
+      "screenshots/admin-members-reset-dark.png",
+      "screenshots/admin-members-reset-light.png",
+      "screenshots/admin-members-sessions-dark.png",
+      "screenshots/admin-members-sessions-light.png",
+      "screenshots/admin-members-suspend-dark.png",
+      "screenshots/admin-members-suspend-light.png",
+      "screenshots/admin-overview-dark.png",
+      "screenshots/admin-overview-light.png",
+      "screenshots/admin-printing-manage-dark.png",
+      "screenshots/admin-printing-manage-light.png",
+      "screenshots/admin-reports-dark.png",
+      "screenshots/admin-reports-light.png",
+      "screenshots/admin-roles-editor-dark.png",
+      "screenshots/admin-roles-editor-light.png",
+      "screenshots/admin-roles-saved-dark.png",
+      "screenshots/admin-roles-saved-light.png",
+      "screenshots/admin-sanctions-dark.png",
+      "screenshots/admin-sanctions-light.png",
+      "screenshots/admin-sanctions-propose-dark.png",
+      "screenshots/admin-sanctions-propose-light.png",
+      "screenshots/admin-settings-dark.png",
+      "screenshots/admin-settings-light.png",
+      "screenshots/admin-settings-saved-dark.png",
+      "screenshots/admin-settings-saved-light.png",
+      "screenshots/admin-subsidy-review-dark.png",
+      "screenshots/admin-subsidy-review-light.png",
+      "screenshots/admin-treasury-budget-dark.png",
+      "screenshots/admin-treasury-budget-light.png",
+      "screenshots/admin-treasury-orders-dark.png",
+      "screenshots/admin-treasury-orders-light.png",
+      "screenshots/admin-treasury-procurement-dark.png",
+      "screenshots/admin-treasury-procurement-light.png",
+      "screenshots/admin-treasury-shop-dark.png",
+      "screenshots/admin-treasury-shop-light.png"
+    ],
+    "missingFiles": []
+  },
+  "totals": {
+    "publicPages": 24,
+    "adminPages": 7,
+    "screenshots": 129,
+    "videos": 55,
+    "publicMissingMediaFiles": 0,
+    "adminMissingMediaFiles": 0
+  }
+}

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="What each status label means across wallets, bounties, evidence, orders, proposals, and admin screens.">
+<title>Statuses - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html" class="active" aria-current="page">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Reference</span></li>
+<li aria-current="page">Statuses</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="statuses">Statuses</h1>
+<p>DCMS uses uppercase status codes in its data and friendly labels in the interface. The table lists the common labels and what they mean, followed by screen-specific status sets.</p>
+<h2 id="general-labels">General labels</h2>
+<div class="guide-table-wrap"><table><thead><tr><th>Label</th><th>Meaning</th></tr></thead><tbody><tr><td>Open</td><td>Available for action</td></tr><tr><td>Closed</td><td>No longer accepts action</td></tr><tr><td>Active</td><td>Currently in effect</td></tr><tr><td>Suspended</td><td>Access is paused until reinstated</td></tr><tr><td>Pending</td><td>Waiting for a decision or action</td></tr><tr><td>Submitted</td><td>Sent and waiting for review</td></tr><tr><td>Approved</td><td>Accepted and ready for the next step</td></tr><tr><td>Rejected</td><td>Not accepted; read the note for details</td></tr><tr><td>Dismissed</td><td>Closed without further action</td></tr><tr><td>Upheld</td><td>The original decision was confirmed</td></tr><tr><td>Overturned</td><td>The original decision was replaced</td></tr><tr><td>Cancelled</td><td>Stopped before completion</td></tr><tr><td>Completed</td><td>Finished successfully</td></tr><tr><td>Expired</td><td>The deadline has passed</td></tr><tr><td>Draft</td><td>Saved but not yet published</td></tr><tr><td>Published</td><td>Visible to other members</td></tr><tr><td>Issued</td><td>The code or record has been created</td></tr><tr><td>Used</td><td>This one-time item has already been used</td></tr><tr><td>Revoked</td><td>Withdrawn before use</td></tr><tr><td>Executed</td><td>The decision has been carried out</td></tr><tr><td>Queued</td><td>Waiting in line for processing</td></tr><tr><td>Reviewed</td><td>A reviewer has checked this item</td></tr><tr><td>Disputed</td><td>A problem was reported and needs resolution</td></tr><tr><td>Resolved</td><td>The issue has been settled</td></tr><tr><td>Refunded</td><td>The payment was returned</td></tr><tr><td>Delivered</td><td>The item or service was handed over</td></tr><tr><td>Paid</td><td>The payment has been made</td></tr><tr><td>Quarantined</td><td>Held for review before it can be used</td></tr><tr><td>Clean</td><td>Passed the safety scan</td></tr><tr><td>In progress</td><td>Work has started but is not finished</td></tr><tr><td>Failed</td><td>The attempt did not complete</td></tr><tr><td>Waiting for review</td><td>A reviewer needs to check this</td></tr><tr><td>Changes requested</td><td>The reviewer asked for edits</td></tr><tr><td>Defence requested</td><td>The participant needs to answer questions</td></tr><tr><td>Provisional</td><td>Temporary until confirmed</td></tr><tr><td>Final</td><td>Confirmed and no longer provisional</td></tr><tr><td>Archived</td><td>Kept for records but no longer active</td></tr></tbody></table></div>
+<h2 id="bounties">Bounties</h2>
+<p>Bounties also use these codes in filters and tables: <strong>DRAFT</strong> (not yet published), <strong>OPEN</strong> (claimable), <strong>CLAIMED</strong> (assigned, work in progress), <strong>SUBMITTED</strong> (work waiting for a reviewer), <strong>UNDER_REVIEW</strong> (review started), <strong>ACCEPTED</strong> (final approval and payout), <strong>REVISION_REQUESTED</strong> (resubmit after changes), <strong>REJECTED</strong>, and <strong>CANCELLED</strong>. The page status list shows the readable form, for example &quot;Under review&quot; or &quot;Revision requested&quot;. Submissions move through <strong>Submitted</strong>, <strong>Accepted</strong>, <strong>Revision requested</strong>, or <strong>Rejected</strong>. Teams show member status <strong>Pending</strong> (waiting for leader approval) or <strong>Active</strong>.</p>
+<h2 id="evidence">Evidence</h2>
+<p>Evidence statuses: <strong>Quarantined</strong> (new, waiting for review), <strong>Verified</strong>, <strong>Insufficient</strong>, <strong>Irrelevant</strong>, <strong>Disputed</strong>, <strong>Rejected</strong>, and <strong>Clarification required</strong>. The scan column shows <strong>Clean</strong> or <strong>Pending</strong> (or a failed scan message). Only <strong>Verified</strong> evidence can be chosen as a profile picture.</p>
+<h2 id="shop-print-and-service-orders">Shop, print, and service orders</h2>
+<ul><li><strong>Treasury shop orders:</strong> <strong>Reserved</strong> (DC held, awaiting your confirmation), <strong>Completed</strong>, <strong>Cancelled</strong>, <strong>Disputed</strong>, <strong>Refunded</strong>.</li><li><strong>Print orders:</strong> <strong>Submitted</strong>, <strong>Approved</strong>, <strong>In batch/Queued</strong>, <strong>Ready</strong>, <strong>Delivered</strong>, <strong>Cancelled</strong>, and dispute/defect states; the Actions column cancels only <strong>Submitted</strong> orders and reports defects on <strong>Delivered</strong> orders.</li><li><strong>Service orders:</strong> <strong>Held</strong> (escrow), <strong>Delivered</strong> (provider delivered, buyer confirms), <strong>Completed</strong>, <strong>Disputed</strong>, <strong>Refunded</strong>, <strong>Cancelled</strong>.</li></ul>
+<h2 id="markets-and-auctions">Markets and auctions</h2>
+<ul><li><strong>Market orders:</strong> <strong>Open</strong> (resting on the book), <strong>Partial</strong> (partly filled, remainder resting), <strong>Filled</strong>, <strong>Cancelled</strong>.</li><li><strong>Auctions:</strong> <strong>Open</strong> (bidding), <strong>Pending receipt</strong> (winner must confirm or dispute), <strong>Settled</strong>, <strong>Failed</strong>, <strong>Cancelled/Resolved</strong>. Bids are <strong>Winning</strong>, <strong>Outbid</strong>, or <strong>Rejected</strong> as shown in the Bids table.</li></ul>
+<h2 id="governance-and-ai-subsidy">Governance and AI subsidy</h2>
+<ul><li><strong>Proposals:</strong> <strong>Open</strong>, <strong>Approved</strong>, <strong>Rejected</strong>, <strong>Executed</strong>, <strong>Cancelled</strong>.</li><li><strong>AI subsidy claims:</strong> <strong>Submitted</strong>, <strong>Under review</strong>, <strong>Settled</strong>, <strong>Rejected</strong>. <strong>Appeals:</strong> <strong>Open</strong>, <strong>Upheld</strong>, <strong>Overturned</strong>, <strong>Dismissed</strong>.</li></ul>
+<h2 id="archive">Archive</h2>
+<ul><li><strong>Cards and catalog:</strong> <strong>Owned</strong> / <strong>Missing</strong> filters; card treatments (Standard, Foil, and others); listings are <strong>Active</strong>, <strong>Sold</strong>, or <strong>Cancelled</strong>; offers and swaps are <strong>Pending</strong>, <strong>Accepted</strong>, <strong>Rejected</strong>, <strong>Countered</strong>, or <strong>Cancelled</strong>.</li><li><strong>Scratch cards:</strong> unrevealed or <strong>Revealed</strong> for the current qualifying week.</li></ul>
+<h2 id="admin-and-account-labels">Admin and account labels</h2>
+<ul><li><strong>Members:</strong> <strong>Active</strong>, <strong>Suspended</strong>, <strong>System</strong> (built-in system account). Invitations: <strong>Active</strong>, <strong>Used</strong>, <strong>Revoked</strong>, <strong>Expired</strong>.</li><li><strong>Sanctions:</strong> <strong>Proposed</strong> (waiting for administrator approval), <strong>Active</strong>, <strong>Rejected</strong>, <strong>Appealed</strong>, <strong>Upheld</strong>, <strong>Overturned</strong>, <strong>Expired</strong>.</li><li><strong>Abuse flags:</strong> <strong>Open</strong>, <strong>Reviewed</strong>, <strong>Dismissed</strong>.</li><li><strong>Assets:</strong> <strong>In inventory</strong>, <strong>Auctioned</strong>, <strong>Disposed</strong>, and lifecycle statuses; disposal proposals are <strong>Proposed</strong>, <strong>Approved</strong>, or <strong>Rejected</strong>.</li><li><strong>Deadline suspensions:</strong> recorded and listed with their scope and authorizing administrator.</li></ul>
+<p>If a label is not listed here, the description next to it on the screen and the server message explain what happened.</p>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/glossary.html"><span class="guide-pager-label">Previous</span> Glossary</a><a class="guide-pager-next" href="/guide/troubleshooting.html"><span class="guide-pager-label">Next</span> Troubleshooting</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

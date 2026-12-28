@@ -1,0 +1,460 @@
+{
+  "entries": [
+    {
+      "title": "Admin guide",
+      "url": "/guide/admin/index.html",
+      "summary": "Staff-only entry point for the DCMS administration guide, covering who may read each page, how the Admin screen is organized, and safe handling of member data.",
+      "section": "Start here",
+      "headings": [
+        "Where to start",
+        "Safety rules for staff",
+        "Common staff questions"
+      ]
+    },
+    {
+      "title": "Where to start",
+      "url": "/guide/admin/index.html#where-to-start",
+      "summary": "Admin guide",
+      "section": "Start here",
+      "headings": []
+    },
+    {
+      "title": "Safety rules for staff",
+      "url": "/guide/admin/index.html#safety-rules-for-staff",
+      "summary": "Admin guide",
+      "section": "Start here",
+      "headings": []
+    },
+    {
+      "title": "Common staff questions",
+      "url": "/guide/admin/index.html#common-staff-questions",
+      "summary": "Admin guide",
+      "section": "Start here",
+      "headings": []
+    },
+    {
+      "title": "Members and accounts",
+      "url": "/guide/admin/members.html",
+      "summary": "Staff guide for finding members, adding members, inviting new members, resetting passwords with a temporary password, issuing recovery codes, suspending or reactivating accounts, revoking sessions, and anonymizing accounts.",
+      "section": "People",
+      "headings": [
+        "Find a member",
+        "Add a member directly",
+        "Create an invitation",
+        "Issue a recovery code (member chooses a new password)",
+        "Reset a password with a temporary password",
+        "Suspend or reactivate a member",
+        "Revoke all sessions for a member",
+        "Anonymize a member account",
+        "Related guide pages"
+      ]
+    },
+    {
+      "title": "Find a member",
+      "url": "/guide/admin/members.html#find-a-member",
+      "summary": "Members and accounts",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Add a member directly",
+      "url": "/guide/admin/members.html#add-a-member-directly",
+      "summary": "Members and accounts",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Create an invitation",
+      "url": "/guide/admin/members.html#create-an-invitation",
+      "summary": "Members and accounts",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Issue a recovery code (member chooses a new password)",
+      "url": "/guide/admin/members.html#issue-a-recovery-code-member-chooses-a-new-password",
+      "summary": "Members and accounts",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Reset a password with a temporary password",
+      "url": "/guide/admin/members.html#reset-a-password-with-a-temporary-password",
+      "summary": "Members and accounts",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Suspend or reactivate a member",
+      "url": "/guide/admin/members.html#suspend-or-reactivate-a-member",
+      "summary": "Members and accounts",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Revoke all sessions for a member",
+      "url": "/guide/admin/members.html#revoke-all-sessions-for-a-member",
+      "summary": "Members and accounts",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Anonymize a member account",
+      "url": "/guide/admin/members.html#anonymize-a-member-account",
+      "summary": "Members and accounts",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Related guide pages",
+      "url": "/guide/admin/members.html#related-guide-pages",
+      "summary": "Members and accounts",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Roles and permissions",
+      "url": "/guide/admin/roles.html",
+      "summary": "Staff guide to DCMS staff and member roles, which roles are assignable in the role editor, how to edit a member's roles, and how to grant least privilege.",
+      "section": "People",
+      "headings": [
+        "Role codes",
+        "Edit a member's roles",
+        "Granting roles outside the assignable set",
+        "Least-privilege examples",
+        "Related guide pages"
+      ]
+    },
+    {
+      "title": "Role codes",
+      "url": "/guide/admin/roles.html#role-codes",
+      "summary": "Roles and permissions",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Edit a member's roles",
+      "url": "/guide/admin/roles.html#edit-a-member-s-roles",
+      "summary": "Roles and permissions",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Granting roles outside the assignable set",
+      "url": "/guide/admin/roles.html#granting-roles-outside-the-assignable-set",
+      "summary": "Roles and permissions",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Least-privilege examples",
+      "url": "/guide/admin/roles.html#least-privilege-examples",
+      "summary": "Roles and permissions",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Related guide pages",
+      "url": "/guide/admin/roles.html#related-guide-pages",
+      "summary": "Roles and permissions",
+      "section": "People",
+      "headings": []
+    },
+    {
+      "title": "Reviews, complaints, and sanctions",
+      "url": "/guide/admin/reviews.html",
+      "summary": "Staff guide for complaints, sanctions and appeals, abuse flags, evidence review, bounty review and defences, AI subsidy review and appeals, service disputes, and mastery awards.",
+      "section": "Review",
+      "headings": [
+        "Complaints (ADMIN resolves; staff read)",
+        "Sanctions and appeals (ADMIN)",
+        "Propose a sanction",
+        "Approve, reject, or decide an appeal",
+        "Abuse review flags (ADMIN runs scans; staff review)",
+        "Evidence review (ADMIN, AUDITOR)",
+        "Bounty review and defences (ADMIN, BOUNTY_REVIEWER)",
+        "AI subsidy review and appeals (reviewers, ADMIN)",
+        "Service disputes (ADMIN, EVALUATOR)",
+        "Mastery awards (ADMIN)",
+        "Related guide pages"
+      ]
+    },
+    {
+      "title": "Complaints (ADMIN resolves; staff read)",
+      "url": "/guide/admin/reviews.html#complaints-admin-resolves-staff-read",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Sanctions and appeals (ADMIN)",
+      "url": "/guide/admin/reviews.html#sanctions-and-appeals-admin",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Propose a sanction",
+      "url": "/guide/admin/reviews.html#propose-a-sanction",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Approve, reject, or decide an appeal",
+      "url": "/guide/admin/reviews.html#approve-reject-or-decide-an-appeal",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Abuse review flags (ADMIN runs scans; staff review)",
+      "url": "/guide/admin/reviews.html#abuse-review-flags-admin-runs-scans-staff-review",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Evidence review (ADMIN, AUDITOR)",
+      "url": "/guide/admin/reviews.html#evidence-review-admin-auditor",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Bounty review and defences (ADMIN, BOUNTY_REVIEWER)",
+      "url": "/guide/admin/reviews.html#bounty-review-and-defences-admin-bounty_reviewer",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "AI subsidy review and appeals (reviewers, ADMIN)",
+      "url": "/guide/admin/reviews.html#ai-subsidy-review-and-appeals-reviewers-admin",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Service disputes (ADMIN, EVALUATOR)",
+      "url": "/guide/admin/reviews.html#service-disputes-admin-evaluator",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Mastery awards (ADMIN)",
+      "url": "/guide/admin/reviews.html#mastery-awards-admin",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Related guide pages",
+      "url": "/guide/admin/reviews.html#related-guide-pages",
+      "summary": "Reviews, complaints, and sanctions",
+      "section": "Review",
+      "headings": []
+    },
+    {
+      "title": "Money, treasury, printing, and assets",
+      "url": "/guide/admin/money.html",
+      "summary": "Staff guide for shop inventory, shop orders and disputes, procurement budget and purchase proposals, printing editions and production, and asset inventory, valuations, acquisitions, auctions, lifecycle, and disposal.",
+      "section": "Money",
+      "headings": [
+        "Treasury: manage shop inventory (ADMIN, MARKET_ADMIN)",
+        "Treasury: shop orders and disputes (ADMIN, MARKET_ADMIN)",
+        "Treasury: budget (read-only)",
+        "Treasury: procurement (ADMIN, MARKET_ADMIN)",
+        "Printing: manage editions and orders (ADMIN, MARKET_ADMIN)",
+        "Assets: inventory, valuations, acquisitions, auctions, lifecycle, disposal",
+        "Related guide pages"
+      ]
+    },
+    {
+      "title": "Treasury: manage shop inventory (ADMIN, MARKET_ADMIN)",
+      "url": "/guide/admin/money.html#treasury-manage-shop-inventory-admin-market_admin",
+      "summary": "Money, treasury, printing, and assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Treasury: shop orders and disputes (ADMIN, MARKET_ADMIN)",
+      "url": "/guide/admin/money.html#treasury-shop-orders-and-disputes-admin-market_admin",
+      "summary": "Money, treasury, printing, and assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Treasury: budget (read-only)",
+      "url": "/guide/admin/money.html#treasury-budget-read-only",
+      "summary": "Money, treasury, printing, and assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Treasury: procurement (ADMIN, MARKET_ADMIN)",
+      "url": "/guide/admin/money.html#treasury-procurement-admin-market_admin",
+      "summary": "Money, treasury, printing, and assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Printing: manage editions and orders (ADMIN, MARKET_ADMIN)",
+      "url": "/guide/admin/money.html#printing-manage-editions-and-orders-admin-market_admin",
+      "summary": "Money, treasury, printing, and assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Assets: inventory, valuations, acquisitions, auctions, lifecycle, disposal",
+      "url": "/guide/admin/money.html#assets-inventory-valuations-acquisitions-auctions-lifecycle-disposal",
+      "summary": "Money, treasury, printing, and assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Related guide pages",
+      "url": "/guide/admin/money.html#related-guide-pages",
+      "summary": "Money, treasury, printing, and assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Records, disclosures, and audit",
+      "url": "/guide/admin/records.html",
+      "summary": "Staff guide for publishing disclosures, reading the audit trail and recent activity, and reading supply, analytics, and audit reports.",
+      "section": "Records and system",
+      "headings": [
+        "Publish a disclosure (ADMIN)",
+        "Read the audit trail (ADMIN, AUDITOR)",
+        "Overview recent activity (ADMIN, AUDITOR)",
+        "Reports on Analytics (ADMIN, AUDITOR, DMC_MEMBER, EVALUATOR)",
+        "Records checklist for investigations",
+        "Related guide pages"
+      ]
+    },
+    {
+      "title": "Publish a disclosure (ADMIN)",
+      "url": "/guide/admin/records.html#publish-a-disclosure-admin",
+      "summary": "Records, disclosures, and audit",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Read the audit trail (ADMIN, AUDITOR)",
+      "url": "/guide/admin/records.html#read-the-audit-trail-admin-auditor",
+      "summary": "Records, disclosures, and audit",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Overview recent activity (ADMIN, AUDITOR)",
+      "url": "/guide/admin/records.html#overview-recent-activity-admin-auditor",
+      "summary": "Records, disclosures, and audit",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Reports on Analytics (ADMIN, AUDITOR, DMC_MEMBER, EVALUATOR)",
+      "url": "/guide/admin/records.html#reports-on-analytics-admin-auditor-dmc_member-evaluator",
+      "summary": "Records, disclosures, and audit",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Records checklist for investigations",
+      "url": "/guide/admin/records.html#records-checklist-for-investigations",
+      "summary": "Records, disclosures, and audit",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Related guide pages",
+      "url": "/guide/admin/records.html#related-guide-pages",
+      "summary": "Records, disclosures, and audit",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "System settings and content tools",
+      "url": "/guide/admin/system.html",
+      "summary": "Staff guide for the Admin Overview, feature flags, maintenance mode, organization settings (thresholds, budget, index, XP rate), deadline suspensions, Build Lab and Atlas authoring, and AI model pricing.",
+      "section": "Records and system",
+      "headings": [
+        "Overview (ADMIN, AUDITOR)",
+        "Feature flags (ADMIN toggles; AUDITOR reads)",
+        "Maintenance mode (ADMIN)",
+        "Organization settings (ADMIN; AUDITOR reads)",
+        "Deadline suspensions (ADMIN with MFA)",
+        "Build Lab authoring (ADMIN)",
+        "Atlas authoring and community objectives (ADMIN)",
+        "AI model pricing registry (ADMIN, DMC_MEMBER)",
+        "Related guide pages"
+      ]
+    },
+    {
+      "title": "Overview (ADMIN, AUDITOR)",
+      "url": "/guide/admin/system.html#overview-admin-auditor",
+      "summary": "System settings and content tools",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Feature flags (ADMIN toggles; AUDITOR reads)",
+      "url": "/guide/admin/system.html#feature-flags-admin-toggles-auditor-reads",
+      "summary": "System settings and content tools",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Maintenance mode (ADMIN)",
+      "url": "/guide/admin/system.html#maintenance-mode-admin",
+      "summary": "System settings and content tools",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Organization settings (ADMIN; AUDITOR reads)",
+      "url": "/guide/admin/system.html#organization-settings-admin-auditor-reads",
+      "summary": "System settings and content tools",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Deadline suspensions (ADMIN with MFA)",
+      "url": "/guide/admin/system.html#deadline-suspensions-admin-with-mfa",
+      "summary": "System settings and content tools",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Build Lab authoring (ADMIN)",
+      "url": "/guide/admin/system.html#build-lab-authoring-admin",
+      "summary": "System settings and content tools",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Atlas authoring and community objectives (ADMIN)",
+      "url": "/guide/admin/system.html#atlas-authoring-and-community-objectives-admin",
+      "summary": "System settings and content tools",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "AI model pricing registry (ADMIN, DMC_MEMBER)",
+      "url": "/guide/admin/system.html#ai-model-pricing-registry-admin-dmc_member",
+      "summary": "System settings and content tools",
+      "section": "Records and system",
+      "headings": []
+    },
+    {
+      "title": "Related guide pages",
+      "url": "/guide/admin/system.html#related-guide-pages",
+      "summary": "System settings and content tools",
+      "section": "Records and system",
+      "headings": []
+    }
+  ]
+}

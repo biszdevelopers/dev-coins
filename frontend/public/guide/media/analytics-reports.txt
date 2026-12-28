@@ -1,0 +1,11 @@
+Analytics and reports
+Open Analytics to read the price index, supply report, and audit events.
+Administrators, auditors, evaluators, and council members see staff reports.
+
+- Open Analytics from Your account in the menu.
+- The Price index panel shows the latest snapshot, staleness warning, basket, and observations.
+- Staff roles also see Supply report, Analytics report, and Audit events.
+
+Result: Reports loaded
+- Analytics loaded the DCPI price index snapshot and staff reports from the live server.
+- Supply, analytics, and audit panels are visible to the administrator role.

@@ -67,6 +67,12 @@ jobs:
       - name: Build frontend assets
         run: pnpm run build
 
+      - name: Install documentation dependencies
+        run: pnpm --dir docs install --frozen-lockfile
+
+      - name: Build bundled documentation
+        run: pnpm run build:docs
+
       - name: Configure Release with Ninja
         run: |
           cmake -S . -B build/release -G Ninja \
@@ -265,6 +271,14 @@ jobs:
       - name: Build frontend assets
         shell: pwsh
         run: pnpm run build
+
+      - name: Install documentation dependencies
+        shell: pwsh
+        run: pnpm --dir docs install --frozen-lockfile
+
+      - name: Build bundled documentation
+        shell: pwsh
+        run: pnpm run build:docs
 
       - name: Configure Release
         run: |

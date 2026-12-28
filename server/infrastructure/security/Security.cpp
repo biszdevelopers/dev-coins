@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace dcms::infrastructure {
@@ -36,6 +37,11 @@ std::string bytesToHex(const unsigned char* data, std::size_t size)
 }
 
 constexpr char kBase32Alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+constexpr char kTemporaryUpper[] = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+constexpr char kTemporaryLower[] = "abcdefghijkmnopqrstuvwxyz";
+constexpr char kTemporaryDigit[] = "23456789";
+constexpr char kTemporaryAll[] =
+    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
 }  // namespace
 
@@ -73,6 +79,29 @@ std::string randomHex(std::size_t byteCount)
     std::vector<unsigned char> bytes(byteCount);
     randombytes_buf(bytes.data(), bytes.size());
     return bytesToHex(bytes.data(), bytes.size());
+}
+
+std::string generateTemporaryPassword(std::size_t length)
+{
+    if (length < 3 || length > 256)
+        throw std::runtime_error("invalid temporary password length");
+    auto pick = [](const char* alphabet, std::size_t size) {
+        return alphabet[randombytes_uniform(static_cast<std::uint32_t>(size))];
+    };
+    std::string password;
+    password.reserve(length);
+    password.push_back(pick(kTemporaryUpper, sizeof(kTemporaryUpper) - 1));
+    password.push_back(pick(kTemporaryLower, sizeof(kTemporaryLower) - 1));
+    password.push_back(pick(kTemporaryDigit, sizeof(kTemporaryDigit) - 1));
+    while (password.size() < length)
+        password.push_back(pick(kTemporaryAll, sizeof(kTemporaryAll) - 1));
+    for (std::size_t index = password.size() - 1; index > 0; --index)
+    {
+        const std::size_t other = randombytes_uniform(
+            static_cast<std::uint32_t>(index + 1));
+        std::swap(password[index], password[other]);
+    }
+    return password;
 }
 
 std::string sha256Hex(const std::string& input)

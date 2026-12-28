@@ -81,7 +81,8 @@ On Windows, replace the prefix with the extracted archive path, for example
 | Variable | Default | Notes |
 |---|---|---|
 | `DCMS_MIGRATIONS_DIR` | per engine | `database/migrations-postgres` or `database/migrations-sqlite` by default, relative to the working directory. A Linux release uses `/opt/dcms/current/share/dcms/migrations-postgres` or `migrations-sqlite`; a Windows zip uses `<prefix>\share\dcms\migrations-postgres` or `migrations-sqlite`. Set it explicitly for release installs. |
-| `DCMS_STATIC_DIR` | `frontend/public` | Frontend document root. A release install uses `/opt/dcms/current/share/dcms/frontend`. |
+| `DCMS_STATIC_DIR` | `frontend/public` | Frontend document root. A release install uses `/opt/dcms/current/share/dcms/frontend`. Bundled public guide pages live under `guide/` and reference docs under `docs/`; production startup fails if they are missing. |
+| `DCMS_ADMIN_GUIDE_DIR` | `<DCMS_STATIC_DIR>/../guide-admin` | Staff-only admin guide and demo media served at `/guide/admin/` after authentication and role checks. A release install uses `/opt/dcms/current/share/dcms/guide-admin`. Production startup fails if the directory or manifest is missing. |
 | `DCMS_CONTENT_DIR` | `content` | Build Lab and Atlas content. A release install uses `/opt/dcms/current/share/dcms/content`. |
 | `DCMS_EVIDENCE_ROOT` | `runtime-data` | Evidence object store, quarantine, and temporary chunks. Must be writable and outside the static directory. A service install uses `/var/lib/dcms/runtime-data`. |
 | `DCMS_EVIDENCE_MAX_BYTES` | `20971520` | Per-file upload limit, capped at 100 MB. Chunk bodies stay under the 1 MB request limit. |

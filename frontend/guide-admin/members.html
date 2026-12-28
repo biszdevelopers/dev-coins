@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Staff guide for finding members, adding members, inviting new members, resetting passwords with a temporary password, issuing recovery codes, suspending or reactivating accounts, revoking sessions, and anonymizing accounts.">
+<title>Members and accounts - DCMS Admin Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="admin">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="index.html">Admin guide</a>
+<span class="guide-badge">Admin guide</span>
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try members, password reset, sanctions, or audit">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Start here</h2><ul class="guide-nav-list"><li><a href="index.html">Admin guide</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">People</h2><ul class="guide-nav-list"><li><a href="members.html" class="active" aria-current="page">Members and accounts</a></li><li><a href="roles.html">Roles and permissions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Review</h2><ul class="guide-nav-list"><li><a href="reviews.html">Reviews, complaints, and sanctions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="money.html">Money, treasury, printing, and assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Records and system</h2><ul class="guide-nav-list"><li><a href="records.html">Records, disclosures, and audit</a></li><li><a href="system.html">System settings and content tools</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="index.html">Admin guide home</a></li>
+<li><span>People</span></li>
+<li aria-current="page">Members and accounts</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="members-and-accounts-admin-only">Members and accounts (ADMIN only)</h1>
+<p>This page covers the account tools on <strong>Admin → Members</strong> and the member-account tools on <strong>Admin → Operations</strong>: the member directory, adding a member, invitations, recovery codes, password resets, suspension, session revocation, and anonymization.</p>
+<p><strong>Who can read this page:</strong> ADMIN only. <strong>Who can perform the actions:</strong> ADMIN. Auditors have read-only access to the Members tab and the Operations complaint/abuse views; evaluators can read complaints and abuse flags but cannot change accounts. <strong>Before you start:</strong> enable MFA on <strong>Security</strong> if you have not already; some operations require a verified second factor.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-members-overview-light.png" data-dark="screenshots/admin-members-overview-dark.png" src="screenshots/admin-members-overview-light.png" alt="Administration Members tab with Search, Status, Role filters, Apply button, and the member table with Actions" loading="lazy" decoding="async"><figcaption>The Members tab lists accounts with status, MFA, roles, and available actions. Your own account shows Current account instead of actions.</figcaption></figure>
+<h2 id="find-a-member">Find a member</h2>
+<ol><li>Open <strong>Admin</strong> and choose the <strong>Members</strong> tab.</li><li>Fill the filters: <strong>Search</strong> (username or display name), <strong>Status</strong> (<strong>Any status</strong>, <strong>Active</strong>, <strong>Suspended</strong>), and <strong>Role</strong> (<strong>Any role</strong> or a specific role code such as <code>ADMIN</code> or <code>MARKET_ADMIN</code>).</li><li>Press <strong>Apply</strong>.</li><li>Read &quot;N member(s) matched.&quot; and the table: <strong>Username</strong>, <strong>Name</strong>, <strong>Status</strong>, <strong>MFA</strong>, <strong>Roles</strong>, <strong>Actions</strong>.</li></ol>
+<p>The <strong>Operations</strong> tab also shows a read-only <strong>Members</strong> table with <strong>Username</strong>, <strong>Display name</strong>, <strong>Status</strong>, <strong>Roles</strong>, and <strong>MFA</strong> for administrators.</p>
+<p><strong>Common errors:</strong> &quot;Could not load members.&quot; — reload or sign in again. Remember you cannot suspend, reset, revoke, or anonymize your own account from this table; it shows &quot;Current account&quot; instead.</p>
+<h2 id="add-a-member-directly">Add a member directly</h2>
+<p>Use this when you already know the member and want to create their account now. For self-service, use an invitation instead.</p>
+<ol><li>Open <strong>Admin → Operations</strong>.</li><li>In the <strong>Add a member</strong> panel, enter <strong>Username</strong>, <strong>Display name</strong>, and a <strong>Temporary password</strong> of at least 12 characters.</li><li>In <strong>Roles</strong>, select one or more of <strong>MARKET_ADMIN</strong>, <strong>BOUNTY_REVIEWER</strong>, <strong>AUDITOR</strong>, <strong>MEMBER</strong>.</li><li>Press <strong>Create member</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Member created.&quot; The member appears in the directory and can sign in with the username and temporary password. DCMS requires them to choose a new password before using the workspace. Give them the username and temporary password privately.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-members-add-light.png" data-dark="screenshots/admin-members-add-dark.png" src="screenshots/admin-members-add-light.png" alt="Operations tab Add a member panel with Username, Display name, Temporary password, Roles, and Create member" loading="lazy" decoding="async"><figcaption>Add a member with a temporary password and at least one role; the member must change the password at first sign-in.</figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter a username.&quot;; &quot;Enter a display name.&quot;; &quot;Enter a temporary password.&quot;; &quot;The password must be at least 12 characters.&quot;; &quot;Select at least one role.&quot;; the server rejects duplicate usernames or invalid roles.</p>
+<h2 id="create-an-invitation">Create an invitation</h2>
+<p>Invitations let a verified person create their own account. Each code works once and grants the opening allocation.</p>
+<ol><li>Open <strong>Admin → Operations</strong> and find <strong>Member invitations</strong>.</li><li>In <strong>Roles</strong>, pick optional roles (defaults to <strong>MEMBER</strong> when none is selected).</li><li>In <strong>Valid for hours</strong>, enter a duration from 1 to 720 (default 168, one week).</li><li>Press <strong>Create invitation</strong>.</li><li>The new code appears in the read-only field under &quot;Give this code to the new member. It is shown once.&quot; Click the field to select the code, then copy it and send it privately.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Invitation created.&quot; The list below (<strong>Code ID</strong>, <strong>Roles</strong>, <strong>Status</strong>, <strong>Created</strong>, <strong>Expires</strong>, <strong>Action</strong>) shows the invitation. The member redeems it on the sign-in page under <strong>Have an invitation code?</strong>. While the invitation is <strong>ACTIVE</strong>, press <strong>Revoke</strong> to cancel it.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-members-invite-light.png" data-dark="screenshots/admin-members-invite-dark.png" src="screenshots/admin-members-invite-light.png" alt="Member invitations panel with Roles, Valid for hours, Create invitation, issued code field, and invitations table" loading="lazy" decoding="async"><figcaption>The invitation code is shown once after creation; copy it to a private channel before leaving the page.</figcaption></figure>
+<figure class="guide-video" data-video="admin-invite-member"><video controls preload="none" poster="media/admin-invite-member.jpg" aria-label="Create and revoke a member invitation"><source src="media/admin-invite-member.mp4" type="video/mp4"><track kind="captions" src="media/admin-invite-member.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-invite-member.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Create and revoke a member invitation</span> <span class="guide-video-links"><a href="media/admin-invite-member.txt">Read transcript</a> <a href="media/admin-invite-member.vtt">Captions</a> <a href="media/admin-invite-member.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter a duration between 1 and 720 hours.&quot;; &quot;Could not load invitations.&quot;; &quot;Invitation revoked.&quot; after a successful revoke. If a member reports an invalid code, check that it is still <strong>ACTIVE</strong> and not expired, or create a new one.</p>
+<h2 id="issue-a-recovery-code-member-chooses-a-new-password">Issue a recovery code (member chooses a new password)</h2>
+<p>A recovery code is for a member who cannot sign in. It lets them choose their own new password, ends existing sessions, and (when <strong>Clear MFA</strong> is ticked) removes the old authenticator. This is different from <strong>Reset password</strong> on the Members tab, which sets a temporary password immediately.</p>
+<ol><li>Open <strong>Admin → Operations</strong> and find <strong>Issue a recovery code</strong>.</li><li>Enter the member's <strong>Username</strong>.</li><li>Enter <strong>Valid for minutes</strong> from 5 to 1440 (default 60).</li><li>Leave <strong>Clear MFA</strong> ticked if the member lost their authenticator; clear it if MFA should stay.</li><li>Press <strong>Issue recovery code</strong>.</li><li>Copy the code shown once under &quot;Give this code to the member. It is shown once.&quot; and give it to the member privately.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Recovery code issued.&quot; The member opens <strong>Forgot your password?</strong> on the sign-in page, enters the code, and chooses a new password. Existing sessions end.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-members-recovery-light.png" data-dark="screenshots/admin-members-recovery-dark.png" src="screenshots/admin-members-recovery-light.png" alt="Issue a recovery code panel with Username, Valid for minutes, Clear MFA, Issue recovery code, and issued code field" loading="lazy" decoding="async"><figcaption>Confirm the member's identity before issuing a recovery code; the code is shown once.</figcaption></figure>
+<figure class="guide-video" data-video="admin-recovery-code"><video controls preload="none" poster="media/admin-recovery-code.jpg" aria-label="Issue a recovery code for a locked-out member"><source src="media/admin-recovery-code.mp4" type="video/mp4"><track kind="captions" src="media/admin-recovery-code.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-recovery-code.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Issue a recovery code for a locked-out member</span> <span class="guide-video-links"><a href="media/admin-recovery-code.txt">Read transcript</a> <a href="media/admin-recovery-code.vtt">Captions</a> <a href="media/admin-recovery-code.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter a username.&quot;; &quot;Enter a duration between 5 and 1440 minutes.&quot;; &quot;No member with that username was found.&quot; The username must match an account loaded in the member directory.</p>
+<h2 id="reset-a-password-with-a-temporary-password">Reset a password with a temporary password</h2>
+<p>Use <strong>Reset password</strong> when you will give the member a new temporary password directly. Reset password sets a one-time temporary password, ends existing sessions, and clears MFA.</p>
+<ol><li>Open <strong>Admin → Members</strong>.</li><li>Find the member and press <strong>Reset password</strong> in their row.</li><li>Read the confirmation dialog titled &quot;Reset password for &lt;username&gt;&quot;. It warns: &quot;A temporary password will be shown once.&quot;, &quot;Existing sessions end.&quot;, and &quot;MFA will be cleared so the member can set up a new authenticator.&quot;</li><li>Press <strong>Reset password and MFA</strong> to continue, or cancel.</li><li>In the <strong>Temporary password for &lt;username&gt;</strong> panel, press <strong>Copy temporary password</strong> (the status says &quot;Copied to clipboard.&quot; or &quot;Password selected. Press Ctrl+C to copy.&quot;) and send it privately.</li><li>Press <strong>Close</strong> when you are done.</li></ol>
+<p><strong>What happens next:</strong> the member signs in with the temporary password and must choose a new password on the <strong>Choose a new password</strong> screen. Their old sessions are signed out and MFA is cleared, so they must enroll an authenticator again if they use MFA.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-members-reset-light.png" data-dark="screenshots/admin-members-reset-dark.png" src="screenshots/admin-members-reset-light.png" alt="Temporary password panel for a member with read-only Temporary password field, Copy temporary password, and Close" loading="lazy" decoding="async"><figcaption>The temporary password is shown once; copy it and send it privately, then press Close.</figcaption></figure>
+<figure class="guide-video" data-video="admin-reset-password"><video controls preload="none" poster="media/admin-reset-password.jpg" aria-label="Reset a member password and copy the temporary password"><source src="media/admin-reset-password.mp4" type="video/mp4"><track kind="captions" src="media/admin-reset-password.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-reset-password.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Reset a member password and copy the temporary password</span> <span class="guide-video-links"><a href="media/admin-reset-password.txt">Read transcript</a> <a href="media/admin-reset-password.vtt">Captions</a> <a href="media/admin-reset-password.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Reset password&quot; is not offered for the system account or your own account. If the server reports &quot;The password was reset, but no temporary password was returned. Reset again to get a new one.&quot;, repeat the reset to obtain a new temporary password. If the member loses the temporary password before using it, run Reset password again.</p>
+<h2 id="suspend-or-reactivate-a-member">Suspend or reactivate a member</h2>
+<ol><li>Open <strong>Admin → Members</strong> and find the member.</li><li>Press <strong>Suspend</strong> for an <strong>Active</strong> account, or <strong>Reactivate</strong> for a <strong>Suspended</strong> account.</li><li>The table reloads with the new status.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Member updated.&quot; Suspended members cannot use their account until reactivated. Suspension here is an account access control; formal sanctions with evidence and appeal rights are recorded separately under <strong>Operations → Sanctions</strong> (see <a href="reviews.html">Reviews, complaints, and sanctions</a>).</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-members-suspend-light.png" data-dark="screenshots/admin-members-suspend-dark.png" src="screenshots/admin-members-suspend-light.png" alt="Members table with a Suspend action on an active member and Member updated notice" loading="lazy" decoding="async"><figcaption>Suspend pauses access; Reactivate restores it. Both are audited.</figcaption></figure>
+<figure class="guide-video" data-video="admin-suspend-member"><video controls preload="none" poster="media/admin-suspend-member.jpg" aria-label="Suspend and reactivate a member account"><source src="media/admin-suspend-member.mp4" type="video/mp4"><track kind="captions" src="media/admin-suspend-member.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-suspend-member.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Suspend and reactivate a member account</span> <span class="guide-video-links"><a href="media/admin-suspend-member.txt">Read transcript</a> <a href="media/admin-suspend-member.vtt">Captions</a> <a href="media/admin-suspend-member.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> you cannot suspend yourself; the server refuses actions on the system account. If the button does nothing, reload the member list.</p>
+<h2 id="revoke-all-sessions-for-a-member">Revoke all sessions for a member</h2>
+<p>Use this when a member's session may be compromised or they need to be signed out everywhere without changing their password.</p>
+<ol><li>In <strong>Admin → Members</strong>, press <strong>Revoke sessions</strong> in the member's row.</li><li>Review the dialog &quot;Revoke sessions for &lt;username&gt;?&quot; — &quot;Every active session for this member will be signed out.&quot; and &quot;They can sign in again with their current password.&quot;</li><li>Press <strong>Revoke sessions</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Member sessions revoked.&quot; The member must sign in again with their current password. MFA and password are unchanged.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-members-sessions-light.png" data-dark="screenshots/admin-members-sessions-dark.png" src="screenshots/admin-members-sessions-light.png" alt="Revoke sessions confirmation dialog for a member" loading="lazy" decoding="async"><figcaption>Revoking sessions signs the member out everywhere without changing their password.</figcaption></figure>
+<h2 id="anonymize-a-member-account">Anonymize a member account</h2>
+<p>Anonymization permanently removes personal details from the account and cannot be undone. It is separate from account deletion requests, which arrive as complaints for review.</p>
+<ol><li>In <strong>Admin → Members</strong>, press <strong>Anonymize</strong> in the member's row.</li><li>In the dialog &quot;Anonymize &lt;username&gt;?&quot;, read the warning and type <code>ANONYMIZE</code> into <strong>Type ANONYMIZE to confirm</strong>.</li><li>Press <strong>Anonymize member</strong>.</li><li>If you type anything other than <code>ANONYMIZE</code>, nothing happens.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Member anonymized.&quot; and the member list reloads. Financial and audit records remain for accounting and legal retention; the personal details are removed. <strong>Common errors:</strong> the confirmation text is case sensitive and must be exactly <code>ANONYMIZE</code>; the action is not available for your own account or the system account.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-members-anonymize-light.png" data-dark="screenshots/admin-members-anonymize-dark.png" src="screenshots/admin-members-anonymize-light.png" alt="Anonymize confirmation dialog with the Type ANONYMIZE to confirm field" loading="lazy" decoding="async"><figcaption>Anonymization is permanent; type ANONYMIZE to confirm after reading the warning.</figcaption></figure>
+<h2 id="related-guide-pages">Related guide pages</h2>
+<ul><li><a href="roles.html">Roles and permissions</a> for assignable and read-only roles.</li><li><a href="reviews.html">Reviews, complaints, and sanctions</a> for sanctions, complaints, and abuse flags.</li><li><a href="records.html">Records, disclosures, and audit</a> to review the audit trail after account changes.</li><li>Public member guidance for the affected member lives on the sign-in page; give them the relevant instructions verbally or point them to the sign-in screen help.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="index.html"><span class="guide-pager-label">Previous</span> Admin guide</a><a class="guide-pager-next" href="roles.html"><span class="guide-pager-label">Next</span> Roles and permissions</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS staff guide. Do not share member secrets, recovery codes, or personal data.</p>
+<p class="guide-footer-links"><a href="index.html">Admin guide home</a> <a href="index.html">All admin pages</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,13 @@
+Pull cards with earned XP
+Spend earned XP on the Pull tab and open a new card.
+Alice starts with 300 earned XP; a single pull costs 100.
+
+- The Archive header shows earned XP, pulls available, level, fragments, and vouchers.
+- Select Single pull 100 XP on the Pull tab.
+- The pull result names the card, its rarity, and guarantee progress.
+- Open the Binder tab to see the new card copy.
+- The Achievements tab records the unlock.
+
+Result: Card pulled
+- 100 earned XP was spent and the card joined Alice's binder.
+- Guarantee progress updated and the First pull achievement unlocked.

@@ -1,0 +1,12 @@
+Submit an AI subsidy claim
+Claim part of the extra AI cost for an accepted bounty submission.
+The claim compares the model used with a lower-cost comparator.
+
+- Review the claim form, claims table, and appeals panel.
+- Fill in the accepted submission, models, usage, and quality scores.
+- Select Submit claim and read the calculated subsidy.
+
+Result: AI subsidy claim submitted
+- Calculated subsidy: 2.00 DC for the accepted submission.
+- The claim is listed in Claims with status Submitted.
+- A reviewer can now approve it against a spending envelope or reject it.

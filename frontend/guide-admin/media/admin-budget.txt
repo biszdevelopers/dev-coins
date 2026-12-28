@@ -1,0 +1,11 @@
+Update the procurement budget
+Save the organization procurement budget, then read the category budget in Treasury.
+Settings changes are audited and need a verified second factor.
+
+- Open Admin Settings and enter a new procurement budget in cents.
+- Select Save settings.
+- Open Treasury and the Budget tab to read the procurement budget.
+
+Result: Procurement budget saved
+- The organization procurement budget is now 75000 USD cents ($750.00).
+- Treasury Budget shows each category with committed, spent, and remaining USD.

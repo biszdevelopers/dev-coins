@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Fix common DCMS problems such as sign-in failures, missing sections, disabled features, stuck orders, upload errors, display issues, and session expiry.">
+<title>Troubleshooting - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html" class="active" aria-current="page">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Reference</span></li>
+<li aria-current="page">Troubleshooting</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="troubleshooting">Troubleshooting</h1>
+<p>Use this page when something does not work as expected. Start with the message shown in the app; most errors are specific and tell you which field to fix.</p>
+<h2 id="sign-in-and-account-access">Sign-in and account access</h2>
+<div class="guide-table-wrap"><table><thead><tr><th>Problem</th><th>What to do</th></tr></thead><tbody><tr><td>&quot;Invalid username or password.&quot;</td><td>Check spelling and use the show-password button. Usernames are not case sensitive; passwords are. If it still fails, ask an administrator for a recovery code (valid for a limited time) or a temporary password.</td></tr><tr><td>&quot;Your session expired or you need to sign in.&quot;</td><td>Sign in again. Unsaved form text is lost; saved records are not.</td></tr><tr><td>&quot;Enter the organization or classroom slug...&quot;</td><td>Open <strong>Signing in to a classroom or another organization?</strong> and enter the slug your administrator gave you. Leave it blank for the default organization.</td></tr><tr><td>Stuck at <strong>Choose a new password</strong></td><td>Enter the temporary password the administrator gave you, a new password of at least 12 characters, and your authenticator code if MFA is enabled. Ask for a new temporary password if the old one expired or was lost.</td></tr><tr><td>Lost your authenticator app</td><td>Ask an administrator to issue a recovery code with <strong>Clear MFA</strong> ticked, then set up MFA again under <strong>Security</strong>.</td></tr><tr><td>&quot;MFA is required to vote&quot; or &quot;MFA is required to record deadline suspensions&quot;</td><td>Enable MFA on <a href="security.html">Security</a>, then return to the task.</td></tr></tbody></table></div>
+<h2 id="a-section-or-button-is-missing">A section or button is missing</h2>
+<ul><li><strong>Feature disabled:</strong> administrators can turn features on or off. If a section in this guide is not in your navigation, the feature is probably off for your organization. Ask an administrator.</li><li><strong>Role needed:</strong> staff tools, voting, creating bounties, and some panels only appear for specific roles. For example, <strong>Cast your vote</strong> and <strong>Create a proposal</strong> need the DMC member role; <strong>Add an asset</strong> needs a DMC member or administrator; <strong>Manage shop</strong> needs an administrator or market administrator.</li><li><strong>Simple mode:</strong> turns off nothing, but reduces visible navigation to the main groups. Open <strong>All sections</strong> in the navigation to see the rest, or turn Simple mode off in the header.</li><li><strong>Wrong status:</strong> buttons such as <strong>Claim bounty</strong>, <strong>Submit work</strong>, <strong>Confirm delivery</strong>, <strong>Pay</strong> or <strong>Confirm</strong>, <strong>Cancel order</strong>, and <strong>Report defect</strong> appear only while the record is in the right status and you are the right person.</li></ul>
+<h2 id="could-not-load-messages">&quot;Could not load ...&quot; messages</h2>
+<p>A panel that says &quot;Could not load ...&quot; usually means the session expired or the server returned an error. Try:</p>
+<ol><li>Press <strong>Refresh</strong> on the panel or reload the browser page.</li><li>Sign out and sign in again.</li><li>If other pages work, the feature may be disabled or your role may not have access.</li><li>If the error repeats, note the exact message and time, and file a complaint or tell an administrator.</li></ol>
+<h2 id="evidence-uploads">Evidence uploads</h2>
+<ul><li><strong>&quot;The file exceeds the 20 MB limit.&quot;</strong> Compress or split the file before uploading.</li><li><strong>&quot;The file is empty.&quot;</strong> Choose a file with content.</li><li><strong>&quot;Enter the associated record id.&quot;</strong> Choose the association and paste the record id, or choose <strong>General</strong> if the file is not tied to a record.</li><li><strong>Upload stops part-way:</strong> keep the page open until progress reaches 100%. Very large files over a slow connection may fail at a chunk; try again on a stable connection.</li><li><strong>File stays Quarantined:</strong> it needs review by an administrator or auditor. A profile picture also needs <strong>Verified</strong> status and <strong>Organization</strong> visibility.</li></ul>
+<h2 id="money-orders-and-balances">Money, orders, and balances</h2>
+<ul><li><strong>Insufficient DC or units:</strong> check <strong>Wallet</strong> and open orders. Cancel open orders in <strong>Markets</strong> to release reserved funds.</li><li><strong>Order placed but not filled:</strong> limit orders wait for a matching order. Check <strong>Your orders</strong> and the order book; cancel and re-place if you want a different price.</li><li><strong>Wrong amount or recipient in a transfer:</strong> transfers are final. File a complaint with the transaction ID; an administrator will review it.</li><li><strong>DC-to-XP conversion failed with &quot;Get a new quote before confirming.&quot;</strong> The rate changed. Enter the amount and press <strong>Get quote</strong> again.</li><li><strong>Shop or print order stuck:</strong> Reserved shop orders need <strong>Confirm delivery</strong>; submitted print orders can be <strong>Cancel</strong>led for a refund until production starts.</li><li><strong>Escrow service order:</strong> the provider must <strong>Deliver</strong> and then the buyer must <strong>Confirm</strong> before payment releases. If work is wrong, open a <strong>Dispute</strong> before confirming.</li></ul>
+<h2 id="bounties-atlas-and-build-lab">Bounties, Atlas, and Build Lab</h2>
+<ul><li><strong>Cannot claim a bounty:</strong> it may no longer be <strong>OPEN</strong>, you may have created it, or you may be its reviewer. Registration deadlines are enforced.</li><li><strong>Cannot submit work:</strong> the bounty must be <strong>CLAIMED</strong> or <strong>REVISION_REQUESTED</strong>, and you must be the claimant or a joined team member.</li><li><strong>Chapter will not complete:</strong> check the chapter's <strong>Requirement</strong> column; a prerequisite chapter, Build Lab scenario, or accepted challenge may be missing.</li><li><strong>Build Lab card will not play:</strong> patch and regression cards need a defect target; investigation cards need a component. Check whose turn it is.</li></ul>
+<h2 id="display-and-accessibility">Display and accessibility</h2>
+<ul><li><strong>Text is too small:</strong> turn on <strong>Simple mode</strong> in the header or zoom the browser.</li><li><strong>Colors are hard to read or you prefer dark:</strong> press <strong>Dark mode</strong> (or <strong>Light mode</strong>) in the header. The choice is remembered in this browser and shared with this guide.</li><li><strong>Menus cover the screen on a phone:</strong> press <strong>Menu</strong> to close the navigation; use the guide's <strong>Contents</strong> button to open or hide its sidebar. Tables scroll horizontally when needed.</li><li><strong>Keyboard focus is hard to see:</strong> press Tab; a dotted outline marks the focused control.</li></ul>
+<h2 id="complaints-appeals-and-corrections">Complaints, appeals, and corrections</h2>
+<ul><li><strong>Complaint about a trade, conduct, or decision:</strong> use <strong>File a complaint</strong> on the <a href="dashboard.html">Dashboard</a> and keep the reference number.</li><li><strong>Sanction appeal:</strong> use the <strong>Sanctions</strong> panel on <a href="security.html">Security</a> within seven days.</li><li><strong>AI subsidy disagreement:</strong> use <strong>AI subsidy appeals</strong> on <a href="ai-subsidy.html">AI subsidy</a>.</li><li><strong>Account deletion:</strong> use <strong>Account deletion request</strong> on <a href="security.html">Security</a>. Financial and audit records may be retained.</li></ul>
+<h2 id="related-pages">Related pages</h2>
+<ul><li><a href="sign-in.html">Sign in, invitations, and account recovery</a></li><li><a href="statuses.html">Statuses</a></li><li><a href="glossary.html">Glossary</a></li><li><a href="dashboard.html">Dashboard</a></li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/statuses.html"><span class="guide-pager-label">Previous</span> Statuses</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

@@ -240,4 +240,24 @@ void AdminController::createRecovery(
     callback(response);
 }
 
+void AdminController::resetMemberPassword(
+    const drogon::HttpRequestPtr& request,
+    std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto response = guarded(
+        request, true, [&](const application::AuthContext& context) {
+            Json::Value body(Json::objectValue);
+            if (!request->body().empty())
+            {
+                requireJsonContentType(request);
+                body = jsonBody(request);
+            }
+            return jsonResponse(
+                application::MemberLifecycleService::resetMemberPassword(
+                    context, pathParameter(request, "id"), body),
+                201);
+        });
+    callback(response);
+}
+
 }  // namespace dcms::web

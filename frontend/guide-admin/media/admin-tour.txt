@@ -1,0 +1,18 @@
+Tour of the Admin page
+Sign in with MFA and walk through the staff tabs.
+The demo signs in as the seeded administrator.
+Every tab loads live data from the demo server.
+
+- Enter the administrator username and password.
+- Select Sign in, then enter the current authenticator code.
+- Open Admin from the Staff group.
+- Overview shows deployment statistics and recent activity.
+- Features lists every flag grouped by category.
+- Members lists accounts with status, MFA, roles, and actions.
+- Settings holds organization thresholds, budget, and rates.
+- Audit lists append-only events with actor and reference.
+- Operations gathers account tools, invitations, reviews, disclosures, and abuse review.
+
+Result: Admin tour complete
+- Overview, Features, Members, Settings, Audit, and Operations each loaded live data.
+- The administrator signed in with a verified MFA session.

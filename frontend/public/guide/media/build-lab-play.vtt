@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:05.419 --> 00:00:06.779
+The Scenarios tab lists published scenarios with Rewards and Start buttons.
+
+2
+00:00:06.779 --> 00:00:09.484
+In Deck builder, name a deck, choose 12 cards, and save it.
+
+3
+00:00:09.484 --> 00:00:10.571
+Back on Scenarios, choose the saved deck and start The first incident Solo.
+
+4
+00:00:10.571 --> 00:00:11.194
+Target the Web process component and play Debugger to reveal a hidden defect.
+
+5
+00:00:11.194 --> 00:00:13.722
+Select the defect and play Patch to fix it.
+
+6
+00:00:13.722 --> 00:00:18.370
+End turn to draw the next card and continue the scenario.

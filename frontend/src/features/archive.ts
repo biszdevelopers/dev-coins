@@ -1,6 +1,7 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
 import type { ApiError } from "../core/api-client";
 import { featureEnabled, getSession, hasAnyRole } from "../core/application";
+import { promptForText } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -13,10 +14,12 @@ import {
   selectEl,
   setNotice,
   showEmpty,
+  showError,
   showLoading,
 } from "../core/dom";
 import { countLabel, formatInteger, humanize, toNumber } from "../core/format";
 import { isRecord, readString } from "../core/json";
+import { termInfo } from "../core/labels";
 import { parsePositiveInteger } from "../core/validation";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -678,7 +681,7 @@ export function renderArchive(container: HTMLElement): void {
   container.appendChild(heading("Archive", 1));
   container.appendChild(
     paragraph(
-      "Collectible cards, pulls, crafting, and trades. Pulls cost earned XP. The odds and guarantees are listed below.",
+      "Collect cards, complete collections, craft cards from fragments, and trade with other members. Pulls cost earned XP, and the odds and guarantees are explained below. Every card you own is kept in your binder.",
       "muted",
     ),
   );
@@ -734,6 +737,12 @@ export function renderArchive(container: HTMLElement): void {
       top.appendChild(stat);
     }
     summary.appendChild(top);
+    summary.appendChild(
+      paragraph(
+        "Collection progress shows how many cards from each collection are in your binder.",
+        "muted small",
+      ),
+    );
     var progress = el("div", "collection-progress");
     for (index = 0; index < state.overview.collections.length; index += 1) {
       var collection = state.overview.collections[index];
@@ -769,8 +778,14 @@ export function renderArchive(container: HTMLElement): void {
   function loadOverview(callback?: () => void): void {
     get<unknown>("/archive/overview", function (error, data) {
       if (error) {
-        setNotice(feedback, error.message, "error");
-        showEmpty(summary, "Could not load the Archive.");
+        showError(
+          summary,
+          "Could not load the Archive. " + error.message,
+          function () {
+            loadOverview();
+          },
+          "/guide/archive.html",
+        );
         return;
       }
       state.overview = parseOverview(data);
@@ -822,7 +837,8 @@ export function renderArchive(container: HTMLElement): void {
     panel.appendChild(
       paragraph(
         countLabel(result.batch_size, "pull", "pulls") + ", " +
-          formatInteger(result.xp_cost) + " earned XP spent.",
+          formatInteger(result.xp_cost) + " earned XP spent. " +
+          "These cards are now in your binder. Select Inspect on a card for its details.",
         "muted small",
       ),
     );
@@ -865,6 +881,12 @@ export function renderArchive(container: HTMLElement): void {
   function renderPity(counters: Counters): HTMLElement {
     var panel = el("div", "pity-panel");
     panel.appendChild(heading("Guarantee progress", 3));
+    panel.appendChild(
+      paragraph(
+        "If a streak of pulls goes without a high-rarity card, a guarantee makes the next qualifying pull give you one. These counters show how close each guarantee is.",
+        "muted small",
+      ),
+    );
     function line(label: string, misses: number, threshold: number): string {
       var remaining = threshold - misses;
       if (remaining <= 1) {
@@ -884,7 +906,7 @@ export function renderArchive(container: HTMLElement): void {
     ) {
       panel.appendChild(
         paragraph(
-          "A featured guarantee is pending for a rarity. The next non-featured result of that rarity would normally activate it; the engine records and honors it.",
+          "A featured card guarantee is waiting for one rarity. The next regular card of that rarity will be replaced by the featured card, and the system records and honours that guarantee.",
           "small muted",
         ),
       );
@@ -904,10 +926,14 @@ export function renderArchive(container: HTMLElement): void {
     panel.appendChild(heading("Pull cards", 2));
     panel.appendChild(
       paragraph(
-        "Every ordinary pull produces exactly one card. Cost is fixed at 100 earned XP per card, independent of the DC conversion rate.",
+        "Every pull gives you exactly one card. One pull costs 100 earned XP, five cost 500, and ten cost 1,000. The price is fixed in XP and does not depend on the DC exchange rate. When you choose a pull, the XP is spent right away, the cards are added to your binder, and the result appears below.",
         "muted small",
       ),
     );
+    var xpTerm = termInfo("XP");
+    if (xpTerm) {
+      panel.appendChild(paragraph(xpTerm.label + ": " + xpTerm.description, "hint"));
+    }
     var options = el("div", "pull-options");
     var choices: Array<[number, string, number]> = [
       [1, "Single pull", 100],
@@ -964,7 +990,7 @@ export function renderArchive(container: HTMLElement): void {
         paragraph(
           countLabel(state.overview.xp.vouchers, "unredeemed voucher",
                      "unredeemed vouchers") +
-            ". A voucher selects one eligible ordinary card of any rarity with no additional XP.",
+            ". A selection voucher lets you choose one eligible ordinary card of any rarity at no extra XP. The chosen card goes straight to your binder and the voucher is used up.",
           "small",
         ),
       );
@@ -977,7 +1003,9 @@ export function renderArchive(container: HTMLElement): void {
     }
     panel.appendChild(heading("Recent acquisitions", 2));
     if (state.overview.recent.length === 0) {
-      panel.appendChild(paragraph("No cards yet.", "muted"));
+      panel.appendChild(
+        paragraph("No cards yet. Pull a card above to start your collection.", "muted"),
+      );
     } else {
       panel.appendChild(
         cardGrid(state.overview.recent, function (card) {
@@ -1031,6 +1059,12 @@ export function renderArchive(container: HTMLElement): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Redeem a selection voucher", 2));
+    panel.appendChild(
+      paragraph(
+        "Pick one eligible ordinary card below. Redeeming uses the voucher right away and adds a copy of the chosen card to your binder at no XP cost.",
+        "muted small",
+      ),
+    );
     var picker = selectEl("card_definition_id", []);
     panel.appendChild(formField("Card", picker));
     var status = alertBox();
@@ -1127,15 +1161,28 @@ export function renderArchive(container: HTMLElement): void {
       ]),
       function (error, data) {
         if (error) {
-          setNotice(feedback, error.message, "error");
-          showEmpty(body, "Could not load the binder.");
+          showError(
+            body,
+            "Could not load your binder. " + error.message,
+            loadBinder,
+            "/guide/archive.html",
+          );
           return;
         }
         state.binder = parseCards(data);
         clearChildren(body);
+        body.appendChild(
+          paragraph(
+            "Your binder holds the individual cards you own. Each copy is a separate card you can inspect, customize, trade, or dismantle for fragments.",
+            "muted small",
+          ),
+        );
         if (state.binder.length === 0) {
           body.appendChild(
-            paragraph("Your binder is empty. Use a pull or the catalog to begin.", "muted"),
+            paragraph(
+              "Your binder is empty. Pull a card on the Pull tab or buy one from the Catalog to start your collection.",
+              "muted",
+            ),
           );
           return;
         }
@@ -1159,6 +1206,12 @@ export function renderArchive(container: HTMLElement): void {
     var actions: Node[] = [];
     var status = alertBox();
     actions.push(status);
+    actions.push(
+      paragraph(
+        "Dismantling turns this card copy into fragments used to craft other cards. Customizing changes how the card looks and costs XP; it does not change collection progress. Listing puts the card on the card market for XP and locks it until the listing is sold or cancelled.",
+        "muted small",
+      ),
+    );
     if (card.tradable && !card.locked && card.instance_id) {
       var dismantle = buttonEl(
         "Dismantle for " +
@@ -1226,7 +1279,13 @@ export function renderArchive(container: HTMLElement): void {
       if (featureEnabled("card_market")) {
         var price = inputEl("price_xp", "number");
         price.setAttribute("min", "1");
-        actions.push(formField("List on the card market", price, "Whole XP price."));
+        actions.push(
+          formField(
+            "List on the card market",
+            price,
+            "Whole XP price. Buyers pay this price, and the card stays locked while listed.",
+          ),
+        );
         var list = buttonEl("List card", "button");
         list.addEventListener("click", function () {
           setNotice(status, "", "error");
@@ -1267,6 +1326,12 @@ export function renderArchive(container: HTMLElement): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Card catalog", 2));
+    panel.appendChild(
+      paragraph(
+        "The catalog lists every card in the Archive, including cards you do not own yet. Buy a copy with earned XP, craft one with fragments and XP, or add it to your wishlist for later. Choose Inspect to see the details and actions for a card.",
+        "muted small",
+      ),
+    );
     var filters = el("div", "filter-row");
     var collection = selectEl("collection", [{ value: "", label: "All collections" }]);
     var rarity = selectEl("rarity", [
@@ -1313,20 +1378,28 @@ export function renderArchive(container: HTMLElement): void {
         ]),
         function (error, data) {
           if (error) {
-            setNotice(feedback, error.message, "error");
-            showEmpty(results, "Could not load the catalog.");
+            showError(
+              results,
+              "Could not load the card catalog. " + error.message,
+              load,
+              "/guide/archive.html",
+            );
             return;
           }
           var cards = parseCards(data);
           clearChildren(results);
           if (cards.length === 0) {
-            results.appendChild(paragraph("No cards match these filters.", "muted"));
+            results.appendChild(
+              paragraph(
+                "No cards match these filters. Clear the search or choose All collections and All rarities to see more.",
+                "muted",
+              ),
+            );
             return;
           }
           results.appendChild(
             paragraph(
-              countLabel(cards.length, "card definition", "card definitions") +
-                ".",
+              countLabel(cards.length, "card", "cards") + " shown.",
               "muted small",
             ),
           );
@@ -1352,6 +1425,21 @@ export function renderArchive(container: HTMLElement): void {
     var actions: Node[] = [];
     var status = alertBox();
     actions.push(status);
+    if (card.achievement_only) {
+      actions.push(
+        paragraph(
+          "This achievement card is account-bound and cannot be bought or crafted. You can still add it to your wishlist.",
+          "muted small",
+        ),
+      );
+    } else {
+      actions.push(
+        paragraph(
+          "Buying adds a new copy to your binder right away for XP. Crafting consumes fragments and XP to create a copy. Adding to your wishlist only marks the card; it does not reserve or buy it.",
+          "muted small",
+        ),
+      );
+    }
     if (card.purchasable && !card.achievement_only) {
       var buy = buttonEl(
         "Buy for " + formatInteger(card.direct_price_xp) + " XP",
@@ -1426,7 +1514,7 @@ export function renderArchive(container: HTMLElement): void {
 
   function loadMarket(): void {
     if (!featureEnabled("card_market")) {
-      showEmpty(body, "The card market is disabled.");
+      showEmpty(body, "The card market is turned off for this club.");
       return;
     }
     clearChildren(body);
@@ -1434,7 +1522,7 @@ export function renderArchive(container: HTMLElement): void {
     panel.appendChild(heading("Card market", 2));
     panel.appendChild(
       paragraph(
-        "Digital cards settle in XP. The marketplace fee is 5%, rounded up, and is permanently removed from the XP economy.",
+        "Buy and sell cards with other members using XP. A seller lists a card at a whole XP price and a buyer pays that price. The marketplace keeps a 5% fee, rounded up, which is permanently removed from the XP economy. Offers let a buyer propose a price that the owner can accept, reject, or counter. Direct swaps exchange two exact card copies at once.",
         "muted small",
       ),
     );
@@ -1444,14 +1532,24 @@ export function renderArchive(container: HTMLElement): void {
 
     get<unknown>("/card-market/listings?limit=100", function (error, data) {
       if (error) {
-        setNotice(feedback, error.message, "error");
+        showError(
+          content,
+          "Could not load the card market. " + error.message,
+          loadMarket,
+          "/guide/archive.html",
+        );
         return;
       }
       var listings = parseListings(data);
       clearChildren(content);
       content.appendChild(heading("Active listings", 3));
       if (listings.length === 0) {
-        content.appendChild(paragraph("No active listings.", "muted"));
+        content.appendChild(
+          paragraph(
+            "No active listings. List an owned card from your binder to start selling.",
+            "muted",
+          ),
+        );
       } else {
         var index: number;
         for (index = 0; index < listings.length; index += 1) {
@@ -1582,7 +1680,12 @@ export function renderArchive(container: HTMLElement): void {
         return item.status === "ACTIVE";
       });
       if (active.length === 0) {
-        section.appendChild(paragraph("No active listings.", "muted"));
+        section.appendChild(
+          paragraph(
+            "No active listings of your own. Open a card in your binder to list it on the market.",
+            "muted",
+          ),
+        );
         return;
       }
       active.forEach(function (listing) {
@@ -1619,6 +1722,12 @@ export function renderArchive(container: HTMLElement): void {
   function loadOffers(parent: HTMLElement): void {
     var section = el("div", "market-section");
     section.appendChild(heading("Offers", 3));
+    section.appendChild(
+      paragraph(
+        "Received offers are waiting for you; sent offers are waiting for the other member. Accept agrees to the price, Reject declines it, and Counter on an offer you received proposes a different whole XP price for the buyer to answer.",
+        "muted small",
+      ),
+    );
     parent.appendChild(section);
     get<unknown>("/card-market/offers", function (error, data) {
       if (error) {
@@ -1673,7 +1782,10 @@ export function renderArchive(container: HTMLElement): void {
           var accept = buttonEl("Accept", "button", "button-primary");
           var reject = buttonEl("Reject", "button");
           var counter = buttonEl("Counter", "button");
-          (function (offerId: string, allowCounter: boolean) {
+          var offerContext =
+            text(raw, "name") + ": " + buyerUsername + " offered " +
+            formatInteger(asNumber(raw["price_xp"])) + " XP to " + ownerUsername + ".";
+          (function (offerId: string, allowCounter: boolean, context: string) {
             var buttons = allowCounter ? [accept, reject, counter] : [accept, reject];
             function setDisabled(disabled: boolean): void {
               var buttonIndex: number;
@@ -1713,23 +1825,44 @@ export function renderArchive(container: HTMLElement): void {
             });
             if (allowCounter) {
               counter.addEventListener("click", function () {
-                var value = window.prompt("Counter price in whole XP");
-                if (value === null) {
-                  return;
-                }
-                var parsed = parsePositiveInteger(value);
-                if (!parsed.ok) {
-                  setNotice(feedback, parsed.message, "error");
-                  return;
-                }
-                if (parsed.value > 1000000000) {
-                  setNotice(feedback, "Counter price must be 1000000000 XP or less.", "error");
-                  return;
-                }
-                respond("counter", parsed.value);
+                promptForText(
+                  {
+                    title: "Counter the offer",
+                    message:
+                      "Propose a different price back to the buyer. They can then accept or reject your counter.",
+                    details: [context],
+                    confirmLabel: "Send counter",
+                    cancelLabel: "Cancel",
+                    fields: [
+                      {
+                        name: "counter_price_xp",
+                        label: "Counter price in whole XP",
+                        type: "text",
+                        inputMode: "numeric",
+                        hint: "Enter a whole number from 1 to 1000000000 XP.",
+                        required: true,
+                      },
+                    ],
+                  },
+                  function (value) {
+                    if (value === null) {
+                      return;
+                    }
+                    var parsed = parsePositiveInteger(value);
+                    if (!parsed.ok) {
+                      setNotice(feedback, parsed.message, "error");
+                      return;
+                    }
+                    if (parsed.value > 1000000000) {
+                      setNotice(feedback, "Counter price must be 1000000000 XP or less.", "error");
+                      return;
+                    }
+                    respond("counter", parsed.value);
+                  },
+                );
               });
             }
-          })(text(raw, "id"), isBuyerOffer);
+          })(text(raw, "id"), isBuyerOffer, offerContext);
           row.appendChild(accept);
           row.appendChild(reject);
           if (isBuyerOffer) {
@@ -1753,6 +1886,12 @@ export function renderArchive(container: HTMLElement): void {
   function loadSwaps(parent: HTMLElement): void {
     var section = el("div", "market-section");
     section.appendChild(heading("Direct swaps", 3));
+    section.appendChild(
+      paragraph(
+        "A swap trades one card from your binder for one exact card copy owned by another member. Both cards move together, or neither does. Choose one of your unlocked cards and enter the other card's instance id to propose a swap.",
+        "muted small",
+      ),
+    );
     parent.appendChild(section);
     var formHost = el("div");
     section.appendChild(formHost);
@@ -1763,8 +1902,11 @@ export function renderArchive(container: HTMLElement): void {
       ]),
       function (binderError, binderData) {
         if (binderError) {
-          formHost.appendChild(
-            paragraph("Could not load your binder for swap proposals.", "muted small"),
+          showError(
+            formHost,
+            "Could not load your binder for swap proposals. " + binderError.message,
+            loadMarket,
+            "/guide/archive.html",
           );
           return;
         }
@@ -1841,7 +1983,7 @@ export function renderArchive(container: HTMLElement): void {
       if (!isRecord(data) || !Array.isArray(data["items"]) || data["items"].length === 0) {
         section.appendChild(
           paragraph(
-            "No swap proposals. Swaps transfer both exact card instances together or neither.",
+            "No swap proposals yet. Propose one above; swaps transfer both exact card copies together or neither.",
             "muted",
           ),
         );
@@ -1931,7 +2073,7 @@ export function renderArchive(container: HTMLElement): void {
       }
       var listings = parseListings(data);
       if (listings.length === 0) {
-        section.appendChild(paragraph("No completed sales.", "muted"));
+        section.appendChild(paragraph("No completed sales yet.", "muted"));
         return;
       }
       var index: number;
@@ -1963,8 +2105,12 @@ export function renderArchive(container: HTMLElement): void {
     showLoading(body, "Loading scratch cards...");
     get<unknown>("/archive/scratch", function (error, data) {
       if (error) {
-        setNotice(feedback, error.message, "error");
-        showEmpty(body, "Could not load scratch cards.");
+        showError(
+          body,
+          "Could not load scratch cards. " + error.message,
+          loadScratch,
+          "/guide/archive.html",
+        );
         return;
       }
       var items: ScratchItem[] = [];
@@ -1999,12 +2145,17 @@ export function renderArchive(container: HTMLElement): void {
       panel.appendChild(heading("Scratch cards", 2));
       panel.appendChild(
         paragraph(
-          "One entitlement per week for a qualifying contribution. The result is fixed before you reveal it.",
+          "Scratch cards are weekly rewards for taking part. You earn one per week for a qualifying contribution, and the outcome is fixed before you reveal it. Choose Scratch to reveal the outcome and add it to your account.",
           "muted small",
         ),
       );
       if (items.length === 0) {
-        panel.appendChild(paragraph("No entitlements yet.", "muted"));
+        panel.appendChild(
+          paragraph(
+            "No scratch cards yet. A qualifying contribution earns one each week.",
+            "muted",
+          ),
+        );
       }
       items.forEach(function (item) {
         var row = el("div", "scratch-row" + (item.status === "REVEALED" ? " revealed" : ""));
@@ -2055,8 +2206,12 @@ export function renderArchive(container: HTMLElement): void {
     showLoading(body, "Loading achievements...");
     get<unknown>("/archive/achievements", function (error, data) {
       if (error) {
-        setNotice(feedback, error.message, "error");
-        showEmpty(body, "Could not load achievements.");
+        showError(
+          body,
+          "Could not load achievements. " + error.message,
+          loadAchievements,
+          "/guide/archive.html",
+        );
         return;
       }
       var items: AchievementItem[] = [];
@@ -2090,10 +2245,18 @@ export function renderArchive(container: HTMLElement): void {
       panel.appendChild(heading("Achievements", 2));
       panel.appendChild(
         paragraph(
-          "Achievement cards are account-bound records of verified accomplishment. They cannot be bought, sold, or dismantled.",
+          "Achievements record verified accomplishments on your account, and some award an account-bound card. Achievement cards cannot be bought, sold, or dismantled.",
           "muted small",
         ),
       );
+      if (items.length === 0) {
+        panel.appendChild(
+          paragraph(
+            "No achievements are defined yet. They appear here when unlocked through verified contributions.",
+            "muted",
+          ),
+        );
+      }
       var grid = el("div", "achievement-grid");
       items.forEach(function (item) {
         var row = el("div", "achievement-row" + (item.awarded ? " awarded" : ""));
@@ -2114,6 +2277,12 @@ export function renderArchive(container: HTMLElement): void {
       panel.appendChild(grid);
       if (hasAnyRole(["ARCHIVE_ADMIN", "ADMIN"])) {
         panel.appendChild(heading("Grant a manual achievement", 3));
+        panel.appendChild(
+          paragraph(
+            "Manual grants award an achievement to a member right away without waiting for the automatic check. Enter the exact member username and achievement code, plus a reference to the evidence.",
+            "muted small",
+          ),
+        );
         var form = el("div", "grant-form");
         var username = inputEl("username", "text");
         var code = inputEl("code", "text");

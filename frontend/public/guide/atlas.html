@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Follow learning campaigns, complete chapters, submit challenge evidence, and track community objectives.">
+<title>Atlas - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html" class="active" aria-current="page">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Learn and collect</span></li>
+<li aria-current="page">Atlas</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="atlas">Atlas</h1>
+<p>Atlas is the learning campaign. Regions group chapters that connect Build Lab scenarios, reviewed challenges, and short readings. Each first completion pays its XP once. Community objectives add shared goals that pay every participant when settled.</p>
+<p><strong>Who this is for:</strong> every signed-in member when the Atlas feature is enabled. Reviewers and administrators also see the challenge review queue; administrators can create and manage community objectives. <strong>Before you start:</strong> sign in.</p>
+<figure class="guide-shot"><img data-light="screenshots/atlas-overview-light.png" data-dark="screenshots/atlas-overview-dark.png" src="screenshots/atlas-overview-light.png" alt="Atlas page showing campaign progress, regions with chapter tables and readings, and challenges" loading="lazy" decoding="async"><figcaption>Atlas regions list chapters with their status, requirement, and a Complete chapter button when available.</figcaption></figure>
+<h2 id="complete-a-chapter">Complete a chapter</h2>
+<ol><li>Open <strong>Atlas</strong> from <strong>Learn and collect</strong>.</li><li>Read the campaign progress line: &quot;Campaign progress: X of Y chapters completed.&quot;</li><li>In a region, find a chapter with status <strong>AVAILABLE</strong>. Read its <strong>Requirement</strong> column — it tells you what you need first (for example a Build Lab scenario or an accepted challenge).</li><li>Press <strong>Complete chapter</strong>.</li><li>Read the chapter's knowledge entry shown below the table.</li></ol>
+<p><strong>What happens next:</strong> &quot;Chapter completed.&quot; The chapter pays its XP once, unlocks later chapters, and campaign progress updates. Ended seasons remain readable. <strong>Common errors:</strong> the <strong>Complete chapter</strong> button only appears for <strong>AVAILABLE</strong> chapters. If it is rejected, the requirement (prerequisite chapter, scenario, or challenge) is not yet met; the requirement column names it.</p>
+<figure class="guide-shot"><img data-light="screenshots/atlas-chapter-complete-light.png" data-dark="screenshots/atlas-chapter-complete-dark.png" src="screenshots/atlas-chapter-complete-light.png" alt="Atlas region with a chapter marked Complete and campaign progress updated" loading="lazy" decoding="async"><figcaption>Completing an available chapter pays its XP once and updates campaign progress.</figcaption></figure>
+<h2 id="submit-a-challenge">Submit a challenge</h2>
+<p>Challenges ask for evidence that a reviewer checks against a rubric.</p>
+<ol><li>Scroll to the challenge list. Each challenge shows its prompt, difficulty, XP reward, required evidence, rubric table (<strong>Criterion</strong>, <strong>Weight</strong>, <strong>What is checked</strong>), and your latest submission status, score, and feedback.</li><li>Enter your evidence in <strong>Evidence</strong> (at least 20 characters). Use <a href="evidence.html">Evidence</a> to upload files and reference them here.</li><li>Press <strong>Submit evidence</strong> (or <strong>Submit another attempt</strong> after a revision or rejection).</li><li>Wait for a reviewer decision: <strong>Accepted</strong>, <strong>Revision requested</strong>, or <strong>Rejected</strong>, with a score 0-100 and feedback.</li></ol>
+<p><strong>What happens next:</strong> &quot;Evidence submitted for review.&quot; Accepted challenges pay their XP and can unlock chapter requirements. You may submit another attempt unless the challenge is already <strong>ACCEPTED</strong>.</p>
+<p>Administrators also see <strong>Atlas authoring</strong> (region, challenge, and chapter drafts plus <strong>Publish</strong>) on this screen; those staff-only tools are documented in the staff Admin guide available inside the app.</p>
+<figure class="guide-shot"><img data-light="screenshots/atlas-challenge-submit-light.png" data-dark="screenshots/atlas-challenge-submit-dark.png" src="screenshots/atlas-challenge-submit-light.png" alt="Atlas challenge with rubric table, Evidence text area, and Submit evidence button" loading="lazy" decoding="async"><figcaption>Challenges show the rubric before you submit so you can cover every criterion.</figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter your evidence.&quot; / &quot;Evidence must be at least 20 characters.&quot; Submitting is not possible after the challenge is accepted.</p>
+<h2 id="community-objectives">Community objectives</h2>
+<p>When the community feature is enabled, <strong>Community objectives</strong> lists shared goals with <strong>Title</strong>, <strong>Verified source</strong>, progress (<strong>current / threshold</strong>), <strong>Participants</strong>, <strong>Your contribution</strong>, <strong>Reward XP</strong>, <strong>Ends</strong>, and <strong>Status</strong>.</p>
+<ul><li>Every member can read progress and their own contribution.</li><li>Each verified contribution from the chosen source (<strong>Accepted bounty contributions</strong>, <strong>Accepted Atlas challenges</strong>, or <strong>Completed Build Lab sessions</strong>) inside the time window counts toward the threshold.</li><li>When the objective is settled, every participant receives the stated XP once.</li></ul>
+<p><strong>Administrators</strong> create objectives:</p>
+<ol><li>Fill <strong>Code</strong> (lowercase slug, 3-80 characters), <strong>Title</strong>, <strong>Description</strong>, <strong>Verified source</strong>, optional <strong>Source filter</strong> (a bounty category, challenge kind, or Build Lab mode), <strong>Threshold</strong>, <strong>Reward XP per participant</strong>, and optional <strong>Starts</strong> and <strong>Ends</strong>.</li><li>Press <strong>Create objective</strong>.</li><li>In the objectives table, press <strong>Settle</strong> to check and pay a completed objective, or <strong>Cancel</strong> and confirm to stop it.</li></ol>
+<p><strong>What happens next:</strong> &quot;Objective created.&quot; / &quot;Settlement checked.&quot; / &quot;Objective cancelled.&quot; Cancelling is final and nobody receives the reward. <strong>Common errors:</strong> &quot;Code must be a lowercase slug of 3 to 80 characters.&quot;; &quot;Enter a title.&quot;; threshold and reward XP must be positive whole numbers.</p>
+<figure class="guide-shot"><img data-light="screenshots/atlas-objective-create-light.png" data-dark="screenshots/atlas-objective-create-dark.png" src="screenshots/atlas-objective-create-light.png" alt="Community objectives panel with Create objective form and objectives table with Settle and Cancel actions" loading="lazy" decoding="async"><figcaption>Administrators create objectives; progress counts verified contributions inside the time window.</figcaption></figure>
+<figure class="guide-video" data-video="atlas-objective"><video controls preload="none" poster="media/atlas-objective.jpg" aria-label="Create and settle a community objective"><source src="media/atlas-objective.mp4" type="video/mp4"><track kind="captions" src="media/atlas-objective.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/atlas-objective.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Create and settle a community objective</span> <span class="guide-video-links"><a href="media/atlas-objective.txt">Read transcript</a> <a href="media/atlas-objective.vtt">Captions</a> <a href="media/atlas-objective.mp4">Download video</a></span></figcaption></figure>
+<h2 id="challenge-review-reviewers-and-administrators">Challenge review (reviewers and administrators)</h2>
+<ol><li>Open <strong>Atlas</strong> and scroll to <strong>Challenge review queue</strong>.</li><li>The table lists pending submissions (<strong>Challenge</strong>, <strong>Member</strong>, <strong>Submitted</strong>, <strong>Evidence</strong>).</li><li>In the review form choose the <strong>Submission</strong>, <strong>Decision</strong> (<strong>Accepted</strong>, <strong>Revision requested</strong>, <strong>Rejected</strong>), <strong>Score</strong> (0-100), and <strong>Feedback</strong>.</li><li>Press <strong>Record review</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Review recorded.&quot; Accepted challenges pay XP and may satisfy chapter requirements. <strong>Common errors:</strong> &quot;Select a submission.&quot;; &quot;Enter a score between 0 and 100.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/atlas-review-queue-light.png" data-dark="screenshots/atlas-review-queue-dark.png" src="screenshots/atlas-review-queue-light.png" alt="Challenge review queue with submission table and Submission, Decision, Score, Feedback, Record review form" loading="lazy" decoding="async"><figcaption>Reviewers record a decision, score, and feedback for each pending Atlas submission.</figcaption></figure>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="build-lab.html">Build Lab</a> for the scenarios chapters often require.</li><li><a href="bounties.html">Bounties</a> for accepted contributions that count toward objectives.</li><li><a href="evidence.html">Evidence</a> for uploading supporting files.</li><li><a href="glossary.html">Glossary</a> for <strong>Chapter</strong>, <strong>Challenge</strong>, <strong>Community objective</strong>, and <strong>XP</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/build-lab.html"><span class="guide-pager-label">Previous</span> Build Lab</a><a class="guide-pager-next" href="/guide/profile.html"><span class="guide-pager-label">Next</span> Profile</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

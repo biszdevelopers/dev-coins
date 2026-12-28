@@ -1,0 +1,11 @@
+Reveal a weekly scratch card
+Scratch the current week's card to reveal its fixed reward.
+A qualifying contribution earns one scratch card each week.
+
+- Open the Scratch cards tab.
+- Select Scratch on the current week's row.
+- The outcome is revealed once and recorded on the row.
+
+Result: Scratch card revealed
+- The weekly scratch card was revealed through the Archive.
+- The outcome was added to Alice's account and the entitlement closed.

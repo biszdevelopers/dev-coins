@@ -17,7 +17,9 @@ RUN if [ -f package.json ]; then \
         && pnpm run build; \
     else \
         echo "No package.json found for the frontend build" >&2; exit 1; \
-    fi
+    fi \
+    && pnpm --dir docs install --frozen-lockfile \
+    && pnpm run build:docs
 
 FROM ubuntu:24.04 AS build
 ENV DEBIAN_FRONTEND=noninteractive
@@ -81,6 +83,7 @@ COPY --from=build /src/database/migrations-postgres /app/database/migrations-pos
 COPY --from=build /src/database/migrations-sqlite /app/database/migrations-sqlite
 COPY --from=build /src/content /app/content
 COPY --from=frontend /src/frontend/public /app/frontend/public
+COPY --from=frontend /src/frontend/guide-admin /app/frontend/guide-admin
 COPY infrastructure/docker/entrypoint.sh /usr/local/bin/dcms-entrypoint
 RUN chmod 0755 /usr/local/bin/dcms-entrypoint /usr/local/bin/dcms-server \
     && chown -R dcms:dcms /app

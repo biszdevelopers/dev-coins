@@ -1,0 +1,124 @@
+#dcms-demo-cursor {
+  position: fixed;
+  z-index: 2147483646;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid #ffffff;
+  background: #000000;
+  pointer-events: none;
+  border-radius: 50% !important;
+  box-shadow: 0 0 0 1px #000000 !important;
+}
+
+.dcms-demo-ripple {
+  position: fixed;
+  z-index: 2147483645;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2px solid #ffff00;
+  border-radius: 50% !important;
+  pointer-events: none;
+  animation: dcms-demo-ripple 0.45s ease-out forwards;
+}
+
+@keyframes dcms-demo-ripple {
+  from { opacity: 1; transform: scale(0.5); }
+  to { opacity: 0; transform: scale(2.2); }
+}
+
+#dcms-demo-caption {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2147483644;
+  display: none;
+  padding: 10px 18px;
+  border-top: 2px solid #6a8fc9;
+  background: #152238;
+  color: #ffffff;
+  font: 16px/1.4 Arial, Helvetica, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+#dcms-demo-caption.visible {
+  display: block;
+}
+
+#dcms-demo-step {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 2147483644;
+  display: none;
+  max-width: 46%;
+  padding: 5px 10px;
+  border: 1px solid #1a3a6b;
+  border-top-color: #6a8fc9;
+  border-left-color: #6a8fc9;
+  background: #ffffcc;
+  color: #333300;
+  font: bold 13px/1.35 Arial, Helvetica, sans-serif;
+  pointer-events: none;
+}
+
+#dcms-demo-step.visible {
+  display: block;
+}
+
+#dcms-demo-card {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  background: #d4d0c8;
+  color: #000000;
+  font: 20px/1.5 Arial, Helvetica, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+#dcms-demo-card.visible {
+  display: flex;
+}
+
+#dcms-demo-card .demo-card-panel {
+  max-width: 760px;
+  padding: 28px 34px;
+  border: 2px solid #1a3a6b;
+  background: #ffffff;
+  text-align: left;
+}
+
+#dcms-demo-card h1 {
+  margin: 0 0 10px;
+  color: #1a3a6b;
+  font-size: 34px;
+}
+
+#dcms-demo-card p {
+  margin: 0 0 10px;
+}
+
+#dcms-demo-card .demo-card-kicker {
+  margin-bottom: 6px;
+  color: #555555;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+#dcms-demo-focus {
+  position: fixed;
+  z-index: 2147483643;
+  display: none;
+  border: 3px solid #cc0000;
+  background: rgba(255, 255, 0, 0.12);
+  pointer-events: none;
+}

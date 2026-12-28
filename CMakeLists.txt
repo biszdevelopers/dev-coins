@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(dcms VERSION 0.4.2 LANGUAGES CXX)
+project(dcms VERSION 0.5.0 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -156,6 +156,7 @@ install(TARGETS dcms-server RUNTIME DESTINATION bin COMPONENT dcms)
 install(DIRECTORY database/migrations-postgres/ DESTINATION share/dcms/migrations-postgres COMPONENT dcms)
 install(DIRECTORY database/migrations-sqlite/ DESTINATION share/dcms/migrations-sqlite COMPONENT dcms)
 install(DIRECTORY frontend/public/ DESTINATION share/dcms/frontend COMPONENT dcms)
+install(DIRECTORY frontend/guide-admin/ DESTINATION share/dcms/guide-admin COMPONENT dcms)
 install(DIRECTORY content/ DESTINATION share/dcms/content COMPONENT dcms)
 install(FILES scripts/transfer-db.py DESTINATION share/dcms/scripts COMPONENT dcms)
 

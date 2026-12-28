@@ -1,0 +1,13 @@
+WEBVTT
+
+1
+00:00:05.416 --> 00:00:07.304
+Unread notifications are highlighted and show a Mark read button.
+
+2
+00:00:07.304 --> 00:00:08.741
+Select Mark read on the notification.
+
+3
+00:00:08.741 --> 00:00:13.880
+The notice is no longer highlighted and the unread count drops.

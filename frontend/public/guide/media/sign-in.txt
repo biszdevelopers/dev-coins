@@ -1,0 +1,11 @@
+Sign in to DCMS
+Use your username and password to open your workspace.
+This demo signs in as Alice, a club member.
+
+- Enter your username and password.
+- Select Sign in.
+- Your dashboard opens with your balance and next steps.
+
+Result: Signed in
+- Alice reached the dashboard.
+- The session stays active until sign-out or expiry.

@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:05.424 --> 00:00:06.983
+Open the Author tab. Administrators see the scenario list and authoring form.
+
+2
+00:00:06.983 --> 00:00:08.552
+Fill Code, Title, Mode, Difficulty, Reward XP, and a valid Definition JSON.
+
+3
+00:00:08.552 --> 00:00:10.202
+Select Save draft to validate and store version 1.
+
+4
+00:00:10.202 --> 00:00:11.737
+Select Publish to make the saved scenario available to members.
+
+5
+00:00:11.737 --> 00:00:17.078
+The Scenarios tab now lists the published scenario for members.

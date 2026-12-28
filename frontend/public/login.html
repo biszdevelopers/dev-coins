@@ -12,19 +12,27 @@
     <meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)" />
     <title>Sign in - DCMS</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/css/app.css?v=0.4.2" />
+    <script src="/assets/theme.js?v=0.5.0"></script>
+    <link rel="stylesheet" href="/css/app.css?v=0.5.0" />
   </head>
   <body class="login-page">
+    <div class="login-toolbar">
+      <a href="/guide/" target="_blank" rel="noopener">Need help signing in?</a>
+      <button type="button" data-simple-toggle>Simple mode: off</button>
+      <button type="button" data-theme-toggle>Dark mode</button>
+    </div>
     <main class="login-box">
       <h1>DevCoin Member System</h1>
-      <p class="muted">Sign in to manage wallets, markets, bounties, and governance.</p>
+      <p class="muted">
+        Sign in to manage wallets, markets, bounties, and governance.
+      </p>
 
       <div id="login-notice" class="alert alert-info" role="status" hidden></div>
       <div id="login-alert" class="alert alert-error" role="alert" hidden></div>
 
       <form id="login-form" novalidate>
         <fieldset>
-          <legend>Account</legend>
+          <legend>Sign in</legend>
           <div class="form-row">
             <label for="username">Username</label>
             <input
@@ -35,20 +43,6 @@
               autocapitalize="none"
               required
             />
-          </div>
-          <div class="form-row">
-            <label for="organization">Organization</label>
-            <input
-              id="organization"
-              name="organization_slug"
-              type="text"
-              autocomplete="organization"
-              autocapitalize="none"
-              aria-describedby="organization-hint"
-            />
-            <p class="hint" id="organization-hint">
-              Leave blank for the default developers club, or enter the classroom slug.
-            </p>
           </div>
           <div class="form-row">
             <label for="password">Password</label>
@@ -76,124 +70,150 @@
         </fieldset>
       </form>
 
-      <p class="muted small">Access is restricted to organization members.</p>
-
-      <form id="register-form" novalidate>
-        <fieldset>
-          <legend>Redeem an invitation</legend>
-          <p class="hint">
-            Membership is verified by an administrator. Enter the one-time invitation
-            code you were given.
+      <details class="login-option" id="organization-details">
+        <summary>Signing in to a classroom or another organization?</summary>
+        <div class="form-row">
+          <label for="organization">Organization or classroom slug</label>
+          <input
+            id="organization"
+            name="organization_slug"
+            type="text"
+            autocomplete="organization"
+            autocapitalize="none"
+            aria-describedby="organization-hint"
+          />
+          <p class="hint" id="organization-hint">
+            Leave blank for the default developers club. Enter the slug only when your administrator gave you one.
           </p>
-          <div class="form-row">
-            <label for="register-token">Invitation code</label>
-            <input
-              id="register-token"
-              name="token"
-              type="text"
-              autocomplete="one-time-code"
-              autocapitalize="none"
-              spellcheck="false"
-              required
-            />
-          </div>
-          <div class="form-row">
-            <label for="register-username">Username</label>
-            <input
-              id="register-username"
-              name="username"
-              type="text"
-              autocomplete="username"
-              autocapitalize="none"
-              required
-            />
-            <p class="hint">3-40 characters using a-z, 0-9, underscore, dot, or dash.</p>
-          </div>
-          <div class="form-row">
-            <label for="register-display-name">Display name</label>
-            <input
-              id="register-display-name"
-              name="display_name"
-              type="text"
-              autocomplete="name"
-              required
-            />
-          </div>
-          <div class="form-row">
-            <label for="register-password">Password</label>
-            <input
-              id="register-password"
-              name="password"
-              type="password"
-              autocomplete="new-password"
-              required
-            />
-          </div>
-          <div class="form-row">
-            <label for="register-confirm">Confirm password</label>
-            <input
-              id="register-confirm"
-              name="confirm_password"
-              type="password"
-              autocomplete="new-password"
-              required
-            />
-          </div>
-          <div id="register-alert" class="alert alert-error" role="alert" hidden></div>
-          <div id="register-notice" class="alert alert-info" role="status" hidden></div>
-          <button type="submit" class="button-primary" id="register-submit">
-            Create account
-          </button>
-        </fieldset>
-      </form>
+        </div>
+      </details>
 
-      <form id="recover-form" novalidate>
-        <fieldset>
-          <legend>Recover an account</legend>
-          <p class="hint">
-            Ask an administrator for a one-time recovery code. Resetting the
-            password ends every existing session.
-          </p>
-          <div class="form-row">
-            <label for="recover-token">Recovery code</label>
-            <input
-              id="recover-token"
-              name="token"
-              type="text"
-              autocomplete="one-time-code"
-              autocapitalize="none"
-              spellcheck="false"
-              required
-            />
-          </div>
-          <div class="form-row">
-            <label for="recover-password">New password</label>
-            <input
-              id="recover-password"
-              name="new_password"
-              type="password"
-              autocomplete="new-password"
-              required
-            />
-          </div>
-          <div class="form-row">
-            <label for="recover-confirm">Confirm new password</label>
-            <input
-              id="recover-confirm"
-              name="confirm_password"
-              type="password"
-              autocomplete="new-password"
-              required
-            />
-          </div>
-          <div id="recover-alert" class="alert alert-error" role="alert" hidden></div>
-          <div id="recover-notice" class="alert alert-info" role="status" hidden></div>
-          <button type="submit" class="button-primary" id="recover-submit">
-            Reset password
-          </button>
-        </fieldset>
-      </form>
+      <details class="login-option" id="invite-details">
+        <summary>Have an invitation code?</summary>
+        <form id="register-form" novalidate>
+          <fieldset>
+            <legend>Redeem an invitation</legend>
+            <p class="hint">
+              Membership is verified by an administrator. Enter the one-time invitation code you were given, then choose your username and password.
+            </p>
+            <div class="form-row">
+              <label for="register-token">Invitation code</label>
+              <input
+                id="register-token"
+                name="token"
+                type="text"
+                autocomplete="one-time-code"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+              />
+            </div>
+            <div class="form-row">
+              <label for="register-username">Username</label>
+              <input
+                id="register-username"
+                name="username"
+                type="text"
+                autocomplete="username"
+                autocapitalize="none"
+                required
+              />
+              <p class="hint">3-40 characters using a-z, 0-9, underscore, dot, or dash.</p>
+            </div>
+            <div class="form-row">
+              <label for="register-display-name">Display name</label>
+              <input
+                id="register-display-name"
+                name="display_name"
+                type="text"
+                autocomplete="name"
+                required
+              />
+            </div>
+            <div class="form-row">
+              <label for="register-password">Password</label>
+              <input
+                id="register-password"
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                required
+              />
+              <p class="hint">Use at least 12 characters.</p>
+            </div>
+            <div class="form-row">
+              <label for="register-confirm">Confirm password</label>
+              <input
+                id="register-confirm"
+                name="confirm_password"
+                type="password"
+                autocomplete="new-password"
+                required
+              />
+            </div>
+            <div id="register-alert" class="alert alert-error" role="alert" hidden></div>
+            <div id="register-notice" class="alert alert-info" role="status" hidden></div>
+            <button type="submit" class="button-primary" id="register-submit">
+              Create account
+            </button>
+          </fieldset>
+        </form>
+      </details>
+
+      <details class="login-option" id="recover-details">
+        <summary>Forgot your password?</summary>
+        <form id="recover-form" novalidate>
+          <fieldset>
+            <legend>Recover an account</legend>
+            <p class="hint">
+              Ask an administrator for a one-time recovery code or temporary password. Resetting the password ends every existing session.
+            </p>
+            <div class="form-row">
+              <label for="recover-token">Recovery code</label>
+              <input
+                id="recover-token"
+                name="token"
+                type="text"
+                autocomplete="one-time-code"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+              />
+            </div>
+            <div class="form-row">
+              <label for="recover-password">New password</label>
+              <input
+                id="recover-password"
+                name="new_password"
+                type="password"
+                autocomplete="new-password"
+                required
+              />
+              <p class="hint">Use at least 12 characters.</p>
+            </div>
+            <div class="form-row">
+              <label for="recover-confirm">Confirm new password</label>
+              <input
+                id="recover-confirm"
+                name="confirm_password"
+                type="password"
+                autocomplete="new-password"
+                required
+              />
+            </div>
+            <div id="recover-alert" class="alert alert-error" role="alert" hidden></div>
+            <div id="recover-notice" class="alert alert-info" role="status" hidden></div>
+            <button type="submit" class="button-primary" id="recover-submit">
+              Reset password
+            </button>
+          </fieldset>
+        </form>
+      </details>
+
+      <p class="muted small">
+        Access is restricted to organization members. <a href="/guide/sign-in.html" target="_blank" rel="noopener">Read the sign-in guide</a>.
+      </p>
     </main>
-    <script src="/assets/login.js?v=0.4.2"></script>
+    <script src="/assets/login.js?v=0.5.0"></script>
   </body>
 </html>

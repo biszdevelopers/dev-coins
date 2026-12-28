@@ -1,0 +1,12 @@
+Redeem an invitation
+Create your account with a one-time invitation code.
+The 64-character code works once and spaces are ignored.
+
+- Open Have an invitation code? and enter the code with your chosen details.
+- Select Create account.
+- Sign in with the username and password you just chose.
+- The new member dashboard opens with the opening balance.
+
+Result: Invitation redeemed
+- The invitation created the member account invited.member.
+- Signing in opens the new member dashboard and wallet.

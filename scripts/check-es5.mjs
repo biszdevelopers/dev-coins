@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { parse } from "acorn";
 
 const files = ["frontend/public/assets/app.js", "frontend/public/assets/login.js"];
+const parseOnlyFiles = [
+  "frontend/public/assets/theme.js",
+  "frontend/public/guide/guide.js",
+  "frontend/guide-admin/guide.js",
+];
 
 const forbidden = [
   ["fetch", /\bfetch\s*\(/],
@@ -48,6 +53,24 @@ for (const file of files) {
       console.error(file + ": forbidden runtime feature found: " + label);
       failed = true;
     }
+  }
+}
+
+for (const file of parseOnlyFiles) {
+  let source;
+  try {
+    source = readFileSync(file, "utf8");
+  } catch (error) {
+    console.error(file + ": cannot read bundle: " + error.message);
+    failed = true;
+    continue;
+  }
+  try {
+    parse(source, { ecmaVersion: 5, sourceType: "script" });
+    console.log(file + ": ES5 parse OK (" + source.length + " bytes)");
+  } catch (error) {
+    console.error(file + ": not ES5: " + error.message);
+    failed = true;
   }
 }
 

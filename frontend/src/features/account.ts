@@ -9,6 +9,7 @@ import {
   formField,
   heading,
   inputEl,
+  linkEl,
   paragraph,
   setHidden,
   setNotice,
@@ -18,6 +19,12 @@ import {
   textAreaEl,
   wrapTable,
 } from "../core/dom";
+import { confirmAction } from "../core/dialogs";
+import {
+  addPasswordVisibilityToggles,
+  normalizeOneTimeCode,
+  safeNextPath,
+} from "../core/forms";
 import { formatDc, formatUtc, humanize, toNumber } from "../core/format";
 import { isRecord } from "../core/json";
 import type {
@@ -76,10 +83,14 @@ export function initLoginPage(): void {
   var mfaRowEl: HTMLElement = mfaRow;
   var submitEl: HTMLButtonElement = submit;
 
+  addPasswordVisibilityToggles(document);
+  var organizationDetails = document.getElementById("organization-details");
   if (notice && window.location.search.indexOf("expired=1") !== -1) {
-    notice.textContent = "Your session expired. Sign in again.";
+    notice.textContent = "Your session expired or you need to sign in. Sign in again to continue.";
     setHidden(notice, false);
   }
+  var nextPath = safeNextPath(window.location.search);
+  var nextDestination = nextPath || "index.html";
 
   function showAlert(message: string): void {
     if (!alert) {
@@ -142,6 +153,9 @@ export function initLoginPage(): void {
         submitEl.textContent = originalLabel;
         if (error) {
           if (error.code === "ORGANIZATION_REQUIRED") {
+            if (organizationDetails) {
+              organizationDetails.setAttribute("open", "open");
+            }
             showAlert("Enter the organization or classroom slug, then sign in again.");
             organizationEl.focus();
             return;
@@ -176,7 +190,19 @@ export function initLoginPage(): void {
           showAlert("Sign in failed. The server response was invalid.");
           return;
         }
-        window.location.href = "index.html";
+        var member = isRecord(data["member"]) ? data["member"] : {};
+        if (member["password_change_required"] === true) {
+          try {
+            if (window.sessionStorage) {
+              window.sessionStorage.setItem("dcms.nextAfterPasswordChange", nextPath);
+            }
+          } catch (error) {
+            void error;
+          }
+          window.location.href = "index.html";
+          return;
+        }
+        window.location.href = nextDestination;
       },
       { suppressUnauthorized: true },
     );
@@ -221,7 +247,7 @@ export function initLoginPage(): void {
       if (registerNotice) {
         setHidden(registerNotice, true);
       }
-      var token = registerTokenEl.value.trim().toLowerCase();
+      var token = normalizeOneTimeCode(registerTokenEl.value);
       var username = registerUsernameEl.value.trim().toLowerCase();
       var displayName = registerDisplayEl.value.trim();
       var password = registerPasswordEl.value;
@@ -317,7 +343,7 @@ export function initLoginPage(): void {
       if (recoverNotice) {
         setHidden(recoverNotice, true);
       }
-      var token = recoverTokenEl.value.trim().toLowerCase();
+      var token = normalizeOneTimeCode(recoverTokenEl.value);
       var password = recoverPasswordEl.value;
       var confirm = recoverConfirmEl.value;
       if (!/^[0-9a-f]{64}$/.test(token)) {
@@ -429,6 +455,42 @@ export function renderDashboard(container: HTMLElement): void {
 
   var sectionError = alertBox();
   container.appendChild(sectionError);
+
+  var quickPanel = el("div", "panel quick-panel");
+  quickPanel.appendChild(heading("Start here", 2));
+  quickPanel.appendChild(
+    paragraph(
+      "Choose what you want to do. Each link opens the right screen, and the guide explains the steps.",
+      "muted",
+    ),
+  );
+  var quickLinks = el("div", "quick-links");
+  var quickItems: Array<[string, string, string]> = [
+    ["#wallet", "Check my DC and XP", "See balances and recent wallet entries."],
+    ["#bounties", "Find work to earn DC", "Browse open bounties and submit completed work."],
+    ["#markets", "Buy or sell items", "Place a market order or review your holdings."],
+    ["/guide/dashboard.html", "Open the guide", "See step-by-step help with pictures and videos."],
+  ];
+  var quickIndex: number;
+  for (quickIndex = 0; quickIndex < quickItems.length; quickIndex += 1) {
+    var quickItem = quickItems[quickIndex];
+    if (!quickItem) {
+      continue;
+    }
+    var quickLink = linkEl(quickItem[0], quickItem[1]);
+    quickLink.className = "quick-link";
+    if (quickItem[0].indexOf("/guide/") === 0) {
+      quickLink.setAttribute("target", "_blank");
+      quickLink.setAttribute("rel", "noopener");
+    }
+    var quickHint = paragraph(quickItem[2], "hint");
+    var quickCard = el("div", "quick-card");
+    quickCard.appendChild(quickLink);
+    quickCard.appendChild(quickHint);
+    quickLinks.appendChild(quickCard);
+  }
+  quickPanel.appendChild(quickLinks);
+  container.appendChild(quickPanel);
 
   var summaryPanel = el("div", "panel");
   summaryPanel.appendChild(heading("Wallets", 2));
@@ -691,33 +753,48 @@ export function renderDashboard(container: HTMLElement): void {
       return;
     }
 
-    var originalLabel = transferButton.textContent;
-    transferButton.disabled = true;
-    transferButton.textContent = "Sending...";
-
-    post<{ transaction_id?: string; amount?: number; recipient_username?: string }>(
-      "/transfers",
+    confirmAction(
       {
-        recipient_username: recipient,
-        amount: transferAmount,
-        description: description,
+        title: "Send DC",
+        message: "Check the details before sending. Transfers cannot be undone.",
+        details: [
+          "Recipient: " + recipient,
+          "Amount: " + formatDc(transferAmount) +
+            (description ? " | Note: " + description : ""),
+        ],
+        confirmLabel: "Send " + formatDc(transferAmount),
+        cancelLabel: "Go back",
       },
-      function (error, data) {
-        transferButton.disabled = false;
-        transferButton.textContent = originalLabel;
-        if (error) {
-          setNotice(transferFeedback, error.message, "error");
-          return;
-        }
-        var confirmation = "Sent " + formatDc(transferAmount) + " to " + recipient + ".";
-        if (data && data.transaction_id) {
-          confirmation += " Transaction ID: " + data.transaction_id + ".";
-        }
-        setNotice(transferFeedback, confirmation, "success");
-        transferForm.reset();
-        loadWallets();
+      function () {
+        var originalLabel = transferButton.textContent;
+        transferButton.disabled = true;
+        transferButton.textContent = "Sending...";
+
+        post<{ transaction_id?: string; amount?: number; recipient_username?: string }>(
+          "/transfers",
+          {
+            recipient_username: recipient,
+            amount: transferAmount,
+            description: description,
+          },
+          function (error, data) {
+            transferButton.disabled = false;
+            transferButton.textContent = originalLabel;
+            if (error) {
+              setNotice(transferFeedback, error.message, "error");
+              return;
+            }
+            var confirmation = "Sent " + formatDc(transferAmount) + " to " + recipient + ".";
+            if (data && data.transaction_id) {
+              confirmation += " Transaction ID: " + data.transaction_id + ".";
+            }
+            setNotice(transferFeedback, confirmation, "success");
+            transferForm.reset();
+            loadWallets();
+          },
+          { idempotencyKey: generateIdempotencyKey() },
+        );
       },
-      { idempotencyKey: generateIdempotencyKey() },
     );
   });
 

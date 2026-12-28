@@ -68,7 +68,8 @@ async function login(page, username, password, organization = "") {
   await form.getByLabel("Username").fill(username);
   await form.getByLabel("Password").fill(password);
   if (organization) {
-    await form.getByLabel("Organization").fill(organization);
+    await page.locator("#organization-details > summary").click();
+    await page.locator("#organization-details").getByLabel("Organization or classroom slug").fill(organization);
   }
   await form.getByRole("button", { name: "Sign in" }).click();
 
@@ -103,7 +104,14 @@ async function expectNoHorizontalOverflow(page, label) {
 }
 
 async function visitSection(page, label) {
-  await page.getByRole("link", { name: label, exact: true }).click();
+  const menu = page.locator("#menu-toggle");
+  if (await menu.isVisible().catch(() => false)) {
+    const expanded = await menu.getAttribute("aria-expanded");
+    if (expanded !== "true") {
+      await menu.click();
+    }
+  }
+  await page.locator("#nav-links").getByRole("link", { name: label, exact: true }).click();
   await page.waitForTimeout(300);
   await expect(page.locator("#app-view")).not.toBeEmpty();
 }
@@ -167,16 +175,18 @@ test.describe("DCMS member browser flow", () => {
       await page.goto("/login.html?expired=1");
       await expect(page.locator("#login-notice")).toBeVisible();
       await expect(page.locator("#login-form")).toBeVisible();
-      await expect(page.locator("#register-form")).toBeVisible();
-      await expect(page.locator("#recover-form")).toBeVisible();
+      await expect(page.locator("#register-form")).toBeHidden();
+      await expect(page.locator("#recover-form")).toBeHidden();
       await expect(
         page.locator("#login-form").getByRole("button", { name: "Sign in" }),
       ).toBeVisible();
+      await page.locator("#invite-details > summary").click();
       await expect(
         page
           .locator("#register-form")
           .getByRole("button", { name: "Create account" }),
       ).toBeVisible();
+      await page.locator("#recover-details > summary").click();
       await expect(
         page
           .locator("#recover-form")
@@ -230,9 +240,9 @@ test.describe("DCMS member browser flow", () => {
       }
     }
 
-    await page.getByRole("link", { name: "Markets" }).click();
+    await visitSection(page, "Markets");
     await expect(page.locator("#app-view")).toContainText(/market/i);
-    await page.getByRole("link", { name: "Archive" }).click();
+    await visitSection(page, "Archive");
     await expect(page.locator("#app-view")).toContainText(/archive|pull/i);
     const archiveOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
@@ -246,10 +256,10 @@ test.describe("DCMS member browser flow", () => {
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(String(error)));
     await page.goto("/index.html");
-    await page.waitForURL(/\/login\.html\?expired=1$/);
+    await page.waitForURL(/\/login\.html\?expired=1/);
     const notice = page.locator("#login-notice");
     await expect(notice).toBeVisible();
-    await expect(notice).toHaveText("Your session expired. Sign in again.");
+    await expect(notice).toContainText("Your session expired or you need to sign in. Sign in again to continue.");
     await expect(page.locator("#login-form")).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
@@ -293,7 +303,7 @@ test.describe("DCMS member browser flow", () => {
     expect(response.headers()["cache-control"] || "").toContain("no-cache");
     expect(response.headers()["cache-control"] || "").toContain("no-transform");
     const css = await response.text();
-    expect(css).toContain("@media (prefers-color-scheme: dark)");
+    expect(css).toContain('html[data-theme="dark"]');
     expect(css).toContain("color-scheme: dark");
   });
 
@@ -309,11 +319,16 @@ test.describe("DCMS member browser flow", () => {
     await page.goto("/login.html");
     await expect(
       page.getByRole("group", { name: "Redeem an invitation" }),
+    ).toBeHidden();
+    await page.locator("#invite-details > summary").click();
+    await expect(
+      page.getByRole("group", { name: "Redeem an invitation" }),
     ).toBeVisible();
     await page.getByLabel("Invitation code").fill("not-a-code");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.locator("#register-alert")).toContainText("64-character");
 
+    await page.locator("#recover-details > summary").click();
     await expect(
       page.getByRole("group", { name: "Recover an account" }),
     ).toBeVisible();

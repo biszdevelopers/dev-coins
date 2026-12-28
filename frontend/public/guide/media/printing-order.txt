@@ -1,0 +1,11 @@
+Order a print
+Choose an active edition, enter delivery details, and pay in DC.
+Delivery addresses are handled as private evidence.
+
+- Select the edition and enter a delivery address.
+- Select Submit print order.
+- Open My print orders to track progress.
+
+Result: Print order submitted
+- 10.00 DC was charged for the edition.
+- The order is listed with status Submitted and can be cancelled before approval.

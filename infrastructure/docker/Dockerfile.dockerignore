@@ -12,7 +12,8 @@ uploads
 node_modules
 frontend/node_modules
 frontend/build
-frontend/public/assets
+frontend/public/assets/*
+!frontend/public/assets/theme.js
 docs/node_modules
 docs/.vitepress/cache
 docs/.vitepress/dist

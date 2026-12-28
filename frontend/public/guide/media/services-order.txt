@@ -1,0 +1,11 @@
+Order a service
+Reserve DC in escrow until you confirm the work is complete.
+Bob orders Alice's patch review for 50.00 DC.
+
+- Find the listing and select Order.
+- Review the escrow explanation and choose Order service.
+- The order appears under Orders with the provider able to mark delivery.
+
+Result: Service ordered
+- 50.00 DC was moved from Bob's wallet into escrow.
+- Alice can mark the work delivered; Bob can then confirm completion.

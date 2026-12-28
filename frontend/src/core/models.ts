@@ -6,6 +6,7 @@ export interface Member {
   display_name?: string;
   status?: string;
   mfa_enabled?: boolean;
+  password_change_required?: boolean;
   roles?: string[];
   organization?: Organization | null;
 }

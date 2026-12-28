@@ -12,6 +12,7 @@ import {
   selectEl,
   setNotice,
   showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -60,6 +61,12 @@ export function renderProfile(container: HTMLElement): void {
       "muted",
     ),
   );
+  container.appendChild(
+    paragraph(
+      "Edit your details and mastery selection below, look up another member's published profile, or see the verified contribution leaderboard.",
+      "muted small",
+    ),
+  );
 
   var ownNotice = alertBox();
   var ownBody = el("div");
@@ -79,16 +86,18 @@ export function renderProfile(container: HTMLElement): void {
     renderMasteryAward(awardBody, tracks, loadOwn);
   }
 
-  function loadOwn(): void {
+  function loadOwn(keepNotice?: boolean): void {
     showLoading(ownBody, "Loading your profile...");
     get<unknown>("/profiles/me", function (error, data) {
       if (error) {
-        showEmpty(ownBody, "Could not load your profile.");
+        showError(ownBody, "Could not load your profile.", loadOwn, "/guide/profile.html");
         setNotice(ownNotice, error.message, "error");
         return;
       }
       tracks = tracksFrom(data);
-      setNotice(ownNotice, "", "error");
+      if (!keepNotice) {
+        setNotice(ownNotice, "", "error");
+      }
       buildOwn(data);
       refreshAwardForm();
     });
@@ -102,6 +111,12 @@ export function renderProfile(container: HTMLElement): void {
     }
     var panel = el("div", "panel");
     panel.appendChild(heading("Your details", 2));
+    panel.appendChild(
+      paragraph(
+        "These details appear on your profile when it is visible to organization members. Choose what to include with the visibility and show options below.",
+        "muted small",
+      ),
+    );
 
     if (typeof data["avatar_evidence_id"] === "string") {
       var picture = document.createElement("img");
@@ -169,17 +184,41 @@ export function renderProfile(container: HTMLElement): void {
         selectedOption.selected = true;
       }
     }
-    form.appendChild(formField("Biography", biography));
+    form.appendChild(
+      formField("Biography", biography, "A short introduction shown on your published profile."),
+    );
     form.appendChild(
       formField("Profile picture", avatar, "Only a verified, organization-visible image can be selected."),
     );
-    form.appendChild(formField("Favorite card", favorite));
-    form.appendChild(formField("Visibility", visibility));
-    form.appendChild(formField("Show accepted contributions", showContributions));
-    form.appendChild(formField("Show collection", showCollection));
-    form.appendChild(formField("Show achievements", showAchievements));
     form.appendChild(
-      formField("Selected mastery tracks", selected, "Hold Ctrl or Command to select more than one."),
+      formField("Favorite card", favorite, "Optional. Shown on your published profile."),
+    );
+    form.appendChild(
+      formField(
+        "Visibility",
+        visibility,
+        "Private keeps your profile hidden. Visible to organization members publishes it to member lookup and the leaderboard.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Show accepted contributions",
+        showContributions,
+        "Include accepted contributions in your published profile.",
+      ),
+    );
+    form.appendChild(
+      formField("Show collection", showCollection, "Include your Archive collection summary."),
+    );
+    form.appendChild(
+      formField("Show achievements", showAchievements, "Include achievements you have earned."),
+    );
+    form.appendChild(
+      formField(
+        "Selected mastery tracks",
+        selected,
+        "Hold Ctrl or Command to select more than one. If you select any tracks, the mastery table below shows only those tracks.",
+      ),
     );
     var save = buttonEl("Save profile", "submit", "button-primary");
     form.appendChild(save);
@@ -277,7 +316,7 @@ export function renderProfile(container: HTMLElement): void {
             return;
           }
           setNotice(ownNotice, "Profile saved.", "success");
-          loadOwn();
+          loadOwn(true);
         },
       );
     });
@@ -286,7 +325,7 @@ export function renderProfile(container: HTMLElement): void {
     masteryPanel.appendChild(heading("Your mastery", 2));
     masteryPanel.appendChild(
       paragraph(
-        "A mastery stage is awarded by an administrator after reviewing evidence. It is a verified credential, not a purchase.",
+        "A mastery stage is awarded by an administrator after reviewing evidence. It is a verified credential, not a purchase. Select mastery tracks above to filter this table.",
         "muted small",
       ),
     );
@@ -359,9 +398,11 @@ function renderMasteryAward(
   var evidence = textAreaEl("evidence", 3);
   var submit = buttonEl("Award stage", "submit", "button-primary");
   form.appendChild(formField("Member", member));
-  form.appendChild(formField("Track", track));
-  form.appendChild(formField("Stage", stage));
-  form.appendChild(formField("Evidence", evidence, "At least 20 characters."));
+  form.appendChild(formField("Track", track, "The skill track for this award."));
+  form.appendChild(formField("Stage", stage, "Stages rise from 1 - Explorer to 5 - Fellow."));
+  form.appendChild(
+    formField("Evidence", evidence, "At least 20 characters describing the evidence."),
+  );
   form.appendChild(submit);
   panel.appendChild(notice);
   panel.appendChild(form);
@@ -428,12 +469,18 @@ function renderMasteryAward(
 function renderLookup(container: HTMLElement): void {
   var panel = el("div", "panel");
   panel.appendChild(heading("Member profiles", 2));
+  panel.appendChild(
+    paragraph(
+      "Enter a member's username to view their published profile. Private profiles show only a short notice.",
+      "muted small",
+    ),
+  );
   var notice = alertBox();
   var form = document.createElement("form");
   form.setAttribute("novalidate", "novalidate");
   var username = inputEl("username", "text");
   var submit = buttonEl("View profile", "submit");
-  form.appendChild(formField("Username", username));
+  form.appendChild(formField("Username", username, "The member's exact username."));
   form.appendChild(submit);
   var body = el("div");
   panel.appendChild(notice);
@@ -441,11 +488,11 @@ function renderLookup(container: HTMLElement): void {
   panel.appendChild(body);
   container.appendChild(panel);
 
-  form.addEventListener("submit", function (event) {
-    event.preventDefault();
+  function loadMember(): void {
     var name = username.value.trim();
     if (!name) {
       setNotice(notice, "Enter a username.", "error");
+      username.focus();
       return;
     }
     submit.disabled = true;
@@ -453,13 +500,18 @@ function renderLookup(container: HTMLElement): void {
     get<unknown>("/profiles/member/" + encodeURIComponent(name), function (error, data) {
       submit.disabled = false;
       if (error) {
-        showEmpty(body, "Could not load the profile.");
         setNotice(notice, error.message, "error");
+        showError(body, "Could not load the profile.", loadMember, "/guide/profile.html");
         return;
       }
       setNotice(notice, "", "error");
       renderPublicProfile(body, data);
     });
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    loadMember();
   });
 }
 
@@ -483,6 +535,12 @@ function renderPublicProfile(container: HTMLElement, data: unknown): void {
       "@" + readString(data, "username") + " - verified level " +
         String(data["verified_level"] || 1) + " (" +
         String(data["verified_xp"] || 0) + " verified XP)",
+      "muted small",
+    ),
+  );
+  panel.appendChild(
+    paragraph(
+      "Verified level and XP reflect verified activity, not DC balances.",
       "muted small",
     ),
   );
@@ -624,37 +682,46 @@ function renderLeaderboard(container: HTMLElement): void {
   panel.appendChild(body);
   container.appendChild(panel);
 
-  showLoading(body, "Loading leaderboard...");
-  get<unknown>("/profiles/leaderboard", function (error, data) {
-    if (error) {
-      showEmpty(body, "Could not load the leaderboard.");
-      return;
-    }
-    var items = readItems(data);
-    if (items.length === 0) {
-      showEmpty(body, "No member has published a profile yet.");
-      return;
-    }
-    var rows: string[][] = [];
-    var index: number;
-    for (index = 0; index < items.length; index += 1) {
-      var item = items[index];
-      if (!isRecord(item)) {
-        continue;
+  function loadLeaderboard(): void {
+    showLoading(body, "Loading leaderboard...");
+    get<unknown>("/profiles/leaderboard", function (error, data) {
+      if (error) {
+        showError(
+          body,
+          "Could not load the leaderboard.",
+          loadLeaderboard,
+          "/guide/profile.html",
+        );
+        return;
       }
-      rows.push([
-        String(index + 1),
-        readString(item, "display_name"),
-        String(item["verified_level"] || 0),
-        String(item["verified_xp"] || 0),
-        String(item["mastery_count"] || 0),
-      ]);
-    }
-    clearChildren(body);
-    body.appendChild(
-      wrapTable(
-        tableEl(["Rank", "Member", "Level", "Verified XP", "Mastery stages"], rows),
-      ),
-    );
-  });
+      var items = readItems(data);
+      if (items.length === 0) {
+        showEmpty(body, "No member has published a profile yet.");
+        return;
+      }
+      var rows: string[][] = [];
+      var index: number;
+      for (index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        if (!isRecord(item)) {
+          continue;
+        }
+        rows.push([
+          String(index + 1),
+          readString(item, "display_name"),
+          String(item["verified_level"] || 0),
+          String(item["verified_xp"] || 0),
+          String(item["mastery_count"] || 0),
+        ]);
+      }
+      clearChildren(body);
+      body.appendChild(
+        wrapTable(
+          tableEl(["Rank", "Member", "Level", "Verified XP", "Mastery stages"], rows),
+        ),
+      );
+    });
+  }
+
+  loadLeaderboard();
 }

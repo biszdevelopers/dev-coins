@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:05.428 --> 00:00:06.877
+Find the held order under Orders.
+
+2
+00:00:06.877 --> 00:00:07.377
+Select Dispute on the held order.
+
+3
+00:00:06.934 --> 00:00:08.688
+Describe what went wrong. A clear reason needs at least 20 characters.
+
+4
+00:00:08.688 --> 00:00:09.269
+Choose Open dispute.
+
+5
+00:00:09.269 --> 00:00:14.336
+The order now shows Disputed for staff to review.

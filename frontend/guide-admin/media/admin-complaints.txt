@@ -1,0 +1,13 @@
+Resolve a member complaint
+Read the complaint and record the resolution.
+Complaints are raised by members about trades, conduct, or disclosures.
+Only administrators can resolve complaints.
+
+- Select the complaint to read the member's issue.
+- Write a factual resolution for the member.
+- Select Resolve complaint.
+- The complaint is Resolved and the resolution is recorded.
+
+Result: Complaint resolved
+- The complaint status changed from Open to Resolved.
+- The resolution is shown in the complaint detail and written to the audit trail.

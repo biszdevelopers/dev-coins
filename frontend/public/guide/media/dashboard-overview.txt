@@ -1,0 +1,12 @@
+Your dashboard
+See your balance, common tasks, and recent activity.
+The Start here panel links to everyday tasks.
+The guide button at the top of each screen opens step-by-step help.
+
+- The Start here panel shows common tasks in plain language.
+- Use Refresh to reload balances and recent activity.
+- Quick links open the matching screen. Choose Check my DC and XP.
+
+Result: Wallet opened
+- The quick link moved directly to the Wallet screen.
+- Balances and XP history loaded from the live demo server.

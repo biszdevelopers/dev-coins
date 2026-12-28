@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Read your DC and XP balances, convert DC to XP with a locked quote, review XP history, and find the Send DC form.">
+<title>Wallet - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html" class="active" aria-current="page">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Money</span></li>
+<li aria-current="page">Wallet</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="wallet">Wallet</h1>
+<p>The Wallet page is the detailed view of your money and progress points. DC pays for physical goods and services; earned XP funds randomized Archive pulls; deterministic-use XP funds direct purchases and crafting; verified experience records learning and cannot be spent.</p>
+<p><strong>Who this is for:</strong> every signed-in member. XP sections are hidden if an administrator disabled the profiles feature. <strong>Before you start:</strong> sign in.</p>
+<figure class="guide-shot"><img data-light="screenshots/wallet-overview-light.png" data-dark="screenshots/wallet-overview-dark.png" src="screenshots/wallet-overview-light.png" alt="Wallet page showing available DC balance, XP balance table, Convert DC to XP form, and XP history" loading="lazy" decoding="async"><figcaption>The Wallet page: DC balance, XP resources, conversion form, and XP history.</figcaption></figure>
+<h2 id="check-your-balances">Check your balances</h2>
+<ol><li>Open <strong>Wallet</strong> from the <strong>Money</strong> group.</li><li>Read <strong>Available balance</strong> for your total DC.</li><li>In the <strong>Balances</strong> table, read each row: <strong>Earned XP</strong>, <strong>Deterministic-use XP</strong>, <strong>Total spendable XP</strong>, <strong>Pull-eligible earned XP</strong>, <strong>Verified experience</strong>, <strong>Verified level</strong>, <strong>Next level at</strong>, <strong>Archive Fragments</strong>, <strong>Selection vouchers</strong>, <strong>Ordinary pulls completed</strong>, and <strong>Current conversion rate</strong>.</li><li>Press <strong>Refresh</strong> in <strong>XP history</strong> to reload the latest figures.</li></ol>
+<p>XP never converts back to DC or cash, and randomized Archive pulls never consume deterministic-use XP.</p>
+<h2 id="send-dc-to-another-member">Send DC to another member</h2>
+<p>The transfer form is on the <a href="dashboard.html#send-dc-to-another-member">Dashboard</a>. The same form is shown here for convenience on wide screens; the steps and fields are identical.</p>
+<ol><li>Go to the <strong>Send DC</strong> panel.</li><li>Enter <strong>Recipient username</strong>, <strong>Amount</strong>, and an optional <strong>Description</strong>.</li><li>Press <strong>Send DC</strong>.</li></ol>
+<p><strong>What happens next:</strong> you see &quot;Sent ... to .... Transaction ID: ...&quot; and balances refresh. Keep the transaction ID for any complaint or support question.</p>
+<figure class="guide-shot"><img data-light="screenshots/wallet-send-dc-form-light.png" data-dark="screenshots/wallet-send-dc-form-dark.png" src="screenshots/wallet-send-dc-form-light.png" alt="Send DC panel with Recipient username, Amount, Description, and Send DC button" loading="lazy" decoding="async"><figcaption>Enter the recipient username and DC amount; the description is optional.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/wallet-send-dc-result-light.png" data-dark="screenshots/wallet-send-dc-result-dark.png" src="screenshots/wallet-send-dc-result-light.png" alt="Send DC panel after a successful transfer showing the confirmation and transaction ID" loading="lazy" decoding="async"><figcaption>The confirmation names the amount, recipient, and transaction ID.</figcaption></figure>
+<figure class="guide-video" data-video="wallet-send-dc"><video controls preload="none" poster="media/wallet-send-dc.jpg" aria-label="Send DC from the Dashboard or Wallet"><source src="media/wallet-send-dc.mp4" type="video/mp4"><track kind="captions" src="media/wallet-send-dc.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/wallet-send-dc.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Send DC from the Dashboard or Wallet</span> <span class="guide-video-links"><a href="media/wallet-send-dc.txt">Read transcript</a> <a href="media/wallet-send-dc.vtt">Captions</a> <a href="media/wallet-send-dc.mp4">Download video</a></span></figcaption></figure>
+<h2 id="convert-dc-to-xp">Convert DC to XP</h2>
+<p>Conversion is one way. DC moves to the Club Treasury and you receive deterministic-use XP at the published rate. The conversion is final once you confirm.</p>
+<ol><li>In <strong>Convert DC to XP</strong>, enter a whole <strong>DC amount</strong> (for example <code>25</code>, not <code>25.50</code>).</li><li>Press <strong>Get quote</strong>. DCMS shows a quote table with <strong>Conversion rate</strong>, <strong>DC spent</strong>, <strong>XP received</strong>, and <strong>Deterministic-use XP after</strong>.</li><li>Check the numbers. Press <strong>Confirm conversion</strong> to accept, or change the amount and press <strong>Get quote</strong> again to get a fresh quote.</li><li>After confirming, wait for the success notice.</li></ol>
+<p><strong>What happens next:</strong> the notice reads &quot;Converted 25.00 DC to N deterministic-use XP.&quot; Balances and XP history refresh. The quote is final; there is no reverse conversion.</p>
+<figure class="guide-shot"><img data-light="screenshots/wallet-convert-quote-light.png" data-dark="screenshots/wallet-convert-quote-dark.png" src="screenshots/wallet-convert-quote-light.png" alt="Conversion quote table with rate, DC spent, XP received, Deterministic-use XP after, and Confirm conversion button" loading="lazy" decoding="async"><figcaption>A quote locks the rate until you confirm or request a new quote.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/wallet-convert-result-light.png" data-dark="screenshots/wallet-convert-result-dark.png" src="screenshots/wallet-convert-result-light.png" alt="Wallet page after confirming a conversion with the success notice and updated balances" loading="lazy" decoding="async"><figcaption>After confirmation the DC balance drops, deterministic-use XP rises, and history shows the entry.</figcaption></figure>
+<figure class="guide-video" data-video="wallet-xp-conversion"><video controls preload="none" poster="media/wallet-xp-conversion.jpg" aria-label="Convert DC to XP using a quote"><source src="media/wallet-xp-conversion.mp4" type="video/mp4"><track kind="captions" src="media/wallet-xp-conversion.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/wallet-xp-conversion.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Convert DC to XP using a quote</span> <span class="guide-video-links"><a href="media/wallet-xp-conversion.txt">Read transcript</a> <a href="media/wallet-xp-conversion.vtt">Captions</a> <a href="media/wallet-xp-conversion.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong></p>
+<ul><li>&quot;Enter an amount in DC.&quot; or &quot;Amount must be greater than zero.&quot; — enter a positive amount.</li><li>&quot;Enter a whole DC amount, for example 25.&quot; — conversions accept whole DC only.</li><li>&quot;Get a new quote before confirming.&quot; — the rate changed while the quote was open. The quote is cleared; enter the amount and press <strong>Get quote</strong> again.</li><li>&quot;No XP would be produced by this conversion.&quot; — the amount at the current rate yields zero XP; try a larger whole amount.</li><li>Insufficient DC: the server message says so; lower the amount.</li></ul>
+<h2 id="read-xp-history">Read XP history</h2>
+<p>The <strong>XP history</strong> table lists the latest 30 entries with <strong>Date</strong>, <strong>Type</strong>, <strong>Description</strong>, <strong>Earned XP</strong>, and <strong>Deterministic XP</strong>. Positive numbers were awarded; negative numbers are expenditures. If there is no activity it says &quot;No XP activity yet.&quot; Press <strong>Refresh</strong> to update.</p>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="dashboard.html">Dashboard</a> for recent DC wallet transactions.</li><li><a href="archive.html">Archive</a> to spend earned XP on pulls.</li><li><a href="bounties.html">Bounty work</a> and <a href="atlas.html">Atlas</a> to earn XP.</li><li><a href="glossary.html">Glossary</a> for <strong>DC</strong>, <strong>XP</strong>, and <strong>Deterministic-use XP</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/dashboard.html"><span class="guide-pager-label">Previous</span> Dashboard</a><a class="guide-pager-next" href="/guide/markets.html"><span class="guide-pager-label">Next</span> Markets</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

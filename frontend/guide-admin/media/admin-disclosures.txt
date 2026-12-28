@@ -1,0 +1,12 @@
+Publish a member disclosure
+Publish an official notice that members see on their Dashboard.
+Publishing creates a new version effective at the chosen time.
+Leave Effective at empty to make it effective now.
+
+- Enter a title and the notice body.
+- Select Publish disclosure.
+- The notice confirms the new version number.
+
+Result: Disclosure published
+- The notice reads Disclosure published with its version number.
+- Members see the new version on the Dashboard Disclosures panel.

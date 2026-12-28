@@ -1,0 +1,16 @@
+Review a bounty submission
+Record a defence check, score the work, and accept the submission.
+Evaluator One is the assigned reviewer for this bounty.
+
+- Open the bounty and schedule a defence for the submission.
+- Ask the participant a defence question.
+- Read the answer in the defence record before scoring the work.
+- Select Record outcome and enter the understanding score.
+- In Review a submission, score the rubric and accept the work.
+- Select Submit review. Acceptance pays the reward.
+- The bounty is Accepted and the reward was paid to Alice.
+
+Result: Submission accepted
+- Defence recorded with an understanding score of 88/100.
+- Bounty status is now Accepted.
+- Alice's wallet balance rose from 200.00 DC to 250.00 DC.

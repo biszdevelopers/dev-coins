@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Staff-only entry point for the DCMS administration guide, covering who may read each page, how the Admin screen is organized, and safe handling of member data.">
+<title>Admin guide - DCMS Admin Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="admin">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="index.html">Admin guide</a>
+<span class="guide-badge">Admin guide</span>
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try members, password reset, sanctions, or audit">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Start here</h2><ul class="guide-nav-list"><li><a href="index.html" class="active" aria-current="page">Admin guide</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">People</h2><ul class="guide-nav-list"><li><a href="members.html">Members and accounts</a></li><li><a href="roles.html">Roles and permissions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Review</h2><ul class="guide-nav-list"><li><a href="reviews.html">Reviews, complaints, and sanctions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="money.html">Money, treasury, printing, and assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Records and system</h2><ul class="guide-nav-list"><li><a href="records.html">Records, disclosures, and audit</a></li><li><a href="system.html">System settings and content tools</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="index.html">Admin guide home</a></li>
+<li><span>Start here</span></li>
+<li aria-current="page">Admin guide</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="dcms-admin-guide-staff-only">DCMS Admin guide (staff only)</h1>
+<blockquote><p><strong>Staff roles only.</strong> This guide is for people who hold a staff role in DCMS. Do not share its pages, and never paste real recovery codes, invitation codes, temporary passwords, or member personal data into tickets, chat, screenshots, or documentation. Member and public guides never link here; staff open this guide from the <strong>Admin</strong> page inside the signed-in app.</p></blockquote>
+<p>Every page in this guide lists the staff roles allowed to read it. The DCMS server enforces these roles using the guide manifest:</p>
+<div class="guide-table-wrap"><table><thead><tr><th>Guide page</th><th>Allowed staff roles</th></tr></thead><tbody><tr><td>This page (Admin guide)</td><td>ADMIN, EVALUATOR, AUDITOR, DMC_MEMBER, MARKET_ADMIN, BOUNTY_REVIEWER, ARCHIVE_ADMIN, TREASURY_ADMIN, APPEAL_REVIEWER, MODERATOR</td></tr><tr><td><a href="members.html">Members and accounts</a></td><td>ADMIN</td></tr><tr><td><a href="roles.html">Roles and permissions</a></td><td>ADMIN</td></tr><tr><td><a href="reviews.html">Reviews, complaints, and sanctions</a></td><td>ADMIN, EVALUATOR, AUDITOR, BOUNTY_REVIEWER, MODERATOR, APPEAL_REVIEWER</td></tr><tr><td><a href="money.html">Money, treasury, printing, and assets</a></td><td>ADMIN, AUDITOR, TREASURY_ADMIN</td></tr><tr><td><a href="records.html">Records, disclosures, and audit</a></td><td>ADMIN, AUDITOR</td></tr><tr><td><a href="system.html">System settings and content tools</a></td><td>ADMIN, AUDITOR</td></tr></tbody></table></div>
+<p>The <strong>Admin</strong> section in the app appears for accounts with the <strong>ADMIN</strong>, <strong>EVALUATOR</strong>, or <strong>AUDITOR</strong> role. Other staff roles perform their work on the related screen: for example, treasury administrators use <strong>Treasury</strong>, bounty reviewers use <strong>Bounties</strong>, and evaluators resolve service disputes on <strong>Services</strong>. All staff roles are expected to follow least privilege: use only the tools your role needs.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-overview-light.png" data-dark="screenshots/admin-overview-dark.png" src="screenshots/admin-overview-light.png" alt="Administration page with Overview tab showing Deployment statistics and Recent activity" loading="lazy" decoding="async"><figcaption>The Admin page opens on Overview with deployment statistics and recent audit activity for administrators and auditors.</figcaption></figure>
+<figure class="guide-video" data-video="admin-tour"><video controls preload="none" poster="media/admin-tour.jpg" aria-label="Tour of the Admin page and staff tabs"><source src="media/admin-tour.mp4" type="video/mp4"><track kind="captions" src="media/admin-tour.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-tour.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Tour of the Admin page and staff tabs</span> <span class="guide-video-links"><a href="media/admin-tour.txt">Read transcript</a> <a href="media/admin-tour.vtt">Captions</a> <a href="media/admin-tour.mp4">Download video</a></span></figcaption></figure>
+<h2 id="where-to-start">Where to start</h2>
+<ol><li>Sign in with an account that has a staff role. Enable MFA under <strong>Security</strong> if you will change settings, approve sanctions, record deadline suspensions, or perform any action that asks for a verified second factor.</li><li>Open <strong>Admin</strong> from the <strong>Staff</strong> group in the navigation. On a narrow screen, open <strong>Menu</strong> first.</li><li>Use the tabs:<ul><li><strong>Overview</strong> — deployment statistics and recent audit activity (ADMIN, AUDITOR).</li><li><strong>Features</strong> — feature flags and maintenance mode (ADMIN can toggle; AUDITOR reads).</li><li><strong>Members</strong> — search members, add members, reset passwords, suspend, revoke sessions, anonymize, and edit assignable roles (ADMIN writes; AUDITOR reads).</li><li><strong>Settings</strong> — organization thresholds, budget, index, and XP rate (ADMIN writes; AUDITOR reads).</li><li><strong>Audit</strong> — the append-only audit trail (ADMIN, AUDITOR).</li><li><strong>Operations</strong> — member directory, invitations, recovery codes, sanctions (when enabled), disclosures, complaints, and abuse review (ADMIN, EVALUATOR, AUDITOR; write actions are mostly ADMIN).</li></ul></li><li>Open the matching Admin guide page above before performing a task for the first time.</li></ol>
+<h2 id="safety-rules-for-staff">Safety rules for staff</h2>
+<ul><li><strong>One-time codes are shown once.</strong> Invitation codes, recovery codes, and temporary passwords appear only at the moment they are created. Give them directly to the intended member through an agreed private channel and never store them in shared notes.</li><li><strong>Confirm identity before issuing a recovery code or reset.</strong> A recovery code or Reset password can take over an account. Verify who is asking.</li><li><strong>Explain the next step to the member.</strong> A member with a temporary password must choose a new password at next sign-in. A member with a recovery code uses <strong>Forgot your password?</strong> on the sign-in page.</li><li><strong>Anonymize and deletion are permanent.</strong> Read the confirmation dialogs before confirming.</li><li><strong>Do not use real member data in examples or screenshots.</strong> This guide uses synthetic values only.</li><li><strong>Record reasons.</strong> Feature flag changes, sanctions, disclosures, and many other actions ask for a reason or note that is written to the audit trail. Write a short, factual reason.</li></ul>
+<h2 id="common-staff-questions">Common staff questions</h2>
+<ul><li><strong>A member says they cannot sign in.</strong> Start with <a href="members.html">Members and accounts</a>: check Status, then use a recovery code (member chooses a new password) or Reset password (temporary password the member must change). See the difference in <a href="members.html">Members and accounts</a>.</li><li><strong>A member needs a role change.</strong> See <a href="roles.html">Roles and permissions</a>. Only MARKET_ADMIN, BOUNTY_REVIEWER, AUDITOR, and MEMBER are assignable in the role editor; other roles are preserved read-only.</li><li><strong>A complaint or abuse flag is waiting.</strong> See <a href="reviews.html">Reviews, complaints, and sanctions</a>.</li><li><strong>A feature disappeared from navigation.</strong> Check <strong>Admin → Features</strong> and the feature flags section in <a href="system.html">System settings and content tools</a>.</li><li><strong>You need to see who changed something.</strong> Check <strong>Admin → Audit</strong> and the audit section in <a href="records.html">Records, disclosures, and audit</a>.</li><li><strong>You need to change quorum, thresholds, budget, or XP rate.</strong> See <a href="system.html">System settings and content tools</a> and remember that monetary changes normally go through Governance proposals first.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><span class="guide-pager-spacer"></span><a class="guide-pager-next" href="members.html"><span class="guide-pager-label">Next</span> Members and accounts</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS staff guide. Do not share member secrets, recovery codes, or personal data.</p>
+<p class="guide-footer-links"><a href="index.html">Admin guide home</a> <a href="index.html">All admin pages</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

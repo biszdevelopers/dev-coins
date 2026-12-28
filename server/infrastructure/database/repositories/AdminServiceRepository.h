@@ -27,7 +27,7 @@ class AdminServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows selectMembers(const Db& db, Args&&... args)
     {
-        static const std::string sql =  std::string("SELECT m.id::text AS id, m.username, m.display_name, " " m.status, m.is_system, m.mfa_enabled, ") + infrastructure::sqlUtc("m.created_at") + " AS created_at " "FROM members m " "WHERE m.organization_id = $1 AND m.is_system = false " "ORDER BY lower(m.username)";
+        static const std::string sql =  std::string("SELECT m.id::text AS id, m.username, m.display_name, " " m.status, m.is_system, m.mfa_enabled, m.must_change_password, ") + infrastructure::sqlUtc("m.created_at") + " AS created_at " "FROM members m " "WHERE m.organization_id = $1 AND m.is_system = false " "ORDER BY lower(m.username)";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

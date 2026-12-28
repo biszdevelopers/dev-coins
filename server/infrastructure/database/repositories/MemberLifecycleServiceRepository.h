@@ -118,7 +118,14 @@ class MemberLifecycleServiceRepository
     template <typename... Args>
     static dcms::infrastructure::Rows updateMembers(const Db& db, Args&&... args)
     {
-        static const std::string sql =  "UPDATE members SET password_hash = $2, " " mfa_enabled = CASE WHEN $3 THEN false ELSE mfa_enabled END, " " mfa_secret = CASE WHEN $3 THEN NULL ELSE mfa_secret END, " " last_totp_step = CASE WHEN $3 THEN 0 ELSE last_totp_step END " "WHERE id = $1";
+        static const std::string sql =  "UPDATE members SET password_hash = $2, " " must_change_password = false, " " mfa_enabled = CASE WHEN $3 THEN false ELSE mfa_enabled END, " " mfa_secret = CASE WHEN $3 THEN NULL ELSE mfa_secret END, " " last_totp_step = CASE WHEN $3 THEN 0 ELSE last_totp_step END " "WHERE id = $1";
+        return db.execSqlSync(sql, std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+    static dcms::infrastructure::Rows updateMembersPasswordReset(const Db& db, Args&&... args)
+    {
+        static const std::string sql =  "UPDATE members SET password_hash = $2, " " must_change_password = true, " " mfa_enabled = CASE WHEN $3 THEN false ELSE mfa_enabled END, " " mfa_secret = CASE WHEN $3 THEN NULL ELSE mfa_secret END, " " last_totp_step = CASE WHEN $3 THEN 0 ELSE last_totp_step END " "WHERE id = $1 AND organization_id = $4";
         return db.execSqlSync(sql, std::forward<Args>(args)...);
     }
 

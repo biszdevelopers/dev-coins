@@ -1,0 +1,14 @@
+Buy market units
+Place a limit buy order and see it fill against the order book.
+A buy order holds price x quantity in DC until it fills or is cancelled.
+The seeded market has a treasury ask at 9.00 DC.
+
+- Open the USB-C cable market.
+- In Buy units, enter 9.00 DC per unit and quantity 2.
+- Select Place buy order.
+- Your position and the order book now show the result.
+
+Result: Buy order filled
+- Alice bought 2 units at 9.00 DC each (18.00 DC total).
+- Her holdings increased by 2 units.
+- The order and trade appear in the market panels.

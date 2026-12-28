@@ -1,0 +1,13 @@
+Edit a member's roles
+Grant only the assignable roles a member needs.
+AUDITOR reads operational records and checks audit information.
+Roles outside the assignable set are preserved read-only.
+
+- Select Roles in Bob's row to open the role editor.
+- Read the friendly descriptions and tick Auditor (AUDITOR).
+- Select Save roles to apply the change.
+- The Roles column now includes AUDITOR and the change is audited.
+
+Result: Roles updated
+- Bob now holds MEMBER and AUDITOR.
+- Privileged roles stayed read-only and unchanged.

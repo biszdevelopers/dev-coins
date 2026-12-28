@@ -8,6 +8,15 @@ const basePrefix = base === '/' ? '' : base.replace(/\/$/, '')
 const vueDir = fileURLToPath(new URL('../node_modules/vue', import.meta.url)).replace(/\\/g, '/')
 const openApiFile = fileURLToPath(new URL('../api/openapi.yaml', import.meta.url))
 
+// Guide links: with a repository base (for example DOCS_BASE=/dev-coins/) the
+// hosted guide lives alongside the docs at <base>/guide/. For a generic or
+// local build the link is relative (../guide/), unless DOCS_GUIDE_BASE is set.
+const guideBaseRaw =
+  process.env.DOCS_GUIDE_BASE || (basePrefix ? `${basePrefix}/guide/` : '../guide/')
+const guideBase = guideBaseRaw.endsWith('/') ? guideBaseRaw : `${guideBaseRaw}/`
+const appUrlRaw = process.env.DOCS_APP_URL || '/'
+const appUrl = appUrlRaw.endsWith('/') ? appUrlRaw : `${appUrlRaw}/`
+
 const repositoryDocTargets: Record<string, string> = {
   CONTRIBUTING: 'development/DEVELOPMENT',
   IMPLEMENTATION_STATUS: 'development/KNOWN_LIMITATIONS',
@@ -17,15 +26,53 @@ const repositoryDocTargets: Record<string, string> = {
   TEST_RESULTS: 'development/KNOWN_LIMITATIONS',
 }
 
+const buildingUrl =
+  'https://github.com/biszdevelopers/dev-coins/blob/main/BUILDING.md'
+
+const repositoryLinkPattern =
+  /^(?:\.\.\/)+(BUILDING|CONTRIBUTING|IMPLEMENTATION_STATUS|PRIVACY|SECURITY|SECURITY_STATUS|TEST_RESULTS)\.md(#.*)?$/
+
+// Rewrites links to repository-root Markdown files to the internal docs pages
+// that replace them. Runs before VitePress normalises and validates links, so
+// default dead-link checking stays enabled for everything else.
+function repositoryLinkPlugin(md: any) {
+  const previous = md.renderer.rules.link_open
+  md.renderer.rules.link_open = function (
+    tokens: any[],
+    idx: number,
+    options: any,
+    env: any,
+    self: any,
+  ) {
+    const token = tokens[idx]
+    const hrefIndex = token.attrIndex('href')
+    if (hrefIndex >= 0) {
+      const raw = token.attrs[hrefIndex][1]
+      const match = repositoryLinkPattern.exec(raw)
+      if (match) {
+        if (match[1] === 'BUILDING') {
+          token.attrs[hrefIndex][1] = `${buildingUrl}${match[2] || ''}`
+        } else {
+          const target = repositoryDocTargets[match[1]]
+          if (target) token.attrs[hrefIndex][1] = `/${target}.md${match[2] || ''}`
+        }
+      }
+    }
+    return previous
+      ? previous(tokens, idx, options, env, self)
+      : self.renderToken(tokens, idx, options)
+  }
+}
+
 function copyOpenApiDocument() {
   let outDir = ''
   return {
     name: 'dcms-openapi-document',
-    configResolved(config) {
+    configResolved(config: any) {
       outDir = config.build.outDir
     },
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
+    configureServer(server: any) {
+      server.middlewares.use((request: any, response: any, next: any) => {
         const pathname = request.url?.split('?')[0] ?? ''
         const localPath = basePrefix && pathname.startsWith(basePrefix)
           ? pathname.slice(basePrefix.length)
@@ -54,6 +101,17 @@ function copyOpenApiDocument() {
   }
 }
 
+// VPLink/VPButton prefixes the site base to links that start with "/". Express
+// absolute sibling targets relative to the docs base so the final URL is not
+// double-prefixed (and still works for DOCS_GUIDE_BASE outside the base).
+function heroLinkFor(target: string): string {
+  if (/^https?:\/\//i.test(target)) return target
+  if (!target.startsWith('/')) return target
+  const basePath = basePrefix ? `${basePrefix}/` : '/'
+  const resolved = new URL(target, `https://docs.local${basePath}`)
+  return path.posix.relative(basePath, resolved.pathname)
+}
+
 export default defineConfig({
   title: 'DCMS',
   description:
@@ -64,25 +122,47 @@ export default defineConfig({
   outDir: './.vitepress/dist',
   cacheDir: './.vitepress/cache',
   cleanUrls: false,
-  appearance: false,
+  appearance: true,
+  metaChunk: true,
   lastUpdated: false,
-  ignoreDeadLinks: true,
-  head: [['meta', { name: 'color-scheme', content: 'light' }]],
+  head: [['meta', { name: 'color-scheme', content: 'light dark' }]],
   markdown: {
-    theme: 'github-light',
+    config(md) {
+      repositoryLinkPlugin(md)
+    },
+  },
+  transformPageData(pageData) {
+    if (pageData.relativePath === 'index.md' && pageData.frontmatter?.hero?.actions) {
+      for (const action of pageData.frontmatter.hero.actions) {
+        if (action.link === '@guide') {
+          action.link = heroLinkFor(`${guideBase}index.html`)
+        } else if (action.link === '@app') {
+          action.link = heroLinkFor(`${appUrl}login.html`)
+        }
+      }
+    }
+    return pageData
   },
   transformHtml(code) {
-    return code.replace(
-      /href="(?:\.\/)?\.\.\/\.\.\/([A-Z_]+)\.html(#[^"]*)?"/g,
-      (match, name: string, hash = '') => {
-        const target = repositoryDocTargets[name]
-        if (!target) return match
-        return `href="${basePrefix}/${target}.html${hash}"`
-      },
-    )
+    return code
+      .replace(
+        /href="(?:\.\/)?\.\.\/\.\.\/([A-Z_]+)\.html(#[^"]*)?"/g,
+        (match, name: string, hash = '') => {
+          const target = repositoryDocTargets[name]
+          if (!target) return match
+          return `href="${basePrefix}/${target}.html${hash}"`
+        },
+      )
+      // Strict docs CSP allows inline styles but not inline scripts. Remove
+      // VitePress inline scripts (appearance init, check-mac-os, hash map).
+      .replace(/<script(?![^>]*\bsrc\s*=)[^>]*>[\s\S]*?<\/script>/gi, '')
   },
   vite: {
     plugins: [copyOpenApiDocument()],
+    define: {
+      __DOCS_GUIDE_BASE__: JSON.stringify(guideBase),
+      __DOCS_APP_URL__: JSON.stringify(appUrl),
+    },
     resolve: {
       alias: [
         {

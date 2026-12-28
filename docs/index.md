@@ -10,11 +10,18 @@ hero:
   tagline: Self-hostable accounting and governance software for a small educational economy. The design uses integer minor units, governed issuance, a double-entry ledger, and an append-only audit trail.
   actions:
     - theme: brand
-      text: Start with the architecture
-      link: /architecture/ARCHITECTURE
+      text: Using DCMS
+      link: "@guide"
+      target: _blank
+      rel: noopener
     - theme: alt
-      text: API reference
-      link: /API
+      text: Administering DCMS
+      link: "@app"
+      target: _blank
+      rel: noopener
+    - theme: alt
+      text: Running DCMS
+      link: /FIRST_RUN
 
 features:
   - title: Integer money, double-entry ledger
@@ -31,18 +38,22 @@ features:
     details: Pages label components as implemented, tested, partially tested, not tested or deferred. Status claims are design and test statements, not certification results.
 ---
 
+<DocsEntryPoints />
+
 ::: info Verified baseline, not a certification
-DCMS `0.4.2` is a published pilot release with native Linux and Windows
+DCMS `0.5.0` is a published pilot release with native Linux and Windows
 artifacts and dual PostgreSQL 18 / SQLite 3 backends. Features and the HTTP API
 may still change, and the gaps in [Known Limitations](/development/KNOWN_LIMITATIONS)
 are not all closed. Do not use it with real money or real student data without
 the deployment gates.
 
-The current recorded baseline is 2026-12-19. The Release workflow builds and
+The current recorded baseline is 2026-12-28. The Release workflow builds and
 tests native Linux (`dcms-linux-x86_64.tar.gz`) and Windows (`dcms-windows-x86_64.zip`)
 artifacts, including 359 CTest registrations, the PostgreSQL 18 smoke suite,
-SQLite smoke and feature suites, subsystem and browser checks, sanitizer and
-static-analysis jobs, and checksummed package publication. This is evidence, not a
+SQLite smoke and feature suites, subsystem and browser checks, the bundled
+member guide and staff guide with validated screenshots and headless demo
+videos, sanitizer and static-analysis jobs, and checksummed package
+publication. This is evidence, not a
 certification. IE11 runtime and independent security, privacy, legal, and tax
 reviews are not recorded. The release artifacts are available at
 [GitHub Releases](https://github.com/biszdevelopers/dev-coins/releases); a live
@@ -233,7 +244,7 @@ either PostgreSQL 18 or SQLite 3.
 
 ```bash
 # Linux shell download, checksum, and extract
-VERSION=v0.4.2
+VERSION=v0.5.0
 mkdir -p "/tmp/dcms-$VERSION" && cd "/tmp/dcms-$VERSION"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
 curl -fL -O "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz.sha256"
@@ -243,14 +254,14 @@ tar -xzf dcms-linux-x86_64.tar.gz
 
 ```powershell
 # Windows PowerShell download and extract
-$Version = "v0.4.2"
+$Version = "v0.5.0"
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile dcms-windows-x86_64.zip
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/SHA256SUMS" -OutFile SHA256SUMS
 Get-FileHash .\dcms-windows-x86_64.zip -Algorithm SHA256
 Expand-Archive -LiteralPath .\dcms-windows-x86_64.zip -DestinationPath C:\
 ```
 
-`gh release download v0.4.2` and `wget` also work. Each archive contains
+`gh release download v0.5.0` and `wget` also work. Each archive contains
 `share/dcms/migrations-postgres` and `share/dcms/migrations-sqlite`; point
 `DCMS_MIGRATIONS_DIR` at the matching directory when running `--migrate`.
 The build and release pipeline is documented in

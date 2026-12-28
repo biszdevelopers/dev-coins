@@ -1,0 +1,13 @@
+Create a member invitation
+Issue a one-time invitation code, then revoke it.
+Invitation roles default to MEMBER when none are selected.
+The code is shown once and works for a single sign-up.
+
+- Choose roles and how long the invitation stays valid.
+- Select Create invitation.
+- Give this code to the new member. It is shown once.
+- Select Revoke in the invitations table when the code is no longer needed.
+
+Result: Invitation created and revoked
+- The invitation was issued with MEMBER and AUDITOR roles for 72 hours.
+- Revoking it cancelled the code before anyone could redeem it.

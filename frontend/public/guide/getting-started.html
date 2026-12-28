@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Tour of the DCMS window, top bar, search, Simple mode, theme toggle, and the first tasks to complete after you sign in.">
+<title>Getting started - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html" class="active" aria-current="page">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Get started</span></li>
+<li aria-current="page">Getting started</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="getting-started">Getting started</h1>
+<p>DCMS runs in your browser and keeps your wallet, work, orders, and records in one place. This page shows where everything is and what to do first.</p>
+<p><strong>Who this is for:</strong> every signed-in member. <strong>Before you start:</strong> sign in with the username and password you chose, or redeem the invitation code an administrator gave you. See <a href="sign-in.html">Sign in, invitations, and account recovery</a> if you have not signed in yet.</p>
+<figure class="guide-shot"><img data-light="screenshots/getting-started-overview-light.png" data-dark="screenshots/getting-started-overview-dark.png" src="screenshots/getting-started-overview-light.png" alt="Member dashboard with the blue DCMS header, navigation groups, and dashboard panels" loading="lazy" decoding="async"><figcaption>The signed-in DCMS workspace: the header holds Find, Help, Simple mode, Dark mode, and Log out.</figcaption></figure>
+<h2 id="find-your-way-around">Find your way around</h2>
+<ol><li><strong>Header bar.</strong> The blue bar at the top shows the DCMS name, then <strong>Find</strong>, <strong>Help</strong>, <strong>Simple mode</strong>, <strong>Dark mode</strong>, and your member name with <strong>Log out</strong>.</li><li><strong>Main navigation.</strong> Below the header, sections are grouped as <strong>Start</strong>, <strong>Money</strong>, <strong>Contribute</strong>, <strong>Learn and collect</strong>, <strong>Your account</strong>, and <strong>Staff</strong>. On a narrow window, press <strong>Menu</strong> to open the list.</li><li><strong>Find.</strong> Press <strong>Find</strong> (or the <code>/</code> key when you are not typing) to open the search panel. Type what you want to do, such as <code>wallet</code> or <code>password</code>. Matching screens open in the app and matching guide pages open in a new tab.</li><li><strong>Help bar.</strong> Every screen shows a bar that says &quot;Need help with ...&quot; with an <strong>Open the guide</strong> link to the matching guide page.</li><li><strong>Simple mode.</strong> Turns on larger text, fewer navigation groups, and step guidance. All features stay available; the button reads <strong>Simple mode: on</strong> or <strong>Simple mode: off</strong>. You can switch it at any time.</li><li><strong>Dark mode / Light mode.</strong> Switches the color theme. The choice is stored in this browser and shared with the guide.</li></ol>
+<figure class="guide-video" data-video="theme-and-simple-mode"><video controls preload="none" poster="media/theme-and-simple-mode.jpg" aria-label="Switch between light and dark mode and use Simple mode"><source src="media/theme-and-simple-mode.mp4" type="video/mp4"><track kind="captions" src="media/theme-and-simple-mode.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/theme-and-simple-mode.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Switch between light and dark mode and use Simple mode</span> <span class="guide-video-links"><a href="media/theme-and-simple-mode.txt">Read transcript</a> <a href="media/theme-and-simple-mode.vtt">Captions</a> <a href="media/theme-and-simple-mode.mp4">Download video</a></span></figcaption></figure>
+<figure class="guide-video" data-video="member-tour"><video controls preload="none" poster="media/member-tour.jpg" aria-label="Member tour: navigation, Find, and the first tasks"><source src="media/member-tour.mp4" type="video/mp4"><track kind="captions" src="media/member-tour.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/member-tour.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Member tour: navigation, Find, and the first tasks</span> <span class="guide-video-links"><a href="media/member-tour.txt">Read transcript</a> <a href="media/member-tour.vtt">Captions</a> <a href="media/member-tour.mp4">Download video</a></span></figcaption></figure>
+<h2 id="your-first-tasks">Your first tasks</h2>
+<ol><li>Open <strong>Security</strong> from <strong>Your account</strong> and change the temporary password if an administrator gave you one. Set up multi-factor authentication (MFA) if you plan to vote in Governance or hold a staff role. See <a href="security.html">Security</a>.</li><li>Open <strong>Profile</strong> and choose whether your profile is <strong>Private</strong> or <strong>Visible to organization members</strong>. See <a href="profile.html">Profile</a>.</li><li>Check <strong>Dashboard</strong> for your wallet balance and recent activity. See <a href="dashboard.html">Dashboard</a>.</li><li>Browse <strong>Bounties</strong> for paid work and <strong>Evidence</strong> to upload proof when a task asks for it.</li><li>If something is not where you expect it, the feature may be turned off for your organization or limited to a role. Ask an administrator, or read <a href="troubleshooting.html">Troubleshooting</a>.</li></ol>
+<h2 id="what-the-words-mean">What the words mean</h2>
+<p>DC, XP, escrow, envelope, defence, and other terms are explained in the <a href="glossary.html">Glossary</a>. Status labels such as Pending, Quarantined, and Changes requested are listed in <a href="statuses.html">Statuses</a>.</p>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/index.html"><span class="guide-pager-label">Previous</span> DCMS member guide</a><a class="guide-pager-next" href="/guide/sign-in.html"><span class="guide-pager-label">Next</span> Sign in, invitations, and account recovery</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

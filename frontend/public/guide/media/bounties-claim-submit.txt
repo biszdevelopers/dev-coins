@@ -1,0 +1,13 @@
+Claim a bounty and submit work
+Claim the open attendance form bounty, then submit completed work for review.
+Alice is a club member and not the bounty reviewer.
+
+- Open the seeded OPEN bounty from the list.
+- Select Claim bounty to assign the work to Alice.
+- Describe what was delivered in the Submission field.
+- Select Submit work and check the submission status.
+
+Result: Work submitted
+- Alice claimed the seeded bounty and the status moved to CLAIMED.
+- The submission is listed under Submissions with status SUBMITTED.
+- The reviewer can now record a decision on the work.

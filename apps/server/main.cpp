@@ -1,5 +1,9 @@
 #include <drogon/drogon.h>
 
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cstdint>
 #include <cstdlib>
 #include <chrono>
 #include <filesystem>
@@ -7,11 +11,14 @@
 #include <iostream>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
 #include "infrastructure/configuration/Config.h"
 #include "infrastructure/content/GameContent.h"
@@ -204,6 +211,866 @@ drogon::HttpResponsePtr healthHandler(const drogon::HttpRequestPtr&)
     return dcms::web::jsonResponse(body);
 }
 
+const std::set<std::string>& defaultStaffRoles()
+{
+    static const std::set<std::string> roles = {
+        "ADMIN", "EVALUATOR", "AUDITOR", "DMC_MEMBER", "MARKET_ADMIN",
+        "BOUNTY_REVIEWER", "ARCHIVE_ADMIN", "TREASURY_ADMIN",
+        "APPEAL_REVIEWER", "MODERATOR"};
+    return roles;
+}
+
+std::string upperCopy(std::string value)
+{
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char c) {
+                       return static_cast<char>(std::toupper(c));
+                   });
+    return value;
+}
+
+std::string trimCopy(std::string value)
+{
+    const auto begin = value.find_first_not_of(" \t\r\n");
+    if (begin == std::string::npos)
+        return "";
+    const auto end = value.find_last_not_of(" \t\r\n");
+    return value.substr(begin, end - begin + 1);
+}
+
+std::string urlEncodeComponent(const std::string& value)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    std::string encoded;
+    encoded.reserve(value.size() * 3);
+    for (const unsigned char character : value)
+    {
+        const bool unreserved =
+            (character >= 'A' && character <= 'Z') ||
+            (character >= 'a' && character <= 'z') ||
+            (character >= '0' && character <= '9') ||
+            character == '-' || character == '_' || character == '.' ||
+            character == '~';
+        if (unreserved)
+        {
+            encoded.push_back(static_cast<char>(character));
+            continue;
+        }
+        encoded.push_back('%');
+        encoded.push_back(hex[character >> 4]);
+        encoded.push_back(hex[character & 0x0f]);
+    }
+    return encoded;
+}
+
+int hexDigit(char character)
+{
+    if (character >= '0' && character <= '9')
+        return character - '0';
+    if (character >= 'a' && character <= 'f')
+        return character - 'a' + 10;
+    if (character >= 'A' && character <= 'F')
+        return character - 'A' + 10;
+    return -1;
+}
+
+bool percentDecode(const std::string& input, std::string& output)
+{
+    output.clear();
+    output.reserve(input.size());
+    for (std::size_t index = 0; index < input.size(); ++index)
+    {
+        const unsigned char character =
+            static_cast<unsigned char>(input[index]);
+        if (character == '%')
+        {
+            if (index + 2 >= input.size())
+                return false;
+            const int high = hexDigit(input[index + 1]);
+            const int low = hexDigit(input[index + 2]);
+            if (high < 0 || low < 0)
+                return false;
+            const unsigned char decoded =
+                static_cast<unsigned char>((high << 4) | low);
+            if (decoded == 0 || decoded < 0x20 || decoded == 0x7f)
+                return false;
+            output.push_back(static_cast<char>(decoded));
+            index += 2;
+            continue;
+        }
+        if (character == 0 || character < 0x20 || character == 0x7f)
+            return false;
+        output.push_back(static_cast<char>(character));
+    }
+    return true;
+}
+
+std::string contentSecurityPolicy(const std::string& path)
+{
+    const bool docs = path == "/docs" || path.rfind("/docs/", 0) == 0;
+    std::string policy =
+        "default-src 'self'; script-src 'self' "
+        "https://static.cloudflareinsights.com; style-src 'self'";
+    if (docs)
+        policy += " 'unsafe-inline'";
+    policy +=
+        "; img-src 'self' data:; media-src 'self'; connect-src 'self' "
+        "https://cloudflareinsights.com; frame-ancestors 'none'; "
+        "base-uri 'self'; form-action 'self'; object-src 'none'";
+    return policy;
+}
+
+void applyGuideSecurityHeaders(const drogon::HttpResponsePtr& response,
+                               const std::string& cacheControl)
+{
+    if (!response)
+        return;
+    response->addHeader("X-Content-Type-Options", "nosniff");
+    response->addHeader("X-Frame-Options", "DENY");
+    response->addHeader("Referrer-Policy", "same-origin");
+    response->addHeader("Cross-Origin-Opener-Policy", "same-origin");
+    response->addHeader("Cross-Origin-Resource-Policy", "same-origin");
+    response->addHeader(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+    response->addHeader("Cache-Control", cacheControl);
+    response->addHeader("Content-Security-Policy",
+                        contentSecurityPolicy("/guide/admin"));
+    if (dcms::infrastructure::runtimeConfig().cookieSecure)
+        response->addHeader("Strict-Transport-Security",
+                            "max-age=31536000; includeSubDomains");
+}
+
+drogon::HttpResponsePtr guideErrorResponse(int status,
+                                           const std::string& code,
+                                           const std::string& message)
+{
+    auto response = dcms::web::errorResponse(status, code, message);
+    applyGuideSecurityHeaders(response, "no-cache, no-transform");
+    return response;
+}
+
+std::optional<Json::Value> readJsonFile(const std::filesystem::path& path)
+{
+    std::ifstream input(path, std::ios::binary);
+    if (!input)
+        return std::nullopt;
+    Json::CharReaderBuilder builder;
+    builder["collectComments"] = false;
+    Json::Value value;
+    std::string errors;
+    if (!Json::parseFromStream(builder, input, &value, &errors))
+        return std::nullopt;
+    return value;
+}
+
+std::string normalizePageKey(std::string value)
+{
+    const auto cut = value.find_first_of("?#");
+    if (cut != std::string::npos)
+        value.erase(cut);
+    bool changed = true;
+    while (changed)
+    {
+        changed = false;
+        for (const char* prefix : {"./", "/", "guide/admin/"})
+        {
+            const std::string text(prefix);
+            if (value.rfind(text, 0) == 0)
+            {
+                value.erase(0, text.size());
+                changed = true;
+            }
+        }
+    }
+    if (!value.empty() && value.back() == '/')
+        value += "index.html";
+    return value;
+}
+
+std::string guideContentType(const std::string& extension)
+{
+    if (extension == "html" || extension == "htm")
+        return "text/html; charset=utf-8";
+    if (extension == "css")
+        return "text/css; charset=utf-8";
+    if (extension == "js")
+        return "application/javascript; charset=utf-8";
+    if (extension == "json")
+        return "application/json; charset=utf-8";
+    if (extension == "svg")
+        return "image/svg+xml";
+    if (extension == "png")
+        return "image/png";
+    if (extension == "jpg" || extension == "jpeg")
+        return "image/jpeg";
+    if (extension == "gif")
+        return "image/gif";
+    if (extension == "webp")
+        return "image/webp";
+    if (extension == "ico")
+        return "image/x-icon";
+    if (extension == "mp4")
+        return "video/mp4";
+    if (extension == "webm")
+        return "video/webm";
+    if (extension == "vtt")
+        return "text/vtt; charset=utf-8";
+    if (extension == "woff")
+        return "font/woff";
+    if (extension == "woff2")
+        return "font/woff2";
+    if (extension == "ttf")
+        return "font/ttf";
+    if (extension == "txt")
+        return "text/plain; charset=utf-8";
+    return "";
+}
+
+std::set<std::string> staffRolesFromManifest(const Json::Value* manifest)
+{
+    if (manifest != nullptr && manifest->isObject() &&
+        manifest->isMember("staffRoles") &&
+        (*manifest)["staffRoles"].isArray())
+    {
+        std::set<std::string> roles;
+        for (const auto& role : (*manifest)["staffRoles"])
+        {
+            if (!role.isString())
+                continue;
+            const std::string code = upperCopy(role.asString());
+            if (!code.empty())
+                roles.insert(code);
+        }
+        if (!roles.empty())
+            return roles;
+    }
+    return defaultStaffRoles();
+}
+
+bool memberHasAnyRole(const std::vector<std::string>& memberRoles,
+                      const std::set<std::string>& allowedRoles)
+{
+    for (const auto& role : memberRoles)
+    {
+        if (allowedRoles.count(upperCopy(role)) > 0)
+            return true;
+    }
+    return false;
+}
+
+bool rolesAllowNode(const Json::Value& node,
+                    const std::vector<std::string>& memberRoles)
+{
+    if (!node.isObject() || !node.isMember("roles"))
+        return true;
+    const Json::Value& roles = node["roles"];
+    if (!roles.isArray())
+        return false;
+    for (const auto& role : roles)
+    {
+        if (!role.isString())
+            continue;
+        const std::string code = upperCopy(role.asString());
+        for (const auto& memberRole : memberRoles)
+        {
+            if (upperCopy(memberRole) == code)
+                return true;
+        }
+    }
+    return false;
+}
+
+bool nodePageAllowed(const Json::Value& node,
+                     const std::set<std::string>& allowedPages,
+                     bool& hadPage)
+{
+    hadPage = false;
+    static const char* const fields[] = {
+        "page", "path", "url", "href", "page_path", "pagePath",
+        "document", "documentPath", "source", "route"};
+    for (const char* field : fields)
+    {
+        if (!node.isMember(field) || !node[field].isString())
+            continue;
+        const std::string candidate =
+            normalizePageKey(node[field].asString());
+        if (candidate.empty())
+            continue;
+        hadPage = true;
+        if (allowedPages.count(candidate) == 0)
+            return false;
+    }
+    return true;
+}
+
+bool searchEntryAllowed(const Json::Value& entry,
+                        const std::set<std::string>& allowedPages,
+                        const std::vector<std::string>& memberRoles,
+                        bool parentPageAllowed)
+{
+    if (!entry.isObject())
+        return false;
+    if (!rolesAllowNode(entry, memberRoles))
+        return false;
+    bool hadPage = false;
+    if (!nodePageAllowed(entry, allowedPages, hadPage))
+        return false;
+    return hadPage || parentPageAllowed;
+}
+
+bool searchPageAllowed(const Json::Value& page,
+                       const std::set<std::string>& allowedPages,
+                       const std::vector<std::string>& memberRoles)
+{
+    if (!page.isObject())
+        return false;
+    if (!rolesAllowNode(page, memberRoles))
+        return false;
+    bool hadPage = false;
+    if (!nodePageAllowed(page, allowedPages, hadPage))
+        return false;
+    return hadPage;
+}
+
+void filterEntryArray(Json::Value& array,
+                      const std::set<std::string>& allowedPages,
+                      const std::vector<std::string>& memberRoles,
+                      bool parentPageAllowed)
+{
+    Json::Value filtered(Json::arrayValue);
+    for (const auto& entry : array)
+    {
+        if (searchEntryAllowed(entry, allowedPages, memberRoles,
+                               parentPageAllowed))
+            filtered.append(entry);
+    }
+    array = filtered;
+}
+
+void filterPageArray(Json::Value& array,
+                     const std::set<std::string>& allowedPages,
+                     const std::vector<std::string>& memberRoles)
+{
+    Json::Value filtered(Json::arrayValue);
+    for (const auto& page : array)
+    {
+        if (!searchPageAllowed(page, allowedPages, memberRoles))
+            continue;
+        Json::Value copy = page;
+        if (copy.isObject() && copy.isMember("entries") &&
+            copy["entries"].isArray())
+            filterEntryArray(copy["entries"], allowedPages, memberRoles,
+                             true);
+        filtered.append(copy);
+    }
+    array = filtered;
+}
+
+void filterPagesMap(Json::Value& map,
+                    const std::set<std::string>& allowedPages,
+                    const std::vector<std::string>& memberRoles)
+{
+    Json::Value filtered(Json::objectValue);
+    for (auto it = map.begin(); it != map.end(); ++it)
+    {
+        const std::string normalized = normalizePageKey(it.name());
+        if (allowedPages.count(normalized) == 0)
+            continue;
+        Json::Value value = *it;
+        if (value.isObject())
+        {
+            if (!rolesAllowNode(value, memberRoles))
+                continue;
+            if (value.isMember("entries") && value["entries"].isArray())
+                filterEntryArray(value["entries"], allowedPages, memberRoles,
+                                 true);
+        }
+        filtered[it.name()] = value;
+    }
+    map = filtered;
+}
+
+void filterEntriesMap(Json::Value& map,
+                      const std::set<std::string>& allowedPages,
+                      const std::vector<std::string>& memberRoles)
+{
+    bool keyedByPage = false;
+    for (auto it = map.begin(); it != map.end(); ++it)
+    {
+        const std::string normalized = normalizePageKey(it.name());
+        if (normalized.size() >= 5 &&
+            normalized.compare(normalized.size() - 5, 5, ".html") == 0)
+        {
+            keyedByPage = true;
+            break;
+        }
+    }
+    if (keyedByPage)
+    {
+        filterPagesMap(map, allowedPages, memberRoles);
+        return;
+    }
+    Json::Value filtered(Json::objectValue);
+    for (auto it = map.begin(); it != map.end(); ++it)
+    {
+        if (!searchEntryAllowed(*it, allowedPages, memberRoles, false))
+            continue;
+        filtered[it.name()] = *it;
+    }
+    map = filtered;
+}
+
+void filterSearchIndex(Json::Value& root,
+                       const std::set<std::string>& allowedPages,
+                       const std::vector<std::string>& memberRoles)
+{
+    if (root.isArray())
+    {
+        Json::Value filtered(Json::arrayValue);
+        for (const auto& item : root)
+        {
+            const bool isPage = item.isObject() &&
+                                item.isMember("entries") &&
+                                item["entries"].isArray();
+            if (isPage)
+            {
+                if (!searchPageAllowed(item, allowedPages, memberRoles))
+                    continue;
+                Json::Value copy = item;
+                filterEntryArray(copy["entries"], allowedPages, memberRoles,
+                                 true);
+                filtered.append(copy);
+            }
+            else if (searchEntryAllowed(item, allowedPages, memberRoles,
+                                        false))
+            {
+                filtered.append(item);
+            }
+        }
+        root = filtered;
+        return;
+    }
+    if (!root.isObject())
+        return;
+    if (root.isMember("pages"))
+    {
+        if (root["pages"].isArray())
+            filterPageArray(root["pages"], allowedPages, memberRoles);
+        else if (root["pages"].isObject())
+            filterPagesMap(root["pages"], allowedPages, memberRoles);
+    }
+    for (const char* key :
+         {"entries", "documents", "items", "records", "results", "sections",
+          "index"})
+    {
+        if (!root.isMember(key))
+            continue;
+        if (root[key].isArray())
+            filterEntryArray(root[key], allowedPages, memberRoles, false);
+        else if (root[key].isObject())
+            filterEntriesMap(root[key], allowedPages, memberRoles);
+    }
+}
+
+bool collectAllowedPages(const Json::Value& manifest,
+                         const std::vector<std::string>& memberRoles,
+                         std::set<std::string>& allowedPages)
+{
+    allowedPages.clear();
+    if (!manifest.isObject())
+        return false;
+    const Json::Value& pages = manifest["pages"];
+    if (!pages.isObject())
+        return false;
+    for (auto it = pages.begin(); it != pages.end(); ++it)
+    {
+        const Json::Value& page = *it;
+        if (!page.isObject())
+            continue;
+        const Json::Value& roles = page["roles"];
+        if (!roles.isArray())
+            continue;
+        bool matched = false;
+        for (const auto& role : roles)
+        {
+            if (!role.isString())
+                continue;
+            const std::string code = upperCopy(role.asString());
+            for (const auto& memberRole : memberRoles)
+            {
+                if (upperCopy(memberRole) == code)
+                {
+                    matched = true;
+                    break;
+                }
+            }
+            if (matched)
+                break;
+        }
+        if (matched)
+            allowedPages.insert(normalizePageKey(it.name()));
+    }
+    return true;
+}
+
+bool pageAllowedForMember(const Json::Value& manifest,
+                          const std::string& relative,
+                          const std::vector<std::string>& memberRoles)
+{
+    if (!manifest.isObject())
+        return false;
+    const Json::Value& pages = manifest["pages"];
+    if (!pages.isObject())
+        return false;
+    for (auto it = pages.begin(); it != pages.end(); ++it)
+    {
+        if (normalizePageKey(it.name()) != relative)
+            continue;
+        const Json::Value& page = *it;
+        if (!page.isObject())
+            return false;
+        const Json::Value& roles = page["roles"];
+        if (!roles.isArray())
+            return false;
+        for (const auto& role : roles)
+        {
+            if (!role.isString())
+                continue;
+            const std::string code = upperCopy(role.asString());
+            for (const auto& memberRole : memberRoles)
+            {
+                if (upperCopy(memberRole) == code)
+                    return true;
+            }
+        }
+        return false;
+    }
+    return false;
+}
+
+struct ByteRange
+{
+    bool requested{false};
+    bool satisfiable{false};
+    std::size_t start{0};
+    std::size_t end{0};
+};
+
+bool parseSizeT(const std::string& text, std::size_t& value)
+{
+    if (text.empty())
+        return false;
+    for (const unsigned char character : text)
+    {
+        if (!std::isdigit(character))
+            return false;
+    }
+    std::size_t parsed = 0;
+    const auto result =
+        std::from_chars(text.data(), text.data() + text.size(), parsed);
+    if (result.ec != std::errc() ||
+        result.ptr != text.data() + text.size())
+        return false;
+    value = parsed;
+    return true;
+}
+
+ByteRange parseRangeHeader(const std::string& header, std::size_t size)
+{
+    ByteRange result;
+    const std::string value = trimCopy(header);
+    if (value.empty())
+        return result;
+    if (value.rfind("bytes=", 0) != 0)
+        return result;
+    result.requested = true;
+    std::string spec = trimCopy(value.substr(6));
+    if (spec.empty() || spec.find(',') != std::string::npos)
+        return result;
+    const auto dash = spec.find('-');
+    if (dash == std::string::npos)
+        return result;
+    const std::string startText = trimCopy(spec.substr(0, dash));
+    const std::string endText = trimCopy(spec.substr(dash + 1));
+    if (startText.empty())
+    {
+        std::size_t suffix = 0;
+        if (!parseSizeT(endText, suffix) || suffix == 0 || size == 0)
+            return result;
+        result.start = suffix >= size ? 0 : size - suffix;
+        result.end = size - 1;
+        result.satisfiable = true;
+        return result;
+    }
+    std::size_t start = 0;
+    if (!parseSizeT(startText, start) || start >= size)
+        return result;
+    std::size_t end = size - 1;
+    if (!endText.empty())
+    {
+        if (!parseSizeT(endText, end) || end < start)
+            return result;
+        if (end >= size)
+            end = size - 1;
+    }
+    result.start = start;
+    result.end = end;
+    result.satisfiable = true;
+    return result;
+}
+
+drogon::HttpResponsePtr serveGuideFile(
+    const std::filesystem::path& filePath,
+    const std::string& extension,
+    const drogon::HttpRequestPtr& request)
+{
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(filePath, error))
+        return guideErrorResponse(404, "NOT_FOUND", "Not found");
+    const auto rawSize = std::filesystem::file_size(filePath, error);
+    if (error)
+        return guideErrorResponse(404, "NOT_FOUND", "Not found");
+    const std::size_t size = static_cast<std::size_t>(rawSize);
+    const std::string mime = guideContentType(extension);
+    const std::string cacheControl =
+        (extension == "html" || extension == "json")
+            ? "no-cache, no-transform"
+            : "private, max-age=3600";
+    const ByteRange range =
+        parseRangeHeader(request->getHeader("range"), size);
+    if (range.requested && !range.satisfiable)
+    {
+        auto response = drogon::HttpResponse::newHttpResponse();
+        response->setStatusCode(
+            drogon::k416RequestedRangeNotSatisfiable);
+        response->setContentTypeString(mime);
+        response->addHeader("Content-Range",
+                            "bytes */" + std::to_string(size));
+        response->addHeader("Accept-Ranges", "bytes");
+        applyGuideSecurityHeaders(response, cacheControl);
+        return response;
+    }
+    drogon::HttpResponsePtr response;
+    if (range.requested)
+    {
+        const std::size_t offset = range.start;
+        const std::size_t length = range.end - range.start + 1;
+        response = drogon::HttpResponse::newFileResponse(
+            filePath.string(), offset, length, false, "", drogon::CT_NONE,
+            "", request);
+        if (response->statusCode() ==
+            drogon::k416RequestedRangeNotSatisfiable)
+        {
+            response->setContentTypeString(mime);
+            response->addHeader("Content-Range",
+                                "bytes */" + std::to_string(size));
+            response->addHeader("Accept-Ranges", "bytes");
+            applyGuideSecurityHeaders(response, cacheControl);
+            return response;
+        }
+        response->setStatusCode(drogon::k206PartialContent);
+        response->addHeader("Content-Range",
+                            "bytes " + std::to_string(offset) + "-" +
+                                std::to_string(offset + length - 1) + "/" +
+                                std::to_string(size));
+    }
+    else
+    {
+        response = drogon::HttpResponse::newFileResponse(
+            filePath.string(), 0, 0, false, "", drogon::CT_NONE, "",
+            request);
+    }
+    response->setContentTypeString(mime);
+    response->addHeader("Accept-Ranges", "bytes");
+    applyGuideSecurityHeaders(response, cacheControl);
+    return response;
+}
+
+bool pathWithinRoot(const std::filesystem::path& root,
+                    const std::filesystem::path& candidate)
+{
+    auto rootPart = root.begin();
+    auto candidatePart = candidate.begin();
+    for (; rootPart != root.end(); ++rootPart, ++candidatePart)
+    {
+        if (candidatePart == candidate.end() ||
+            rootPart->string() != candidatePart->string())
+            return false;
+    }
+    return candidatePart != candidate.end();
+}
+
+drogon::HttpResponsePtr handleGuideRequest(
+    const drogon::HttpRequestPtr& request,
+    const std::filesystem::path& adminGuideRoot)
+{
+    static const std::string prefix = "/guide/admin";
+    const std::string& rawPath = request->path();
+    if (rawPath != prefix && rawPath.rfind(prefix + "/", 0) != 0)
+        return nullptr;
+
+    if (request->method() != drogon::Get &&
+        request->method() != drogon::Head)
+    {
+        auto response = dcms::web::errorResponse(
+            405, "METHOD_NOT_ALLOWED", "Method not allowed");
+        response->addHeader("Allow", "GET, HEAD");
+        applyGuideSecurityHeaders(response, "no-cache, no-transform");
+        return response;
+    }
+
+    std::string decodedPath;
+    if (!percentDecode(rawPath, decodedPath) ||
+        (decodedPath != prefix &&
+         decodedPath.rfind(prefix + "/", 0) != 0))
+        return guideErrorResponse(404, "NOT_FOUND", "Not found");
+
+    std::string relative;
+    if (decodedPath == prefix || decodedPath == prefix + "/")
+        relative = "index.html";
+    else
+    {
+        relative = decodedPath.substr(prefix.size() + 1);
+        if (relative.empty())
+            relative = "index.html";
+        else if (relative.back() == '/')
+            relative += "index.html";
+    }
+
+    std::vector<std::string> segments;
+    std::size_t start = 0;
+    while (start <= relative.size())
+    {
+        const auto slash = relative.find('/', start);
+        const std::string segment = relative.substr(
+            start, slash == std::string::npos ? std::string::npos
+                                              : slash - start);
+        if (segment.empty() || segment == "." || segment == "..")
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+        for (const unsigned char character : segment)
+        {
+            if (character == '\\' || character == ':' ||
+                character < 0x20 || character == 0x7f)
+                return guideErrorResponse(404, "NOT_FOUND", "Not found");
+        }
+        segments.push_back(segment);
+        if (slash == std::string::npos)
+            break;
+        start = slash + 1;
+    }
+    if (segments.empty())
+        return guideErrorResponse(404, "NOT_FOUND", "Not found");
+
+    const std::string& fileName = segments.back();
+    const auto dot = fileName.rfind('.');
+    if (dot == std::string::npos)
+        return guideErrorResponse(404, "NOT_FOUND", "Not found");
+    std::string extension = fileName.substr(dot + 1);
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char c) {
+                       return static_cast<char>(std::tolower(c));
+                   });
+    static const std::set<std::string> allowedExtensions = {
+        "html", "css", "js", "json", "svg", "png", "jpg", "jpeg", "gif",
+        "webp", "ico", "mp4", "webm", "vtt", "woff", "woff2", "ttf", "txt"};
+    if (allowedExtensions.count(extension) == 0)
+        return guideErrorResponse(404, "NOT_FOUND", "Not found");
+    const bool isHtml = extension == "html";
+    const bool isSearchIndex = relative == "search-index.json";
+
+    std::optional<dcms::application::AuthContext> context;
+    try
+    {
+        context = dcms::application::findAuthContext(request);
+    }
+    catch (const std::exception& error)
+    {
+        LOG_ERROR << "guide auth lookup failed: " << error.what();
+        return guideErrorResponse(500, "INTERNAL_ERROR",
+                                  "The operation could not be completed");
+    }
+
+    const std::optional<Json::Value> manifest =
+        readJsonFile(adminGuideRoot / "manifest.json");
+
+    if (isSearchIndex)
+    {
+        if (!context)
+            return guideErrorResponse(401, "UNAUTHENTICATED",
+                                      "A valid session is required");
+        if (!manifest || !manifest->isObject())
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+        const auto staffRoles = staffRolesFromManifest(&*manifest);
+        if (!memberHasAnyRole(context->member.roles, staffRoles))
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+        std::set<std::string> allowedPages;
+        if (!collectAllowedPages(*manifest, context->member.roles,
+                                 allowedPages))
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+        auto searchIndex =
+            readJsonFile(adminGuideRoot / "search-index.json");
+        if (!searchIndex ||
+            (!searchIndex->isObject() && !searchIndex->isArray()))
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+        filterSearchIndex(*searchIndex, allowedPages,
+                          context->member.roles);
+        auto response = dcms::web::jsonResponse(*searchIndex);
+        applyGuideSecurityHeaders(response, "no-cache, no-transform");
+        return response;
+    }
+
+    if (isHtml)
+    {
+        if (!context)
+        {
+            std::string next = decodedPath;
+            const std::string query = request->query();
+            if (!query.empty())
+                next += "?" + query;
+            auto response = drogon::HttpResponse::newHttpResponse();
+            response->setStatusCode(drogon::k302Found);
+            response->addHeader(
+                "Location",
+                "/login.html?expired=1&next=" + urlEncodeComponent(next));
+            applyGuideSecurityHeaders(response, "no-cache, no-transform");
+            return response;
+        }
+        if (!manifest || !manifest->isObject())
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+        const auto staffRoles = staffRolesFromManifest(&*manifest);
+        if (!memberHasAnyRole(context->member.roles, staffRoles))
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+        if (!pageAllowedForMember(*manifest, relative,
+                                  context->member.roles))
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+    }
+    else
+    {
+        if (!context)
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+        const auto staffRoles =
+            staffRolesFromManifest(manifest ? &*manifest : nullptr);
+        if (!memberHasAnyRole(context->member.roles, staffRoles))
+            return guideErrorResponse(404, "NOT_FOUND", "Not found");
+    }
+
+    std::filesystem::path candidate = adminGuideRoot;
+    for (const auto& segment : segments)
+        candidate /= segment;
+    std::error_code error;
+    const auto canonicalRoot =
+        std::filesystem::weakly_canonical(adminGuideRoot, error);
+    if (error)
+        return guideErrorResponse(404, "NOT_FOUND", "Not found");
+    const auto canonicalCandidate =
+        std::filesystem::weakly_canonical(candidate, error);
+    if (error || !pathWithinRoot(canonicalRoot, canonicalCandidate) ||
+        !std::filesystem::is_regular_file(canonicalCandidate, error))
+        return guideErrorResponse(404, "NOT_FOUND", "Not found");
+    return serveGuideFile(canonicalCandidate, extension, request);
+}
+
 int runServer()
 {
     auto config = dcms::infrastructure::Config::loadFromEnvironment();
@@ -315,13 +1182,23 @@ int runServer()
     }).detach();
 
     const auto webRoot =
-        std::filesystem::absolute(envOr("DCMS_STATIC_DIR", "frontend/public"));
+        std::filesystem::absolute(envOr("DCMS_STATIC_DIR", "frontend/public"))
+            .lexically_normal();
+    const std::string adminGuideSetting =
+        envOr("DCMS_ADMIN_GUIDE_DIR", "");
+    const auto adminGuideRoot =
+        std::filesystem::absolute(
+            adminGuideSetting.empty()
+                ? webRoot.parent_path() / "guide-admin"
+                : std::filesystem::path(adminGuideSetting))
+            .lexically_normal();
     std::vector<const char*> requiredStatic = {"index.html", "login.html"};
     if (config.environment != "test")
     {
         // Generated browser bundles are absent in API-only CI test jobs.
         for (const char* asset :
-             {"assets/app.js", "assets/login.js", "css/app.css"})
+             {"assets/app.js", "assets/login.js", "css/app.css",
+              "guide/index.html", "guide/manifest.json", "docs/index.html"})
             requiredStatic.push_back(asset);
     }
     for (const char* required : requiredStatic)
@@ -331,7 +1208,20 @@ int runServer()
                 "frontend asset missing: " + (webRoot / required).string() +
                 "; set DCMS_STATIC_DIR to the installed frontend directory");
     }
+    if (config.environment != "test")
+    {
+        for (const char* asset : {"index.html", "manifest.json"})
+        {
+            if (!std::filesystem::is_regular_file(adminGuideRoot / asset))
+                throw std::runtime_error(
+                    "admin guide asset missing: " +
+                    (adminGuideRoot / asset).string() +
+                    "; set DCMS_ADMIN_GUIDE_DIR to the installed admin guide "
+                    "directory or install guide-admin beside DCMS_STATIC_DIR");
+        }
+    }
     drogon::app().setDocumentRoot(webRoot.string());
+    drogon::app().registerCustomExtensionMime("vtt", "text/vtt");
 
     drogon::app().setClientMaxBodySize(1024 * 1024);
     drogon::app().enableServerHeader(false);
@@ -347,12 +1237,7 @@ int runServer()
         {"Permissions-Policy",
          "camera=(), microphone=(), geolocation=(), payment=(), usb=()"},
         // Cloudflare Web Analytics may load its beacon from this origin.
-        {"Content-Security-Policy",
-         "default-src 'self'; script-src 'self' "
-         "https://static.cloudflareinsights.com; "
-         "style-src 'self'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; "
-         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
-         "object-src 'none'"}};
+        {"Content-Security-Policy", contentSecurityPolicy("/")}};
     if (config.cookieSecure)
         staticHeaders.emplace_back("Strict-Transport-Security",
                                    "max-age=31536000; includeSubDomains");
@@ -361,7 +1246,8 @@ int runServer()
     // document root would hand out .env, backups, or source files.
     drogon::app().setFileTypes({"html", "css", "js", "json", "txt", "svg",
                                 "png", "jpg", "jpeg", "gif", "ico", "webp",
-                                "woff", "woff2", "ttf", "map"});
+                                "woff", "woff2", "ttf", "map", "mp4", "webm",
+                                "vtt"});
     const unsigned int threads =
         config.httpThreads > 0
             ? static_cast<unsigned int>(config.httpThreads)
@@ -432,6 +1318,19 @@ int runServer()
         });
 
     drogon::app().registerPreRoutingAdvice(
+        [adminGuideRoot](const drogon::HttpRequestPtr& request,
+                         drogon::AdviceCallback&& callback,
+                         drogon::AdviceChainCallback&& chain) {
+            if (auto response =
+                    handleGuideRequest(request, adminGuideRoot))
+            {
+                callback(std::move(response));
+                return;
+            }
+            chain();
+        });
+
+    drogon::app().registerPreRoutingAdvice(
         [](const drogon::HttpRequestPtr& request,
            drogon::AdviceCallback&& callback,
            drogon::AdviceChainCallback&& chain) {
@@ -453,7 +1352,8 @@ int runServer()
         });
 
     drogon::app().registerPostHandlingAdvice(
-        [](const drogon::HttpRequestPtr&, const drogon::HttpResponsePtr& response) {
+        [](const drogon::HttpRequestPtr& request,
+           const drogon::HttpResponsePtr& response) {
             if (!response)
                 return;
             response->addHeader("X-Content-Type-Options", "nosniff");
@@ -461,15 +1361,22 @@ int runServer()
             response->addHeader("Referrer-Policy", "same-origin");
             response->addHeader(
                 "Content-Security-Policy",
-                "default-src 'self'; script-src 'self' "
-                "https://static.cloudflareinsights.com; "
-                "style-src 'self'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; "
-                "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
-                "object-src 'none'");
+                contentSecurityPolicy(request ? request->path()
+                                              : std::string()));
             if (dcms::infrastructure::runtimeConfig().cookieSecure)
                 response->addHeader(
                     "Strict-Transport-Security",
                     "max-age=31536000; includeSubDomains");
+        });
+
+    drogon::app().registerPreSendingAdvice(
+        [](const drogon::HttpRequestPtr& request,
+           const drogon::HttpResponsePtr& response) {
+            if (!request || !response)
+                return;
+            response->addHeader(
+                "Content-Security-Policy",
+                contentSecurityPolicy(request->path()));
         });
 
     LOG_INFO << "DCMS listening on " << config.listenAddress << ':'

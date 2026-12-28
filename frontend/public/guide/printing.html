@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Order physical print editions of Archive cards, track print orders, cancel or report defects, and (for administrators) manage editions, production batches, shipments, and batch exports.">
+<title>Printing - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html" class="active" aria-current="page">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Money</span></li>
+<li aria-current="page">Printing</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="printing">Printing</h1>
+<p>Printing turns eligible Archive cards into physical print editions. A member pays DC for an edition, an administrator approves the order, assigns it to a production batch, marks it ready and delivered, and records shipment details. Digital ownership of the card stays in your Archive binder.</p>
+<p><strong>Who this is for:</strong> every signed-in member can order editions and view <strong>My print orders</strong>. Administrators and market administrators also see <strong>Manage</strong>. <strong>Before you start:</strong> sign in and have enough DC for the order, plus a delivery address.</p>
+<figure class="guide-shot"><img data-light="screenshots/printing-overview-light.png" data-dark="screenshots/printing-overview-dark.png" src="screenshots/printing-overview-light.png" alt="Printing page with Editions tab, Available print editions table, and Edition, Quantity, Delivery address, Submit print order form" loading="lazy" decoding="async"><figcaption>The Editions tab lists active editions with card, DC price, quantity limit, and status.</figcaption></figure>
+<h2 id="order-a-print-edition">Order a print edition</h2>
+<ol><li>Open <strong>Printing</strong> from <strong>Money</strong>.</li><li>On the <strong>Editions</strong> tab, read <strong>Available print editions</strong>: <strong>Edition</strong>, <strong>Card</strong>, <strong>Price</strong>, <strong>Limit</strong>, <strong>Status</strong>.</li><li>In the order form choose the <strong>Edition</strong>, enter a <strong>Quantity</strong> of 1 or more, and type your <strong>Delivery address</strong>. The address is handled as private evidence.</li><li>Press <strong>Submit print order</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Print order submitted and paid in DC.&quot; The order appears under <strong>My print orders</strong> as <strong>Submitted</strong>. <strong>Common errors:</strong> &quot;No print edition is available.&quot;; &quot;Enter a delivery address.&quot; / &quot;Delivery address must be 1000 characters or fewer.&quot;; &quot;Enter a positive quantity.&quot; If there are no active editions the list says &quot;No print editions are active.&quot;</p>
+<figure class="guide-video" data-video="printing-order"><video controls preload="none" poster="media/printing-order.jpg" aria-label="Order a physical print edition"><source src="media/printing-order.mp4" type="video/mp4"><track kind="captions" src="media/printing-order.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/printing-order.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Order a physical print edition</span> <span class="guide-video-links"><a href="media/printing-order.txt">Read transcript</a> <a href="media/printing-order.vtt">Captions</a> <a href="media/printing-order.mp4">Download video</a></span></figcaption></figure>
+<h2 id="track-cancel-or-report-a-defect">Track, cancel, or report a defect</h2>
+<ol><li>Open the <strong>My print orders</strong> tab.</li><li>The table lists <strong>Edition</strong>, <strong>Card</strong>, <strong>Quantity</strong>, <strong>Total</strong>, <strong>Status</strong>, <strong>Batch</strong>, and <strong>Actions</strong>.</li><li>While an order is <strong>Submitted</strong>, press <strong>Cancel</strong> and confirm (<strong>Cancel and refund</strong>) to cancel and get your DC back.</li><li>After an order is <strong>Delivered</strong> (and it is yours), press <strong>Report defect</strong>, describe <strong>What is wrong with the card</strong>, and submit the report. An administrator can authorize a reprint or refund.</li></ol>
+<p><strong>What happens next:</strong> &quot;Print order cancelled and refunded.&quot; or &quot;Reprint requested.&quot; Order statuses move through <strong>Submitted</strong>, <strong>Approved</strong>, <strong>In batch</strong>, <strong>Ready</strong>, <strong>Delivered</strong>, <strong>Cancelled</strong>, or <strong>Disputed</strong> depending on the server workflow.</p>
+<figure class="guide-shot"><img data-light="screenshots/printing-order-result-light.png" data-dark="screenshots/printing-order-result-dark.png" src="screenshots/printing-order-result-light.png" alt="My print orders tab showing order status, batch code, and Cancel or Report defect actions" loading="lazy" decoding="async"><figcaption>Submitted orders can be cancelled; delivered orders can report a defect.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/printing-defect-report-light.png" data-dark="screenshots/printing-defect-report-dark.png" src="screenshots/printing-defect-report-light.png" alt="Report defect dialog asking what is wrong with the card" loading="lazy" decoding="async"><figcaption>Describe the defect; the report goes to printing staff for a reprint or refund decision.</figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Describe the defect.&quot; requires at least 3 characters. <strong>Cancel</strong> is only offered while the order is <strong>Submitted</strong>; later stages are handled by staff.</p>
+<h2 id="administrator-manage-editions-and-orders">Administrator: manage editions and orders</h2>
+<p>Administrators and market administrators see the <strong>Manage</strong> tab with five forms.</p>
+<h3 id="create-a-draft-edition">Create a draft edition</h3>
+<ol><li>Choose the <strong>Card</strong> (only print-eligible cards are listed), enter <strong>Edition code</strong>, <strong>Edition name</strong>, <strong>Price in DC</strong>, and <strong>Quantity limit</strong> (default 20).</li><li>Press <strong>Create draft edition</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Draft print edition created.&quot; The edition appears in the table with status <strong>Draft</strong>. <strong>Common errors:</strong> &quot;Enter a card, code, name, price, and limit.&quot;; the price must be positive DC.</p>
+<h3 id="change-an-edition-s-status">Change an edition's status</h3>
+<ol><li>Choose the <strong>Edition</strong>, choose <strong>Status</strong> (<strong>Activate production</strong>, <strong>Pause</strong>, or <strong>Retire</strong>), and enter <strong>Authorization reference</strong> (required for activation).</li><li>Press <strong>Apply edition status</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Edition status updated.&quot; Only <strong>Active</strong> editions can be ordered by members.</p>
+<h3 id="move-an-order-through-production">Move an order through production</h3>
+<ol><li>In <strong>Apply order action</strong>, choose the <strong>Order</strong>, choose an <strong>Action</strong>, fill <strong>Batch code</strong> when starting a batch (<strong>Start batch</strong>) and an optional <strong>Resolution note</strong> when needed.</li><li>Press <strong>Apply order action</strong>.</li></ol>
+<p>Actions: <strong>Approve</strong>, <strong>Start batch</strong> (needs <strong>Batch code</strong>), <strong>Mark ready</strong>, <strong>Mark delivered</strong>, <strong>Cancel and refund</strong>, <strong>Authorize reprint</strong>, <strong>Refund defect</strong>.</p>
+<p><strong>What happens next:</strong> &quot;Print order updated.&quot; <strong>Common errors:</strong> &quot;Select a print order.&quot;; &quot;Enter a batch code.&quot; for start batch.</p>
+<figure class="guide-shot"><img data-light="screenshots/printing-admin-manage-light.png" data-dark="screenshots/printing-admin-manage-dark.png" src="screenshots/printing-admin-manage-light.png" alt="Printing Manage tab with Create draft edition, Apply edition status, Apply order action, Record shipment, and Download batch CSV forms" loading="lazy" decoding="async"><figcaption>Manage editions, production states, shipments, and batch exports from the Manage tab.</figcaption></figure>
+<h3 id="record-a-shipment">Record a shipment</h3>
+<ol><li>In <strong>Record shipment</strong>, choose a <strong>Ready</strong> or <strong>Delivered</strong> order, enter <strong>Carrier</strong> and <strong>Tracking number</strong>, and optionally <strong>External order reference</strong>.</li><li>Press <strong>Record shipment</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Shipment recorded.&quot; <strong>Common errors:</strong> &quot;Select a ready or delivered print order.&quot;; &quot;Enter the carrier and tracking number.&quot;</p>
+<h3 id="download-a-batch-csv">Download a batch CSV</h3>
+<p>Enter a <strong>Batch code</strong> and press <strong>Download batch CSV</strong>. The CSV contains the orders in that production batch. <strong>Common error:</strong> &quot;Enter a batch code to export.&quot;</p>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="archive.html">Archive</a> for the digital cards that print editions are based on.</li><li><a href="treasury.html">Treasury</a> for other club shop orders.</li><li><a href="wallet.html">Wallet</a> for DC balances.</li><li><a href="glossary.html">Glossary</a> for <strong>Edition</strong>, <strong>Batch</strong>, <strong>Prepress</strong>, and <strong>Defect</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/treasury.html"><span class="guide-pager-label">Previous</span> Treasury</a><a class="guide-pager-next" href="/guide/services.html"><span class="guide-pager-label">Next</span> Services</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

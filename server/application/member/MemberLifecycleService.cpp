@@ -308,6 +308,79 @@ Json::Value MemberLifecycleService::createRecovery(const AuthContext& context,
         });
 }
 
+Json::Value MemberLifecycleService::resetMemberPassword(
+    const AuthContext& context,
+    const std::string& memberId,
+    const Json::Value& body)
+{
+    web::requireRole(context, "ADMIN");
+    web::requireVerifiedMfa(context);
+    if (!std::regex_match(memberId, kIdPattern))
+        throw web::ApiError(400, "INVALID_FIELD", "invalid member id");
+
+    bool resetMfa = true;
+    if (body.isMember("reset_mfa"))
+    {
+        if (!body["reset_mfa"].isBool())
+            throw web::ApiError(400, "INVALID_FIELD", "reset_mfa must be a boolean");
+        resetMfa = body["reset_mfa"].asBool();
+    }
+
+    const std::string temporaryPassword =
+        infrastructure::generateTemporaryPassword(20);
+    const std::string passwordHash =
+        infrastructure::hashPassword(temporaryPassword);
+
+    return infrastructure::inTransaction(
+        [&](infrastructure::Transaction& transaction) -> Json::Value {
+            auto members = infrastructure::repositories::MemberLifecycleServiceRepository::selectMembers(transaction, memberId, context.member.organizationId);
+            if (members.empty())
+                throw web::ApiError(404, "MEMBER_NOT_FOUND", "Member not found");
+            if (members[0]["is_system"].as<bool>())
+                throw web::ApiError(422, "SYSTEM_MEMBER",
+                                    "System accounts cannot be reset");
+            if (members[0]["id"].as<std::string>() == context.member.id)
+                throw web::ApiError(422, "CANNOT_RESET_SELF",
+                                    "You cannot reset your own password");
+
+            infrastructure::repositories::MemberLifecycleServiceRepository::updateMembersPasswordReset(transaction, memberId, passwordHash, resetMfa, context.member.organizationId);
+            infrastructure::repositories::MemberLifecycleServiceRepository::deleteSessions(transaction, memberId);
+
+            Json::Value payload;
+            payload["member_id"] = memberId;
+            payload["reset_mfa"] = resetMfa;
+            infrastructure::appendAuditEvent(transaction,
+                                             context.member.organizationId,
+                                             context.member.id,
+                                             "ADMIN_PASSWORD_RESET",
+                                             "member",
+                                             memberId,
+                                             payload);
+
+            NotificationService::notify(
+                transaction,
+                context.member.organizationId,
+                memberId,
+                "SECURITY",
+                "Password reset by an administrator",
+                resetMfa
+                    ? "An administrator reset your password and cleared multi-factor authentication. "
+                      "Sign in with the temporary password you were given and choose a new password."
+                    : "An administrator reset your password. Sign in with the temporary "
+                      "password you were given and choose a new password.",
+                "member",
+                memberId);
+
+            Json::Value result;
+            result["member_id"] = memberId;
+            result["username"] = members[0]["username"].as<std::string>();
+            result["temporary_password"] = temporaryPassword;
+            result["reset_mfa"] = resetMfa;
+            result["must_change_password"] = true;
+            return result;
+        });
+}
+
 Json::Value MemberLifecycleService::registerMember(const Json::Value& body)
 {
     const std::string token = web::requireString(body, "token", 64);

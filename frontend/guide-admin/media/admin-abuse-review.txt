@@ -1,0 +1,13 @@
+Review an abuse flag
+Automated checks raise review leads for staff.
+Two transfers in both directions inside 24 hours raised a circular-transfer flag.
+A flag is a lead, not a finding of guilt: review it or dismiss it with a note.
+
+- Open Operations and find the Abuse review panel.
+- Select Dismiss and enter a reason of at least 10 characters.
+- Confirm Dismiss flag.
+- The flag is Dismissed and the review note is recorded.
+
+Result: Flag dismissed
+- The circular-transfer flag changed from Open to Dismissed.
+- The reason was recorded with the reviewing administrator.

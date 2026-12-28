@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Read the DevCoin Price Index snapshot, basket, and observations, plus supply, analytics, and audit reports for authorized roles.">
+<title>Analytics - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html" class="active" aria-current="page">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Your account</span></li>
+<li aria-current="page">Analytics</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="analytics">Analytics</h1>
+<p>Analytics shows the DevCoin Price Index (DCPI) and related reports. It is a read-only screen: nothing here changes balances, orders, or proposals.</p>
+<p><strong>Who this is for:</strong> every signed-in member when the reports feature is enabled can read the <strong>Price index</strong>. The <strong>Supply report</strong>, <strong>Analytics report</strong>, and <strong>Audit events</strong> panels appear only for administrators, DMC members, auditors, and evaluators. <strong>Before you start:</strong> sign in.</p>
+<figure class="guide-shot"><img data-light="screenshots/analytics-overview-light.png" data-dark="screenshots/analytics-overview-dark.png" src="screenshots/analytics-overview-light.png" alt="Analytics page with Price index panel showing Snapshot table, Basket, and Observations" loading="lazy" decoding="async"><figcaption>The Price index shows the latest DCPI snapshot, basket weights, and recorded observations.</figcaption></figure>
+<h2 id="read-the-price-index">Read the price index</h2>
+<ol><li>Open <strong>Analytics</strong> from <strong>Your account</strong>.</li><li>In <strong>Price index</strong>, read the <strong>Snapshot</strong> table:<ul><li><strong>Observation count</strong>, <strong>Category count</strong>, <strong>Member count</strong></li><li><strong>Stale</strong> — Yes means the observation window or minimum participation rules were not met</li><li><strong>Computed at</strong></li><li><strong>USD per DC</strong> — the index value, for example <code>$0.0100</code></li><li><strong>Fisher index</strong> in basis points</li><li><strong>VWAP</strong> and <strong>TWAP</strong> in DC</li></ul></li><li>If <strong>Stale</strong> is Yes, an alert says the index data is stale. Treat the numbers as a diagnostic, not a promise of value.</li><li>Scroll to <strong>Basket</strong> for the weighted basket and <strong>Observations</strong> for the trades behind the snapshot.</li></ol>
+<p>If the index has not been computed yet the panel explains why instead of showing a snapshot. <strong>Common error:</strong> &quot;Could not load the index.&quot; — reload; if the feature is disabled the section is missing from navigation.</p>
+<h2 id="reports-for-staff-roles">Reports for staff roles</h2>
+<p>Administrators, DMC members, auditors, and evaluators also see:</p>
+<ul><li><strong>Supply report</strong> — supply, issuance, retirement, and related figures.</li><li><strong>Analytics report</strong> — activity and economy summaries.</li><li><strong>Audit events</strong> — the latest recorded audit events (50 per load).</li></ul>
+<p>Each panel loads automatically; use the sidebar or page links to move on. If a panel says &quot;Could not load this report.&quot; the session may have expired or the server returned an error.</p>
+<figure class="guide-shot"><img data-light="screenshots/analytics-reports-light.png" data-dark="screenshots/analytics-reports-dark.png" src="screenshots/analytics-reports-light.png" alt="Analytics page with Supply report, Analytics report, and Audit events panels visible to staff roles" loading="lazy" decoding="async"><figcaption>Staff roles also see the Supply report, Analytics report, and Audit events panels.</figcaption></figure>
+<figure class="guide-video" data-video="analytics-reports"><video controls preload="none" poster="media/analytics-reports.jpg" aria-label="Read the price index and staff reports"><source src="media/analytics-reports.mp4" type="video/mp4"><track kind="captions" src="media/analytics-reports.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/analytics-reports.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Read the price index and staff reports</span> <span class="guide-video-links"><a href="media/analytics-reports.txt">Read transcript</a> <a href="media/analytics-reports.vtt">Captions</a> <a href="media/analytics-reports.mp4">Download video</a></span></figcaption></figure>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="governance.html">Governance</a> for proposals that change supply or retire DC.</li><li><a href="markets.html">Markets</a> for the trades behind observations.</li><li><a href="wallet.html">Wallet</a> for your own balances.</li><li><a href="glossary.html">Glossary</a> for <strong>DCPI</strong>, <strong>VWAP</strong>, <strong>TWAP</strong>, <strong>Fisher index</strong>, and <strong>Stale</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/notifications.html"><span class="guide-pager-label">Previous</span> Notifications</a><a class="guide-pager-next" href="/guide/security.html"><span class="guide-pager-label">Next</span> Security and privacy</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

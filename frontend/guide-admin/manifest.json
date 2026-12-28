@@ -1,0 +1,69 @@
+{
+  "pages": {
+    "index.html": {
+      "roles": [
+        "ADMIN",
+        "EVALUATOR",
+        "AUDITOR",
+        "DMC_MEMBER",
+        "MARKET_ADMIN",
+        "BOUNTY_REVIEWER",
+        "ARCHIVE_ADMIN",
+        "TREASURY_ADMIN",
+        "APPEAL_REVIEWER",
+        "MODERATOR"
+      ]
+    },
+    "members.html": {
+      "roles": [
+        "ADMIN"
+      ]
+    },
+    "roles.html": {
+      "roles": [
+        "ADMIN"
+      ]
+    },
+    "reviews.html": {
+      "roles": [
+        "ADMIN",
+        "EVALUATOR",
+        "AUDITOR",
+        "BOUNTY_REVIEWER",
+        "MODERATOR",
+        "APPEAL_REVIEWER"
+      ]
+    },
+    "money.html": {
+      "roles": [
+        "ADMIN",
+        "AUDITOR",
+        "TREASURY_ADMIN"
+      ]
+    },
+    "records.html": {
+      "roles": [
+        "ADMIN",
+        "AUDITOR"
+      ]
+    },
+    "system.html": {
+      "roles": [
+        "ADMIN",
+        "AUDITOR"
+      ]
+    }
+  },
+  "staffRoles": [
+    "ADMIN",
+    "EVALUATOR",
+    "AUDITOR",
+    "DMC_MEMBER",
+    "MARKET_ADMIN",
+    "BOUNTY_REVIEWER",
+    "ARCHIVE_ADMIN",
+    "TREASURY_ADMIN",
+    "APPEAL_REVIEWER",
+    "MODERATOR"
+  ]
+}

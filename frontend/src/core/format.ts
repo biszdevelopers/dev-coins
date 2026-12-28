@@ -1,4 +1,5 @@
 import { isRecord, readString } from "./json";
+import { roleInfo, statusInfo } from "./labels";
 
 export type Numeric = number | string | null | undefined;
 
@@ -153,6 +154,17 @@ var acronyms: { [key: string]: string } = {
 };
 
 export function humanize(key: string): string {
+  if (!key) {
+    return "";
+  }
+  var status = statusInfo(key);
+  if (status) {
+    return status.label;
+  }
+  var role = roleInfo(key);
+  if (role && role.label !== key) {
+    return role.label;
+  }
   var parts = key.split("_");
   var out: string[] = [];
   var index: number;
@@ -169,6 +181,34 @@ export function humanize(key: string): string {
     }
   }
   return out.length > 0 ? out.join(" ") : key;
+}
+
+export function formatLocalWithUtc(value: string | number | null | undefined): string {
+  if (value === null || typeof value === "undefined" || value === "") {
+    return "\u2014";
+  }
+  var input: string | number = value;
+  if (typeof value === "string") {
+    input = value.replace(/\.(\d{3})\d+/, ".$1");
+  }
+  var date = new Date(input);
+  if (isNaN(date.getTime())) {
+    return formatUtc(value);
+  }
+  return (
+    date.getFullYear() +
+    "-" +
+    padTwo(date.getMonth() + 1) +
+    "-" +
+    padTwo(date.getDate()) +
+    " " +
+    padTwo(date.getHours()) +
+    ":" +
+    padTwo(date.getMinutes()) +
+    " local (" +
+    formatUtc(value) +
+    ")"
+  );
 }
 
 export function truncate(text: string, max: number): string {

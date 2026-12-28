@@ -1,0 +1,11 @@
+Cancel an open order
+Place a resting order, then cancel it and get the held DC back.
+A buy order far below the market price rests in the book until cancelled.
+
+- Open the market and place a resting buy order at 1.00 DC for 1 unit.
+- In Your orders, select Cancel order.
+- Review the confirmation and choose Cancel order.
+
+Result: Order cancelled
+- The open order was removed.
+- The DC held for the order returned to Alice's wallet.

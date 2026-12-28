@@ -1,0 +1,14 @@
+Turn maintenance mode on and off
+Pause member traffic for a change window, then restore service.
+Maintenance mode rejects non-administrative API traffic with 503.
+Administrators keep working and turn it off when the work is done.
+
+- Find Maintenance mode in Features and tick Enabled.
+- Enter a reason and confirm Enable feature.
+- Open Overview and confirm Maintenance mode reads on.
+- Return to Features and untick Maintenance mode.
+- Confirm Disable feature and verify service is restored.
+
+Result: Maintenance mode off
+- Overview showed Maintenance mode on during the change window.
+- Maintenance mode is off again and member traffic is restored.

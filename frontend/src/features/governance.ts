@@ -1,6 +1,7 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
 import { getSession, hasRole } from "../core/application";
 import { renderData } from "../core/data-view";
+import { confirmAction } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -15,6 +16,7 @@ import {
   setHidden,
   setNotice,
   showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -22,6 +24,7 @@ import {
 } from "../core/dom";
 import { formatBps, formatDc, formatInteger, formatUtc, humanize } from "../core/format";
 import { isRecord, readBoolean, readNumber, readString } from "../core/json";
+import { termInfo } from "../core/labels";
 import type { Proposal } from "../core/models";
 import { parseDc, parseDateTimeLocal, readChecked, readField, requireText } from "../core/validation";
 
@@ -71,6 +74,11 @@ var voteOptions = [
   { value: "RECUSE", label: "RECUSE" },
 ];
 
+function termDescription(term: string, fallback: string): string {
+  var info = termInfo(term);
+  return info ? info.description : fallback;
+}
+
 function proposalMeta(proposal: Proposal): string {
   var meta: string[] = [];
   meta.push("Kind: " + humanize(proposal.kind));
@@ -106,6 +114,12 @@ export function renderGovernance(container: HTMLElement): void {
       "muted",
     ),
   );
+  container.appendChild(
+    paragraph(
+      "Proposals are decisions put to the DevCoin Monetary Council (DMC). Open proposals accept votes until voting ends, and approved proposals take effect after any effective date.",
+      "muted small",
+    ),
+  );
 
   var sectionError = alertBox();
   container.appendChild(sectionError);
@@ -126,6 +140,13 @@ export function renderGovernance(container: HTMLElement): void {
 
   var thresholdsPanel = el("div", "panel");
   thresholdsPanel.appendChild(heading("DMC thresholds", 2));
+  thresholdsPanel.appendChild(
+    paragraph(
+      "Thresholds are shares in basis points (bps): " +
+        termDescription("BPS", "a share of 10,000. 100 bps is 1% and 1,000 bps is 10%."),
+      "muted small",
+    ),
+  );
   var thresholdsBody = el("div");
   thresholdsPanel.appendChild(thresholdsBody);
   container.appendChild(thresholdsPanel);
@@ -157,7 +178,12 @@ export function renderGovernance(container: HTMLElement): void {
     showLoading(thresholdsBody, "Loading thresholds...");
     get<unknown>("/governance/thresholds", function (error, data) {
       if (error) {
-        showEmpty(thresholdsBody, "Could not load thresholds: " + error.message);
+        showError(
+          thresholdsBody,
+          "Could not load thresholds: " + error.message,
+          loadThresholds,
+          "/guide/governance.html",
+        );
         return;
       }
       if (!data) {
@@ -176,7 +202,9 @@ export function renderGovernance(container: HTMLElement): void {
       thresholdsBody.appendChild(wrapTable(tableEl(["Setting", "Value"], rows)));
       thresholdsBody.appendChild(
         paragraph(
-          "Approval thresholds are evaluated by the server for each proposal kind and category.",
+          "Quorum: " +
+            termDescription("QUORUM", "the minimum participation needed for a vote to count.") +
+            " Issuance threshold: approval level for creating new DC. Extraordinary threshold: approval level for exceptional decisions. Retirement threshold: approval level for removing DC from circulation. The server evaluates the matching threshold for each proposal kind and category.",
           "muted small",
         ),
       );
@@ -193,7 +221,14 @@ export function renderGovernance(container: HTMLElement): void {
       }
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(detail, "Could not load this proposal.");
+        showError(
+          detail,
+          "Could not load this proposal.",
+          function () {
+            loadDetail(id);
+          },
+          "/guide/governance.html",
+        );
         return;
       }
       if (!data || !data.proposal) {
@@ -214,6 +249,7 @@ export function renderGovernance(container: HTMLElement): void {
     detail.appendChild(heading(proposal.title, 2));
     detail.appendChild(paragraph(proposalMeta(proposal), "muted"));
     var proposalId = proposal.id;
+    var activeProposal: Proposal = proposal;
 
     var contentPanel = el("div", "panel");
     contentPanel.appendChild(heading("Rationale", 3));
@@ -242,6 +278,13 @@ export function renderGovernance(container: HTMLElement): void {
 
     var tallyPanel = el("div", "panel");
     tallyPanel.appendChild(heading("Tally", 3));
+    tallyPanel.appendChild(
+      paragraph(
+        "Recorded votes and requirements for this proposal. Quorum: " +
+          termDescription("QUORUM", "the minimum participation needed for a vote to count."),
+        "muted small",
+      ),
+    );
     if (isRecord(data.tally)) {
       var requirementRows: string[][] = [];
       if (typeof data.tally["participation_quorum_met"] !== "undefined") {
@@ -319,6 +362,12 @@ export function renderGovernance(container: HTMLElement): void {
     ) {
       var votePanel = el("div", "panel");
       votePanel.appendChild(heading("Cast your vote", 3));
+      votePanel.appendChild(
+        paragraph(
+          "Approve supports the proposal, Reject opposes it, Abstain records no preference, and Recuse steps back because of a conflict of interest.",
+          "muted small",
+        ),
+      );
       var feedback = alertBox();
       var form = document.createElement("form");
       form.setAttribute("novalidate", "novalidate");
@@ -381,23 +430,37 @@ export function renderGovernance(container: HTMLElement): void {
     if (canCancel) {
       var cancelButton = buttonEl("Cancel proposal", "button", "button-danger");
       cancelButton.addEventListener("click", function () {
-        if (!window.confirm("Cancel this proposal? This cannot be undone.")) {
-          return;
-        }
-        cancelButton.disabled = true;
-        post<unknown>(
-          "/governance/proposals/" + encodeURIComponent(proposalId) + "/cancel",
-          null,
-          function (error) {
-            cancelButton.disabled = false;
-            if (error) {
-              setNotice(detailNotice, error.message, "error");
-              return;
-            }
-            setNotice(detailNotice, "Proposal cancelled.", "success");
-            loadProposals();
+        confirmAction(
+          {
+            title: "Cancel proposal",
+            message: "Cancel this proposal? This cannot be undone.",
+            details: [
+              "Proposal: " + activeProposal.title,
+              "Kind: " + humanize(activeProposal.kind),
+              "Amount: " + formatDc(activeProposal.amount),
+              "Status: " + humanize(activeProposal.status),
+            ],
+            confirmLabel: "Cancel proposal",
+            cancelLabel: "Keep proposal",
+            tone: "danger",
           },
-          { idempotencyKey: generateIdempotencyKey() },
+          function () {
+            cancelButton.disabled = true;
+            post<unknown>(
+              "/governance/proposals/" + encodeURIComponent(proposalId) + "/cancel",
+              null,
+              function (error) {
+                cancelButton.disabled = false;
+                if (error) {
+                  setNotice(detailNotice, error.message, "error");
+                  return;
+                }
+                setNotice(detailNotice, "Proposal cancelled.", "success");
+                loadProposals();
+              },
+              { idempotencyKey: generateIdempotencyKey() },
+            );
+          },
         );
       });
       detail.appendChild(cancelButton);
@@ -455,7 +518,12 @@ export function renderGovernance(container: HTMLElement): void {
       function (error, data) {
         if (error) {
           setNotice(sectionError, error.message, "error");
-          showEmpty(listBody, "Could not load proposals.");
+          showError(
+            listBody,
+            "Could not load proposals.",
+            loadProposals,
+            "/guide/governance.html",
+          );
           return;
         }
         var items = data && data.items ? data.items : [];
@@ -513,20 +581,50 @@ export function renderGovernance(container: HTMLElement): void {
     var effectiveAt = inputEl("effective_at", "datetime-local");
     var submit = buttonEl("Create proposal", "submit", "button-primary");
 
-    form.appendChild(formField("Kind", kind));
-    form.appendChild(formField("Category", category));
-    form.appendChild(formField("Amount", amount, "DC amount."));
+    form.appendChild(
+      formField(
+        "Kind",
+        kind,
+        "What the proposal would do. Issuance creates new DC. Issuance envelope sets a pre-approved spending limit for a category (not a separate wallet). Retirement removes DC from circulation. Asset acquisition buys an asset into club inventory.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Category",
+        category,
+        "The policy area for the proposal. Some categories are restricted to matching kinds.",
+      ),
+    );
+    form.appendChild(formField("Amount", amount, "Amount in DC (DevCoin), for example 100.00."));
     var recipientRow = formField(
       "Recipient username (required)",
       recipient,
       "Required for ISSUANCE and ASSET_ACQUISITION proposals.",
     );
     form.appendChild(recipientRow);
-    form.appendChild(formField("Title", title));
-    form.appendChild(formField("Rationale", rationale));
-    form.appendChild(formField("Financial impact", financialImpact));
-    form.appendChild(formField("Supply change", supplyChange));
-    form.appendChild(formField("Purchasing power impact", purchasingPower));
+    form.appendChild(formField("Title", title, "A short name shown in the proposals list."));
+    form.appendChild(formField("Rationale", rationale, "Why the DMC should approve this proposal."));
+    form.appendChild(
+      formField(
+        "Financial impact",
+        financialImpact,
+        "How club finances change, including costs or revenue.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Supply change",
+        supplyChange,
+        "How the DC supply changes, for example DC issued or retired.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Purchasing power impact",
+        purchasingPower,
+        "Expected effect on the value of members' DC.",
+      ),
+    );
     form.appendChild(
       formField(
         "Voting starts",
@@ -843,7 +941,12 @@ function renderDeadlineSuspensions(container: HTMLElement): void {
     showLoading(body, "Loading deadline suspensions...");
     get<unknown>("/deadlines/suspensions", function (error, data) {
       if (error) {
-        showEmpty(body, "Could not load deadline suspensions.");
+        showError(
+          body,
+          "Could not load deadline suspensions.",
+          loadSuspensions,
+          "/guide/governance.html",
+        );
         return;
       }
       var items = isRecord(data) && Array.isArray(data["items"]) ? data["items"] : [];

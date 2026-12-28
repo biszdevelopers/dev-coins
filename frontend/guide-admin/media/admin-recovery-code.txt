@@ -1,0 +1,12 @@
+Issue a recovery code
+Let a locked-out member choose a new password.
+A recovery code ends existing sessions and can clear the old authenticator.
+This is different from Reset password on the Members tab.
+
+- Enter the member's username and keep Clear MFA ticked.
+- Select Issue recovery code.
+- Give this code to the member. It is shown once.
+
+Result: Recovery code issued
+- Bob can use the code under Forgot your password? to choose a new password.
+- Existing sessions ended and the recovery code is valid for 30 minutes.

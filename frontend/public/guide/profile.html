@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Edit your public profile, choose visibility and privacy switches, pick a favorite card and mastery tracks, look up member profiles, and view the leaderboard.">
+<title>Profile - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html" class="active" aria-current="page">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Your account</span></li>
+<li aria-current="page">Profile</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="profile">Profile</h1>
+<p>Your profile is private until you publish it to the organization. Balances, grades, AI expenditure, sanctions, and restricted evidence are never included. Administrators can also award verified mastery stages here.</p>
+<p><strong>Who this is for:</strong> every signed-in member (if the profiles feature is enabled). Administrators see an extra <strong>Award mastery</strong> panel. <strong>Before you start:</strong> sign in and have any image evidence you want as a profile picture already verified.</p>
+<figure class="guide-shot"><img data-light="screenshots/profile-overview-light.png" data-dark="screenshots/profile-overview-dark.png" src="screenshots/profile-overview-light.png" alt="Profile page showing Your details form, Your mastery table, Member profiles lookup, and Verified contribution leaderboard" loading="lazy" decoding="async"><figcaption>Your profile details are private until you set Visibility to Visible to organization members.</figcaption></figure>
+<h2 id="edit-your-profile">Edit your profile</h2>
+<ol><li>Open <strong>Profile</strong> from <strong>Your account</strong>.</li><li>In <strong>Your details</strong>, write a <strong>Biography</strong>.</li><li>Choose a <strong>Profile picture</strong>. Only a verified, organization-visible image you uploaded to Evidence appears in the list. Leave <strong>No picture</strong> to remove it.</li><li>Optionally choose a <strong>Favorite card</strong> from the Archive catalog.</li><li>Set <strong>Visibility</strong>:<ul><li><strong>Private</strong> — only you and administrators with access can see the details.</li><li><strong>Visible to organization members</strong> — publishes the profile to other members and the leaderboard.</li></ul></li><li>Tick or clear <strong>Show accepted contributions</strong>, <strong>Show collection</strong>, and <strong>Show achievements</strong> to decide which verified sections are included when the profile is visible.</li><li>In <strong>Selected mastery tracks</strong>, hold Ctrl (or Command on a Mac) to choose the tracks shown on your profile.</li><li>Press <strong>Save profile</strong>.</li></ol>
+<p><strong>What happens next:</strong> a success notice says &quot;Profile saved.&quot; The page reloads your saved details. If Visibility is set to Visible to organization members, your display name appears in the leaderboard and other members can look you up under <strong>Member profiles</strong>.</p>
+<figure class="guide-shot"><img data-light="screenshots/profile-edit-result-light.png" data-dark="screenshots/profile-edit-result-dark.png" src="screenshots/profile-edit-result-light.png" alt="Profile page after saving with the Profile saved notice and updated details" loading="lazy" decoding="async"><figcaption>A saved profile shows the success notice and reloads the values you chose.</figcaption></figure>
+<figure class="guide-video" data-video="profile-edit"><video controls preload="none" poster="media/profile-edit.jpg" aria-label="Edit and publish your profile"><source src="media/profile-edit.mp4" type="video/mp4"><track kind="captions" src="media/profile-edit.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/profile-edit.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Edit and publish your profile</span> <span class="guide-video-links"><a href="media/profile-edit.txt">Read transcript</a> <a href="media/profile-edit.vtt">Captions</a> <a href="media/profile-edit.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Could not load your profile.&quot; means the profiles feature is disabled or the session expired; reload or sign in again. An image that is not verified or not visible to the organization will not appear in <strong>Profile picture</strong>; upload it in <a href="evidence.html">Evidence</a> and wait for review.</p>
+<h2 id="read-your-mastery">Read your mastery</h2>
+<p>The <strong>Your mastery</strong> table shows the tracks you selected: <strong>Track</strong>, <strong>Stage</strong> (for example &quot;2 - Practitioner&quot; or &quot;Not awarded&quot;), <strong>Criteria</strong>, and <strong>Awarded</strong> date. A mastery stage is awarded by an administrator after reviewing evidence. It is a verified credential, not a purchase. If no track is awarded yet, it reads &quot;Not awarded&quot;.</p>
+<h2 id="look-up-another-member">Look up another member</h2>
+<ol><li>Scroll to <strong>Member profiles</strong>.</li><li>Enter their <strong>Username</strong> and press <strong>View profile</strong>.</li><li>If they have not published a profile, the result says &quot;This member has not published a profile to the organization.&quot;</li></ol>
+<p>A published profile shows display name, <code>@username</code>, verified level and verified XP, picture, biography, awarded mastery stages, contribution portfolio (accepted contributions, earned DC, projects), collection summary and recent cards (if shown), and achievements (if shown).</p>
+<figure class="guide-shot"><img data-light="screenshots/profile-lookup-result-light.png" data-dark="screenshots/profile-lookup-result-dark.png" src="screenshots/profile-lookup-result-light.png" alt="Member profiles panel showing a published profile with mastery, contributions, collection, and achievements" loading="lazy" decoding="async"><figcaption>Only members who chose Visible to organization members can be found here.</figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter a username.&quot; — enter the exact username. &quot;Could not load the profile.&quot; — the username does not exist or profiles are disabled.</p>
+<h2 id="verified-contribution-leaderboard">Verified contribution leaderboard</h2>
+<p>The <strong>Verified contribution leaderboard</strong> lists members who published a profile, ranked by verified experience (not by balances). Columns are <strong>Rank</strong>, <strong>Member</strong>, <strong>Level</strong>, <strong>Verified XP</strong>, and <strong>Mastery stages</strong>. No action is needed.</p>
+<h2 id="award-mastery-administrators">Award mastery (administrators)</h2>
+<p>If you are an administrator, an <strong>Award mastery</strong> panel appears below your profile.</p>
+<ol><li>Choose a <strong>Member</strong>.</li><li>Choose a <strong>Track</strong>.</li><li>Choose a <strong>Stage</strong>: 1 - Explorer, 2 - Practitioner, 3 - Specialist, 4 - Expert, or 5 - Fellow.</li><li>In <strong>Evidence</strong>, write at least 20 characters explaining what was reviewed.</li><li>Press <strong>Award stage</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Mastery stage recorded.&quot; The member is notified and the award is audited. The member can then select the track for their profile.</p>
+<figure class="guide-shot"><img data-light="screenshots/profile-mastery-award-light.png" data-dark="screenshots/profile-mastery-award-dark.png" src="screenshots/profile-mastery-award-light.png" alt="Award mastery panel with Member, Track, Stage, Evidence, and Award stage" loading="lazy" decoding="async"><figcaption>Administrators record mastery awards with a written evidence note.</figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Select a member.&quot;; &quot;Enter at least 20 characters of evidence.&quot;; &quot;Could not load members.&quot; if the admin member list is unavailable.</p>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="evidence.html">Evidence</a> to upload a profile picture for verification.</li><li><a href="archive.html">Archive</a> to collect cards and choose a favorite.</li><li><a href="security.html">Security</a> for password, MFA, and data export.</li><li><a href="glossary.html">Glossary</a> for <strong>Mastery stage</strong>, <strong>Verified experience</strong>, and <strong>Profile visibility</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/atlas.html"><span class="guide-pager-label">Previous</span> Atlas</a><a class="guide-pager-next" href="/guide/notifications.html"><span class="guide-pager-label">Next</span> Notifications</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { generateIdempotencyKey, get, post, request } from "../core/api-client";
 import { getSession, hasRole } from "../core/application";
+import { confirmAction } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -11,7 +12,7 @@ import {
   paragraph,
   selectEl,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -383,7 +384,7 @@ export function renderBuildLab(container: HTMLElement): void {
   container.appendChild(heading("Build Lab", 1));
   container.appendChild(
     paragraph(
-      "Server-driven engineering scenarios. Spend action points, investigate components, repair defects, and verify the fix. Solo, cooperative, competitive, and sandbox sessions use the same deterministic engine.",
+      "Practice fixing software in short, turn-based scenarios. You spend action points to investigate components, patch defects, and verify the fix. Your deck decides which cards you can draw. Solo, co-op (team), duel (competitive), and sandbox sessions all use the same rules, so the same actions give the same result.",
       "muted",
     ),
   );
@@ -419,11 +420,10 @@ export function renderBuildLab(container: HTMLElement): void {
     panel.appendChild(heading("Scenario authoring", 2));
     panel.appendChild(
       paragraph(
-        "Definitions are validated with the same rules as the content loader. Saving creates a new version and unpublishes the scenario until you publish it. Preview starts a sandbox session and never pays XP.",
+        "Scenario authoring is for administrators. A scenario definition is checked with the same rules used when content is loaded. Save draft stores your changes as a new version and unpublishes the scenario until you publish it. Publish makes the saved version available to members. Preview sandbox starts a test session from the saved version and never pays XP.",
         "muted small",
       ),
     );
-    var notice = alertBox();
     var listBody = el("div");
     var formNotice = alertBox();
     var form = document.createElement("form");
@@ -469,12 +469,17 @@ export function renderBuildLab(container: HTMLElement): void {
     form.appendChild(formField("Mode", mode));
     form.appendChild(formField("Difficulty", difficulty));
     form.appendChild(formField("Reward XP", reward, "First completion only."));
-    form.appendChild(formField("Definition JSON", definition));
+    form.appendChild(
+      formField(
+        "Definition JSON",
+        definition,
+        "Scenario definition in JSON. It is checked with the same validation rules as the content loader.",
+      ),
+    );
     form.appendChild(save);
     form.appendChild(publish);
     form.appendChild(preview);
     form.appendChild(reset);
-    panel.appendChild(notice);
     panel.appendChild(listBody);
     panel.appendChild(formNotice);
     panel.appendChild(form);
@@ -513,8 +518,12 @@ export function renderBuildLab(container: HTMLElement): void {
       showLoading(listBody, "Loading scenarios...");
       get<unknown>("/build-lab/admin/scenarios", function (error, data) {
         if (error) {
-          setNotice(notice, error.message, "error");
-          showEmpty(listBody, "Could not load authoring content.");
+          showError(
+            listBody,
+            "Could not load authoring content. " + error.message,
+            loadAuthoring,
+            "/guide/build-lab.html",
+          );
           return;
         }
         clearChildren(listBody);
@@ -689,13 +698,26 @@ export function renderBuildLab(container: HTMLElement): void {
     showLoading(body, "Loading session...");
     get<unknown>("/build-lab/sessions/" + encodeURIComponent(id), function (error, data) {
       if (error) {
-        setNotice(feedback, error.message, "error");
-        showEmpty(body, "Could not load the session.");
+        showError(
+          body,
+          "Could not load this session. " + error.message,
+          function () {
+            openSession(id);
+          },
+          "/guide/build-lab.html",
+        );
         return;
       }
       var response = parseSession(data);
       if (!response) {
-        showEmpty(body, "The session response was invalid.");
+        showError(
+          body,
+          "The session details could not be read. Try loading the session again.",
+          function () {
+            openSession(id);
+          },
+          "/guide/build-lab.html",
+        );
         return;
       }
       renderSession(response);
@@ -740,6 +762,12 @@ export function renderBuildLab(container: HTMLElement): void {
   }
 
   function renderScenarioTable(scenarios: Scenario[]): void {
+    body.appendChild(
+      paragraph(
+        "Choose a deck, pick a scenario, then choose how to play. Solo plays alone, Co-op opens a team lobby, Duel is competitive, and Sandbox never awards XP. Co-op and Duel wait for the host to start once everyone has joined.",
+        "muted small",
+      ),
+    );
     var deckSelect = selectEl("deck_id", [{ value: "", label: "Starter deck" }]);
     deckSelect.id = "build-lab-deck";
     decks.forEach(function (deck) {
@@ -748,7 +776,13 @@ export function renderBuildLab(container: HTMLElement): void {
       option.textContent = deck.name;
       deckSelect.appendChild(option);
     });
-    body.appendChild(formField("Deck", deckSelect));
+    body.appendChild(
+      formField(
+        "Deck",
+        deckSelect,
+        "The deck you draw from during the session. The starter deck is used if you do not choose one.",
+      ),
+    );
     var rows: Array<Array<Node | string>> = [];
     scenarios.forEach(function (scenario) {
       var actions = el("div", "table-actions");
@@ -785,7 +819,7 @@ export function renderBuildLab(container: HTMLElement): void {
     );
     body.appendChild(
       paragraph(
-        "Co-op and duel sessions open a lobby. The host starts the session after everyone joins. Sandbox sessions never award XP.",
+        "Co-op and duel sessions open a lobby first. Share the session id and the host starts the session after everyone joins. Sandbox sessions never award XP.",
         "muted small",
       ),
     );
@@ -799,15 +833,21 @@ export function renderBuildLab(container: HTMLElement): void {
       }
       get<unknown>("/build-lab/scenarios", function (error, data) {
         if (error) {
-          setNotice(feedback, error.message, "error");
-          showEmpty(body, "Could not load scenarios.");
+          showError(
+            body,
+            "Could not load scenarios. " + error.message,
+            loadScenarios,
+            "/guide/build-lab.html",
+          );
           return;
         }
         var scenarios = parseScenarios(data);
         clearChildren(body);
         body.appendChild(
           paragraph(
-            scenarios.length + " scenarios are published. Pick one and a mode.",
+            scenarios.length === 0
+              ? "No scenarios are published yet. If you are an administrator, add or publish one in the Author tab."
+              : scenarios.length + " scenarios are available. Pick a deck, a scenario, and how to play.",
             "muted small",
           ),
         );
@@ -821,14 +861,30 @@ export function renderBuildLab(container: HTMLElement): void {
     showLoading(body, "Loading sessions...");
     get<unknown>("/build-lab/sessions", function (error, data) {
       if (error) {
-        setNotice(feedback, error.message, "error");
-        showEmpty(body, "Could not load sessions.");
+        showError(
+          body,
+          "Could not load your sessions. " + error.message,
+          loadSessions,
+          "/guide/build-lab.html",
+        );
         return;
       }
       var sessions = parseSessions(data);
       clearChildren(body);
+      body.appendChild(heading("My sessions", 2));
+      body.appendChild(
+        paragraph(
+          "Open a session to play, resume, or review it. Completed sessions also offer a replay. Sessions you host can be started from their lobby.",
+          "muted small",
+        ),
+      );
       if (sessions.length === 0) {
-        body.appendChild(paragraph("No sessions yet.", "muted"));
+        body.appendChild(
+          paragraph(
+            "No sessions yet. Start a scenario from the Scenarios tab, or join one using a session id below.",
+            "muted",
+          ),
+        );
       } else {
         var rows: Array<Array<Node | string>> = [];
         sessions.forEach(function (session) {
@@ -857,6 +913,12 @@ export function renderBuildLab(container: HTMLElement): void {
       }
       var joinPanel = el("div", "panel");
       joinPanel.appendChild(heading("Join a session", 2));
+      joinPanel.appendChild(
+        paragraph(
+          "Ask the host for the session id. Joining opens the lobby; the host starts the session when everyone is ready.",
+          "muted small",
+        ),
+      );
       var joinInput = inputEl("session_id", "text");
       joinPanel.appendChild(formField("Session id", joinInput));
       var join = buttonEl("Join", "button", "button-primary");
@@ -888,7 +950,7 @@ export function renderBuildLab(container: HTMLElement): void {
     panel.appendChild(heading("Deck builder", 2));
     panel.appendChild(
       paragraph(
-        "Choose exactly 12 functional cards. All abilities are free; decks change which tools you can draw.",
+        "A deck is the set of cards you can draw during a scenario. Choose exactly 12 functional cards. All abilities are free; your deck changes which tools you can draw. Save the deck here, then pick it on the Scenarios tab before starting a session.",
         "muted small",
       ),
     );
@@ -994,21 +1056,31 @@ export function renderBuildLab(container: HTMLElement): void {
     if (isHost && (session.status === "LOBBY" || session.status === "ACTIVE")) {
       var abandon = buttonEl("Abandon session", "button", "button-danger");
       abandon.addEventListener("click", function () {
-        if (!window.confirm("Abandon this session? This cannot be undone.")) {
-          return;
-        }
-        abandon.disabled = true;
-        post<unknown>(
-          "/build-lab/sessions/" + encodeURIComponent(session.id) + "/abandon",
-          {},
-          function (error) {
-            abandon.disabled = false;
-            if (error) {
-              setNotice(feedback, error.message, "error");
-              return;
-            }
-            setNotice(feedback, "Session abandoned.", "success");
-            openSession(session.id);
+        confirmAction(
+          {
+            title: "Abandon this session?",
+            message:
+              "Abandoning ends the session for every player and cannot be undone. The session remains in the list as abandoned but can no longer be played.",
+            details: [session.title],
+            confirmLabel: "Abandon session",
+            cancelLabel: "Keep session",
+            tone: "danger",
+          },
+          function () {
+            abandon.disabled = true;
+            post<unknown>(
+              "/build-lab/sessions/" + encodeURIComponent(session.id) + "/abandon",
+              {},
+              function (error) {
+                abandon.disabled = false;
+                if (error) {
+                  setNotice(feedback, error.message, "error");
+                  return;
+                }
+                setNotice(feedback, "Session abandoned.", "success");
+                openSession(session.id);
+              },
+            );
           },
         );
       });
@@ -1029,7 +1101,11 @@ export function renderBuildLab(container: HTMLElement): void {
       var lobby = el("div", "panel");
       lobby.appendChild(heading("Lobby", 2));
       lobby.appendChild(
-        paragraph("Share this session id. The host starts when everyone has joined: " + session.id, "small"),
+        paragraph(
+          "Share this session id with the other players. When everyone has joined, the host starts the session and turn 1 begins: " +
+            session.id,
+          "small",
+        ),
       );
       if (isHost) {
         var start = buttonEl("Start session", "button", "button-primary");
@@ -1144,16 +1220,23 @@ export function renderBuildLab(container: HTMLElement): void {
           "balance",
         ),
       );
+      result.appendChild(
+        paragraph("Show replay lists every action taken, turn by turn, after the session ended.", "muted small"),
+      );
       var replay = buttonEl("Show replay", "button");
       result.appendChild(replay);
       var replayBody = el("div");
       result.appendChild(replayBody);
-      replay.addEventListener("click", function () {
+      var loadReplay = function (): void {
         showLoading(replayBody, "Loading replay...");
         get<unknown>("/build-lab/sessions/" + encodeURIComponent(session.id) + "/replay", function (error, data) {
           if (error) {
-            setNotice(feedback, error.message, "error");
-            showEmpty(replayBody, "Could not load the replay.");
+            showError(
+              replayBody,
+              "Could not load the replay. " + error.message,
+              loadReplay,
+              "/guide/build-lab.html",
+            );
             return;
           }
           var actions: string[][] = [];
@@ -1177,13 +1260,20 @@ export function renderBuildLab(container: HTMLElement): void {
             ),
           );
         });
-      });
+      };
+      replay.addEventListener("click", loadReplay);
       body.appendChild(result);
       return;
     }
 
     var playPanel = el("div", "panel");
     playPanel.appendChild(heading("Your hand", 2));
+    playPanel.appendChild(
+      paragraph(
+        "On your turn, choose a target, play one card from your hand, then end the turn. Patch and regression cards need a defect target; investigation can target a component. Some defects stay hidden until you investigate.",
+        "muted small",
+      ),
+    );
     if (response.turn_member_id !== currentMemberId()) {
       playPanel.appendChild(
         paragraph("It is another player's turn. Waiting for them to act.", "muted"),
@@ -1202,7 +1292,13 @@ export function renderBuildLab(container: HTMLElement): void {
       option.textContent = "Component: " + component.name;
       targetSelect.appendChild(option);
     });
-    playPanel.appendChild(formField("Target", targetSelect, "Patch and regression need a defect. Investigation can target a component."));
+    playPanel.appendChild(
+      formField(
+        "Target",
+        targetSelect,
+        "Patch and regression need a defect. Investigation can target a component. End turn finishes your turn.",
+      ),
+    );
     var hand = el("div", "toolbar");
     state.hand.forEach(function (code) {
       var card: Card | null = null;

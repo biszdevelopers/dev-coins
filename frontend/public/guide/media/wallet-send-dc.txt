@@ -1,0 +1,13 @@
+Send DC
+Transfer DevCoins to another member from your dashboard.
+Alice starts with 200.00 DC and Bob with 200.00 DC.
+
+- Enter the recipient, amount, and an optional note.
+- Select Send DC, then review the confirmation.
+- Confirm the transfer.
+- The success message appears and balances refresh.
+
+Result: 25.50 DC sent
+- Bob received 25.50 DC.
+- Alice's member wallet went from 200.00 DC to 174.50 DC.
+- The transfer appears in recent ledger activity.

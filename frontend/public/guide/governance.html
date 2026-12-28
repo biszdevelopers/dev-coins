@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Read proposals and votes, follow DMC thresholds, cast a council vote, create proposals (DMC members), and record deadline suspensions (administrators).">
+<title>Governance - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html" class="active" aria-current="page">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Contribute</span></li>
+<li aria-current="page">Governance</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="governance">Governance</h1>
+<p>Governance is where the DevCoin Monetary Council (DMC) proposes and votes on issuance, retirement, and asset acquisition. Every member can read proposals, rationales, tallies, and votes. DMC members vote and create proposals, and both actions require MFA. Administrators record deadline suspensions here.</p>
+<p><strong>Who this is for:</strong> every signed-in member can read. Only <strong>DMC_MEMBER</strong> accounts see <strong>Cast your vote</strong> and <strong>Create a proposal</strong>, and both require MFA. Only administrators with MFA see the <strong>Record suspension</strong> form. <strong>Before you start:</strong> sign in. DMC members should enable MFA on <a href="security.html">Security</a> first.</p>
+<figure class="guide-shot"><img data-light="screenshots/governance-overview-light.png" data-dark="screenshots/governance-overview-dark.png" src="screenshots/governance-overview-light.png" alt="Governance page with DMC thresholds table, Status filter, Proposals table, proposal detail, Tally, and Votes" loading="lazy" decoding="async"><figcaption>Governance shows thresholds, proposals, rationales, tallies, and recorded votes to every member.</figcaption></figure>
+<h2 id="read-proposals-and-thresholds">Read proposals and thresholds</h2>
+<ol><li>Open <strong>Governance</strong> from <strong>Contribute</strong>.</li><li><strong>DMC thresholds</strong> lists <strong>Quorum</strong>, <strong>Issuance threshold</strong>, <strong>Extraordinary threshold</strong>, <strong>Retirement threshold</strong>, <strong>DMC members</strong>, and <strong>Evaluators</strong>. Thresholds are percentages shown in basis points (bps; 100 bps = 1%).</li><li>Use the <strong>Status</strong> filter to show <strong>All statuses</strong>, <strong>OPEN</strong>, <strong>APPROVED</strong>, <strong>REJECTED</strong>, <strong>EXECUTED</strong>, or <strong>CANCELLED</strong>.</li><li>The <strong>Proposals</strong> table lists <strong>Title</strong>, <strong>Kind</strong>, <strong>Category</strong>, <strong>Amount</strong>, <strong>Status</strong>, <strong>Created</strong>, and <strong>View</strong>. Press <strong>View</strong> to open a proposal.</li><li>Read the detail: metadata, <strong>Rationale</strong>, <strong>Financial impact</strong>, <strong>Supply change</strong>, <strong>Purchasing power impact</strong>, optional <strong>Recipient</strong>, <strong>Tally</strong> (quorum and evaluator requirements, results), and <strong>Votes</strong> (<strong>Voter</strong>, <strong>Vote</strong>, <strong>Reason</strong>, <strong>Conflict disclosed</strong>, <strong>Created</strong>).</li></ol>
+<h2 id="cast-a-vote-dmc-members">Cast a vote (DMC members)</h2>
+<ol><li>Open an <strong>OPEN</strong> proposal. You must have MFA enabled; otherwise the page shows &quot;MFA is required to vote.&quot;</li><li>In <strong>Cast your vote</strong>, choose <strong>Vote</strong>: <strong>APPROVE</strong>, <strong>REJECT</strong>, <strong>ABSTAIN</strong>, or <strong>RECUSE</strong>.</li><li>Optionally enter a <strong>Reason</strong> (up to 2000 characters).</li><li>Tick <strong>I disclosed a conflict of interest</strong> if that applies.</li><li>Press <strong>Submit vote</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Vote recorded.&quot; The vote appears in the <strong>Votes</strong> table and the tally updates. You cannot vote twice on the same proposal; the page then says &quot;You have already voted on this proposal.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/governance-vote-form-light.png" data-dark="screenshots/governance-vote-form-dark.png" src="screenshots/governance-vote-form-light.png" alt="Cast your vote panel with Vote selector, Reason, conflict of interest checkbox, and Submit vote" loading="lazy" decoding="async"><figcaption>Council members choose APPROVE, REJECT, ABSTAIN, or RECUSE and may record a reason.</figcaption></figure>
+<figure class="guide-video" data-video="governance-vote"><video controls preload="none" poster="media/governance-vote.jpg" aria-label="Cast a vote on a governance proposal"><source src="media/governance-vote.mp4" type="video/mp4"><track kind="captions" src="media/governance-vote.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/governance-vote.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Cast a vote on a governance proposal</span> <span class="guide-video-links"><a href="media/governance-vote.txt">Read transcript</a> <a href="media/governance-vote.vtt">Captions</a> <a href="media/governance-vote.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Reason must be 2000 characters or fewer.&quot;; &quot;You have already voted on this proposal.&quot;; &quot;MFA is required to vote.&quot; Enable MFA on <a href="security.html">Security</a> before voting.</p>
+<h2 id="create-a-proposal-dmc-members">Create a proposal (DMC members)</h2>
+<p>Only DevCoin Monetary Council members can open proposals, and the action requires MFA.</p>
+<ol><li>Scroll to <strong>Create a proposal</strong>.</li><li>Choose <strong>Kind</strong>: <strong>ISSUANCE</strong>, <strong>ISSUANCE_ENVELOPE</strong>, <strong>RETIREMENT</strong>, or <strong>ASSET_ACQUISITION</strong>.</li><li>Choose <strong>Category</strong>: <strong>EDUCATIONAL_REWARD</strong>, <strong>PROJECT_CONTRIBUTION</strong>, <strong>ASSET_ACQUISITION</strong>, <strong>MONETARY_POLICY</strong>, <strong>RETIREMENT</strong>, <strong>EXTRAORDINARY</strong>, or <strong>GENESIS</strong>. Some combinations are enforced: ASSET_ACQUISITION kind needs the ASSET_ACQUISITION category; RETIREMENT needs RETIREMENT or EXTRAORDINARY; GENESIS needs ISSUANCE.</li><li>Enter the <strong>Amount</strong> in DC.</li><li>For ISSUANCE and ASSET_ACQUISITION, enter the <strong>Recipient username</strong> (the field appears only when needed).</li><li>Enter a <strong>Title</strong> and <strong>Rationale</strong> (both required), plus <strong>Financial impact</strong>, <strong>Supply change</strong>, and <strong>Purchasing power impact</strong>.</li><li>Optionally set <strong>Voting starts</strong> (use a future time for a notice period), <strong>Voting ends</strong> (defaults to seven days), and <strong>Effective at</strong> (a future time delays execution).</li><li>Press <strong>Create proposal</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Proposal created.&quot; The proposal opens in the list and, when voting starts, DMC members can vote. A proposer or administrator can cancel an <strong>OPEN</strong> (or scheduled) proposal with <strong>Cancel proposal</strong>.</p>
+<p><strong>Common errors:</strong> &quot;ASSET_ACQUISITION proposals require the ASSET_ACQUISITION category.&quot;; &quot;The ASSET_ACQUISITION category is reserved for ASSET_ACQUISITION proposals.&quot;; &quot;GENESIS issuance must use the ISSUANCE kind.&quot;; &quot;RETIREMENT proposals require the RETIREMENT or EXTRAORDINARY category.&quot;; &quot;Enter a title.&quot;; &quot;Enter a rationale.&quot;; &quot;Enter a recipient username.&quot;; &quot;Enter an amount in DC.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/governance-proposal-form-light.png" data-dark="screenshots/governance-proposal-form-dark.png" src="screenshots/governance-proposal-form-light.png" alt="Create a proposal panel with Kind, Category, Amount, Recipient username, Title, Rationale, impact fields, and timing fields" loading="lazy" decoding="async"><figcaption>DMC members open proposals with rationale, financial impact, supply change, and voting windows.</figcaption></figure>
+<figure class="guide-video" data-video="governance-proposal"><video controls preload="none" poster="media/governance-proposal.jpg" aria-label="Create a governance proposal"><source src="media/governance-proposal.mp4" type="video/mp4"><track kind="captions" src="media/governance-proposal.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/governance-proposal.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Create a governance proposal</span> <span class="guide-video-links"><a href="media/governance-proposal.txt">Read transcript</a> <a href="media/governance-proposal.vtt">Captions</a> <a href="media/governance-proposal.mp4">Download video</a></span></figcaption></figure>
+<h2 id="deadline-suspensions-administrators">Deadline suspensions (administrators)</h2>
+<p>Administrators with MFA can extend organization, bounty, milestone, or individual deadlines. Without MFA the panel shows &quot;MFA is required to record deadline suspensions.&quot;</p>
+<ol><li>Scroll to <strong>Deadline suspensions</strong>.</li><li>Choose <strong>Scope</strong>: <strong>Organization-wide</strong>, <strong>Bounty</strong>, <strong>Bounty milestone</strong>, or <strong>Individual member</strong>.</li><li>Enter <strong>Member id</strong> for an individual extension, or <strong>Bounty or milestone id</strong> for a project-specific extension.</li><li>Enter the <strong>Original deadline</strong> and <strong>Revised deadline</strong> (the revised deadline must be after the original and in the future).</li><li>Enter a <strong>Reason</strong> of at least 20 characters.</li><li>Press <strong>Record suspension</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Deadline suspension recorded.&quot; The table lists <strong>Scope</strong>, <strong>Member</strong>, <strong>Original</strong>, <strong>Revised</strong>, <strong>Reason</strong>, and <strong>Authorized by</strong>. <strong>Common errors:</strong> &quot;Enter a reason of at least 20 characters.&quot;; &quot;Enter the member id for an individual extension.&quot;; &quot;Enter the bounty or milestone id for a project-specific extension.&quot;; &quot;Enter the original deadline.&quot; / &quot;Enter the revised deadline.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/governance-suspension-form-light.png" data-dark="screenshots/governance-suspension-form-dark.png" src="screenshots/governance-suspension-form-light.png" alt="Deadline suspensions panel with Scope, Member id, Bounty or milestone id, Original deadline, Revised deadline, Reason, and Record suspension" loading="lazy" decoding="async"><figcaption>Administrators record deadline extensions with a reason and the original and revised times.</figcaption></figure>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="security.html">Security</a> to enable MFA and change your password.</li><li><a href="treasury.html">Treasury</a> and <a href="assets.html">Assets</a> for procurement and acquisition proposals.</li><li><a href="ai-subsidy.html">AI subsidy</a> for envelopes that fund claims.</li><li><a href="glossary.html">Glossary</a> for <strong>Issuance</strong>, <strong>Retirement</strong>, <strong>Quorum</strong>, <strong>Basis points</strong>, <strong>Envelope</strong>, and <strong>DMC</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/ai-subsidy.html"><span class="guide-pager-label">Previous</span> AI subsidy</a><a class="guide-pager-next" href="/guide/archive.html"><span class="guide-pager-label">Next</span> Archive</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

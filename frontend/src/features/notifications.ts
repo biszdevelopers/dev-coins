@@ -7,7 +7,7 @@ import {
   heading,
   paragraph,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
 } from "../core/dom";
 import { countLabel, formatUtc, humanize, toNumber } from "../core/format";
@@ -61,15 +61,26 @@ export function renderNotifications(container: HTMLElement): void {
       "muted",
     ),
   );
+  container.appendChild(
+    paragraph(
+      "Unread notifications are highlighted. Mark read clears one notification; Mark all read clears every unread notification.",
+      "muted small",
+    ),
+  );
   var feedback = alertBox();
   container.appendChild(feedback);
   var toolbar = el("div", "toolbar");
   var unreadOnly = buttonEl("Unread only", "button");
   unreadOnly.className = "small";
+  unreadOnly.setAttribute("aria-pressed", "false");
+  unreadOnly.setAttribute("title", "Show only unread notifications");
   var all = buttonEl("All", "button");
   all.className = "small";
+  all.setAttribute("aria-pressed", "true");
+  all.setAttribute("title", "Show all notifications");
   var markAll = buttonEl("Mark all read", "button");
   markAll.className = "small";
+  markAll.setAttribute("title", "Mark every unread notification as read");
   toolbar.appendChild(unreadOnly);
   toolbar.appendChild(all);
   toolbar.appendChild(markAll);
@@ -89,7 +100,15 @@ export function renderNotifications(container: HTMLElement): void {
       function (error, data) {
         if (error) {
           setNotice(feedback, error.message, "error");
-          showEmpty(body, "Could not load notifications.");
+          showError(
+            body,
+            "Could not load notifications.",
+            function () {
+              setNotice(feedback, "", "error");
+              load();
+            },
+            "/guide/notifications.html",
+          );
           return;
         }
         var items = parseItems(data);
@@ -155,10 +174,14 @@ export function renderNotifications(container: HTMLElement): void {
 
   unreadOnly.addEventListener("click", function () {
     showUnread = true;
+    unreadOnly.setAttribute("aria-pressed", "true");
+    all.setAttribute("aria-pressed", "false");
     load();
   });
   all.addEventListener("click", function () {
     showUnread = false;
+    unreadOnly.setAttribute("aria-pressed", "false");
+    all.setAttribute("aria-pressed", "true");
     load();
   });
   markAll.addEventListener("click", function () {

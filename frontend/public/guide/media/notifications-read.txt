@@ -1,0 +1,11 @@
+Notifications
+See updates that need your attention and mark them read.
+A recovery code notice was created by the administrator for this demo.
+
+- Unread notifications are highlighted and show a Mark read button.
+- Select Mark read on the notification.
+- The notice is no longer highlighted and the unread count drops.
+
+Result: Notification marked read
+- The unread count changed.
+- The notice stays available under All.

@@ -284,8 +284,7 @@ jobs:
         working-directory: docs
         run: pnpm install --frozen-lockfile
 
-      - name: Build documentation site
-        working-directory: docs
+      - name: Build documentation site and public guide
         env:
           DOCS_BASE: /${{ github.event.repository.name }}/
-        run: pnpm build
+        run: node scripts/build-pages-docs.mjs

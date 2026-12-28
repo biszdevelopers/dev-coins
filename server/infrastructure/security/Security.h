@@ -12,6 +12,7 @@ std::string hashPassword(const std::string& password);
 bool verifyPassword(const std::string& storedHash, const std::string& password);
 
 std::string randomHex(std::size_t byteCount);
+std::string generateTemporaryPassword(std::size_t length = 20);
 std::string sha256Hex(const std::string& input);
 bool constantTimeEquals(const std::string& left, const std::string& right);
 

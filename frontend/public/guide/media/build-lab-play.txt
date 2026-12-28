@@ -1,0 +1,14 @@
+Play a Build Lab scenario
+Build a deck, start a solo scenario, and play cards.
+Turn-based scenarios use action points and a deck of 12 cards.
+
+- The Scenarios tab lists published scenarios with Rewards and Start buttons.
+- In Deck builder, name a deck, choose 12 cards, and save it.
+- Back on Scenarios, choose the saved deck and start The first incident Solo.
+- Target the Web process component and play Debugger to reveal a hidden defect.
+- Select the defect and play Patch to fix it.
+- End turn to draw the next card and continue the scenario.
+
+Result: Scenario in progress
+- Debugger revealed the crash loop defect in the Web process.
+- Patch fixed the defect and End turn advanced the session to turn 2.

@@ -1,6 +1,12 @@
 import { get, post } from "../core/api-client";
 import type { ApiError } from "../core/api-client";
-import { featureEnabled, getSession, refreshSession } from "../core/application";
+import {
+  featureEnabled,
+  getSession,
+  refreshSession,
+  setCurrentSessionMember,
+} from "../core/application";
+import { addPasswordVisibilityToggles } from "../core/forms";
 import {
   alertBox,
   buttonEl,
@@ -13,7 +19,7 @@ import {
   paragraph,
   selectEl,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -31,6 +37,12 @@ export function renderSecurity(container: HTMLElement): void {
     paragraph(
       "Manage multi-factor authentication, your password, and your personal data.",
       "muted",
+    ),
+  );
+  container.appendChild(
+    paragraph(
+      "Use this page to protect your account with MFA, change your password, export a copy of your data, or request account deletion.",
+      "muted small",
     ),
   );
 
@@ -52,6 +64,12 @@ export function renderSecurity(container: HTMLElement): void {
         (session.organization.name ? " at " + session.organization.name : "") +
         ".",
       "muted",
+    ),
+  );
+  accountPanel.appendChild(
+    paragraph(
+      "Multi-factor authentication (MFA) adds a one-time code from an authenticator app when you sign in and perform sensitive actions.",
+      "muted small",
     ),
   );
   var mfaBody = el("div");
@@ -114,7 +132,9 @@ export function renderSecurity(container: HTMLElement): void {
     code.setAttribute("inputmode", "numeric");
     code.setAttribute("autocomplete", "one-time-code");
     var submit = buttonEl("Confirm MFA", "submit", "button-primary");
-    form.appendChild(formField("Authenticator code", code));
+    form.appendChild(
+      formField("Authenticator code", code, "Enter the current code from your authenticator app."),
+    );
     form.appendChild(submit);
     panel.appendChild(confirmFeedback);
     panel.appendChild(form);
@@ -161,6 +181,12 @@ export function renderSecurity(container: HTMLElement): void {
     );
 
     if (enabled) {
+      mfaBody.appendChild(
+        paragraph(
+          "Disabling MFA removes the extra code check from sign-in and blocks DMC monetary actions that require MFA.",
+          "muted small",
+        ),
+      );
       var disableFeedback = alertBox();
       var disableForm = document.createElement("form");
       disableForm.setAttribute("novalidate", "novalidate");
@@ -174,7 +200,11 @@ export function renderSecurity(container: HTMLElement): void {
         formField("Current password", disablePassword, "Required to disable MFA."),
       );
       disableForm.appendChild(
-        formField("Authenticator code", disableCode, "Required to disable MFA."),
+        formField(
+          "Authenticator code",
+          disableCode,
+          "Required to disable MFA. Enter the current code from your authenticator app.",
+        ),
       );
       disableForm.appendChild(disableSubmit);
       mfaBody.appendChild(disableFeedback);
@@ -216,7 +246,7 @@ export function renderSecurity(container: HTMLElement): void {
 
     mfaBody.appendChild(
       paragraph(
-        "Enable MFA to protect your account. DMC monetary actions require it.",
+        "Enable MFA to protect your account with a one-time code from an authenticator app. DMC monetary actions require it.",
         "muted small",
       ),
     );
@@ -259,6 +289,12 @@ export function renderSecurity(container: HTMLElement): void {
 
   var passwordPanel = el("div", "panel");
   passwordPanel.appendChild(heading("Change password", 2));
+  passwordPanel.appendChild(
+    paragraph(
+      "Choose a password of at least 12 characters. Enter your current password to confirm the change. Use the show button beside a password field to check what you typed.",
+      "muted small",
+    ),
+  );
   var passwordFeedback = alertBox();
   var passwordForm = document.createElement("form");
   passwordForm.setAttribute("novalidate", "novalidate");
@@ -294,9 +330,13 @@ export function renderSecurity(container: HTMLElement): void {
     }
   }
 
-  passwordForm.appendChild(formField("Current password", currentPassword));
+  passwordForm.appendChild(
+    formField("Current password", currentPassword, "Required to confirm the change."),
+  );
   passwordForm.appendChild(formField("New password", newPassword, "At least 12 characters."));
-  passwordForm.appendChild(formField("Confirm new password", confirmPassword));
+  passwordForm.appendChild(
+    formField("Confirm new password", confirmPassword, "Enter the same new password again."),
+  );
   passwordForm.appendChild(passwordSubmit);
   syncPasswordMfaField();
   passwordPanel.appendChild(passwordFeedback);
@@ -357,7 +397,7 @@ export function renderSecurity(container: HTMLElement): void {
   exportPanel.appendChild(heading("Export your data", 2));
   exportPanel.appendChild(
     paragraph(
-      "Download or preview the JSON export of your member records and ledger activity.",
+      "Create a JSON copy of your member records and ledger activity. Download it for your records or preview the contents here first. Only your own data is included.",
       "muted small",
     ),
   );
@@ -410,7 +450,9 @@ export function renderSecurity(container: HTMLElement): void {
   deletionForm.setAttribute("novalidate", "novalidate");
   var reason = textAreaEl("reason", 3);
   var deletionSubmit = buttonEl("Request account deletion", "submit", "button-danger");
-  deletionForm.appendChild(formField("Reason", reason));
+  deletionForm.appendChild(
+    formField("Reason", reason, "Describe why you are making this request. Up to 2000 characters."),
+  );
   deletionForm.appendChild(deletionSubmit);
   deletionPanel.appendChild(deletionFeedback);
   deletionPanel.appendChild(deletionForm);
@@ -479,9 +521,11 @@ function renderSanctions(container: HTMLElement): void {
   var submit = buttonEl("Appeal", "submit", "button-primary");
   var form = document.createElement("form");
   form.setAttribute("novalidate", "novalidate");
-  form.appendChild(formField("Sanction", sanctionSelect));
-  form.appendChild(formField("Reason", reason));
-  form.appendChild(formField("Evidence", evidence, "Optional."));
+  form.appendChild(formField("Sanction", sanctionSelect, "Choose an active sanction to appeal."));
+  form.appendChild(
+    formField("Reason", reason, "Explain why the sanction should be reviewed."),
+  );
+  form.appendChild(formField("Evidence", evidence, "Optional. Add supporting details."));
   form.appendChild(submit);
   panel.appendChild(form);
 
@@ -512,7 +556,7 @@ function renderSanctions(container: HTMLElement): void {
     showLoading(list, "Loading sanctions...");
     get<unknown>("/sanctions", function (error, data) {
       if (error) {
-        showEmpty(list, "Could not load sanctions.");
+        showError(list, "Could not load sanctions.", loadSanctions, "/guide/security.html");
         setNotice(notice, error.message, "error");
         return;
       }
@@ -552,4 +596,126 @@ function renderSanctions(container: HTMLElement): void {
   }
 
   loadSanctions();
+}
+
+export function renderForcedPasswordChange(
+  container: HTMLElement,
+  onDone: () => void,
+): void {
+  clearChildren(container);
+  var panel = el("div", "panel forced-password-panel");
+  panel.appendChild(heading("Choose a new password", 1));
+  panel.appendChild(
+    paragraph(
+      "An administrator reset your password and gave you a temporary password. Choose your own password now to continue. Your temporary password stops working after this step.",
+    ),
+  );
+  var session = getSession();
+  var feedback = alertBox();
+  var form = document.createElement("form");
+  form.setAttribute("novalidate", "novalidate");
+  var currentPassword = inputEl("current_password", "password");
+  currentPassword.setAttribute("autocomplete", "current-password");
+  var newPassword = inputEl("new_password", "password");
+  newPassword.setAttribute("autocomplete", "new-password");
+  var confirmPassword = inputEl("confirm_password", "password");
+  confirmPassword.setAttribute("autocomplete", "new-password");
+  var code = inputEl("code", "text");
+  code.setAttribute("inputmode", "numeric");
+  code.setAttribute("autocomplete", "one-time-code");
+  var needsMfaCode = !!(session && session.member.mfa_enabled === true);
+  var submit = buttonEl("Save new password", "submit", "button-primary");
+  form.appendChild(
+    formField(
+      "Temporary password",
+      currentPassword,
+      "Enter the temporary password the administrator gave you.",
+    ),
+  );
+  form.appendChild(
+    formField("New password", newPassword, "Use at least 12 characters."),
+  );
+  form.appendChild(formField("Confirm new password", confirmPassword));
+  if (needsMfaCode) {
+    form.appendChild(
+      formField(
+        "Authenticator code",
+        code,
+        "Required because MFA is enabled on this account.",
+      ),
+    );
+  }
+  form.appendChild(submit);
+  panel.appendChild(feedback);
+  panel.appendChild(form);
+  container.appendChild(panel);
+  addPasswordVisibilityToggles(panel);
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    setNotice(feedback, "", "error");
+    var currentText = currentPassword.value;
+    var newText = newPassword.value;
+    var confirmText = confirmPassword.value;
+    if (!currentText) {
+      setNotice(feedback, "Enter your temporary password.", "error");
+      currentPassword.focus();
+      return;
+    }
+    if (newText.length < 12) {
+      setNotice(feedback, "The new password must be at least 12 characters.", "error");
+      newPassword.focus();
+      return;
+    }
+    if (newText !== confirmText) {
+      setNotice(feedback, "The new passwords do not match.", "error");
+      confirmPassword.focus();
+      return;
+    }
+    var codeText = code.value.replace(/^\s+|\s+$/g, "");
+    if (needsMfaCode && !codeText) {
+      setNotice(feedback, "Enter your authenticator code.", "error");
+      code.focus();
+      return;
+    }
+    var originalLabel = submit.textContent;
+    submit.disabled = true;
+    submit.textContent = "Saving...";
+    post<unknown>(
+      "/auth/password",
+      { current_password: currentText, new_password: newText, code: codeText },
+      function (error: ApiError | null) {
+        submit.disabled = false;
+        submit.textContent = originalLabel;
+        if (error) {
+          setNotice(feedback, error.message, "error");
+          return;
+        }
+        if (session) {
+          session.member.password_change_required = false;
+          setCurrentSessionMember(session.member);
+        }
+        var next = "";
+        try {
+          if (window.sessionStorage) {
+            next = window.sessionStorage.getItem("dcms.nextAfterPasswordChange") || "";
+            window.sessionStorage.removeItem("dcms.nextAfterPasswordChange");
+          }
+        } catch (storageError) {
+          void storageError;
+        }
+        if (
+          next &&
+          next.charAt(0) === "/" &&
+          next.charAt(1) !== "/" &&
+          next.indexOf("\\") < 0
+        ) {
+          window.location.href = next;
+          return;
+        }
+        setNotice(feedback, "Password changed. Loading your workspace...", "success");
+        onDone();
+      },
+    );
+  });
 }

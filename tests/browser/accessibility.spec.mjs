@@ -201,7 +201,7 @@ test("dark mode login page meets WCAG A and AA checks", async ({ page }) => {
   await page.goto("/login.html?expired=1");
   const notice = page.locator("#login-notice");
   await expect(notice).toBeVisible();
-  await expect(notice).toContainText("Your session expired. Sign in again.");
+  await expect(notice).toContainText("Your session expired or you need to sign in. Sign in again to continue.");
   await scan(page, "login dark");
   await expectDarkBackground(page, "body", "login dark");
   await expectDarkBackground(page, ".login-box", "login dark");

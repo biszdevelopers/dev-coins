@@ -1,0 +1,13 @@
+Make DCMS easier to read
+Switch light or dark mode, and turn on Simple mode.
+Both choices are remembered on this browser.
+Simple mode never removes features.
+
+- Select Dark mode in the header.
+- Select Simple mode. Text and controls grow and the menu becomes shorter.
+- Open All sections to confirm every feature is still available.
+- Turn both options back off from the header.
+
+Result: Preferences remembered
+- Dark mode and Simple mode are saved in this browser.
+- Every section stayed reachable while Simple mode was on.

@@ -1,0 +1,1 @@
+import{_ as t,o as d,c as o,a2 as a}from"./chunks/framework.sc8Z_ZE3.js";const u=JSON.parse('{"title":"DCMS HTTP API","description":"","frontmatter":{},"headers":[],"relativePath":"API.md","filePath":"API.md"}'),i={name:"API.md"};function s(r,e,c,n,l,h){return d(),o("div",null,[...e[0]||(e[0]=[a("",134)])])}const m=t(i,[["render",s]]);export{u as __pageData,m as default};

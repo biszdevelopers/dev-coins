@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Plain-language definitions of DC, XP, basis points, escrow, envelopes, sanctions, recovery codes, and other DCMS terms.">
+<title>Glossary - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html" class="active" aria-current="page">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Reference</span></li>
+<li aria-current="page">Glossary</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="glossary">Glossary</h1>
+<p>Short definitions of the words and codes used in DCMS. Terms marked with a code match the labels used in the app. Follow the page links for step-by-step tasks.</p>
+<h2 id="dc">DC</h2>
+<p>DevCoin (DC) is the club's internal reward unit. 1 DC is stored and shown as 100 minor units, so amounts can have two decimal places (for example <code>125.50</code>). DC pays for physical goods and services, shop orders, and print editions. It is not cash, has no cash redemption, and is not legal tender.</p>
+<h2 id="xp">XP</h2>
+<p>Experience points (XP) come in two spendable kinds plus verified experience. <strong>Earned XP</strong> funds randomized Archive pulls (100 XP per pull). <strong>Deterministic-use XP</strong> is bought with DC or awarded directly and funds direct purchases, crafting, and trading. <strong>Verified experience</strong> records learning and mastery and cannot be spent. XP never converts back to DC or cash. See <a href="wallet.html">Wallet</a> and <a href="archive.html">Archive</a>.</p>
+<h2 id="bps">BPS</h2>
+<p>Basis points (bps) are a share of 10,000. 100 bps is 1% and 1,000 bps is 10%. Used for quorum and voting thresholds, team shares, and haircuts. See <a href="governance.html">Governance</a>.</p>
+<h2 id="vwap">VWAP</h2>
+<p>Volume-weighted average price. The average traded price weighted by how much was traded. Shown on the <a href="markets.html">Markets</a> order book and <a href="analytics.html">Analytics</a>.</p>
+<h2 id="twap">TWAP</h2>
+<p>Time-weighted average price. The average price over time, reducing the effect of single trades. Shown in the index snapshot on <a href="analytics.html">Analytics</a>.</p>
+<h2 id="haircut">HAIRCUT</h2>
+<p>A safety discount subtracted from an asset's estimated USD value when the club acquires it. 1,000 bps means a 10% reduction. See <a href="assets.html">Assets</a>.</p>
+<h2 id="escrow">ESCROW</h2>
+<p>DC held safely by the system until both sides confirm that an order or service was completed, or until staff resolve a dispute. Used on <a href="services.html">Services</a>, shop orders in <a href="treasury.html">Treasury</a>, and <a href="assets.html">Assets</a> auctions.</p>
+<h2 id="quorum">QUORUM</h2>
+<p>The minimum participation needed for a vote to count. Shown as a percentage in basis points on <a href="governance.html">Governance</a>.</p>
+<h2 id="envelope">ENVELOPE</h2>
+<p>A pre-approved limit for a category of rewards or spending, approved through governance. It is not a separate wallet. Envelopes cap issuance categories and fund bounties and AI subsidy claims.</p>
+<h2 id="issuance">ISSUANCE</h2>
+<p>Creating new DC under a proposal approved through governance, within an envelope and threshold. See <a href="governance.html">Governance</a>.</p>
+<h2 id="retirement">RETIREMENT</h2>
+<p>Removing DC from circulation under a governance decision. Retirement reduces supply but does not seize member balances.</p>
+<h2 id="dmc">DMC</h2>
+<p>The DevCoin Monetary Council. The group that votes on monetary proposals and limits. Members hold the <strong>DMC_MEMBER</strong> role and must use MFA. See <a href="governance.html">Governance</a>.</p>
+<h2 id="dcpi">DCPI</h2>
+<p>The DevCoin Price Index. The club's reference index built from recorded market observations. Shown on <a href="analytics.html">Analytics</a>.</p>
+<h2 id="defence">DEFENCE</h2>
+<p>A participant's chance to answer a reviewer's questions before a final decision on a bounty submission. The reviewer schedules it within five days and records an understanding score. See <a href="bounties.html">Bounties</a>.</p>
+<h2 id="sanction">SANCTION</h2>
+<p>A recorded restriction or corrective action following a rule breach: a warning, restriction, or suspension. Proposed with evidence, approved by an administrator, and appealable within seven days. See <a href="security.html">Security</a> and <a href="statuses.html">Statuses</a>.</p>
+<h2 id="appeal">APPEAL</h2>
+<p>A request for a decision to be reviewed again. Members can appeal active sanctions within seven days and decided AI subsidy claims. Reviewers record <strong>Upheld</strong>, <strong>Overturned</strong>, or <strong>Dismissed</strong>.</p>
+<h2 id="milestone">MILESTONE</h2>
+<p>One agreed stage of a larger bounty or project. Each milestone has its own title, amount, optional deadline, and status, and pays separately when accepted. See <a href="bounties.html">Bounties</a>.</p>
+<h2 id="recovery_code">RECOVERY_CODE</h2>
+<p>Recovery code: a one-time code issued by an administrator that lets a member choose a new password. It ends existing sessions and can clear MFA. It is different from a temporary password, which an administrator sets and the member must change at next sign-in. See <a href="sign-in.html">Sign in, invitations, and account recovery</a>.</p>
+<h2 id="wallet">Wallet</h2>
+<p>A balance record tied to your account. Your member wallet holds DC; XP resources and Archive fragments are tracked separately. See <a href="wallet.html">Wallet</a> and <a href="dashboard.html">Dashboard</a>.</p>
+<h2 id="bounty">Bounty</h2>
+<p>A paid task with an objective, deliverables, acceptance criteria, reward range, and optional milestones and team. Bounties move through Open, Claimed, Submitted, Under review, Accepted, Revision requested, Rejected, or Cancelled. See <a href="bounties.html">Bounties</a>.</p>
+<h2 id="evidence">Evidence</h2>
+<p>A file or record uploaded as proof for a submission, claim, complaint, valuation, or challenge. New files are <strong>Quarantined</strong> until reviewed by an administrator or auditor. See <a href="evidence.html">Evidence</a>.</p>
+<h2 id="archive">Archive</h2>
+<p>The collectible card system. Earned XP buys pulls; cards live in your binder and can be crafted, customized, dismantled, or traded in XP. See <a href="archive.html">Archive</a>.</p>
+<h2 id="treatment">Treatment</h2>
+<p>A cosmetic change to an individual Archive card (inscription, frame, refined, foil, engraved, masterwork, illuminated). It costs XP and does not change collection progress.</p>
+<h2 id="fragments">Fragments</h2>
+<p>Archive crafting currency obtained by dismantling cards. Fragments plus XP craft cards in the Catalog.</p>
+<h2 id="selection-voucher">Selection voucher</h2>
+<p>An Archive reward that lets you choose one eligible ordinary card of any rarity at no XP cost.</p>
+<h2 id="build-lab">Build Lab</h2>
+<p>The turn-based engineering game. Scenarios use action points, components, defects, and verification; first completions may pay XP. See <a href="build-lab.html">Build Lab</a>.</p>
+<h2 id="atlas">Atlas</h2>
+<p>The learning campaign of regions, chapters, challenges, and community objectives that connect readings, Build Lab scenarios, and reviewed challenges. See <a href="atlas.html">Atlas</a>.</p>
+<h2 id="market">Market</h2>
+<p>A limit-order exchange for one club-recognized item priced in DC. Orders match in price-time priority and may fill partially. See <a href="markets.html">Markets</a>.</p>
+<h2 id="treasury">Treasury</h2>
+<p>The club shop and its USD procurement side: real inventory listed for DC, member orders, requests, supplier records, proposals, and budget categories. See <a href="treasury.html">Treasury</a>.</p>
+<h2 id="printing">Printing</h2>
+<p>The physical card production flow: print editions of eligible Archive cards, DC payment, approval, production batches, shipment, delivery, and defect reprints. See <a href="printing.html">Printing</a>.</p>
+<h2 id="service">Service</h2>
+<p>A member-offered task with scope, deliverable, completion conditions, and a DC price held in escrow until the buyer confirms completion. See <a href="services.html">Services</a>.</p>
+<h2 id="governance">Governance</h2>
+<p>The proposal, voting, and threshold system for monetary decisions, plus recorded deadline suspensions. See <a href="governance.html">Governance</a>.</p>
+<h2 id="asset">Asset</h2>
+<p>A physical or recorded item owned by the club (or tracked for custody) with category, condition, quantity, custodian, fair-market value, lifecycle events, and possible auction. See <a href="assets.html">Assets</a>.</p>
+<h2 id="auction">Auction</h2>
+<p>A timed sale of a single-quantity club-owned asset. Bids must meet the reserve and minimum increment; the winner confirms receipt or opens a dispute. See <a href="assets.html">Assets</a>.</p>
+<h2 id="notification">Notification</h2>
+<p>An in-app update about your account, work, orders, sales, or Archive activity. Read or clear them on <a href="notifications.html">Notifications</a>.</p>
+<h2 id="mfa">MFA</h2>
+<p>Multi-factor authentication. A second sign-in step using a 6-digit code from an authenticator app. Required for DMC voting and proposals, and available to every member on <a href="security.html">Security</a>. A lost authenticator is recovered with a recovery code that clears MFA.</p>
+<h2 id="session">Session</h2>
+<p>Your signed-in state in one browser. <strong>Log out</strong> ends it; <strong>Revoke sessions</strong> (by an administrator) or a password recovery ends all sessions for the account.</p>
+<h2 id="profile-visibility">Profile visibility</h2>
+<p>Whether your profile is <strong>Private</strong> or <strong>Visible to organization members</strong>. Only published profiles appear in the member lookup and leaderboard. See <a href="profile.html">Profile</a>.</p>
+<h2 id="mastery-stage">Mastery stage</h2>
+<p>A verified credential (1 - Explorer through 5 - Fellow) awarded by an administrator after reviewing evidence. It is not a purchase. See <a href="profile.html">Profile</a>.</p>
+<h2 id="micro-usd">Micro-USD</h2>
+<p>One millionth of a US dollar (1,000,000 micro-USD = $1.00). Used for AI token cost inputs on <a href="ai-subsidy.html">AI subsidy</a>.</p>
+<h2 id="comparator">Comparator</h2>
+<p>The lower-cost model used in AI subsidy claims to measure the extra cost of your chosen model. See <a href="ai-subsidy.html">AI subsidy</a>.</p>
+<h2 id="clawback">Clawback</h2>
+<p>A negative adjustment on an overturned AI subsidy appeal that recovers previously paid subsidy. See <a href="ai-subsidy.html">AI subsidy</a>.</p>
+<h2 id="quarantined">Quarantined</h2>
+<p>The status of newly uploaded Evidence before review. A quarantined file is held until an administrator or auditor records a verified or other decision. See <a href="statuses.html">Statuses</a>.</p>
+<h2 id="dispute">Dispute</h2>
+<p>A problem reported on a shop order, service order, or asset auction. Staff review the record and resolve it (refund, release, complete, or decide the winner). See <a href="treasury.html">Treasury</a>, <a href="services.html">Services</a>, and <a href="assets.html">Assets</a>.</p>
+<h2 id="feature-flag">Feature flag</h2>
+<p>An on/off switch an administrator controls under Admin, Features. When a feature is disabled, its navigation section and actions disappear. See <a href="troubleshooting.html">Troubleshooting</a>.</p>
+<h2 id="audit-trail">Audit trail</h2>
+<p>The append-only list of recorded actions with actor, time, event, and reference. Administrators and auditors read it under Admin, Audit. See <a href="analytics.html">Analytics</a> for the reports view.</p>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/security.html"><span class="guide-pager-label">Previous</span> Security and privacy</a><a class="guide-pager-next" href="/guide/statuses.html"><span class="guide-pager-label">Next</span> Statuses</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

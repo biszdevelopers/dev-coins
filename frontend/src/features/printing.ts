@@ -1,5 +1,6 @@
 import { generateIdempotencyKey, get, post } from "../core/api-client";
 import { getSession, hasAnyRole } from "../core/application";
+import { confirmAction, promptForText } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -12,7 +13,7 @@ import {
   paragraph,
   selectEl,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -28,7 +29,7 @@ export function renderPrinting(container: HTMLElement): void {
   container.appendChild(heading("Printing", 1));
   container.appendChild(
     paragraph(
-      "Physical card production uses a defined edition, a DC payment, treasury authorization, a production batch, and delivery. Digital ownership remains intact.",
+      "Order physical copies of Archive cards. Each print edition has a set price and quantity limit: you pay in DC, treasury approves the order, it is produced in a batch, and it is delivered to your address. Your digital cards stay in your Archive.",
       "muted",
     ),
   );
@@ -68,10 +69,16 @@ export function renderPrinting(container: HTMLElement): void {
     }
   }
 
-  function loadEditions(): void {
+  function loadEditions(successMessage?: string): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Available print editions", 2));
+    panel.appendChild(
+      paragraph(
+        "Choose an edition and quantity, enter the delivery address, and submit. DC is charged when you order. You can cancel a submitted order for a refund before treasury approves it.",
+        "muted small",
+      ),
+    );
     var notice = alertBox();
     var list = el("div");
     var form = document.createElement("form");
@@ -89,6 +96,9 @@ export function renderPrinting(container: HTMLElement): void {
     panel.appendChild(list);
     panel.appendChild(form);
     body.appendChild(panel);
+    if (successMessage) {
+      setNotice(notice, successMessage, "success");
+    }
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
@@ -118,10 +128,9 @@ export function renderPrinting(container: HTMLElement): void {
             setNotice(notice, error.message, "error");
             return;
           }
-          setNotice(notice, "Print order submitted and paid in DC.", "success");
           form.reset();
           quantity.value = "1";
-          loadEditions();
+          loadEditions("Print order submitted and paid in DC.");
         },
         { idempotencyKey: generateIdempotencyKey() },
       );
@@ -130,7 +139,15 @@ export function renderPrinting(container: HTMLElement): void {
     showLoading(list, "Loading editions...");
     get<unknown>("/print/editions", function (error, data) {
       if (error) {
-        showEmpty(list, "Could not load print editions.");
+        showError(
+          list,
+          "Could not load print editions.",
+          function () {
+            setNotice(notice, "", "error");
+            loadEditions();
+          },
+          "/guide/printing.html",
+        );
         setNotice(notice, error.message, "error");
         return;
       }
@@ -166,19 +183,36 @@ export function renderPrinting(container: HTMLElement): void {
     });
   }
 
-  function loadOrders(): void {
+  function loadOrders(successMessage?: string): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Print orders", 2));
+    panel.appendChild(
+      paragraph(
+        "Track your print orders here. Cancel a submitted order for a refund, or report a defect after delivery.",
+        "muted small",
+      ),
+    );
     var notice = alertBox();
     var list = el("div");
     panel.appendChild(notice);
     panel.appendChild(list);
     body.appendChild(panel);
+    if (successMessage) {
+      setNotice(notice, successMessage, "success");
+    }
     showLoading(list, "Loading print orders...");
     get<unknown>("/print/orders?limit=100", function (error, data) {
       if (error) {
-        showEmpty(list, "Could not load print orders.");
+        showError(
+          list,
+          "Could not load print orders.",
+          function () {
+            setNotice(notice, "", "error");
+            loadOrders();
+          },
+          "/guide/printing.html",
+        );
         setNotice(notice, error.message, "error");
         return;
       }
@@ -210,18 +244,29 @@ export function renderPrinting(container: HTMLElement): void {
             if (!id) {
               return;
             }
-            button.disabled = true;
-            post<unknown>(
-              "/print/orders/" + encodeURIComponent(id) + "/cancel",
-              {},
-              function (cancelError) {
-                button.disabled = false;
-                if (cancelError) {
-                  setNotice(notice, cancelError.message, "error");
-                  return;
-                }
-                setNotice(notice, "Print order cancelled and refunded.", "success");
-                loadOrders();
+            var printOrderId = id;
+            confirmAction(
+              {
+                title: "Cancel this print order?",
+                message: "The order is cancelled and its DC is refunded to your wallet.",
+                confirmLabel: "Cancel and refund",
+                cancelLabel: "Keep order",
+                tone: "danger",
+              },
+              function () {
+                button.disabled = true;
+                post<unknown>(
+                  "/print/orders/" + encodeURIComponent(printOrderId) + "/cancel",
+                  {},
+                  function (cancelError) {
+                    button.disabled = false;
+                    if (cancelError) {
+                      setNotice(notice, cancelError.message, "error");
+                      return;
+                    }
+                    loadOrders("Print order cancelled and refunded.");
+                  },
+                );
               },
             );
           });
@@ -240,22 +285,40 @@ export function renderPrinting(container: HTMLElement): void {
             if (!id) {
               return;
             }
-            var note = window.prompt("Describe the defect:");
-            if (!note || note.trim().length < 3) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/print/orders/" + encodeURIComponent(id) + "/reprint",
-              { defect_note: note.trim() },
-              function (reprintError) {
-                button.disabled = false;
-                if (reprintError) {
-                  setNotice(notice, reprintError.message, "error");
+            var defectOrderId = id;
+            promptForText(
+              {
+                title: "Report a print defect",
+                message: "Describe what is wrong with the printed card. Treasury reviews defect reports and may authorize a reprint or refund.",
+                confirmLabel: "Submit defect report",
+                fields: [
+                  {
+                    name: "defect_note",
+                    label: "What is wrong with the card",
+                    type: "textarea",
+                    required: true,
+                    minLength: 3,
+                    hint: "At least 3 characters.",
+                  },
+                ],
+              },
+              function (note) {
+                if (!note || note.trim().length < 3) {
                   return;
                 }
-                setNotice(notice, "Reprint requested.", "success");
-                loadOrders();
+                button.disabled = true;
+                post<unknown>(
+                  "/print/orders/" + encodeURIComponent(defectOrderId) + "/reprint",
+                  { defect_note: note.trim() },
+                  function (reprintError) {
+                    button.disabled = false;
+                    if (reprintError) {
+                      setNotice(notice, reprintError.message, "error");
+                      return;
+                    }
+                    loadOrders("Reprint requested.");
+                  },
+                );
               },
             );
           });
@@ -290,6 +353,12 @@ export function renderPrinting(container: HTMLElement): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Manage print editions", 2));
+    panel.appendChild(
+      paragraph(
+        "Create draft editions, activate them with an authorization reference, then move orders through approval, production batches, delivery, and resolution.",
+        "muted small",
+      ),
+    );
     var notice = alertBox();
     var list = el("div");
     panel.appendChild(notice);

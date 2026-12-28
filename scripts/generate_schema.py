@@ -78,6 +78,8 @@ REFERENCE_TABLES = [
 # Tables owned by later migrations. They stay out of the 001 baseline so a
 # regenerated baseline still applies 002+ cleanly.
 POST_BASELINE_TABLES = {"feature_flags"}
+# Columns added to existing tables by later migrations.
+POST_BASELINE_COLUMNS = {"members.must_change_password"}
 
 
 def load_reference(url: str, columns, constraints):
@@ -253,7 +255,11 @@ def load_catalog(url: str):
     """)
     # The migration ledger is owned by the runner, not the application schema.
     excluded = {"schema_migrations"} | POST_BASELINE_TABLES
-    columns = [c for c in columns if c["table_name"] not in excluded]
+    columns = [
+        c for c in columns
+        if c["table_name"] not in excluded
+        and f'{c["table_name"]}.{c["column_name"]}' not in POST_BASELINE_COLUMNS
+    ]
     constraints = [c for c in constraints if c["table"] not in excluded]
     indexes = [i for i in indexes
                if not any(table in i["def"] for table in excluded)]

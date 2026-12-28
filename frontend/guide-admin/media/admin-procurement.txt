@@ -1,0 +1,13 @@
+Run a procurement purchase
+Add a supplier, submit a proposal, then approve, order, and receive it.
+Received items create inventory and draw on the USD budget.
+
+- Open Procurement and add a supplier.
+- Submit a procurement proposal for a workshop dock.
+- Approve, order, and receive the proposal.
+- Receive the order with its actual cost and receipt reference.
+
+Result: Procurement received
+- Supplier Northwind Components was recorded.
+- USB-C dock was approved, ordered, and received for $44.50.
+- The received item was added to inventory and Equipment budget updated.

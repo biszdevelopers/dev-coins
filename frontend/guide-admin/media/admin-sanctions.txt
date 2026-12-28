@@ -1,0 +1,13 @@
+Propose and approve a sanction
+Record a sanction with evidence; a second administrator approves it.
+A reviewer proposed a warning for Bob with supporting evidence.
+An administrator with MFA approves it after reviewing the evidence.
+
+- The Sanctions form records member, kind, reason, evidence, and duration.
+- The proposed warning waits for an independent administrator's decision.
+- Select Approve to activate the sanction.
+- The sanction is Active and ends after seven days.
+
+Result: Sanction activated
+- Bob's warning changed from Proposed to Active.
+- The approval was recorded under the administrator's account.

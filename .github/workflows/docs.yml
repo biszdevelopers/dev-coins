@@ -8,6 +8,12 @@ on:
       - "docs/.vitepress/**"
       - "docs/package.json"
       - "docs/pnpm-lock.yaml"
+      - "guide/**"
+      - "frontend/public/guide/**"
+      - "frontend/public/assets/theme.js"
+      - "scripts/build-guide.mjs"
+      - "scripts/build-pages-docs.mjs"
+      - "scripts/check-guide.mjs"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -40,11 +46,10 @@ jobs:
       - name: Install documentation dependencies
         working-directory: docs
         run: pnpm install --frozen-lockfile
-      - name: Build documentation
-        working-directory: docs
+      - name: Build documentation and public guide
         env:
           DOCS_BASE: /${{ github.event.repository.name }}/
-        run: pnpm build
+        run: node scripts/build-pages-docs.mjs
       - name: Configure GitHub Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Upload Pages artifact

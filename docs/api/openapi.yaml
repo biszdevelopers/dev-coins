@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DCMS HTTP API
-  version: 0.4.2
+  version: 0.5.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -934,6 +934,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RecoveryIssueResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /members/{id}/password-reset:
+    post:
+      tags: [Members]
+      summary: Reset a member password to a one-time temporary password
+      description: |
+        Requires `ADMIN`, CSRF, and a session MFA proof. Generates a strong
+        temporary password, hashes it immediately, sets
+        `password_change_required` on the account, ends every target session,
+        and optionally clears MFA (`reset_mfa`, default true). The plaintext
+        temporary password is returned once, never audited or logged, and the
+        member must choose a new password before using other API endpoints.
+        Administrators cannot reset their own account through this route.
+      operationId: resetMemberPassword
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reset_mfa:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: Temporary password issued once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - member_id
+                  - username
+                  - temporary_password
+                  - reset_mfa
+                  - must_change_password
+                properties:
+                  member_id:
+                    type: string
+                  username:
+                    type: string
+                  temporary_password:
+                    type: string
+                  reset_mfa:
+                    type: boolean
+                  must_change_password:
+                    type: boolean
+                    const: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

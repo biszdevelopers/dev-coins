@@ -1,0 +1,13 @@
+Cast a governance vote
+As a DMC member with MFA, evaluator1 votes on an open issuance proposal.
+Votes are recorded in the Votes table and the tally updates.
+
+- Open the proposal and read the rationale, tally, and votes.
+- Choose APPROVE, enter a reason, and review the vote form.
+- Select Submit vote.
+- The vote is recorded and the tally is updated.
+
+Result: Vote recorded
+- evaluator1 voted APPROVE with a recorded reason.
+- The Votes table lists evaluator1 and the tally reflects the new vote.
+- The page confirms that this member has already voted.

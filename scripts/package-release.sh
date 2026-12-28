@@ -83,6 +83,15 @@ for required in \
     "$stage/share/dcms/frontend/assets/app.js" \
     "$stage/share/dcms/frontend/assets/login.js" \
     "$stage/share/dcms/frontend/css/app.css" \
+    "$stage/share/dcms/frontend/guide/index.html" \
+    "$stage/share/dcms/frontend/guide/manifest.json" \
+    "$stage/share/dcms/frontend/guide/search-index.json" \
+    "$stage/share/dcms/frontend/guide/guide.css" \
+    "$stage/share/dcms/frontend/guide/guide.js" \
+    "$stage/share/dcms/frontend/docs/index.html" \
+    "$stage/share/dcms/guide-admin/index.html" \
+    "$stage/share/dcms/guide-admin/manifest.json" \
+    "$stage/share/dcms/guide-admin/search-index.json" \
     "$stage/share/dcms/content/scenarios/launch.json" \
     "$stage/share/dcms/scripts/transfer-db.py"; do
     if [ ! -e "$required" ]; then
@@ -93,6 +102,17 @@ done
 for engine_dir in migrations-postgres migrations-sqlite; do
     if [ -z "$(find "$stage/share/dcms/$engine_dir" -maxdepth 1 -name '*.sql' -print -quit)" ]; then
         echo "Release is incomplete: $engine_dir has no database migrations." >&2
+        exit 1
+    fi
+done
+
+for media_dir in \
+    "$stage/share/dcms/frontend/guide/screenshots" \
+    "$stage/share/dcms/frontend/guide/media" \
+    "$stage/share/dcms/guide-admin/screenshots" \
+    "$stage/share/dcms/guide-admin/media"; do
+    if [ ! -d "$media_dir" ] || [ -z "$(find "$media_dir" -maxdepth 1 -type f -print -quit)" ]; then
+        echo "Release is incomplete: $media_dir has no guide media." >&2
         exit 1
     fi
 done

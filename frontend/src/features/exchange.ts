@@ -1,5 +1,6 @@
 import { del, generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
 import { hasRole } from "../core/application";
+import { confirmAction } from "../core/dialogs";
 import {
   alertBox,
   appendAll,
@@ -12,11 +13,20 @@ import {
   paragraph,
   setNotice,
   showEmpty,
+  showError,
   showLoading,
   tableEl,
   wrapTable,
 } from "../core/dom";
-import { formatDc, formatInteger, formatUsd, formatUtc, humanize } from "../core/format";
+import {
+  formatDc,
+  formatInteger,
+  formatLocalWithUtc,
+  formatUsd,
+  formatUtc,
+  humanize,
+} from "../core/format";
+import { termInfo } from "../core/labels";
 import { readItems, readNumber, readString } from "../core/json";
 import type { BookLevel, Holding, Market, OrderBook } from "../core/models";
 import { parseDc, parsePositiveInteger, readField } from "../core/validation";
@@ -62,6 +72,12 @@ export function renderMarkets(container: HTMLElement): void {
   container.appendChild(
     paragraph("Browse markets, see the order book, and place buy or sell orders.", "muted"),
   );
+  container.appendChild(
+    paragraph(
+      "Orders are limit orders: you set the highest price you will pay when buying, or the lowest price you will accept when selling. Prices are in DC (DevCoins). Open buy orders hold DC and open sell orders reserve units until they fill or are cancelled.",
+      "muted small",
+    ),
+  );
 
   var sectionError = alertBox();
   container.appendChild(sectionError);
@@ -105,7 +121,14 @@ export function renderMarkets(container: HTMLElement): void {
       }
       if (error) {
         if (!quiet) {
-          showEmpty(bookBody, "Could not load the order book.");
+          showError(
+            bookBody,
+            "Could not load the order book.",
+            function () {
+              loadBook(false);
+            },
+            "/guide/markets.html",
+          );
         }
         bookStatus.textContent = "Auto-refresh failed: " + error.message;
         return;
@@ -117,9 +140,16 @@ export function renderMarkets(container: HTMLElement): void {
       clearChildren(bookBody);
       bookBody.appendChild(
         paragraph(
-          "Last price: " + formatDc(data.last_price) + " | VWAP: " + formatDc(data.vwap),
+          "Last price: " + formatDc(data.last_price) + " | Average traded price (VWAP): " + formatDc(data.vwap),
           "muted",
         ),
+      );
+      var vwapInfo = termInfo("VWAP");
+      if (vwapInfo) {
+        bookBody.appendChild(paragraph(vwapInfo.description, "muted small"));
+      }
+      bookBody.appendChild(
+        paragraph("Bids are offers to buy and asks are offers to sell, best price first.", "muted small"),
       );
       bookBody.appendChild(heading("Bids", 3));
       bookBody.appendChild(renderLevels(data.bids));
@@ -147,7 +177,14 @@ export function renderMarkets(container: HTMLElement): void {
         }
         if (error) {
           if (!quiet) {
-            showEmpty(tradesBody, "Could not load recent trades.");
+            showError(
+              tradesBody,
+              "Could not load recent trades.",
+              function () {
+                loadTrades(false);
+              },
+              "/guide/markets.html",
+            );
           }
           return;
         }
@@ -183,7 +220,14 @@ export function renderMarkets(container: HTMLElement): void {
         return;
       }
       if (error) {
-        showEmpty(holdingsBody, "Could not load holdings.");
+        showError(
+          holdingsBody,
+          "Could not load your holdings.",
+          function () {
+            loadHoldings();
+          },
+          "/guide/markets.html",
+        );
         return;
       }
       var quantity = data && typeof data.quantity !== "undefined" ? data.quantity : 0;
@@ -203,7 +247,14 @@ export function renderMarkets(container: HTMLElement): void {
         return;
       }
       if (error) {
-        showEmpty(ordersBody, "Could not load your orders.");
+        showError(
+          ordersBody,
+          "Could not load your orders.",
+          function () {
+            loadOrders();
+          },
+          "/guide/markets.html",
+        );
         return;
       }
       var items = readItems(data);
@@ -228,21 +279,30 @@ export function renderMarkets(container: HTMLElement): void {
             if (!cancelId) {
               return;
             }
-            if (!window.confirm("Cancel this order?")) {
-              return;
-            }
-            target.disabled = true;
-            del<unknown>("/orders/" + encodeURIComponent(cancelId), function (cancelError) {
-              target.disabled = false;
-              if (cancelError) {
-                setNotice(sectionError, cancelError.message, "error");
-                return;
-              }
-              setNotice(sectionError, "Order cancelled.", "success");
-              loadOrders();
-              loadBook(true);
-              loadHoldings();
-            });
+            var orderToCancel = cancelId;
+            confirmAction(
+              {
+                title: "Cancel this order?",
+                message: "The open part of the order is cancelled. Any DC held for it or units reserved for it are returned to you.",
+                confirmLabel: "Cancel order",
+                cancelLabel: "Keep order",
+                tone: "danger",
+              },
+              function () {
+                target.disabled = true;
+                del<unknown>("/orders/" + encodeURIComponent(orderToCancel), function (cancelError) {
+                  target.disabled = false;
+                  if (cancelError) {
+                    setNotice(sectionError, cancelError.message, "error");
+                    return;
+                  }
+                  setNotice(sectionError, "Order cancelled.", "success");
+                  loadOrders();
+                  loadBook(true);
+                  loadHoldings();
+                });
+              },
+            );
           });
           action = cancel;
         } else {
@@ -254,7 +314,7 @@ export function renderMarkets(container: HTMLElement): void {
           formatInteger(readNumber(order, "quantity")),
           formatInteger(readNumber(order, "remaining")),
           humanize(status),
-          formatUtc(readString(order, "created_at")),
+          formatLocalWithUtc(readString(order, "created_at")),
           action,
         ]);
       }
@@ -276,6 +336,14 @@ export function renderMarkets(container: HTMLElement): void {
       panel.className = "panel last";
     }
     panel.appendChild(heading(side === "BUY" ? "Buy units" : "Sell units", 3));
+    panel.appendChild(
+      paragraph(
+        side === "BUY"
+          ? "A buy order holds price x quantity in DC until it fills or you cancel it. It fills at the best available asking price."
+          : "A sell order reserves the units you offer until it fills or you cancel it. It fills at the best available bid price.",
+        "muted small",
+      ),
+    );
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
     var feedback = alertBox();
@@ -289,8 +357,8 @@ export function renderMarkets(container: HTMLElement): void {
       "button-primary",
     );
 
-    form.appendChild(formField("Price", price, "DC per unit."));
-    form.appendChild(formField("Quantity", quantity, "Whole units."));
+    form.appendChild(formField("Price", price, "Price per unit in DC, for example 12.50."));
+    form.appendChild(formField("Quantity", quantity, "Whole units, for example 3."));
     form.appendChild(submit);
     panel.appendChild(feedback);
     panel.appendChild(form);
@@ -592,7 +660,15 @@ export function renderMarkets(container: HTMLElement): void {
     get<MarketList>("/markets", function (error, data) {
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(listBody, "Could not load markets.");
+        showError(
+          listBody,
+          "Could not load markets.",
+          function () {
+            setNotice(sectionError, "", "error");
+            loadMarkets();
+          },
+          "/guide/markets.html",
+        );
         return;
       }
       var markets = data && data.items ? data.items : [];

@@ -11,7 +11,7 @@ import {
   paragraph,
   selectEl,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -198,7 +198,7 @@ export function renderSubsidy(container: HTMLElement): void {
   container.appendChild(heading("AI subsidy", 1));
   container.appendChild(
     paragraph(
-      "AI costs are recognized only when usage, official prices, and a lower-cost comparator are verified. The subsidy is the lower of the quality ceiling and 25% of the verified additional cost.",
+      "AI subsidy shares part of the extra cost of using a more expensive AI model for an accepted bounty submission. It is not a bonus for using AI, and a higher price never improves an assessment. Only usage with verified token counts, official model prices, and a lower-cost comparator is recognized. Actual cost is the cost at official prices; recognized cost is the extra cost above the lower-cost comparator. The subsidy is the lower of the quality ceiling (3% to 20% of the base reward, rising with the quality score) and 25% of the recognized cost.",
       "muted",
     ),
   );
@@ -210,14 +210,28 @@ export function renderSubsidy(container: HTMLElement): void {
     get<unknown>("/ai/eligibility", function (eligibilityError, eligibilityData) {
       if (eligibilityError) {
         setNotice(feedback, eligibilityError.message, "error");
-        showEmpty(body, "Could not load AI eligibility.");
+        showError(
+          body,
+          "Could not load AI eligibility.",
+          function () {
+            load();
+          },
+          "/guide/ai-subsidy.html",
+        );
         return;
       }
       state.eligibility = parseEligibility(eligibilityData);
       get<unknown>("/ai/claims?limit=100", function (claimError, claimData) {
         if (claimError) {
           setNotice(feedback, claimError.message, "error");
-          showEmpty(body, "Could not load claims.");
+          showError(
+            body,
+            "Could not load claims.",
+            function () {
+              load();
+            },
+            "/guide/ai-subsidy.html",
+          );
           return;
         }
         state.claims = parseClaims(claimData);
@@ -266,6 +280,12 @@ export function renderSubsidy(container: HTMLElement): void {
       body.appendChild(panel);
       return;
     }
+    panel.appendChild(
+      paragraph(
+        "Fill in the model, usage period, token counts, and rubric scores for one accepted submission. When you submit, the subsidy is calculated and the claim waits in the review queue; a reviewer can approve it against a spending envelope or reject it.",
+        "muted small",
+      ),
+    );
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
     var submission = selectEl("submission_id", []);
@@ -315,20 +335,80 @@ export function renderSubsidy(container: HTMLElement): void {
     evidence.setAttribute("maxlength", "2000");
     var explanation = textAreaEl("explanation", 3);
     var submit = buttonEl("Submit claim", "submit", "button-primary");
-    form.appendChild(formField("Accepted submission", submission));
-    form.appendChild(formField("Model", model));
-    form.appendChild(formField("Lower-cost comparator", comparator));
-    form.appendChild(formField("Usage start", periodStart));
-    form.appendChild(formField("Usage end", periodEnd));
-    form.appendChild(formField("Input tokens", inputTokens));
-    form.appendChild(formField("Output tokens", outputTokens));
-    form.appendChild(formField("Cached input tokens", cachedTokens));
-    form.appendChild(formField("Direct tool cost, micro-USD", toolCost, "1000000 micro-USD is $1.00."));
-    form.appendChild(formField("Functionality 0-35", functionality));
-    form.appendChild(formField("Quality 0-25", quality));
-    form.appendChild(formField("Understanding 0-25", understanding));
-    form.appendChild(formField("Evidence reference", evidence));
-    form.appendChild(formField("Explanation", explanation));
+    form.appendChild(
+      formField(
+        "Accepted submission",
+        submission,
+        "An accepted bounty submission with a recorded reward grant. Its reward is the base for the subsidy ceiling.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Model",
+        model,
+        "The model you actually used. Its official price is set in the model pricing registry.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Lower-cost comparator",
+        comparator,
+        "A cheaper model that could have done the same work. Recognized cost is the extra cost above this comparator.",
+      ),
+    );
+    form.appendChild(formField("Usage start", periodStart, "First day of the usage period."));
+    form.appendChild(
+      formField(
+        "Usage end",
+        periodEnd,
+        "Last day of the usage period. The same model and period can be claimed only once per submission.",
+      ),
+    );
+    form.appendChild(
+      formField("Input tokens", inputTokens, "Input tokens from the provider's usage report."),
+    );
+    form.appendChild(
+      formField("Output tokens", outputTokens, "Output tokens from the provider's usage report."),
+    );
+    form.appendChild(
+      formField(
+        "Cached input tokens",
+        cachedTokens,
+        "Cached input tokens from the provider's usage report, if any.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Direct tool cost, micro-USD",
+        toolCost,
+        "Tool fees in micro-USD. 1,000,000 micro-USD = $1.00.",
+      ),
+    );
+    form.appendChild(
+      formField("Functionality 0-35", functionality, "How well the work runs, scored 0 to 35."),
+    );
+    form.appendChild(formField("Quality 0-25", quality, "Output quality, scored 0 to 25."));
+    form.appendChild(
+      formField(
+        "Understanding 0-25",
+        understanding,
+        "Demonstrated understanding, scored 0 to 25. Together the three scores give a quality score out of 100; 70 or more is needed to approve.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Evidence reference",
+        evidence,
+        "Where usage and cost can be checked, such as an evidence record ID. Do not include secrets or API keys.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Explanation",
+        explanation,
+        "Plain summary of what the AI was used for and why this model was needed.",
+      ),
+    );
     form.appendChild(submit);
     panel.appendChild(form);
     body.appendChild(panel);
@@ -385,6 +465,12 @@ export function renderSubsidy(container: HTMLElement): void {
   function renderClaims(): void {
     var panel = el("div", "panel");
     panel.appendChild(heading("Claims", 2));
+    panel.appendChild(
+      paragraph(
+        "Each claim shows the calculated subsidy and its current status. Waiting claims are reviewed by a reviewer; settled or rejected claims can be appealed below.",
+        "muted small",
+      ),
+    );
     if (state.claims.length === 0) {
       panel.appendChild(paragraph("No claims yet.", "muted"));
       body.appendChild(panel);
@@ -419,6 +505,12 @@ export function renderSubsidy(container: HTMLElement): void {
     });
     var panel = el("div", "panel");
     panel.appendChild(heading("Review queue", 2));
+    panel.appendChild(
+      paragraph(
+        "Actual cost is calculated from official model prices, comparator cost is the cheaper model, and recognized cost is the extra cost above the comparator. Adjust the scores if needed, write a decision note, and approve against a spending envelope or reject. Approval pays the subsidy and records XP; rejection notifies the claimant.",
+        "muted small",
+      ),
+    );
     if (pending.length === 0) {
       panel.appendChild(paragraph("No claims are waiting for review.", "muted"));
       body.appendChild(panel);
@@ -429,9 +521,10 @@ export function renderSubsidy(container: HTMLElement): void {
       details.appendChild(heading(claim.bounty_title + " by " + claim.member_username, 3));
       details.appendChild(
         paragraph(
-          claim.model_name + ", actual " + usd(claim.actual_cost_micro) +
-            ", comparator " + usd(claim.comparator_cost_micro) +
-            ", recognized " + usd(claim.recognized_cost_micro),
+          "Model: " + claim.model_name +
+            " | Actual cost: " + usd(claim.actual_cost_micro) +
+            " | Lower-cost comparator: " + usd(claim.comparator_cost_micro) +
+            " | Recognized cost (extra cost above comparator): " + usd(claim.recognized_cost_micro),
           "muted small",
         ),
       );
@@ -450,11 +543,23 @@ export function renderSubsidy(container: HTMLElement): void {
       understanding.value = String(claim.understanding);
       var note = inputEl("note", "text");
       note.value = claim.decision_note;
-      details.appendChild(formField("Envelope", envelope));
-      details.appendChild(formField("Functionality", functionality));
-      details.appendChild(formField("Quality", quality));
-      details.appendChild(formField("Understanding", understanding));
-      details.appendChild(formField("Decision note", note));
+      details.appendChild(
+        formField(
+          "Envelope",
+          envelope,
+          "Spending envelope (a pre-approved limit, not a wallet) that funds this subsidy. Required to approve.",
+        ),
+      );
+      details.appendChild(formField("Functionality", functionality, "Score 0 to 35."));
+      details.appendChild(formField("Quality", quality, "Score 0 to 25."));
+      details.appendChild(formField("Understanding", understanding, "Score 0 to 25."));
+      details.appendChild(
+        formField(
+          "Decision note",
+          note,
+          "Required for approval and rejection. Explain the decision for the claimant.",
+        ),
+      );
       var actions = el("div", "toolbar");
       var approve = buttonEl("Approve", "button", "button-primary");
       var reject = buttonEl("Reject", "button", "button-danger");
@@ -527,6 +632,12 @@ export function renderSubsidy(container: HTMLElement): void {
         "muted small",
       ),
     );
+    panel.appendChild(
+      paragraph(
+        "These prices are used to calculate actual cost and comparator cost. Registering a model adds it to the claim form and the lower-cost comparator list.",
+        "muted small",
+      ),
+    );
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
     var provider = inputEl("provider", "text");
@@ -536,12 +647,32 @@ export function renderSubsidy(container: HTMLElement): void {
     var outputPrice = inputEl("output_price", "number");
     var reference = inputEl("official_reference", "text");
     var submit = buttonEl("Register model", "submit", "button-primary");
-    form.appendChild(formField("Provider", provider));
-    form.appendChild(formField("Model", modelName));
-    form.appendChild(formField("Version", modelVersion));
-    form.appendChild(formField("Input price, USD per million tokens", inputPrice));
-    form.appendChild(formField("Output price, USD per million tokens", outputPrice));
-    form.appendChild(formField("Official reference", reference));
+    form.appendChild(formField("Provider", provider, "For example: OpenAI, Anthropic."));
+    form.appendChild(formField("Model", modelName, "Model name as listed by the provider."));
+    form.appendChild(
+      formField("Version", modelVersion, "Model version or snapshot, if the provider lists one."),
+    );
+    form.appendChild(
+      formField(
+        "Input price, USD per million tokens",
+        inputPrice,
+        "Official price for input tokens.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Output price, USD per million tokens",
+        outputPrice,
+        "Official price for output tokens.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Official reference",
+        reference,
+        "Link or citation for the provider's official price list.",
+      ),
+    );
     form.appendChild(submit);
     panel.appendChild(form);
     body.appendChild(panel);
@@ -581,7 +712,7 @@ function renderAppeals(container: HTMLElement): void {
   panel.appendChild(heading("AI subsidy appeals", 2));
   panel.appendChild(
     paragraph(
-      "A claimant may appeal a settled or rejected claim. An independent reviewer records the outcome. An overturned appeal may include a positive envelope-funded adjustment or a negative clawback.",
+      "A claimant may appeal a settled or rejected claim. An independent reviewer records the outcome. An overturned appeal may change the amount paid: a positive adjustment is paid from an approved spending envelope, a negative adjustment (clawback) takes DC back from the claimant's wallet, and zero leaves DC unchanged.",
       "muted small",
     ),
   );
@@ -597,9 +728,21 @@ function renderAppeals(container: HTMLElement): void {
   var submit = buttonEl("Open appeal", "submit", "button-primary");
   var form = document.createElement("form");
   form.setAttribute("novalidate", "novalidate");
-  form.appendChild(formField("Claim", claimSelect));
-  form.appendChild(formField("Reason", reason, "At least 20 characters."));
-  form.appendChild(formField("Evidence", evidence, "Optional text evidence."));
+  form.appendChild(
+    paragraph(
+      "Choose a settled or rejected claim and explain why it should be reviewed again. Opening an appeal sends it to an independent reviewer; only one open appeal is allowed per claim.",
+      "muted small",
+    ),
+  );
+  form.appendChild(
+    formField("Claim", claimSelect, "Only settled or rejected claims can be appealed."),
+  );
+  form.appendChild(
+    formField("Reason", reason, "At least 20 characters. Explain what the review missed."),
+  );
+  form.appendChild(
+    formField("Evidence", evidence, "Optional text evidence to support the appeal."),
+  );
   form.appendChild(submit);
   panel.appendChild(form);
 
@@ -615,7 +758,7 @@ function renderAppeals(container: HTMLElement): void {
     get<unknown>("/ai/appeals?limit=100", function (error, data) {
       if (error) {
         setNotice(notice, error.message, "error");
-        showEmpty(list, "Could not load appeals.");
+        showError(list, "Could not load appeals.", loadAppeals, "/guide/ai-subsidy.html");
         return;
       }
       var items = isRecord(data) && Array.isArray(data["items"]) ? data["items"] : [];
@@ -717,11 +860,37 @@ function renderAppeals(container: HTMLElement): void {
     reviewAdjustment = inputEl("adjustment_minor", "number", "0");
     reviewEnvelope = inputEl("envelope_id", "text");
     var reviewSubmit = buttonEl("Record appeal decision", "submit", "button-primary");
-    reviewForm.appendChild(formField("Appeal", reviewSelect));
-    reviewForm.appendChild(formField("Decision", reviewDecision));
-    reviewForm.appendChild(formField("Note", reviewNote));
-    reviewForm.appendChild(formField("Adjustment in minor units", reviewAdjustment, "Negative for a clawback."));
-    reviewForm.appendChild(formField("Envelope id", reviewEnvelope, "Required for a positive adjustment."));
+    reviewForm.appendChild(
+      paragraph(
+        "Choose an open appeal and record the decision. Only an overturned appeal may adjust DC: a positive adjustment is paid from the chosen spending envelope, and a negative adjustment is taken from the claimant's wallet.",
+        "muted small",
+      ),
+    );
+    reviewForm.appendChild(formField("Appeal", reviewSelect, "Open appeals waiting for a decision."));
+    reviewForm.appendChild(
+      formField(
+        "Decision",
+        reviewDecision,
+        "Upheld keeps the original decision, overturned replaces it, and dismissed closes the appeal without a change.",
+      ),
+    );
+    reviewForm.appendChild(
+      formField("Note", reviewNote, "Required, at least 3 characters. Explain the decision for the claimant."),
+    );
+    reviewForm.appendChild(
+      formField(
+        "Adjustment in minor units",
+        reviewAdjustment,
+        "Optional. 100 minor units = 1 DC. Negative for a clawback; positive requires an envelope; only overturned appeals may adjust.",
+      ),
+    );
+    reviewForm.appendChild(
+      formField(
+        "Envelope id",
+        reviewEnvelope,
+        "Required for a positive adjustment. Approved spending envelope that funds the increase.",
+      ),
+    );
     reviewForm.appendChild(reviewSubmit);
     panel.appendChild(reviewForm);
 

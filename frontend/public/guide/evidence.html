@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Upload proof for submissions, claims, complaints, and valuations in chunks, track its review status, and (for reviewers) record evidence decisions.">
+<title>Evidence - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html" class="active" aria-current="page">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Contribute</span></li>
+<li aria-current="page">Evidence</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="evidence">Evidence</h1>
+<p>Evidence holds files that prove work, claims, complaints, or valuations. New files stay <strong>Quarantined</strong> until an administrator or auditor reviews them. Uploads are sent in chunks of 512 KB, with a 20 MB limit per file.</p>
+<p><strong>Who this is for:</strong> every signed-in member can upload and see records they are allowed to see. Administrators and auditors also see <strong>Evidence review</strong>. <strong>Before you start:</strong> sign in. If the file belongs to a specific record, have that record's id ready (for example a submission id, claim id, or complaint reference).</p>
+<figure class="guide-shot"><img data-light="screenshots/evidence-overview-light.png" data-dark="screenshots/evidence-overview-dark.png" src="screenshots/evidence-overview-light.png" alt="Evidence page with Upload evidence form, Evidence records table, and Evidence review panel" loading="lazy" decoding="async"><figcaption>Upload evidence with an association, category, and visibility; new files stay quarantined until review.</figcaption></figure>
+<h2 id="upload-evidence">Upload evidence</h2>
+<ol><li>Open <strong>Evidence</strong> from <strong>Contribute</strong>.</li><li>In <strong>Upload evidence</strong>, press <strong>File</strong> and choose a file up to 20 MB. Empty files are rejected.</li><li>Choose <strong>Association</strong>: <strong>General</strong>, <strong>Bounty submission</strong>, <strong>AI subsidy claim</strong>, <strong>Complaint</strong>, <strong>Asset valuation</strong>, or <strong>Atlas challenge submission</strong>.</li><li>Unless the association is <strong>General</strong>, enter the <strong>Associated record id</strong> (the field is disabled for General).</li><li>Choose <strong>Category</strong>: Document, Source code, Repository evidence, Executable or build, Image, Video, Audio, Structured data, Test report or benchmark, AI usage evidence, Creative work, External work, or Other.</li><li>Choose <strong>Visibility</strong>: <strong>Private</strong>, <strong>Reviewers</strong>, or <strong>Organization</strong>. Organization visibility is required for an image to be usable as a profile picture.</li><li>Press <strong>Upload file</strong> and keep the page open until <strong>Upload progress</strong> reaches 100%.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Upload complete. The evidence is quarantined until reviewed.&quot; The file appears in <strong>Evidence records</strong> with status <strong>Quarantined</strong> and scan status such as <strong>Clean</strong> or <strong>Pending</strong>. After review its status becomes <strong>Verified</strong>, <strong>Insufficient</strong>, <strong>Irrelevant</strong>, <strong>Disputed</strong>, <strong>Rejected</strong>, or <strong>Clarification required</strong>.</p>
+<figure class="guide-shot"><img data-light="screenshots/evidence-upload-form-light.png" data-dark="screenshots/evidence-upload-form-dark.png" src="screenshots/evidence-upload-form-light.png" alt="Upload evidence form with File, Association, Associated record id, Category, Visibility, Upload progress, and Upload file" loading="lazy" decoding="async"><figcaption>Choose the association and visibility before uploading; keep the page open until the progress bar completes.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/evidence-upload-result-light.png" data-dark="screenshots/evidence-upload-result-dark.png" src="screenshots/evidence-upload-result-light.png" alt="Evidence records table after upload showing the file with Quarantined status and Clean scan" loading="lazy" decoding="async"><figcaption>New uploads appear as Quarantined until a reviewer records a decision.</figcaption></figure>
+<figure class="guide-video" data-video="evidence-upload"><video controls preload="none" poster="media/evidence-upload.jpg" aria-label="Upload evidence and check its status"><source src="media/evidence-upload.mp4" type="video/mp4"><track kind="captions" src="media/evidence-upload.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/evidence-upload.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Upload evidence and check its status</span> <span class="guide-video-links"><a href="media/evidence-upload.txt">Read transcript</a> <a href="media/evidence-upload.vtt">Captions</a> <a href="media/evidence-upload.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong></p>
+<ul><li>&quot;Choose a file.&quot; — no file selected.</li><li>&quot;The file is empty.&quot; — choose a non-empty file.</li><li>&quot;The file exceeds the 20 MB limit.&quot; — compress or split the file.</li><li>&quot;Enter the associated record id.&quot; — non-General associations need the record id.</li><li>A chunk error mid-upload leaves the record incomplete; upload again.</li></ul>
+<h2 id="find-and-download-evidence">Find and download evidence</h2>
+<ol><li>In <strong>Evidence records</strong>, read <strong>File</strong>, <strong>Category</strong>, <strong>Size</strong>, <strong>Status</strong>, <strong>Scan</strong>, <strong>Uploader</strong>, and <strong>Uploaded</strong>.</li><li>Press <strong>Download</strong> in the last column to save the file you are allowed to access.</li><li>Use the status and scan columns to see whether the file is still <strong>Quarantined</strong>, <strong>Verified</strong>, or another decision. If no evidence exists the panel says &quot;No evidence has been uploaded yet.&quot;</li></ol>
+<p><strong>Common errors:</strong> &quot;Could not load evidence.&quot; — reload, or sign in again if the session expired. You can only download records your visibility permits.</p>
+<h2 id="review-evidence-administrators-and-auditors">Review evidence (administrators and auditors)</h2>
+<ol><li>Scroll to <strong>Evidence review</strong>. The <strong>Evidence</strong> selector lists files with status <strong>Quarantined</strong>; if none are waiting it says &quot;No evidence is waiting for review.&quot;</li><li>Choose the <strong>Evidence</strong> record.</li><li>Choose <strong>Decision</strong>: <strong>Verified</strong>, <strong>Insufficient</strong>, <strong>Irrelevant</strong>, <strong>Disputed</strong>, <strong>Rejected</strong>, or <strong>Clarification required</strong>.</li><li>Enter a <strong>Reason</strong>. It is required for every decision except <strong>Verified</strong> (at least 3 characters).</li><li>Press <strong>Record review</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Evidence review recorded.&quot; The file status updates and the uploader sees the decision. <strong>Common errors:</strong> &quot;Select an evidence record.&quot;; &quot;Enter a reason for this decision.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/evidence-review-form-light.png" data-dark="screenshots/evidence-review-form-dark.png" src="screenshots/evidence-review-form-light.png" alt="Evidence review panel with Evidence selector, Decision selector, Reason text area, and Record review button" loading="lazy" decoding="async"><figcaption>Reviewers record a decision and reason; the reason is required unless the evidence is Verified.</figcaption></figure>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="bounties.html">Bounties</a> for attaching evidence to a submission.</li><li><a href="ai-subsidy.html">AI subsidy</a> for claim evidence references.</li><li><a href="profile.html">Profile</a> to use a verified image as your profile picture.</li><li><a href="assets.html">Assets</a> for valuation evidence.</li><li><a href="glossary.html">Glossary</a> for <strong>Evidence</strong>, <strong>Quarantined</strong>, and <strong>Content hash</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/bounties.html"><span class="guide-pager-label">Previous</span> Bounties</a><a class="guide-pager-next" href="/guide/ai-subsidy.html"><span class="guide-pager-label">Next</span> AI subsidy</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

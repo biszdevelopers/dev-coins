@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="View club inventory and valuations, bid in asset auctions, confirm receipt, and use council and administrator tools for adding, valuing, acquiring, auctioning, and tracking assets.">
+<title>Assets - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html" class="active" aria-current="page">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Money</span></li>
+<li aria-current="page">Assets</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="assets">Assets</h1>
+<p>Assets tracks the club's physical inventory, its USD fair-market valuations, acquisitions, and asset auctions. Auctions let members bid DC for single-quantity club-owned items.</p>
+<p><strong>Who this is for:</strong> every signed-in member can view inventory and participate in auctions when the auction feature is enabled. DMC members can add assets, record valuations, acquire assets, create auctions, and bid. Administrators and market administrators can record lifecycle events, propose disposals, and close auctions. <strong>Before you start:</strong> sign in. To bid you need enough DC to cover the bid.</p>
+<figure class="guide-shot"><img data-light="screenshots/assets-overview-light.png" data-dark="screenshots/assets-overview-dark.png" src="screenshots/assets-overview-light.png" alt="Assets and auctions page with Inventory table, asset detail, Auctions table, and bid panel" loading="lazy" decoding="async"><figcaption>Inventory lists club assets with category, condition, quantity, status, fair value, and custodian.</figcaption></figure>
+<h2 id="inspect-inventory-and-valuations">Inspect inventory and valuations</h2>
+<ol><li>Open <strong>Assets</strong> from <strong>Money</strong>.</li><li>In <strong>Inventory</strong>, the table lists <strong>Name</strong>, <strong>Category</strong>, <strong>Condition</strong>, <strong>Quantity</strong>, <strong>Status</strong>, <strong>Fair value</strong>, <strong>Custodian</strong>, and a <strong>Select</strong> button. The first asset opens automatically.</li><li>Press <strong>Select</strong> on another asset to view its description and the line &quot;Fair market value: $... | Acquisition cost: $...&quot;.</li><li>Evaluators and DMC members can record a new valuation under <strong>Record a valuation</strong>: enter <strong>Value in USD</strong>, <strong>Method</strong> (up to 50 characters, for example &quot;comparable sales&quot;), <strong>Condition grade</strong>, and <strong>Evidence</strong>, then press <strong>Save valuation</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Valuation recorded.&quot; The asset's fair market value updates in the table. <strong>Common errors:</strong> &quot;Enter an amount in USD.&quot;; &quot;Enter a valuation method.&quot;; &quot;Enter evidence.&quot;; condition grades are <strong>NEW</strong>, <strong>LIKE_NEW</strong>, <strong>USED_EXCELLENT</strong>, <strong>USED_GOOD</strong>, <strong>USED_FAIR</strong>, <strong>FOR_PARTS</strong>.</p>
+<figure class="guide-shot"><img data-light="screenshots/assets-valuation-form-light.png" data-dark="screenshots/assets-valuation-form-dark.png" src="screenshots/assets-valuation-form-light.png" alt="Record a valuation form with Value in USD, Method, Condition grade, Evidence, and Save valuation" loading="lazy" decoding="async"><figcaption>DMC members and evaluators record valuations with a method and evidence.</figcaption></figure>
+<h2 id="bid-in-an-auction">Bid in an auction</h2>
+<ol><li>Scroll to <strong>Auctions</strong> and press <strong>Select</strong> on an auction in the table (<strong>Asset</strong>, <strong>Reserve</strong>, <strong>Minimum increment</strong>, <strong>Ends</strong>, <strong>Status</strong>, <strong>Winning bid</strong>).</li><li>Read the auction detail: status, reserve, minimum increment, end time, current winning bid, asset details, and the <strong>Bids</strong> table (<strong>Amount</strong>, <strong>Bidder</strong>, <strong>Created</strong>, <strong>Status</strong>).</li><li>If the auction is <strong>OPEN</strong>, enter a <strong>Bid amount</strong> in DC and press <strong>Place bid</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Bid placed.&quot; The bids table updates with your bid and the previous leading bidder is released. <strong>Common errors:</strong> &quot;Enter an amount in DC.&quot; / &quot;Amount must be greater than zero.&quot;; bids below the reserve or below the minimum increment above the current bid are rejected by the server.</p>
+<figure class="guide-shot"><img data-light="screenshots/assets-bid-form-light.png" data-dark="screenshots/assets-bid-form-dark.png" src="screenshots/assets-bid-form-light.png" alt="Open auction detail with Bids table and Place a bid form" loading="lazy" decoding="async"><figcaption>Enter a bid at or above the reserve and the minimum increment.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/assets-bid-result-light.png" data-dark="screenshots/assets-bid-result-dark.png" src="screenshots/assets-bid-result-light.png" alt="Auction detail after a bid with the new bid in the Bids table" loading="lazy" decoding="async"><figcaption>The Bids table shows each bid, bidder, time, and status.</figcaption></figure>
+<figure class="guide-video" data-video="assets-auction-bid"><video controls preload="none" poster="media/assets-auction-bid.jpg" aria-label="Bid in an asset auction"><source src="media/assets-auction-bid.mp4" type="video/mp4"><track kind="captions" src="media/assets-auction-bid.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/assets-auction-bid.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Bid in an asset auction</span> <span class="guide-video-links"><a href="media/assets-auction-bid.txt">Read transcript</a> <a href="media/assets-auction-bid.vtt">Captions</a> <a href="media/assets-auction-bid.mp4">Download video</a></span></figcaption></figure>
+<h2 id="winner-and-dispute-actions">Winner and dispute actions</h2>
+<ul><li>When an auction ends with a winner it moves to <strong>PENDING_RECEIPT</strong>. The winner sees <strong>Confirm receipt</strong>; confirming settles the auction and transfers the asset.</li><li>The winner can instead enter a <strong>Dispute reason</strong> and press <strong>Open dispute</strong>.</li><li>A DMC member or administrator who is not the winner sees <strong>Resolve dispute</strong> with <strong>Resolution</strong>: <strong>Resolve for buyer (refund and fail auction)</strong> or <strong>Resolve for seller (settle auction)</strong>, plus required <strong>Resolution notes</strong>.</li><li>DMC members and market administrators can press <strong>Close auction</strong> on an <strong>OPEN</strong> auction to end it early (confirm first).</li></ul>
+<p><strong>What happens next:</strong> &quot;Auction settled.&quot;, &quot;Dispute opened.&quot;, &quot;Dispute resolved.&quot;, or &quot;Auction closed.&quot; <strong>Common errors:</strong> &quot;Enter a dispute reason.&quot;; &quot;Resolution notes are required.&quot; A dispute cannot be resolved by the winner.</p>
+<h2 id="dmc-member-tools-add-acquire-and-auction-assets">DMC member tools: add, acquire, and auction assets</h2>
+<h3 id="add-an-asset">Add an asset</h3>
+<ol><li>In <strong>Add an asset</strong>, enter <strong>Name</strong>, <strong>Description</strong>, <strong>Category</strong>, <strong>Condition grade</strong>, <strong>Quantity</strong> (whole number), <strong>Custodian</strong>, <strong>Location</strong>, and <strong>Fair market value</strong> in USD.</li><li>Press <strong>Add asset</strong>. <strong>What happens next:</strong> &quot;Asset added.&quot; It appears in Inventory with status set by the server.</li></ol>
+<h3 id="acquire-an-asset">Acquire an asset</h3>
+<ol><li>Create and approve an ASSET_ACQUISITION proposal first (see <a href="governance.html">Governance</a>).</li><li>In <strong>Acquire an asset</strong>, enter <strong>Seller username</strong>, choose the <strong>Approved acquisition proposal</strong>, and fill <strong>Asset name</strong>, <strong>Category</strong>, <strong>Condition grade</strong>, <strong>Quantity</strong>, <strong>Custodian</strong>, <strong>Location</strong>, <strong>USD value</strong> (before haircut), <strong>Haircut</strong> in basis points (0-5000, default 1000 = 10%), optionally tick <strong>Procurement purchase (draws on the procurement budget)</strong>, and <strong>Evidence</strong>.</li><li>Press <strong>Acquire asset</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Asset acquired.&quot; The seller is paid in DC, the asset joins Inventory, and the haircut reduces the recognized value. <strong>Common errors:</strong> &quot;Select an approved acquisition proposal.&quot;; &quot;Haircut must be between 0 and 5000 basis points.&quot;; &quot;Enter evidence.&quot;; &quot;Enter a seller username.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/assets-acquire-form-light.png" data-dark="screenshots/assets-acquire-form-dark.png" src="screenshots/assets-acquire-form-light.png" alt="Acquire an asset form with Seller username, Approved acquisition proposal, asset fields, USD value, Haircut, Procurement purchase, Evidence, and Acquire asset" loading="lazy" decoding="async"><figcaption>Acquisitions need an approved proposal, a haircut, and evidence.</figcaption></figure>
+<h3 id="create-an-auction">Create an auction</h3>
+<ol><li>In <strong>Create an auction</strong>, choose an eligible <strong>Asset</strong> (single-quantity, club-owned, in-inventory item), enter <strong>Reserve price</strong>, <strong>Minimum increment</strong> (default 1.00), and <strong>Ends at</strong> (at least five minutes in the future).</li><li>Press <strong>Create auction</strong>. <strong>What happens next:</strong> &quot;Auction created.&quot; It appears in the <strong>Auctions</strong> table.</li></ol>
+<figure class="guide-shot"><img data-light="screenshots/assets-lifecycle-form-light.png" data-dark="screenshots/assets-lifecycle-form-dark.png" src="screenshots/assets-lifecycle-form-light.png" alt="Asset lifecycle panel with event fields, Record event, Propose disposal, and disposal proposals table" loading="lazy" decoding="async"><figcaption>Lifecycle events record inspections, custody, condition, damage, loss, reconciliation, and depreciation.</figcaption></figure>
+<h2 id="asset-lifecycle-and-disposal-administrators-and-market-administrators">Asset lifecycle and disposal (administrators and market administrators)</h2>
+<ol><li>In <strong>Asset lifecycle</strong>, choose the <strong>Asset</strong> and an <strong>Event</strong>: <strong>Inspection</strong>, <strong>Custody transfer</strong>, <strong>Condition change</strong>, <strong>Damage</strong>, <strong>Loss</strong>, <strong>Reconciliation</strong>, <strong>Depreciation</strong>. Fill <strong>Note</strong>, <strong>Evidence note</strong>, and any fields relevant to the event: <strong>New custodian</strong>, <strong>New location</strong>, <strong>New condition</strong>, <strong>Lost quantity</strong>, <strong>Counted quantity</strong>, <strong>Value delta in USD cents</strong>. Press <strong>Record event</strong>.</li><li>To dispose of an asset, enter a <strong>Disposal reason</strong> (at least 20 characters) and <strong>Expected proceeds in USD cents</strong>, then press <strong>Propose disposal</strong>.</li><li>Disposal proposals appear below; an administrator (not the proposer alone) presses <strong>Approve</strong> or <strong>Reject</strong> and enters a decision note of at least 10 characters.</li></ol>
+<p><strong>What happens next:</strong> &quot;Lifecycle event recorded.&quot;, &quot;Disposal proposed.&quot;, or &quot;Disposal decision recorded.&quot; The event table lists <strong>Event</strong>, <strong>Note</strong>, <strong>Result</strong>, <strong>Quantity</strong>, <strong>Value cents</strong>, <strong>Actor</strong>, and <strong>When</strong>. <strong>Common errors:</strong> &quot;Select an asset.&quot;; &quot;Enter a disposal reason of at least 20 characters.&quot;; &quot;Decision note (at least 10 characters).&quot;</p>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="governance.html">Governance</a> for ASSET_ACQUISITION proposals.</li><li><a href="treasury.html">Treasury</a> for listing assets in the shop and the USD procurement budget.</li><li><a href="evidence.html">Evidence</a> for valuation files.</li><li><a href="glossary.html">Glossary</a> for <strong>Haircut</strong>, <strong>Custodian</strong>, <strong>Reserve price</strong>, <strong>Fair market value</strong>, and <strong>Disposal</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/services.html"><span class="guide-pager-label">Previous</span> Services</a><a class="guide-pager-next" href="/guide/bounties.html"><span class="guide-pager-label">Next</span> Bounties</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

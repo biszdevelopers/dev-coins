@@ -1,0 +1,1 @@
+import{_ as t,o as a,c as i,a2 as r}from"./chunks/framework.sc8Z_ZE3.js";const u=JSON.parse('{"title":"Atlas","description":"","frontmatter":{},"headers":[],"relativePath":"ATLAS.md","filePath":"ATLAS.md"}'),n={name:"ATLAS.md"};function d(s,e,o,c,l,h){return a(),i("div",null,[...e[0]||(e[0]=[r("",25)])])}const m=t(n,[["render",d]]);export{u as __pageData,m as default};

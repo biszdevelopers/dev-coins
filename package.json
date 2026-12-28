@@ -1,6 +1,6 @@
 {
   "name": "dcms-frontend",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": true,
   "description": "ES5 browser client for the DCMS educational monetary system",
   "keywords": [
@@ -27,7 +27,7 @@
     "build:ts": "tsc -p tsconfig.json",
     "bundle": "rollup -c",
     "check:es5": "node scripts/check-es5.mjs",
-    "build": "pnpm typecheck && pnpm build:ts && pnpm bundle && pnpm copy:css && pnpm check:es5",
+    "build": "pnpm typecheck && pnpm build:ts && pnpm bundle && pnpm copy:css && pnpm run build:guide && pnpm run check:guide && pnpm check:es5",
     "lint": "oxlint frontend/src scripts/check-es5.mjs scripts/db-tui.mjs",
     "format": "oxfmt frontend/src frontend/css frontend/public/index.html frontend/public/login.html scripts/check-es5.mjs package.json tsconfig.json rollup.config.mjs",
     "test:browser": "playwright test",
@@ -62,7 +62,13 @@
     "bench": "python scripts/bench.py",
     "test:restore": "python scripts/restore-drill.py",
     "db:tui": "node scripts/db-tui.mjs",
-    "screenshots": "node scripts/capture-screenshots.mjs"
+    "screenshots": "node scripts/capture-screenshots.mjs",
+    "build:guide": "node scripts/build-guide.mjs",
+    "build:guide:preview": "node scripts/build-guide.mjs --allow-missing-media",
+    "check:guide": "node scripts/check-guide.mjs --strict-media",
+    "build:docs": "node scripts/build-bundled-docs.mjs",
+    "build:pages-docs": "node scripts/build-pages-docs.mjs",
+    "media:record": "node scripts/record-demos.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

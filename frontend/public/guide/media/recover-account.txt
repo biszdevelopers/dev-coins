@@ -1,0 +1,12 @@
+Recover an account
+Use a one-time recovery code to choose a new password.
+A recovery code ends existing sessions and resets the password once.
+
+- Open Forgot your password? and enter the recovery code and a new password.
+- Select Reset password.
+- Sign in with the new password.
+- The dashboard opens with the new password.
+
+Result: Account recovered
+- The recovery code set a new password for alice.
+- The new password signs in to the dashboard.

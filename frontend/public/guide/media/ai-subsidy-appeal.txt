@@ -1,0 +1,12 @@
+Appeal an AI subsidy decision
+Open an appeal on a settled claim and explain what the review missed.
+Appeals are available for settled or rejected claims only.
+
+- Choose the settled claim and write the reason and evidence.
+- Select Open appeal.
+- The appeal is listed with status Open for an independent reviewer.
+
+Result: Appeal opened
+- The settled claim now has an open appeal.
+- The appeal table lists the claimant, model, and status Open.
+- An independent reviewer can uphold, overturn, or dismiss it.

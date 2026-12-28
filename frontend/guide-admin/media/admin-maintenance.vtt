@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:05.418 --> 00:00:05.918
+Find Maintenance mode in Features and tick Enabled.
+
+2
+00:00:05.488 --> 00:00:07.070
+Enter a reason and confirm Enable feature.
+
+3
+00:00:07.070 --> 00:00:12.176
+Open Overview and confirm Maintenance mode reads on.
+
+4
+00:00:12.176 --> 00:00:14.155
+Return to Features and untick Maintenance mode.
+
+5
+00:00:14.155 --> 00:00:20.822
+Confirm Disable feature and verify service is restored.

@@ -1,0 +1,11 @@
+Manage print editions
+Create a draft edition from a seeded card and activate production.
+Activation requires an authorization reference and a verified second factor.
+
+- Open Manage and fill in the draft edition form.
+- Select Create draft edition.
+- Activate production with an authorization reference.
+
+Result: Print edition active
+- Draft edition guide-demo-print was created from a seeded card.
+- Production is active with authorization reference GUIDE-DEMO-2026.

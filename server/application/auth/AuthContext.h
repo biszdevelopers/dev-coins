@@ -18,6 +18,7 @@ struct MemberIdentity
     std::string username;
     std::string displayName;
     bool mfaEnabled{false};
+    bool mustChangePassword{false};
     std::vector<std::string> roles;
 
     bool hasRole(const std::string& code) const;

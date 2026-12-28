@@ -1,0 +1,12 @@
+Upload evidence
+Attach a proof file to the club record and see it quarantined for review.
+New files stay quarantined until an administrator or auditor reviews them.
+
+- Choose the file, association, category, and visibility.
+- Select Upload file and wait for the upload to finish.
+- The file appears under Evidence records as Quarantined for Alice.
+
+Result: Evidence uploaded
+- The file was sent in chunks and stored with a content hash.
+- Evidence records shows dcms-demo-attendance-notes.txt as Quarantined.
+- A reviewer can now verify or reject the evidence.

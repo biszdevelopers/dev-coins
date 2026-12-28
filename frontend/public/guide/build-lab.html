@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Play engineering scenarios solo, co-op, or duel, manage sessions, build decks, and (for administrators) author and publish scenarios.">
+<title>Build Lab - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html" class="active" aria-current="page">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Learn and collect</span></li>
+<li aria-current="page">Build Lab</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="build-lab">Build Lab</h1>
+<p>Build Lab is a turn-based engineering game. You spend action points in a deterministic scenario, investigate components, repair defects, verify fixes, and complete objectives. First completions can pay XP. Solo, cooperative, competitive, and sandbox sessions all use the same rules.</p>
+<p><strong>Who this is for:</strong> every signed-in member when the Build Lab feature is enabled. Administrators also see the <strong>Author</strong> tab. <strong>Before you start:</strong> sign in.</p>
+<figure class="guide-shot"><img data-light="screenshots/build-lab-overview-light.png" data-dark="screenshots/build-lab-overview-dark.png" src="screenshots/build-lab-overview-light.png" alt="Build Lab Scenarios tab with Deck selector and scenario table with Solo, Co-op, and Duel buttons" loading="lazy" decoding="async"><figcaption>Choose a deck, pick a scenario, and choose Solo, Co-op, or Duel.</figcaption></figure>
+<h2 id="start-and-play-a-scenario">Start and play a scenario</h2>
+<ol><li>Open <strong>Build Lab</strong> from <strong>Learn and collect</strong>.</li><li>On the <strong>Scenarios</strong> tab, choose a <strong>Deck</strong> in the selector above the table (the starter deck is used if you do not choose one).</li><li>Find a scenario in the table (<strong>Scenario</strong>, <strong>Mode</strong>, <strong>Difficulty</strong>, <strong>Reward</strong>, <strong>Start</strong>) and press <strong>Solo</strong>, <strong>Co-op</strong>, or <strong>Duel</strong>.</li><li>In the session screen, review <strong>Resources</strong>, <strong>Components</strong>, <strong>Objectives</strong>, and <strong>Discovered defects</strong>. Co-op and duel sessions open a <strong>Lobby</strong> first; the host presses <strong>Start session</strong> after players join.</li><li>On your turn, choose a <strong>Target</strong> (a defect, <strong>No target</strong>, or a component), play one card from <strong>Your hand</strong> using its play button, then press <strong>End turn</strong>.</li><li>Watch the <strong>Log</strong> for the result of every action. When the session ends, <strong>Result</strong> shows the score and a <strong>Show replay</strong> button.</li></ol>
+<p><strong>What happens next:</strong> patch and regression cards need a defect target; investigation cards can target a component. Some defects stay hidden until investigated. On completion the first-time XP reward is paid once. <strong>Common errors:</strong> &quot;It is another player's turn. Waiting for them to act.&quot; on co-op/duel; a card that needs a defect cannot be played without a defect target.</p>
+<figure class="guide-shot"><img data-light="screenshots/build-lab-session-light.png" data-dark="screenshots/build-lab-session-dark.png" src="screenshots/build-lab-session-light.png" alt="Build Lab session with Resources, Components, Objectives, Discovered defects, Your hand, Target, and Log" loading="lazy" decoding="async"><figcaption>A live session: pick a target, play a card from your hand, then end the turn.</figcaption></figure>
+<figure class="guide-video" data-video="build-lab-play"><video controls preload="none" poster="media/build-lab-play.jpg" aria-label="Start and play a Build Lab scenario"><source src="media/build-lab-play.mp4" type="video/mp4"><track kind="captions" src="media/build-lab-play.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/build-lab-play.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Start and play a Build Lab scenario</span> <span class="guide-video-links"><a href="media/build-lab-play.txt">Read transcript</a> <a href="media/build-lab-play.vtt">Captions</a> <a href="media/build-lab-play.mp4">Download video</a></span></figcaption></figure>
+<h2 id="resume-a-session-or-join-another-player">Resume a session or join another player</h2>
+<ol><li>Open the <strong>My sessions</strong> tab to see your sessions with <strong>Title</strong>, <strong>Mode</strong>, <strong>Status</strong>, <strong>Turn</strong>, and <strong>Open</strong>.</li><li>Press <strong>Open</strong> to resume or review a session. Completed sessions offer <strong>Show replay</strong>.</li><li>To join someone else's session, enter their <strong>Session id</strong> under <strong>Join a session</strong> and press <strong>Join</strong>.</li><li>Inside an active session, press <strong>Abandon session</strong> to end it (confirm first). Use <strong>Back</strong> to return to the list.</li></ol>
+<p><strong>Common errors:</strong> &quot;Session id&quot; must be exact. Joining a full or completed session is rejected by the server.</p>
+<h2 id="build-a-deck">Build a deck</h2>
+<ol><li>Open the <strong>Deck builder</strong> tab.</li><li>Enter a <strong>Deck name</strong> and choose the cards for the deck from the card library shown (the tab lists available cards and your saved decks).</li><li>Press <strong>Save deck</strong>.</li><li>Choose your saved deck in the <strong>Deck</strong> selector on the <strong>Scenarios</strong> tab before starting a session.</li></ol>
+<p><strong>Common errors:</strong> a deck needs a name and a valid card selection; the server returns a message if the deck is empty or contains invalid cards.</p>
+<figure class="guide-shot"><img data-light="screenshots/build-lab-deck-light.png" data-dark="screenshots/build-lab-deck-dark.png" src="screenshots/build-lab-deck-light.png" alt="Build Lab Deck builder tab with Deck name, card library, and Save deck" loading="lazy" decoding="async"><figcaption>Saved decks appear in the Deck selector on the Scenarios tab.</figcaption></figure>
+<h2 id="author-scenarios-administrators">Author scenarios (administrators)</h2>
+<p>Administrators see the <strong>Author</strong> tab. Definitions are validated with the same rules as the content loader. Saving creates a new version and unpublishes the scenario until you publish it. Preview starts a sandbox session and never pays XP.</p>
+<ol><li>Open the <strong>Author</strong> tab.</li><li>Press <strong>Edit</strong> on an existing scenario, or press <strong>New scenario</strong> to start a blank form.</li><li>Fill <strong>Code</strong> (lowercase slug, 3-80 characters; locked while editing), <strong>Title</strong>, <strong>Mode</strong> (Incident, Architecture, Algorithm, Research, Systems, Release, Cooperative, Competitive, Sandbox, Tutorial), <strong>Difficulty</strong> (Intro, Standard, Advanced, Expert), <strong>Reward XP</strong> (first completion only), and <strong>Definition JSON</strong>.</li><li>Press <strong>Save draft</strong> to validate and save a new version.</li><li>Press <strong>Preview sandbox</strong> to test the definition in a sandbox session.</li><li>When satisfied, press <strong>Publish</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Saved.&quot; creates a new version; preview opens a sandbox session; publishing makes the scenario available on the Scenarios tab. <strong>Common errors:</strong> &quot;Definition JSON&quot; must be valid JSON and satisfy the scenario schema; the server message names the problem. &quot;Enter a valid code.&quot; for the slug.</p>
+<figure class="guide-shot"><img data-light="screenshots/build-lab-author-light.png" data-dark="screenshots/build-lab-author-dark.png" src="screenshots/build-lab-author-light.png" alt="Build Lab Author tab with scenario list and Code, Title, Mode, Difficulty, Reward XP, Definition JSON, Save draft, Publish, and Preview sandbox" loading="lazy" decoding="async"><figcaption>Authoring validates definitions, saves versions, previews in sandbox, and publishes.</figcaption></figure>
+<figure class="guide-video" data-video="build-lab-author"><video controls preload="none" poster="media/build-lab-author.jpg" aria-label="Author, preview, and publish a Build Lab scenario"><source src="media/build-lab-author.mp4" type="video/mp4"><track kind="captions" src="media/build-lab-author.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/build-lab-author.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Author, preview, and publish a Build Lab scenario</span> <span class="guide-video-links"><a href="media/build-lab-author.txt">Read transcript</a> <a href="media/build-lab-author.vtt">Captions</a> <a href="media/build-lab-author.mp4">Download video</a></span></figcaption></figure>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="atlas.html">Atlas</a> for campaign chapters that connect to Build Lab scenarios.</li><li><a href="wallet.html">Wallet</a> for XP balances.</li><li><a href="glossary.html">Glossary</a> for <strong>Action points</strong>, <strong>Defect</strong>, <strong>Verification</strong>, and <strong>Sandbox</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/archive.html"><span class="guide-pager-label">Previous</span> Archive</a><a class="guide-pager-next" href="/guide/atlas.html"><span class="guide-pager-label">Next</span> Atlas</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

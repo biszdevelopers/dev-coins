@@ -1,5 +1,6 @@
 import { get, post, withQuery } from "../core/api-client";
 import { featureEnabled, hasAnyRole, hasRole } from "../core/application";
+import { promptForText } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -11,7 +12,7 @@ import {
   paragraph,
   selectEl,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -66,8 +67,8 @@ export function renderAdminOperations(container: HTMLElement): void {
   container.appendChild(
     paragraph(
       isAdmin
-        ? "Manage members, disclosures, and member complaints."
-        : "Review member complaints. Only administrators can resolve them.",
+        ? "Operations holds the account and oversight tools: the member directory, invitations, recovery codes, sanctions, disclosures, complaints, and automated abuse review. Some actions need a verified second factor."
+        : "Review member complaints and automated abuse flags. Only administrators can resolve complaints.",
       "muted",
     ),
   );
@@ -77,6 +78,12 @@ export function renderAdminOperations(container: HTMLElement): void {
 
   var memberPanel = el("div", "panel");
   memberPanel.appendChild(heading("Members", 2));
+  memberPanel.appendChild(
+    paragraph(
+      "Directory of member accounts with status, roles, and MFA. Administrators can add a member below.",
+      "muted small",
+    ),
+  );
   var memberFeedback = alertBox();
   var memberBody = el("div");
   memberPanel.appendChild(memberFeedback);
@@ -87,6 +94,12 @@ export function renderAdminOperations(container: HTMLElement): void {
 
   var complaintPanel = el("div", "panel");
   complaintPanel.appendChild(heading("Complaints", 2));
+  complaintPanel.appendChild(
+    paragraph(
+      "Complaints are issues raised by members about trades, conduct, or disclosures. Select a complaint to read it; administrators can record a resolution.",
+      "muted small",
+    ),
+  );
   if (!isAdmin) {
     complaintPanel.appendChild(
       paragraph("Your role has read-only access to complaints.", "muted small"),
@@ -136,7 +149,7 @@ export function renderAdminOperations(container: HTMLElement): void {
     get<unknown>("/members", function (error, data) {
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(memberBody, "Could not load members.");
+        showError(memberBody, "Could not load members.", loadMembers);
         return;
       }
       renderMembers(readItems(data));
@@ -274,7 +287,7 @@ export function renderAdminOperations(container: HTMLElement): void {
       get<unknown>("/members/invitations", function (error, data) {
         if (error) {
           setNotice(listNotice, error.message, "error");
-          showEmpty(listBody, "Could not load invitations.");
+          showError(listBody, "Could not load invitations.", loadInvitations);
           return;
         }
         var records = readItems(data);
@@ -382,7 +395,7 @@ export function renderAdminOperations(container: HTMLElement): void {
     panel.appendChild(heading("Issue a recovery code", 2));
     panel.appendChild(
       paragraph(
-        "Recovery codes reset a password, revoke existing sessions, and can clear MFA. Confirm the member's identity before issuing one.",
+        "A recovery code is for a member who cannot sign in: it lets them choose their own new password, ends existing sessions, and (when Clear MFA is ticked) removes the old authenticator. This is different from Reset password on the Members tab, which immediately sets a temporary password the member must change at next sign-in. Confirm the member's identity before issuing one.",
         "muted small",
       ),
     );
@@ -482,6 +495,12 @@ export function renderAdminOperations(container: HTMLElement): void {
   function buildDisclosureForm(): HTMLElement {
     var panel = el("div", "panel");
     panel.appendChild(heading("Publish a disclosure", 2));
+    panel.appendChild(
+      paragraph(
+        "Disclosures are official notices shown to members, such as club rules, risk warnings, or changes to how the economy operates. Publishing creates a new version that takes effect at the chosen time.",
+        "muted small",
+      ),
+    );
     var feedback = alertBox();
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
@@ -674,7 +693,7 @@ export function renderAdminOperations(container: HTMLElement): void {
     get<unknown>(withQuery("/complaints", [["limit", 100]]), function (error, data) {
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(complaintBody, "Could not load complaints.");
+        showError(complaintBody, "Could not load complaints.", loadComplaints);
         return;
       }
       var records = readItems(data);
@@ -748,7 +767,7 @@ export function renderAdminOperations(container: HTMLElement): void {
       showLoading(list, "Loading sanctions...");
       get<unknown>("/sanctions", function (error, data) {
         if (error) {
-          showEmpty(list, "Could not load sanctions.");
+          showError(list, "Could not load sanctions.", loadSanctions);
           setNotice(feedback, error.message, "error");
           return;
         }
@@ -798,22 +817,48 @@ export function renderAdminOperations(container: HTMLElement): void {
               if (!sanctionId) {
                 return;
               }
-              var note = window.prompt("Reason for rejecting the proposal:");
-              if (!note || note.trim().length < 3) {
-                return;
-              }
-              button.disabled = true;
-              post<unknown>(
-                "/sanctions/" + encodeURIComponent(sanctionId) + "/reject",
-                { note: note.trim() },
-                function (error) {
-                  button.disabled = false;
-                  if (error) {
-                    setNotice(feedback, error.message, "error");
+              var rejectId = sanctionId;
+              promptForText(
+                {
+                  title: "Reject sanction proposal",
+                  message:
+                    "Explain why this proposal is being rejected. The note is saved with the decision.",
+                  fields: [
+                    {
+                      name: "note",
+                      label: "Reason",
+                      type: "textarea",
+                      required: true,
+                      minLength: 3,
+                    },
+                  ],
+                  confirmLabel: "Reject proposal",
+                  tone: "danger",
+                },
+                function (note) {
+                  if (!note || note.trim().length < 3) {
                     return;
                   }
-                  setNotice(feedback, "Sanction proposal rejected.", "success");
-                  loadSanctions();
+                  button.disabled = true;
+                  post<unknown>(
+                    "/sanctions/" +
+                      encodeURIComponent(rejectId) +
+                      "/reject",
+                    { note: note.trim() },
+                    function (error) {
+                      button.disabled = false;
+                      if (error) {
+                        setNotice(feedback, error.message, "error");
+                        return;
+                      }
+                      setNotice(
+                        feedback,
+                        "Sanction proposal rejected.",
+                        "success",
+                      );
+                      loadSanctions();
+                    },
+                  );
                 },
               );
             });
@@ -828,22 +873,43 @@ export function renderAdminOperations(container: HTMLElement): void {
               if (!sanctionId) {
                 return;
               }
-              var note = window.prompt("Note for upholding the sanction:");
-              if (!note || note.trim().length < 3) {
-                return;
-              }
-              button.disabled = true;
-              post<unknown>(
-                "/sanctions/" + encodeURIComponent(sanctionId) + "/appeal-decide",
-                { decision: "UPHELD", note: note.trim() },
-                function (error) {
-                  button.disabled = false;
-                  if (error) {
-                    setNotice(feedback, error.message, "error");
+              var upholdId = sanctionId;
+              promptForText(
+                {
+                  title: "Uphold the sanction",
+                  message:
+                    "Confirm that the original sanction stands and explain why. The note is saved with the appeal decision.",
+                  fields: [
+                    {
+                      name: "note",
+                      label: "Note",
+                      type: "textarea",
+                      required: true,
+                      minLength: 3,
+                    },
+                  ],
+                  confirmLabel: "Uphold sanction",
+                },
+                function (note) {
+                  if (!note || note.trim().length < 3) {
                     return;
                   }
-                  setNotice(feedback, "Appeal upheld.", "success");
-                  loadSanctions();
+                  button.disabled = true;
+                  post<unknown>(
+                    "/sanctions/" +
+                      encodeURIComponent(upholdId) +
+                      "/appeal-decide",
+                    { decision: "UPHELD", note: note.trim() },
+                    function (error) {
+                      button.disabled = false;
+                      if (error) {
+                        setNotice(feedback, error.message, "error");
+                        return;
+                      }
+                      setNotice(feedback, "Appeal upheld.", "success");
+                      loadSanctions();
+                    },
+                  );
                 },
               );
             });
@@ -857,22 +923,44 @@ export function renderAdminOperations(container: HTMLElement): void {
               if (!sanctionId) {
                 return;
               }
-              var note = window.prompt("Note for overturning the sanction:");
-              if (!note || note.trim().length < 3) {
-                return;
-              }
-              button.disabled = true;
-              post<unknown>(
-                "/sanctions/" + encodeURIComponent(sanctionId) + "/appeal-decide",
-                { decision: "OVERTURNED", note: note.trim() },
-                function (error) {
-                  button.disabled = false;
-                  if (error) {
-                    setNotice(feedback, error.message, "error");
+              var overturnId = sanctionId;
+              promptForText(
+                {
+                  title: "Overturn the sanction",
+                  message:
+                    "Explain why the original sanction is replaced. The note is saved with the appeal decision.",
+                  fields: [
+                    {
+                      name: "note",
+                      label: "Note",
+                      type: "textarea",
+                      required: true,
+                      minLength: 3,
+                    },
+                  ],
+                  confirmLabel: "Overturn sanction",
+                  tone: "danger",
+                },
+                function (note) {
+                  if (!note || note.trim().length < 3) {
                     return;
                   }
-                  setNotice(feedback, "Appeal overturned.", "success");
-                  loadSanctions();
+                  button.disabled = true;
+                  post<unknown>(
+                    "/sanctions/" +
+                      encodeURIComponent(overturnId) +
+                      "/appeal-decide",
+                    { decision: "OVERTURNED", note: note.trim() },
+                    function (error) {
+                      button.disabled = false;
+                      if (error) {
+                        setNotice(feedback, error.message, "error");
+                        return;
+                      }
+                      setNotice(feedback, "Appeal overturned.", "success");
+                      loadSanctions();
+                    },
+                  );
                 },
               );
             });
@@ -970,7 +1058,7 @@ function buildAbusePanel(): HTMLElement {
   panel.appendChild(heading("Abuse review", 2));
   panel.appendChild(
     paragraph(
-      "Automated signals are review leads, not findings of guilt. Duplicate evidence hashes, circular transfers, and rapid card resales are checked by the worker.",
+      "Automated checks collect review leads for duplicate evidence, circular transfers, and rapid card resales. A flag is a lead, not a finding of guilt: read it and either mark it reviewed or dismiss it with a note of at least 10 characters.",
       "muted small",
     ),
   );
@@ -1003,7 +1091,7 @@ function buildAbusePanel(): HTMLElement {
     showLoading(listBody, "Loading review flags...");
     get<unknown>("/abuse/flags", function (error, data) {
       if (error) {
-        showEmpty(listBody, "Could not load review flags.");
+        showError(listBody, "Could not load review flags.", loadFlags);
         setNotice(notice, error.message, "error");
         return;
       }
@@ -1031,22 +1119,41 @@ function buildAbusePanel(): HTMLElement {
             if (!id) {
               return;
             }
-            var note = window.prompt("Review note (at least 10 characters):");
-            if (!note || note.trim().length < 10) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/abuse/flags/" + encodeURIComponent(id) + "/review",
-              { status: "REVIEWED", note: note.trim() },
-              function (reviewError) {
-                button.disabled = false;
-                if (reviewError) {
-                  setNotice(notice, reviewError.message, "error");
+            var reviewId = id;
+            promptForText(
+              {
+                title: "Mark flag as reviewed",
+                message:
+                  "Record what you checked. The review note must be at least 10 characters.",
+                fields: [
+                  {
+                    name: "note",
+                    label: "Review note",
+                    type: "textarea",
+                    required: true,
+                    minLength: 10,
+                  },
+                ],
+                confirmLabel: "Mark reviewed",
+              },
+              function (note) {
+                if (!note || note.trim().length < 10) {
                   return;
                 }
-                setNotice(notice, "Flag marked reviewed.", "success");
-                loadFlags();
+                button.disabled = true;
+                post<unknown>(
+                  "/abuse/flags/" + encodeURIComponent(reviewId) + "/review",
+                  { status: "REVIEWED", note: note.trim() },
+                  function (reviewError) {
+                    button.disabled = false;
+                    if (reviewError) {
+                      setNotice(notice, reviewError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Flag marked reviewed.", "success");
+                    loadFlags();
+                  },
+                );
               },
             );
           });
@@ -1060,22 +1167,42 @@ function buildAbusePanel(): HTMLElement {
             if (!id) {
               return;
             }
-            var note = window.prompt("Reason for dismissing the flag:");
-            if (!note || note.trim().length < 10) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/abuse/flags/" + encodeURIComponent(id) + "/review",
-              { status: "DISMISSED", note: note.trim() },
-              function (dismissError) {
-                button.disabled = false;
-                if (dismissError) {
-                  setNotice(notice, dismissError.message, "error");
+            var dismissId = id;
+            promptForText(
+              {
+                title: "Dismiss this review flag",
+                message:
+                  "Give a reason for dismissing the flag. The note is saved and must be at least 10 characters.",
+                fields: [
+                  {
+                    name: "note",
+                    label: "Reason",
+                    type: "textarea",
+                    required: true,
+                    minLength: 10,
+                  },
+                ],
+                confirmLabel: "Dismiss flag",
+                tone: "danger",
+              },
+              function (note) {
+                if (!note || note.trim().length < 10) {
                   return;
                 }
-                setNotice(notice, "Flag dismissed.", "success");
-                loadFlags();
+                button.disabled = true;
+                post<unknown>(
+                  "/abuse/flags/" + encodeURIComponent(dismissId) + "/review",
+                  { status: "DISMISSED", note: note.trim() },
+                  function (dismissError) {
+                    button.disabled = false;
+                    if (dismissError) {
+                      setNotice(notice, dismissError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Flag dismissed.", "success");
+                    loadFlags();
+                  },
+                );
               },
             );
           });

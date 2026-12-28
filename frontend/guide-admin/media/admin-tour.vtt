@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:05.425 --> 00:00:06.375
+Enter the administrator username and password.
+
+2
+00:00:06.375 --> 00:00:08.105
+Select Sign in, then enter the current authenticator code.
+
+3
+00:00:08.105 --> 00:00:09.619
+Open Admin from the Staff group.
+
+4
+00:00:09.619 --> 00:00:12.519
+Overview shows deployment statistics and recent activity.
+
+5
+00:00:12.519 --> 00:00:15.420
+Features lists every flag grouped by category.
+
+6
+00:00:15.420 --> 00:00:18.206
+Members lists accounts with status, MFA, roles, and actions.
+
+7
+00:00:18.206 --> 00:00:20.912
+Settings holds organization thresholds, budget, and rates.
+
+8
+00:00:20.912 --> 00:00:23.106
+Audit lists append-only events with actor and reference.
+
+9
+00:00:23.106 --> 00:00:29.314
+Operations gathers account tools, invitations, reviews, disclosures, and abuse review.

@@ -1,0 +1,136 @@
+{
+  "pages": {
+    "index.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "getting-started.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "sign-in.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "dashboard.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "wallet.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "markets.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "treasury.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "printing.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "services.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "assets.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "bounties.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "evidence.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "ai-subsidy.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "governance.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "archive.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "build-lab.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "atlas.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "profile.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "notifications.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "analytics.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "security.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "glossary.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "statuses.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    },
+    "troubleshooting.html": {
+      "roles": [
+        "PUBLIC"
+      ]
+    }
+  },
+  "staffRoles": [
+    "ADMIN",
+    "EVALUATOR",
+    "AUDITOR",
+    "DMC_MEMBER",
+    "MARKET_ADMIN",
+    "BOUNTY_REVIEWER",
+    "ARCHIVE_ADMIN",
+    "TREASURY_ADMIN",
+    "APPEAL_REVIEWER",
+    "MODERATOR"
+  ]
+}

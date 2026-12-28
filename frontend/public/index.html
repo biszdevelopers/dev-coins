@@ -12,15 +12,32 @@
     <meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)" />
     <title>Dashboard - DCMS</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/css/app.css?v=0.4.2" />
+    <script src="/assets/theme.js?v=0.5.0"></script>
+    <link rel="stylesheet" href="/css/app.css?v=0.5.0" />
   </head>
   <body>
     <a class="skip-link" href="#app-view">Skip to content</a>
 
     <header class="site-header">
-      <div class="wrap">
-        <div class="header-inner">
-          <span class="brand">DCMS</span>
+      <div class="wrap header-inner">
+        <a class="brand" href="#dashboard">DCMS</a>
+        <div class="header-actions">
+          <button
+            id="find-toggle"
+            class="header-button"
+            type="button"
+            aria-expanded="false"
+            aria-controls="find-panel"
+          >
+            Find
+          </button>
+          <a class="header-button" href="/guide/" target="_blank" rel="noopener">Help</a>
+          <button class="header-button" type="button" data-simple-toggle>
+            Simple mode: off
+          </button>
+          <button class="header-button" type="button" data-theme-toggle>
+            Dark mode
+          </button>
           <div class="session-info">
             <span id="org-name">Loading organization...</span>
             <span id="member-name"></span>
@@ -30,8 +47,46 @@
       </div>
     </header>
 
+    <section
+      id="find-panel"
+      class="find-panel"
+      role="dialog"
+      aria-labelledby="find-title"
+      hidden
+    >
+      <div class="find-panel-inner">
+        <div class="find-head">
+          <h2 id="find-title">Find something</h2>
+          <button id="find-close" type="button">Close</button>
+        </div>
+        <label class="field-label" for="find-input">What do you want to do?</label>
+        <input
+          id="find-input"
+          type="search"
+          placeholder="Try wallet, bounty, password, or guide"
+          autocomplete="off"
+          aria-describedby="find-hint"
+        />
+        <p id="find-hint" class="hint">
+          Matching screens open in the app. Guide pages open in a new tab.
+        </p>
+        <div id="find-results" class="find-results" aria-live="polite"></div>
+      </div>
+    </section>
+
     <nav class="main-nav" aria-label="Main navigation">
-      <div class="wrap nav-links" id="nav-links"></div>
+      <div class="wrap nav-shell">
+        <button
+          id="menu-toggle"
+          class="menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="nav-links"
+        >
+          Menu
+        </button>
+        <div class="nav-links" id="nav-links"></div>
+      </div>
     </nav>
 
     <div id="app-banner" class="banner" role="status" hidden></div>
@@ -43,11 +98,19 @@
         </div>
       </noscript>
       <div id="app-error" class="alert alert-error" role="alert" hidden></div>
+      <div id="app-help-bar" class="page-help-bar" hidden></div>
       <div id="app-view" tabindex="-1"></div>
     </main>
 
-    <footer class="wrap app-footer">DevCoin Member System</footer>
+    <footer class="wrap app-footer">
+      <span>DevCoin Member System</span>
+      <span class="footer-links">
+        <a href="/guide/" target="_blank" rel="noopener">User guide</a>
+        <a href="/guide/glossary.html" target="_blank" rel="noopener">Glossary</a>
+        <a href="/docs/" target="_blank" rel="noopener">Documentation</a>
+      </span>
+    </footer>
 
-    <script src="/assets/app.js?v=0.4.2"></script>
+    <script src="/assets/app.js?v=0.5.0"></script>
   </body>
 </html>

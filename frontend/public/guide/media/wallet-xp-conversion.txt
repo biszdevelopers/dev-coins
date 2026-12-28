@@ -1,0 +1,12 @@
+Convert DC to XP
+Get a quote, then confirm the one-way conversion.
+XP cannot be converted back to DC or cash.
+
+- Enter a whole DC amount and select Get quote.
+- Review the quote and select Confirm conversion.
+- The conversion completes and the XP history updates.
+
+Result: DC converted
+- 25.00 DC left the member wallet.
+- Deterministic-use XP was added at the quoted rate.
+- The XP history shows the new entry.

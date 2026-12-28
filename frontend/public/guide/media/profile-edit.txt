@@ -1,0 +1,11 @@
+Update your profile
+Choose what other members can see and save your details.
+Private hides your profile. Visible to organization members publishes it.
+
+- Write a short biography and choose who can see your profile.
+- Select Save profile.
+- Look up a member to see how a public profile appears.
+
+Result: Profile saved
+- Biography and visibility were saved.
+- The member lookup shows the published profile.

@@ -1,5 +1,6 @@
 import { get, post } from "../core/api-client";
 import { featureEnabled, hasRole } from "../core/application";
+import { confirmAction } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -11,7 +12,7 @@ import {
   paragraph,
   selectEl,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -56,7 +57,7 @@ export function renderAtlas(container: HTMLElement): void {
   container.appendChild(heading("Atlas", 1));
   container.appendChild(
     paragraph(
-      "Campaign chapters connect Build Lab scenarios, reviewed challenges, and short readings. Each first completion pays its XP once.",
+      "The Atlas is the learning campaign. Regions group chapters, and each chapter connects a Build Lab scenario, a reviewed challenge, and a short reading. Completing a chapter for the first time pays its XP once; locked chapters unlock when their requirement is met.",
       "muted",
     ),
   );
@@ -82,8 +83,12 @@ export function renderAtlas(container: HTMLElement): void {
     showLoading(regionBody, "Loading campaign...");
     get<unknown>("/atlas", function (error, data) {
       if (error) {
-        setNotice(sectionError, error.message, "error");
-        showEmpty(regionBody, "Could not load the Atlas.");
+        showError(
+          regionBody,
+          "Could not load the Atlas. " + error.message,
+          loadOverview,
+          "/guide/atlas.html",
+        );
         return;
       }
       setNotice(sectionError, "", "error");
@@ -91,6 +96,21 @@ export function renderAtlas(container: HTMLElement): void {
       summary.textContent =
         "Campaign progress: " + parsed.completed + " of " + parsed.total + " chapters completed.";
       clearChildren(regionBody);
+      if (parsed.regions.length === 0) {
+        regionBody.appendChild(
+          paragraph(
+            "No campaign regions are published yet. New chapters appear here once they are published.",
+            "muted",
+          ),
+        );
+        return;
+      }
+      regionBody.appendChild(
+        paragraph(
+          "Each chapter shows its status and what is required. Only available chapters can be completed; completing one marks it done, pays its XP once, and can unlock later chapters and readings.",
+          "muted small",
+        ),
+      );
 
       var regionIndex: number;
       for (regionIndex = 0; regionIndex < parsed.regions.length; regionIndex += 1) {
@@ -197,12 +217,31 @@ export function renderAtlas(container: HTMLElement): void {
     showLoading(challengeBody, "Loading challenges...");
     get<unknown>("/atlas/challenges", function (error, data) {
       if (error) {
-        setNotice(challengeNotice, error.message, "error");
-        showEmpty(challengeBody, "Could not load challenges.");
+        showError(
+          challengeBody,
+          "Could not load challenges. " + error.message,
+          loadChallenges,
+          "/guide/atlas.html",
+        );
         return;
       }
       var records = readItems(data);
       clearChildren(challengeBody);
+      if (records.length === 0) {
+        challengeBody.appendChild(
+          paragraph(
+            "No challenges are available yet. New challenges appear here when they are published.",
+            "muted",
+          ),
+        );
+        return;
+      }
+      challengeBody.appendChild(
+        paragraph(
+          "Challenges ask you to submit evidence for review. A reviewer checks it against the rubric and records a decision, score, and feedback. You can submit another attempt unless the challenge is accepted.",
+          "muted small",
+        ),
+      );
       var index: number;
       for (index = 0; index < records.length; index += 1) {
         var challenge = records[index];
@@ -272,7 +311,13 @@ export function renderAtlas(container: HTMLElement): void {
             "submit",
             "button-primary",
           );
-          form.appendChild(formField("Evidence", evidence));
+          form.appendChild(
+            formField(
+              "Evidence",
+              evidence,
+              "Write or paste your evidence (at least 20 characters). A reviewer will check it against the rubric above.",
+            ),
+          );
           form.appendChild(submit);
           panel.appendChild(form);
           form.setAttribute("data-challenge-code", readString(challenge, "code"));
@@ -332,6 +377,12 @@ export function renderAtlas(container: HTMLElement): void {
       }
       var panel = el("div", "panel");
       panel.appendChild(heading("Challenge review queue", 2));
+      panel.appendChild(
+        paragraph(
+          "Each row is a member submission waiting for a decision. Choose a submission, a decision, a score from 0 to 100, and feedback, then record the review. The member sees your decision, score, and feedback.",
+          "muted small",
+        ),
+      );
       var rows: string[][] = [];
       for (index = 0; index < pending.length; index += 1) {
         var item = pending[index];
@@ -383,7 +434,7 @@ export function renderAtlas(container: HTMLElement): void {
       form.appendChild(formField("Submission", submissionSelect));
       form.appendChild(formField("Decision", decisionSelect));
       form.appendChild(formField("Score", score, "0 to 100."));
-      form.appendChild(formField("Feedback", feedback));
+      form.appendChild(formField("Feedback", feedback, "Shown to the member with your decision."));
       form.appendChild(submit);
       panel.appendChild(form);
       reviewBody.appendChild(panel);
@@ -443,7 +494,7 @@ function renderCommunityObjectives(container: HTMLElement): void {
   panel.appendChild(heading("Community objectives", 2));
   panel.appendChild(
     paragraph(
-      "A collective goal completes when enough verified contributions fall inside its window. Each participant then receives the stated XP once.",
+      "Community objectives are shared goals. Each one counts verified contributions inside its time window - accepted bounties, accepted Atlas challenges, or completed Build Lab sessions, depending on the source. When the total reaches the threshold, every participant receives the reward XP once.",
       "muted small",
     ),
   );
@@ -456,6 +507,12 @@ function renderCommunityObjectives(container: HTMLElement): void {
   var canManage = hasRole("ADMIN");
 
   if (canManage) {
+    panel.appendChild(
+      paragraph(
+        "Creating an objective makes it active right away. Progress counts verified contributions from the chosen source inside its time window. When the total reaches the threshold, an administrator settles it to pay every participant. Cancelling stops the objective for everyone and cannot be undone.",
+        "muted small",
+      ),
+    );
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
     var code = inputEl("code", "text");
@@ -487,8 +544,12 @@ function renderCommunityObjectives(container: HTMLElement): void {
         "Optional bounty category, challenge kind, or Build Lab mode.",
       ),
     );
-    form.appendChild(formField("Threshold", threshold));
-    form.appendChild(formField("Reward XP per participant", rewardXp));
+    form.appendChild(
+      formField("Threshold", threshold, "How many counted contributions are needed in total."),
+    );
+    form.appendChild(
+      formField("Reward XP per participant", rewardXp, "Paid once to each participant when settled."),
+    );
     form.appendChild(formField("Starts", startsAt, "Optional; defaults to now."));
     form.appendChild(formField("Ends", endsAt, "Optional."));
     form.appendChild(submit);
@@ -590,14 +651,23 @@ function renderCommunityObjectives(container: HTMLElement): void {
     showLoading(listBody, "Loading objectives...");
     get<unknown>("/community/objectives", function (error, data) {
       if (error) {
-        showEmpty(listBody, "Could not load community objectives.");
-        setNotice(notice, error.message, "error");
+        showError(
+          listBody,
+          "Could not load community objectives. " + error.message,
+          loadObjectives,
+          "/guide/atlas.html",
+        );
         return;
       }
       var items = readItems(data);
       clearChildren(listBody);
       if (items.length === 0) {
-        listBody.appendChild(paragraph("No community objectives are open.", "muted"));
+        listBody.appendChild(
+          paragraph(
+            "No community objectives are open right now. Check back later for new goals.",
+            "muted",
+          ),
+        );
         return;
       }
       var rows: Array<Array<string | HTMLElement>> = [];
@@ -639,24 +709,40 @@ function renderCommunityObjectives(container: HTMLElement): void {
 
           var cancel = buttonEl("Cancel", "button", "button-danger");
           cancel.setAttribute("data-objective-id", readString(item, "id"));
+          cancel.setAttribute("data-objective-title", readString(item, "title"));
           cancel.addEventListener("click", function (event) {
             var button = event.currentTarget as HTMLButtonElement;
             var id = button.getAttribute("data-objective-id");
-            if (!id || !window.confirm("Cancel this community objective?")) {
+            if (!id) {
               return;
             }
-            button.disabled = true;
-            post<unknown>(
-              "/community/objectives/" + encodeURIComponent(id) + "/cancel",
-              {},
-              function (cancelError) {
-                button.disabled = false;
-                if (cancelError) {
-                  setNotice(notice, cancelError.message, "error");
-                  return;
-                }
-                setNotice(notice, "Objective cancelled.", "success");
-                loadObjectives();
+            var objectiveId = id;
+            var objectiveTitle = button.getAttribute("data-objective-title") || "";
+            confirmAction(
+              {
+                title: "Cancel this community objective?",
+                message:
+                  "Cancelling stops this objective for everyone and cannot be undone. No participant will receive its reward once it is cancelled.",
+                details: objectiveTitle ? [objectiveTitle] : [],
+                confirmLabel: "Cancel objective",
+                cancelLabel: "Keep objective",
+                tone: "danger",
+              },
+              function () {
+                button.disabled = true;
+                post<unknown>(
+                  "/community/objectives/" + encodeURIComponent(objectiveId) + "/cancel",
+                  {},
+                  function (cancelError) {
+                    button.disabled = false;
+                    if (cancelError) {
+                      setNotice(notice, cancelError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Objective cancelled.", "success");
+                    loadObjectives();
+                  },
+                );
               },
             );
           });
@@ -673,6 +759,14 @@ function renderCommunityObjectives(container: HTMLElement): void {
           humanize(status),
           actions,
         ]);
+      }
+      if (canManage) {
+        listBody.appendChild(
+          paragraph(
+            "Settle checks progress and pays every participant if the threshold has been met. Cancel stops the objective for everyone and cannot be undone.",
+            "muted small",
+          ),
+        );
       }
       listBody.appendChild(
         wrapTable(
@@ -706,7 +800,7 @@ function renderAtlasAuthoring(container: HTMLElement): void {
   panel.appendChild(heading("Atlas authoring", 2));
   panel.appendChild(
     paragraph(
-      "Saving content creates a new version and unpublishes it until you publish. Chapters require their region to be published first.",
+      "Atlas authoring is for administrators. Regions group chapters, chapters connect readings to scenarios and challenges, and challenges are written tasks that members answer with evidence. Saving creates a new draft version and unpublishes the item until you publish it. A chapter's region must be published before the chapter can be published.",
       "muted small",
     ),
   );
@@ -721,6 +815,13 @@ function renderAtlasAuthoring(container: HTMLElement): void {
   var challenges: unknown[] = [];
   var scenarios: unknown[] = [];
 
+  panel.appendChild(heading("Region", 3));
+  panel.appendChild(
+    paragraph(
+      "A region groups chapters, for example one season. Save it as a draft, then publish it before publishing chapters that belong to it.",
+      "muted small",
+    ),
+  );
   var regionForm = document.createElement("form");
   regionForm.setAttribute("novalidate", "novalidate");
   var regionCode = inputEl("code", "text");
@@ -741,6 +842,13 @@ function renderAtlasAuthoring(container: HTMLElement): void {
   regionForm.appendChild(regionSave);
   panel.appendChild(regionForm);
 
+  panel.appendChild(heading("Challenge", 3));
+  panel.appendChild(
+    paragraph(
+      "A challenge is a written task. Members submit evidence, and reviewers score it against the rubric. Save the draft, then publish it when it is ready.",
+      "muted small",
+    ),
+  );
   var challengeForm = document.createElement("form");
   challengeForm.setAttribute("novalidate", "novalidate");
   var challengeCode = inputEl("code", "text");
@@ -779,10 +887,23 @@ function renderAtlasAuthoring(container: HTMLElement): void {
   challengeForm.appendChild(formField("Difficulty", challengeDifficulty));
   challengeForm.appendChild(formField("XP reward", challengeXp));
   challengeForm.appendChild(formField("Evidence required", challengeEvidence));
-  challengeForm.appendChild(formField("Rubric JSON", challengeRubric));
+  challengeForm.appendChild(
+    formField(
+      "Rubric JSON",
+      challengeRubric,
+      "JSON list of criteria and weights. Reviewers see these criteria when marking submissions.",
+    ),
+  );
   challengeForm.appendChild(challengeSave);
   panel.appendChild(challengeForm);
 
+  panel.appendChild(heading("Chapter", 3));
+  panel.appendChild(
+    paragraph(
+      "A chapter is one step in the campaign. It holds a short reading and can point to a Build Lab scenario, a challenge, and an earlier chapter that must be completed first.",
+      "muted small",
+    ),
+  );
   var chapterForm = document.createElement("form");
   chapterForm.setAttribute("novalidate", "novalidate");
   var chapterCode = inputEl("code", "text");
@@ -800,7 +921,13 @@ function renderAtlasAuthoring(container: HTMLElement): void {
   chapterForm.appendChild(formField("Region", chapterRegion));
   chapterForm.appendChild(formField("Title", chapterTitle));
   chapterForm.appendChild(formField("Description", chapterDescription));
-  chapterForm.appendChild(formField("Knowledge entry", chapterKnowledge));
+  chapterForm.appendChild(
+    formField(
+      "Knowledge entry",
+      chapterKnowledge,
+      "The reading shown to members once the chapter is unlocked.",
+    ),
+  );
   chapterForm.appendChild(formField("Sort order", chapterSort));
   chapterForm.appendChild(formField("Prerequisite", chapterPrerequisite));
   chapterForm.appendChild(formField("Scenario", chapterScenario));
@@ -809,6 +936,13 @@ function renderAtlasAuthoring(container: HTMLElement): void {
   chapterForm.appendChild(chapterSave);
   panel.appendChild(chapterForm);
 
+  panel.appendChild(heading("Publish saved content", 3));
+  panel.appendChild(
+    paragraph(
+      "Publishing makes the latest saved version visible to members. Choose what to publish, pick the item, and submit.",
+      "muted small",
+    ),
+  );
   var publishForm = document.createElement("form");
   publishForm.setAttribute("novalidate", "novalidate");
   var publishType = selectEl(
@@ -877,8 +1011,12 @@ function renderAtlasAuthoring(container: HTMLElement): void {
     showLoading(listBody, "Loading Atlas authoring...");
     get<unknown>("/atlas/admin", function (error, data) {
       if (error) {
-        setNotice(notice, error.message, "error");
-        showEmpty(listBody, "Could not load Atlas authoring.");
+        showError(
+          listBody,
+          "Could not load Atlas authoring. " + error.message,
+          loadAuthoring,
+          "/guide/atlas.html",
+        );
         return;
       }
       if (!isRecord(data)) {

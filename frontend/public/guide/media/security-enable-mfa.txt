@@ -1,0 +1,11 @@
+Enable MFA
+Protect your account with an authenticator app.
+MFA is required for DevCoin Monetary Council actions.
+
+- Enter your current password and start enrollment.
+- Add the secret to your authenticator app, then enter the current code.
+- Select Confirm MFA.
+
+Result: MFA enabled
+- The account now requires an authenticator code at sign-in.
+- Existing sessions remain valid; new sign-ins must use the code.

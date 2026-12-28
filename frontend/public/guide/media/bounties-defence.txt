@@ -1,0 +1,12 @@
+Answer a defence question
+A reviewer scheduled a written defence on Alice's submission.
+The Demonstrations and defences panel lists the question and the Answer button.
+
+- Find the scheduled defence in Demonstrations and defences.
+- Select Answer and write the response in the in-app dialog.
+- Submit the answer and check that it is recorded.
+
+Result: Defence answer recorded
+- The written answer is stored against the defence question.
+- The question is now read-only for the participant.
+- The reviewer can record an understanding score and outcome.

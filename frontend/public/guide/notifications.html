@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Read account, contribution, market, and Archive updates, filter to unread items, mark one notification read, or mark all read.">
+<title>Notifications - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html" class="active" aria-current="page">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Your account</span></li>
+<li aria-current="page">Notifications</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="notifications">Notifications</h1>
+<p>Notifications collect updates about your account, work, orders, sales, and Archive activity in one list. Examples include decisions on submissions, shop and print order changes, card sales, achievement awards, and conversions.</p>
+<p><strong>Who this is for:</strong> every signed-in member (if notifications are enabled). <strong>Before you start:</strong> sign in.</p>
+<figure class="guide-shot"><img data-light="screenshots/notifications-overview-light.png" data-dark="screenshots/notifications-overview-dark.png" src="screenshots/notifications-overview-light.png" alt="Notifications page with Unread only, All, Mark all read buttons and a list of unread notifications with Mark read buttons" loading="lazy" decoding="async"><figcaption>Unread notifications are highlighted and each has a Mark read button.</figcaption></figure>
+<h2 id="read-notifications">Read notifications</h2>
+<ol><li>Open <strong>Notifications</strong> from <strong>Your account</strong>.</li><li>The page shows &quot;Showing N notifications. M unread.&quot; Each row shows a bold title, the notification kind and UTC timestamp, the body text, and a <strong>Mark read</strong> button when unread.</li><li>Press <strong>Mark read</strong> on a notification to mark that one read.</li><li>Press <strong>Unread only</strong> to show only unread items, or <strong>All</strong> to return to the full list.</li><li>Press <strong>Mark all read</strong> to clear every unread notification.</li></ol>
+<p><strong>What happens next:</strong> the list reloads with the item no longer highlighted. <strong>Mark all read</strong> shows &quot;N notifications marked read.&quot; in the notice bar. If nothing is waiting the page says &quot;Nothing needs attention.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/notifications-read-result-light.png" data-dark="screenshots/notifications-read-result-dark.png" src="screenshots/notifications-read-result-light.png" alt="Notifications page after marking items read with the updated unread count" loading="lazy" decoding="async"><figcaption>After marking read the unread count drops and the row loses its unread highlight.</figcaption></figure>
+<figure class="guide-video" data-video="notifications-read"><video controls preload="none" poster="media/notifications-read.jpg" aria-label="Read and clear notifications"><source src="media/notifications-read.mp4" type="video/mp4"><track kind="captions" src="media/notifications-read.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/notifications-read.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Read and clear notifications</span> <span class="guide-video-links"><a href="media/notifications-read.txt">Read transcript</a> <a href="media/notifications-read.vtt">Captions</a> <a href="media/notifications-read.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Could not load notifications.&quot; — reload the page or sign in again if your session expired. If the buttons stop working after pressing <strong>Mark all read</strong>, the request is still in progress; wait for the notice.</p>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="dashboard.html">Dashboard</a> for transfers and complaints.</li><li><a href="bounties.html">Bounties</a> for submission reviews and defences.</li><li><a href="treasury.html">Treasury</a> and <a href="printing.html">Printing</a> for order updates.</li><li><a href="archive.html">Archive</a> for card sales and achievements.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/profile.html"><span class="guide-pager-label">Previous</span> Profile</a><a class="guide-pager-next" href="/guide/analytics.html"><span class="guide-pager-label">Next</span> Analytics</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

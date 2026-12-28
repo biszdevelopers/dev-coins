@@ -11,7 +11,7 @@ import {
   paragraph,
   selectEl,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -88,7 +88,7 @@ export function renderEvidence(container: HTMLElement): void {
   container.appendChild(heading("Evidence", 1));
   container.appendChild(
     paragraph(
-      "Upload proof for submissions, claims, complaints, or valuations in chunks. New files stay quarantined until an administrator or auditor reviews them.",
+      "Upload proof for submissions, claims, complaints, or valuations in chunks. New files are quarantined (held for review) and cannot be used until an administrator or auditor reviews them.",
       "muted",
     ),
   );
@@ -105,7 +105,7 @@ export function renderEvidence(container: HTMLElement): void {
   uploadPanel.appendChild(heading("Upload evidence", 2));
   uploadPanel.appendChild(
     paragraph(
-      "The initial limit is 20 MB per file. Uploads resume one chunk at a time; keep this page open until the upload completes.",
+      "The limit is 20 MB per file. The file uploads in chunks, so keep this page open until it finishes. After upload, the file appears under Evidence records as Quarantined (held for review) until an administrator or auditor reviews it.",
       "muted small",
     ),
   );
@@ -131,16 +131,30 @@ export function renderEvidence(container: HTMLElement): void {
   progress.setAttribute("aria-label", "Upload progress");
   var submit = buttonEl("Upload file", "submit", "button-primary");
   uploadForm.appendChild(formField("File", fileInput, "Choose a file of up to 20 MB."));
-  uploadForm.appendChild(formField("Association", association));
+  uploadForm.appendChild(
+    formField(
+      "Association",
+      association,
+      "What this evidence supports. Choose General if it is not tied to one record.",
+    ),
+  );
   uploadForm.appendChild(
     formField(
       "Associated record id",
       associationId,
-      "Required unless the association is General.",
+      "ID of the submission, claim, complaint, or valuation this evidence supports. Required unless Association is General.",
     ),
   );
-  uploadForm.appendChild(formField("Category", category));
-  uploadForm.appendChild(formField("Visibility", visibility));
+  uploadForm.appendChild(
+    formField("Category", category, "The kind of file you are uploading."),
+  );
+  uploadForm.appendChild(
+    formField(
+      "Visibility",
+      visibility,
+      "Private: only you and administrators or auditors. Reviewers: reviewers can view it once verified. Organization: all members can view it once verified.",
+    ),
+  );
   var progressRow = el("div", "form-row");
   var progressLabel = document.createElement("label");
   progressLabel.textContent = "Upload progress";
@@ -161,11 +175,23 @@ export function renderEvidence(container: HTMLElement): void {
 
   var listPanel = el("div", "panel");
   listPanel.appendChild(heading("Evidence records", 2));
+  listPanel.appendChild(
+    paragraph(
+      "Quarantined means the file is held for review. Scan shows the safety check result. You can download your own files; other members can download verified files according to visibility.",
+      "muted small",
+    ),
+  );
   listPanel.appendChild(listNotice);
   listPanel.appendChild(listBody);
 
   var reviewPanel = el("div", "panel");
   reviewPanel.appendChild(heading("Evidence review", 2));
+  reviewPanel.appendChild(
+    paragraph(
+      "Review files that are quarantined (held for review). Verified makes the file usable under its visibility; any other decision keeps it out of use and needs a reason. The uploader is notified of the decision and reason.",
+      "muted small",
+    ),
+  );
   reviewPanel.appendChild(reviewNotice);
   reviewPanel.appendChild(reviewBody);
 
@@ -182,7 +208,7 @@ export function renderEvidence(container: HTMLElement): void {
     get<unknown>("/evidence?limit=100", function (error, data) {
       if (error) {
         setNotice(listNotice, error.message, "error");
-        showEmpty(listBody, "Could not load evidence.");
+        showError(listBody, "Could not load evidence.", loadEvidence, "/guide/evidence.html");
         return;
       }
       setNotice(listNotice, "", "error");
@@ -275,9 +301,23 @@ export function renderEvidence(container: HTMLElement): void {
     );
     var reason = textAreaEl("reason", 3);
     var reviewButton = buttonEl("Record review", "submit", "button-primary");
-    form.appendChild(formField("Evidence", evidence));
-    form.appendChild(formField("Decision", status));
-    form.appendChild(formField("Reason", reason, "Required unless the evidence is verified."));
+    form.appendChild(
+      formField("Evidence", evidence, "Quarantined files waiting for review."),
+    );
+    form.appendChild(
+      formField(
+        "Decision",
+        status,
+        "Verified makes the file usable. Other decisions explain why it is not accepted as-is.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Reason",
+        reason,
+        "Required unless the decision is Verified. Explain the decision for the uploader.",
+      ),
+    );
     form.appendChild(reviewButton);
     reviewBody.appendChild(form);
 
@@ -376,7 +416,7 @@ export function renderEvidence(container: HTMLElement): void {
               progress.value = 100;
               setNotice(
                 uploadNotice,
-                "Upload complete. The evidence is quarantined until reviewed.",
+                "Upload complete. The evidence is quarantined (held for review) until an administrator or auditor reviews it.",
                 "success",
               );
               uploadForm.reset();

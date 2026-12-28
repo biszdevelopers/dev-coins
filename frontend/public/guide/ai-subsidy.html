@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Claim support for verified AI costs on accepted bounty work, track claims, appeal a decision, and (for reviewers) approve or reject claims.">
+<title>AI subsidy - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html" class="active" aria-current="page">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Contribute</span></li>
+<li aria-current="page">AI subsidy</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="ai-subsidy">AI subsidy</h1>
+<p>The AI subsidy recognizes part of the extra cost of using AI on accepted bounty work. Costs are recognized only when usage, official prices, and a lower-cost comparator are verified. The subsidy is the lower of the quality ceiling and 25% of the verified additional cost, paid in DC from an approved funding envelope.</p>
+<p><strong>Who this is for:</strong> members with an accepted bounty submission that has a reward grant; reviewers see the review queue; administrators and DMC members maintain the model price registry; claimants can appeal a decided claim. <strong>Before you start:</strong> have an accepted submission, your model usage records, and the official price list ready.</p>
+<figure class="guide-shot"><img data-light="screenshots/ai-subsidy-overview-light.png" data-dark="screenshots/ai-subsidy-overview-dark.png" src="screenshots/ai-subsidy-overview-light.png" alt="AI subsidy page with Submit a claim form, Claims table, and AI subsidy appeals panel" loading="lazy" decoding="async"><figcaption>Submit a claim for an accepted submission; the calculated subsidy is shown after submission.</figcaption></figure>
+<h2 id="submit-a-claim">Submit a claim</h2>
+<ol><li>Open <strong>AI subsidy</strong> from <strong>Contribute</strong>.</li><li>In <strong>Submit a claim</strong>, choose the <strong>Accepted submission</strong>. If the panel says &quot;No accepted submissions with a reward grant are available.&quot; or &quot;No model prices are registered yet.&quot; you cannot claim yet.</li><li>Choose the <strong>Model</strong> you used and a <strong>Lower-cost comparator</strong> model from the registry.</li><li>Enter the <strong>Usage start</strong> and <strong>Usage end</strong> dates for the period you are claiming.</li><li>Enter <strong>Input tokens</strong>, <strong>Output tokens</strong>, <strong>Cached input tokens</strong>, and any <strong>Direct tool cost, micro-USD</strong> (1,000,000 micro-USD is $1.00).</li><li>Score quality: <strong>Functionality 0-35</strong>, <strong>Quality 0-25</strong>, <strong>Understanding 0-25</strong> on the published rubric. Only claim what the work actually earns.</li><li>Enter an <strong>Evidence reference</strong> (for example your Evidence file name or id) and an <strong>Explanation</strong>.</li><li>Press <strong>Submit claim</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice reports the calculated subsidy, for example &quot;Claim submitted. Calculated subsidy: 12.00 DC.&quot; The claim appears in <strong>Claims</strong> as <strong>Submitted</strong> until a reviewer approves or rejects it.</p>
+<figure class="guide-shot"><img data-light="screenshots/ai-subsidy-claim-form-light.png" data-dark="screenshots/ai-subsidy-claim-form-dark.png" src="screenshots/ai-subsidy-claim-form-light.png" alt="Submit a claim form with Accepted submission, Model, Lower-cost comparator, usage dates, token counts, quality scores, Evidence reference, and Explanation" loading="lazy" decoding="async"><figcaption>Every claim compares your model with a lower-cost comparator and records official token counts.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/ai-subsidy-claim-result-light.png" data-dark="screenshots/ai-subsidy-claim-result-dark.png" src="screenshots/ai-subsidy-claim-result-light.png" alt="AI subsidy Claims table after submitting with the new claim and calculated subsidy notice" loading="lazy" decoding="async"><figcaption>The claims table shows the bounty, model, period, status, quality score, subsidy, and creation time.</figcaption></figure>
+<figure class="guide-video" data-video="ai-subsidy-claim"><video controls preload="none" poster="media/ai-subsidy-claim.jpg" aria-label="Submit an AI subsidy claim"><source src="media/ai-subsidy-claim.mp4" type="video/mp4"><track kind="captions" src="media/ai-subsidy-claim.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/ai-subsidy-claim.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Submit an AI subsidy claim</span> <span class="guide-video-links"><a href="media/ai-subsidy-claim.txt">Read transcript</a> <a href="media/ai-subsidy-claim.vtt">Captions</a> <a href="media/ai-subsidy-claim.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> quality scores outside the allowed ranges are rejected; token counts and dates must be valid; the comparator must differ from the model you used. Claims without a reward grant or with no registered model prices cannot be submitted.</p>
+<h2 id="track-claims">Track claims</h2>
+<p>The <strong>Claims</strong> table lists your claims: <strong>Bounty</strong>, <strong>Model</strong> (reviewers see <strong>Member</strong>), <strong>Period</strong>, <strong>Status</strong>, <strong>Quality</strong>, <strong>Subsidy</strong>, and <strong>Created</strong>. Statuses include <strong>Submitted</strong>, <strong>Under review</strong>, <strong>Settled</strong>, and <strong>Rejected</strong>. When a claim is settled the subsidy is paid in DC; a rejected claim shows the decision note to a reviewer.</p>
+<h2 id="appeal-a-claim-decision">Appeal a claim decision</h2>
+<ol><li>Scroll to <strong>AI subsidy appeals</strong>.</li><li>Choose the <strong>Claim</strong> from the list of settled or rejected claims.</li><li>Enter a <strong>Reason</strong> of at least 20 characters and optional <strong>Evidence</strong> text.</li><li>Press <strong>Open appeal</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Appeal opened.&quot; The appeal appears in the table and an independent reviewer records <strong>Upheld</strong>, <strong>Overturned</strong>, or <strong>Dismissed</strong>. An overturned appeal may include a positive adjustment from an envelope or a negative clawback.</p>
+<figure class="guide-shot"><img data-light="screenshots/ai-subsidy-appeal-form-light.png" data-dark="screenshots/ai-subsidy-appeal-form-dark.png" src="screenshots/ai-subsidy-appeal-form-light.png" alt="AI subsidy appeals panel with Claim, Reason, Evidence, and Open appeal form" loading="lazy" decoding="async"><figcaption>Appeals are available for settled or rejected claims only.</figcaption></figure>
+<figure class="guide-video" data-video="ai-subsidy-appeal"><video controls preload="none" poster="media/ai-subsidy-appeal.jpg" aria-label="Appeal an AI subsidy decision"><source src="media/ai-subsidy-appeal.mp4" type="video/mp4"><track kind="captions" src="media/ai-subsidy-appeal.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/ai-subsidy-appeal.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Appeal an AI subsidy decision</span> <span class="guide-video-links"><a href="media/ai-subsidy-appeal.txt">Read transcript</a> <a href="media/ai-subsidy-appeal.vtt">Captions</a> <a href="media/ai-subsidy-appeal.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;No decided claim is available.&quot; — there is no settled or rejected claim to appeal. &quot;Enter at least 20 characters of reason.&quot;</p>
+<h2 id="review-claims-reviewers">Review claims (reviewers)</h2>
+<p>Reviewers see a <strong>Review queue</strong> panel listing claims with status <strong>Submitted</strong> or <strong>Under review</strong>.</p>
+<ol><li>For each claim, read the model, actual cost, comparator cost, and recognized cost.</li><li>Choose the funding <strong>Envelope</strong> (shows the remaining amount), and confirm or adjust <strong>Functionality</strong>, <strong>Quality</strong>, and <strong>Understanding</strong>.</li><li>Enter a <strong>Decision note</strong> (required).</li><li>Press <strong>Approve</strong> to settle or <strong>Reject</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Claim settled for ...&quot; or &quot;Claim rejected.&quot; The claimant is notified. <strong>Common errors:</strong> &quot;A decision note is required.&quot;; &quot;An approved funding envelope is required.&quot; If no envelope has enough remaining, approval fails.</p>
+<figure class="guide-shot"><img data-light="screenshots/ai-subsidy-review-light.png" data-dark="screenshots/ai-subsidy-review-dark.png" src="screenshots/ai-subsidy-review-light.png" alt="Review queue with claim details, Envelope selector, quality scores, Decision note, Approve, and Reject" loading="lazy" decoding="async"><figcaption>Approving a claim needs a funding envelope with enough remaining; a note is always required.</figcaption></figure>
+<h2 id="maintain-model-prices-administrators-and-dmc-members">Maintain model prices (administrators and DMC members)</h2>
+<ol><li>Scroll to <strong>Model pricing registry</strong>.</li><li>Enter <strong>Provider</strong>, <strong>Model</strong>, <strong>Version</strong>, <strong>Input price, USD per million tokens</strong>, <strong>Output price, USD per million tokens</strong>, and the <strong>Official reference</strong> (URL or citation).</li><li>Press <strong>Register model</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Model registered.&quot; The model appears in the claim form's Model and Lower-cost comparator lists. Enter official prices only; do not invent a price. <strong>Common error:</strong> prices must be positive numbers; the reference should let an auditor verify the price.</p>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="bounties.html">Bounties</a> for the accepted submissions that qualify.</li><li><a href="evidence.html">Evidence</a> for storing usage records.</li><li><a href="governance.html">Governance</a> for the funding envelopes.</li><li><a href="wallet.html">Wallet</a> for DC balances.</li><li><a href="glossary.html">Glossary</a> for <strong>Envelope</strong>, <strong>Comparator</strong>, <strong>Micro-USD</strong>, and <strong>Clawback</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/evidence.html"><span class="guide-pager-label">Previous</span> Evidence</a><a class="guide-pager-next" href="/guide/governance.html"><span class="guide-pager-label">Next</span> Governance</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Browse club markets, read the order book and recent trades, place buy and sell limit orders, and cancel open orders.">
+<title>Markets - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html" class="active" aria-current="page">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Money</span></li>
+<li aria-current="page">Markets</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="markets">Markets</h1>
+<p>Markets is a limit-order marketplace for club-recognized items priced in DC. You place buy or sell orders at a price per unit; the server matches orders in price-time priority and records every trade. There is no cash market and no DC-to-USD pair.</p>
+<p><strong>Who this is for:</strong> every signed-in member when the exchange feature is enabled. DMC members also see <strong>Treasury order</strong> and <strong>Allocate market units</strong> forms. <strong>Before you start:</strong> sign in and have enough DC for buy orders (or units to sell).</p>
+<figure class="guide-shot"><img data-light="screenshots/markets-overview-light.png" data-dark="screenshots/markets-overview-dark.png" src="screenshots/markets-overview-light.png" alt="Markets page with Available markets table, market detail, Order book, Recent trades, Your position, Buy units, and Sell units" loading="lazy" decoding="async"><figcaption>Select a market to see its order book, recent trades, your position, and order forms.</figcaption></figure>
+<h2 id="browse-a-market">Browse a market</h2>
+<ol><li>Open <strong>Markets</strong> from <strong>Money</strong>.</li><li>In <strong>Available markets</strong>, the table lists <strong>Market</strong>, <strong>Code</strong>, <strong>Category</strong>, <strong>Reference value</strong>, <strong>Status</strong>, and a <strong>View market</strong> button. The first market opens automatically.</li><li>Press <strong>View market</strong> to switch markets.</li><li>Read the market header (code, category, reference value, status), then:<ul><li><strong>Order book</strong> — <strong>Last price</strong>, <strong>VWAP</strong>, <strong>Bids</strong> and <strong>Asks</strong> tables with <strong>Price</strong> and <strong>Quantity</strong> (top 20 levels). It auto-refreshes; the status line shows &quot;Updated ...&quot;.</li><li><strong>Recent trades</strong> — <strong>Time</strong>, <strong>Price</strong>, <strong>Quantity</strong>.</li><li><strong>Your position</strong> — &quot;Your holdings: N units.&quot; and <strong>Your orders</strong>.</li></ul></li></ol>
+<h2 id="place-a-buy-or-sell-order">Place a buy or sell order</h2>
+<ol><li>In <strong>Buy units</strong> (or <strong>Sell units</strong>), enter the <strong>Price</strong> in DC per unit, for example <code>12.50</code>.</li><li>Enter the <strong>Quantity</strong> as whole units.</li><li>Press <strong>Place buy order</strong> (or <strong>Place sell order</strong>).</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Order placed.&quot; The order appears under <strong>Your orders</strong> with status <strong>Open</strong>, <strong>Partial</strong>, <strong>Filled</strong>, or <strong>Cancelled</strong>; the order book and your holdings refresh. A buy order may fill immediately if it crosses an ask. Unfilled quantities stay on the book until filled or cancelled.</p>
+<figure class="guide-shot"><img data-light="screenshots/markets-order-form-light.png" data-dark="screenshots/markets-order-form-dark.png" src="screenshots/markets-order-form-light.png" alt="Buy units and Sell units panels with Price, Quantity, and Place buy order / Place sell order buttons" loading="lazy" decoding="async"><figcaption>Orders are limit orders: enter the DC price per unit and a whole quantity.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/markets-order-result-light.png" data-dark="screenshots/markets-order-result-dark.png" src="screenshots/markets-order-result-light.png" alt="Markets page after placing an order showing the Order placed notice and the new row in Your orders" loading="lazy" decoding="async"><figcaption>A placed order appears under Your orders with its remaining quantity and status.</figcaption></figure>
+<figure class="guide-video" data-video="markets-place-order"><video controls preload="none" poster="media/markets-place-order.jpg" aria-label="Place a buy or sell order on a market"><source src="media/markets-place-order.mp4" type="video/mp4"><track kind="captions" src="media/markets-place-order.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/markets-place-order.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Place a buy or sell order on a market</span> <span class="guide-video-links"><a href="media/markets-place-order.txt">Read transcript</a> <a href="media/markets-place-order.vtt">Captions</a> <a href="media/markets-place-order.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong></p>
+<ul><li>&quot;Enter an amount in DC.&quot; / &quot;Amount must be greater than zero.&quot; / &quot;Enter DC with at most two decimal places, for example 125.50.&quot; — fix the price.</li><li>&quot;Enter a whole number.&quot; / &quot;Enter a whole number greater than zero.&quot; — the quantity must be a positive whole number.</li><li>Server errors such as insufficient DC or insufficient units appear in the red notice above the form.</li></ul>
+<h2 id="cancel-an-open-order">Cancel an open order</h2>
+<ol><li>Under <strong>Your orders</strong>, find an order with status <strong>Open</strong> or <strong>Partial</strong>.</li><li>Press <strong>Cancel order</strong> and confirm in the dialog.</li><li>The remaining quantity is released and any reserved DC or units return to your balance.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Order cancelled.&quot; The order shows <strong>Cancelled</strong> and the order book refreshes. Filled quantity cannot be cancelled. <strong>Common error:</strong> &quot;Cancel this order?&quot; confirmation was dismissed, so nothing changed.</p>
+<figure class="guide-shot"><img data-light="screenshots/markets-cancel-order-light.png" data-dark="screenshots/markets-cancel-order-dark.png" src="screenshots/markets-cancel-order-light.png" alt="Your orders table with Cancel order button and the order cancelled notice" loading="lazy" decoding="async"><figcaption>Only Open or Partial orders show Cancel order.</figcaption></figure>
+<figure class="guide-video" data-video="markets-cancel-order"><video controls preload="none" poster="media/markets-cancel-order.jpg" aria-label="Cancel an open market order"><source src="media/markets-cancel-order.mp4" type="video/mp4"><track kind="captions" src="media/markets-cancel-order.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/markets-cancel-order.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Cancel an open market order</span> <span class="guide-video-links"><a href="media/markets-cancel-order.txt">Read transcript</a> <a href="media/markets-cancel-order.vtt">Captions</a> <a href="media/markets-cancel-order.mp4">Download video</a></span></figcaption></figure>
+<h2 id="dmc-member-tools">DMC member tools</h2>
+<p>Members with the <strong>DMC_MEMBER</strong> role see two extra panels below the order forms:</p>
+<ul><li><strong>Treasury order</strong> — enter <strong>Price</strong> and <strong>Quantity</strong> and press <strong>Submit treasury order</strong> to add liquidity to the market. The notice says &quot;Treasury order submitted.&quot;</li><li><strong>Allocate market units</strong> — enter <strong>Member username</strong> and <strong>Quantity</strong> and press <strong>Allocate units</strong> to allocate treasury-held units to a member. The notice says &quot;Allocated N units to username.&quot;</li></ul>
+<figure class="guide-shot"><img data-light="screenshots/markets-treasury-order-light.png" data-dark="screenshots/markets-treasury-order-dark.png" src="screenshots/markets-treasury-order-light.png" alt="Treasury order and Allocate market units panels visible to DMC members" loading="lazy" decoding="async"><figcaption>DMC members can add treasury liquidity and allocate units to a member.</figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter a member username.&quot;; &quot;Enter a whole number greater than zero.&quot; for quantity.</p>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="treasury.html">Treasury</a> for the club shop and procurement.</li><li><a href="assets.html">Assets</a> for asset auctions.</li><li><a href="wallet.html">Wallet</a> for DC balances.</li><li><a href="glossary.html">Glossary</a> for <strong>VWAP</strong>, <strong>Bid</strong>, <strong>Ask</strong>, <strong>Limit order</strong>, and <strong>Partial fill</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/wallet.html"><span class="guide-pager-label">Previous</span> Wallet</a><a class="guide-pager-next" href="/guide/treasury.html"><span class="guide-pager-label">Next</span> Treasury</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

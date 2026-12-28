@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:05.431 --> 00:00:07.054
+The Assets page shows Inventory, asset detail, Auctions, and the selected auction.
+
+2
+00:00:07.054 --> 00:00:09.276
+The auction detail lists terms and bids, with a Place a bid form.
+
+3
+00:00:09.276 --> 00:00:09.919
+Enter a 16.00 DC bid and select Place bid.
+
+4
+00:00:09.919 --> 00:00:16.453
+The Bids table shows Alice leading with 16.00 DC and DC held in escrow.

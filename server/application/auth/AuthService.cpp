@@ -125,6 +125,7 @@ LoginSession AuthService::login(const std::string& username,
     member.username = row["username"].as<std::string>();
     member.displayName = row["display_name"].as<std::string>();
     member.mfaEnabled = row["mfa_enabled"].as<bool>();
+    member.mustChangePassword = row["must_change_password"].as<bool>();
     member.roles = loadRoles(member.id);
 
     const std::string token = infrastructure::randomHex(32);
@@ -410,6 +411,7 @@ Json::Value AuthService::memberProfile(const MemberIdentity& member)
     profile["username"] = member.username;
     profile["display_name"] = member.displayName;
     profile["mfa_enabled"] = member.mfaEnabled;
+    profile["password_change_required"] = member.mustChangePassword;
 
     Json::Value roles(Json::arrayValue);
     for (const auto& role : member.roles)

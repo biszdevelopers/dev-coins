@@ -1,5 +1,6 @@
 import { generateIdempotencyKey, get, post, withQuery } from "../core/api-client";
 import { featureEnabled, getSession, hasAnyRole, hasRole } from "../core/application";
+import { confirmAction, promptForText } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -13,6 +14,7 @@ import {
   selectEl,
   setNotice,
   showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
@@ -21,6 +23,7 @@ import {
 import { formatDc, formatInteger, formatUsd, formatUtc, humanize, toNumber } from "../core/format";
 import type { Numeric } from "../core/format";
 import { isRecord, readItems, readString } from "../core/json";
+import { termInfo } from "../core/labels";
 import type { Asset, Auction, AuctionDetail } from "../core/models";
 import {
   parseDc,
@@ -68,6 +71,11 @@ function assetMeta(asset: Asset): string {
   return meta.join(" | ");
 }
 
+function termDescription(term: string, fallback: string): string {
+  var info = termInfo(term);
+  return info ? info.description : fallback;
+}
+
 function auctionLabel(record: unknown): string {
   var direct = readString(record, "asset_name");
   if (!direct) {
@@ -93,6 +101,12 @@ export function renderAssets(container: HTMLElement): void {
   container.appendChild(heading("Assets and auctions", 1));
   container.appendChild(
     paragraph("Club inventory, valuations, acquisitions, and asset auctions.", "muted"),
+  );
+  container.appendChild(
+    paragraph(
+      "Inventory records what the club owns and where it is held. Valuations estimate worth in USD, and auctions sell single club-owned items for DC (DevCoin).",
+      "muted small",
+    ),
   );
 
   var sectionError = alertBox();
@@ -133,6 +147,12 @@ export function renderAssets(container: HTMLElement): void {
   function buildValuationForm(assetId: string): HTMLElement {
     var panel = el("div", "panel");
     panel.appendChild(heading("Record a valuation", 3));
+    panel.appendChild(
+      paragraph(
+        "Fair market value is an estimate of what the asset would sell for in USD. The method and evidence explain how that estimate was reached.",
+        "muted small",
+      ),
+    );
     var feedback = alertBox();
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
@@ -144,9 +164,15 @@ export function renderAssets(container: HTMLElement): void {
     var submit = buttonEl("Save valuation", "submit", "button-primary");
 
     form.appendChild(formField("Value in USD", value, "For example 1250.00."));
-    form.appendChild(formField("Method", method, "For example: comparable sales, appraisal. Up to 50 characters."));
+    form.appendChild(
+      formField(
+        "Method",
+        method,
+        "How the value was estimated, for example comparable sales, appraisal, or replacement cost. Up to 50 characters.",
+      ),
+    );
     form.appendChild(formField("Condition grade", condition));
-    form.appendChild(formField("Evidence", evidence, "Required."));
+    form.appendChild(formField("Evidence", evidence, "Required. Explain the evidence supporting this value."));
     form.appendChild(submit);
     panel.appendChild(feedback);
     panel.appendChild(form);
@@ -215,6 +241,12 @@ export function renderAssets(container: HTMLElement): void {
           formatUsd(asset.fair_market_value_usd_cents) +
           " | Acquisition cost: " +
           formatUsd(asset.acquisition_cost_usd_cents),
+      ),
+    );
+    values.appendChild(
+      paragraph(
+        "Fair market value is the latest estimate; acquisition cost is what the club paid.",
+        "muted small",
       ),
     );
     assetDetail.appendChild(values);
@@ -294,9 +326,14 @@ export function renderAssets(container: HTMLElement): void {
     get<AssetList>(withQuery("/assets", [["limit", 200]]), function (error, data) {
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(inventoryBody, "Could not load assets.");
+        showError(inventoryBody, "Could not load assets.", loadAssets, "/guide/assets.html");
         if (canCreateAuctions) {
-          showEmpty(auctionCreateHost, "Could not load assets for auction creation.");
+          showError(
+            auctionCreateHost,
+            "Could not load assets for auction creation.",
+            loadAssets,
+            "/guide/assets.html",
+          );
         }
         return;
       }
@@ -343,12 +380,14 @@ export function renderAssets(container: HTMLElement): void {
 
     form.appendChild(formField("Name", name));
     form.appendChild(formField("Description", description));
-    form.appendChild(formField("Category", category));
+    form.appendChild(formField("Category", category, "A short group name, for example electronics."));
     form.appendChild(formField("Condition grade", condition));
     form.appendChild(formField("Quantity", quantity, "Whole number."));
-    form.appendChild(formField("Custodian", custodian));
-    form.appendChild(formField("Location", location));
-    form.appendChild(formField("Fair market value", fairValue, "USD amount."));
+    form.appendChild(formField("Custodian", custodian, "Who physically holds the asset."));
+    form.appendChild(formField("Location", location, "Where the asset is kept."));
+    form.appendChild(
+      formField("Fair market value", fairValue, "Estimated value in USD, for example 1250.00."),
+    );
     form.appendChild(submit);
     panel.appendChild(feedback);
     panel.appendChild(form);
@@ -423,6 +462,13 @@ export function renderAssets(container: HTMLElement): void {
         "muted small",
       ),
     );
+    panel.appendChild(
+      paragraph(
+        "The haircut is a safety discount subtracted from the estimated USD value. " +
+          termDescription("HAIRCUT", "1,000 bps means a 10% reduction."),
+        "muted small",
+      ),
+    );
     var feedback = alertBox();
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
@@ -461,8 +507,20 @@ export function renderAssets(container: HTMLElement): void {
     form.appendChild(formField("Quantity", quantity, "Whole number."));
     form.appendChild(formField("Custodian", custodian));
     form.appendChild(formField("Location", location));
-    form.appendChild(formField("USD value", value, "USD amount before haircut."));
-    form.appendChild(formField("Haircut", haircut, "Basis points, 0 to 5000. Defaults to 1000."));
+    form.appendChild(
+      formField(
+        "USD value",
+        value,
+        "USD amount before haircut. The haircut is subtracted from this value.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Haircut",
+        haircut,
+        "Reduction in basis points: 1,000 bps = 10%; maximum 5,000 bps (50%). Defaults to 1,000 bps (10%).",
+      ),
+    );
     form.appendChild(procurement);
     form.appendChild(formField("Evidence", evidence, "Required."));
     form.appendChild(submit);
@@ -551,7 +609,7 @@ export function renderAssets(container: HTMLElement): void {
         setNotice(
           feedback,
           parsedHaircut.ok
-            ? "Haircut must be between 0 and 5000 basis points."
+            ? "Haircut must be between 0 and 5,000 bps (0-50%)."
             : parsedHaircut.message,
           "error",
         );
@@ -692,9 +750,23 @@ export function renderAssets(container: HTMLElement): void {
     var submit = buttonEl("Create auction", "submit", "button-primary");
 
     form.appendChild(formField("Asset", assetSelect));
-    form.appendChild(formField("Reserve price", reserve, "DC amount."));
-    form.appendChild(formField("Minimum increment", increment, "DC amount."));
-    form.appendChild(formField("Ends at", endsAt, "Local date and time."));
+    form.appendChild(
+      formField(
+        "Reserve price",
+        reserve,
+        "Lowest bid the seller will accept, in DC. For example 100.00.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Minimum increment",
+        increment,
+        "Smallest step between bids, in DC. Defaults to 1.00.",
+      ),
+    );
+    form.appendChild(
+      formField("Ends at", endsAt, "Local date and time. Must be at least five minutes from now."),
+    );
     form.appendChild(submit);
     panel.appendChild(feedback);
     panel.appendChild(form);
@@ -774,7 +846,13 @@ export function renderAssets(container: HTMLElement): void {
     var amount = inputEl("amount", "text");
     amount.setAttribute("inputmode", "decimal");
     var submit = buttonEl("Place bid", "submit", "button-primary");
-    form.appendChild(formField("Bid amount", amount, "DC amount."));
+    form.appendChild(
+      formField(
+        "Bid amount",
+        amount,
+        "DC amount. Bids must meet the reserve price and beat the current bid by the minimum increment.",
+      ),
+    );
     form.appendChild(submit);
     panel.appendChild(feedback);
     panel.appendChild(form);
@@ -828,21 +906,35 @@ export function renderAssets(container: HTMLElement): void {
     if (auction.status === "OPEN" && canCloseAuctions) {
       var close = buttonEl("Close auction", "button", "button-danger");
       close.addEventListener("click", function () {
-        if (!window.confirm("Close this auction now?")) {
-          return;
-        }
-        close.disabled = true;
-        post<unknown>(
-          "/auctions/" + encodeURIComponent(auction.id) + "/close",
-          null,
-          function (error) {
-            close.disabled = false;
-            if (error) {
-              setNotice(auctionNotice, error.message, "error");
-              return;
-            }
-            setNotice(auctionNotice, "Auction closed.", "success");
-            refreshAuctions();
+        confirmAction(
+          {
+            title: "Close auction",
+            message: "Close this auction now? Bids will no longer be accepted and the winning bid will move to receipt confirmation.",
+            details: [
+              "Asset: " + auctionLabel(auction),
+              "Reserve: " + formatDc(auction.reserve_price),
+              "Minimum increment: " + formatDc(auction.min_increment),
+              "Ends: " + formatUtc(auction.ends_at),
+            ],
+            confirmLabel: "Close auction",
+            cancelLabel: "Keep open",
+            tone: "danger",
+          },
+          function () {
+            close.disabled = true;
+            post<unknown>(
+              "/auctions/" + encodeURIComponent(auction.id) + "/close",
+              null,
+              function (error) {
+                close.disabled = false;
+                if (error) {
+                  setNotice(auctionNotice, error.message, "error");
+                  return;
+                }
+                setNotice(auctionNotice, "Auction closed.", "success");
+                refreshAuctions();
+              },
+            );
           },
         );
       });
@@ -852,21 +944,33 @@ export function renderAssets(container: HTMLElement): void {
     if (auction.status === "PENDING_RECEIPT" && isWinner) {
       var confirm = buttonEl("Confirm receipt", "button", "button-primary");
       confirm.addEventListener("click", function () {
-        if (!window.confirm("Confirm receipt and settle this auction?")) {
-          return;
-        }
-        confirm.disabled = true;
-        post<unknown>(
-          "/auctions/" + encodeURIComponent(auction.id) + "/confirm",
-          null,
-          function (error) {
-            confirm.disabled = false;
-            if (error) {
-              setNotice(auctionNotice, error.message, "error");
-              return;
-            }
-            setNotice(auctionNotice, "Auction settled.", "success");
-            refreshAuctions();
+        confirmAction(
+          {
+            title: "Confirm receipt",
+            message: "Confirm receipt and settle this auction? This completes the sale and releases the winning bid.",
+            details: [
+              "Asset: " + auctionLabel(auction),
+              "Winning bid: " + formatDc(auction.winning_bid),
+            ],
+            confirmLabel: "Confirm receipt",
+            cancelLabel: "Not yet",
+            tone: "primary",
+          },
+          function () {
+            confirm.disabled = true;
+            post<unknown>(
+              "/auctions/" + encodeURIComponent(auction.id) + "/confirm",
+              null,
+              function (error) {
+                confirm.disabled = false;
+                if (error) {
+                  setNotice(auctionNotice, error.message, "error");
+                  return;
+                }
+                setNotice(auctionNotice, "Auction settled.", "success");
+                refreshAuctions();
+              },
+            );
           },
         );
       });
@@ -881,7 +985,9 @@ export function renderAssets(container: HTMLElement): void {
       form.setAttribute("novalidate", "novalidate");
       var reason = textAreaEl("reason", 3);
       var submit = buttonEl("Open dispute", "submit", "button-danger");
-      form.appendChild(formField("Dispute reason", reason));
+      form.appendChild(
+        formField("Dispute reason", reason, "Describe what went wrong with the item or handover."),
+      );
       form.appendChild(submit);
       panel.appendChild(feedback);
       panel.appendChild(form);
@@ -925,7 +1031,9 @@ export function renderAssets(container: HTMLElement): void {
       var notes = textAreaEl("notes", 3);
       var resolveSubmit = buttonEl("Resolve dispute", "submit", "button-danger");
       resolveForm.appendChild(formField("Resolution", resolution));
-      resolveForm.appendChild(formField("Resolution notes", notes, "Required."));
+      resolveForm.appendChild(
+        formField("Resolution notes", notes, "Required. Explain the decision for the record."),
+      );
       resolveForm.appendChild(resolveSubmit);
       panel.appendChild(resolveFeedback);
       panel.appendChild(resolveForm);
@@ -981,6 +1089,12 @@ export function renderAssets(container: HTMLElement): void {
       meta.push("Winner: " + auction.winner_username);
     }
     auctionDetail.appendChild(paragraph(meta.join(" | "), "muted"));
+    auctionDetail.appendChild(
+      paragraph(
+        "Reserve is the lowest bid the seller will accept. Minimum increment is the smallest step between bids.",
+        "muted small",
+      ),
+    );
 
     if (data.asset) {
       var assetPanel = el("div", "panel");
@@ -1050,7 +1164,14 @@ export function renderAssets(container: HTMLElement): void {
       }
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(auctionDetail, "Could not load this auction.");
+        showError(
+          auctionDetail,
+          "Could not load this auction.",
+          function () {
+            loadAuctionDetail(id);
+          },
+          "/guide/assets.html",
+        );
         return;
       }
       if (!data) {
@@ -1115,7 +1236,7 @@ export function renderAssets(container: HTMLElement): void {
     get<unknown>("/auctions", function (error, data) {
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(auctionBody, "Could not load auctions.");
+        showError(auctionBody, "Could not load auctions.", loadAuctions, "/guide/assets.html");
         return;
       }
       var items = readItems(data);
@@ -1165,7 +1286,7 @@ function renderAssetLifecycle(container: HTMLElement): void {
   panel.appendChild(heading("Asset lifecycle", 2));
   panel.appendChild(
     paragraph(
-      "Record inspections, custody transfers, condition changes, damage, loss, depreciation, and physical reconciliation. Disposal needs an independent administrator.",
+      "Record inspections, custody transfers, condition changes, damage, loss, depreciation, and physical reconciliation. Custody movements record who physically holds an asset, where it is kept, and any change in its condition. Disposal needs an independent administrator.",
       "muted small",
     ),
   );
@@ -1195,15 +1316,21 @@ function renderAssetLifecycle(container: HTMLElement): void {
   var eventForm = document.createElement("form");
   eventForm.setAttribute("novalidate", "novalidate");
   eventForm.appendChild(formField("Asset", assetSelect));
-  eventForm.appendChild(formField("Event", kind));
+  eventForm.appendChild(formField("Event", kind, "Choose what happened to the asset."));
   eventForm.appendChild(formField("Note", note));
   eventForm.appendChild(formField("Evidence note", evidence));
-  eventForm.appendChild(formField("New custodian", toCustodian));
-  eventForm.appendChild(formField("New location", toLocation));
-  eventForm.appendChild(formField("New condition", toCondition));
+  eventForm.appendChild(formField("New custodian", toCustodian, "Who now holds the asset."));
+  eventForm.appendChild(formField("New location", toLocation, "Where the asset is now kept."));
+  eventForm.appendChild(formField("New condition", toCondition, "Updated condition after the event."));
   eventForm.appendChild(formField("Lost quantity", quantity));
-  eventForm.appendChild(formField("Counted quantity", counted));
-  eventForm.appendChild(formField("Value delta in USD cents", valueDelta));
+  eventForm.appendChild(formField("Counted quantity", counted, "Quantity found during reconciliation."));
+  eventForm.appendChild(
+    formField(
+      "Value delta in USD cents",
+      valueDelta,
+      "Change in value in cents; 100 = $1.00. Use a negative number for a decrease.",
+    ),
+  );
   var record = buttonEl("Record event", "submit", "button-primary");
   eventForm.appendChild(record);
   panel.appendChild(notice);
@@ -1215,8 +1342,14 @@ function renderAssetLifecycle(container: HTMLElement): void {
   disposalForm.setAttribute("novalidate", "novalidate");
   var disposalReason = textAreaEl("reason", 3);
   var proceeds = inputEl("expected_proceeds_usd_cents", "number", "0");
-  disposalForm.appendChild(formField("Disposal reason", disposalReason));
-  disposalForm.appendChild(formField("Expected proceeds in USD cents", proceeds));
+  disposalForm.appendChild(formField("Disposal reason", disposalReason, "At least 20 characters."));
+  disposalForm.appendChild(
+    formField(
+      "Expected proceeds in USD cents",
+      proceeds,
+      "Expected amount in cents; 100 = $1.00.",
+    ),
+  );
   var propose = buttonEl("Propose disposal", "submit", "button-danger");
   disposalForm.appendChild(propose);
   panel.appendChild(disposalForm);
@@ -1257,7 +1390,7 @@ function renderAssetLifecycle(container: HTMLElement): void {
     showLoading(eventBody, "Loading events...");
     get<unknown>("/assets/" + encodeURIComponent(assetSelect.value) + "/events", function (error, data) {
       if (error) {
-        showEmpty(eventBody, "Could not load asset events.");
+        showError(eventBody, "Could not load asset events.", loadEvents, "/guide/assets.html");
         setNotice(notice, error.message, "error");
         return;
       }
@@ -1296,7 +1429,12 @@ function renderAssetLifecycle(container: HTMLElement): void {
     showLoading(disposalBody, "Loading disposal proposals...");
     get<unknown>("/assets/disposals", function (error, data) {
       if (error) {
-        showEmpty(disposalBody, "Could not load disposal proposals.");
+        showError(
+          disposalBody,
+          "Could not load disposal proposals.",
+          loadDisposals,
+          "/guide/assets.html",
+        );
         return;
       }
       var items = readItems(data);
@@ -1344,24 +1482,53 @@ function renderAssetLifecycle(container: HTMLElement): void {
     reload: () => void,
   ): HTMLButtonElement {
     var button = buttonEl(label, "button", decision === "REJECTED" ? "button-danger" : "");
+    var rejecting = decision === "REJECTED";
     button.addEventListener("click", function () {
-      var note = window.prompt("Decision note (at least 10 characters):");
-      if (!note || note.trim().length < 10) {
-        return;
-      }
-      button.disabled = true;
-      post<unknown>(
-        "/assets/disposals/" + encodeURIComponent(id) + "/decide",
-        { decision: decision, note: note.trim() },
-        function (error) {
-          button.disabled = false;
-          if (error) {
-            setNotice(notice, error.message, "error");
+      promptForText(
+        {
+          title: rejecting ? "Reject disposal proposal" : "Approve disposal proposal",
+          message:
+            "Add a decision note for the record. " +
+            (rejecting
+              ? "Rejecting keeps the asset in inventory."
+              : "Approving allows the disposal to proceed."),
+          confirmLabel: rejecting ? "Reject disposal" : "Approve disposal",
+          cancelLabel: "Cancel",
+          tone: rejecting ? "danger" : "primary",
+          fields: [
+            {
+              name: "note",
+              label: "Decision note",
+              type: "textarea",
+              required: true,
+              minLength: 10,
+              hint: "At least 10 characters.",
+            },
+          ],
+        },
+        function (value) {
+          if (value === null) {
             return;
           }
-          setNotice(notice, "Disposal decision recorded.", "success");
-          reload();
-          loadAssetOptions();
+          var note = value.trim();
+          if (note.length < 10) {
+            return;
+          }
+          button.disabled = true;
+          post<unknown>(
+            "/assets/disposals/" + encodeURIComponent(id) + "/decide",
+            { decision: decision, note: note },
+            function (error) {
+              button.disabled = false;
+              if (error) {
+                setNotice(notice, error.message, "error");
+                return;
+              }
+              setNotice(notice, "Disposal decision recorded.", "success");
+              reload();
+              loadAssetOptions();
+            },
+          );
         },
       );
     });

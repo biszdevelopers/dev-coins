@@ -1,0 +1,12 @@
+Create and settle a community objective
+Administrators create shared goals, then settle them to pay participants.
+Progress counts verified contributions inside the objective window.
+
+- Fill the objective form with a code, title, source, threshold, and reward.
+- Select Create objective.
+- After a member's challenge is accepted, progress reaches 1 / 1 and participants update.
+- Select Settle to check progress and pay the participant 150 XP.
+
+Result: Objective created and settled
+- The community objective counted Alice's accepted challenge (1 / 1).
+- Settling paid 150 XP to the participant and marked it Completed.

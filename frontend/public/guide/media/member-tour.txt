@@ -1,0 +1,11 @@
+Find any section
+Use Find or the grouped menu to reach every feature.
+Find searches screens and guide pages at the same time.
+
+- Open Find from the header or press the / key.
+- Choose the Bounties screen from the results.
+- The grouped menu keeps every section one click away.
+
+Result: Navigation works
+- Find opened Bounties directly.
+- The grouped menu opened Governance without hunting through a long list.

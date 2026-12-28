@@ -1,0 +1,10 @@
+Offer a service
+Describe the work, deliverable, price, and completion conditions.
+Buyers pay into escrow until they confirm the work is complete.
+
+- Fill in the service details and price.
+- Select Publish service.
+
+Result: Service published
+- The listing is OPEN and costs 50.00 DC.
+- Other members can now order it; payment will be held in escrow.

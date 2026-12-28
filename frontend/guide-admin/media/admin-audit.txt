@@ -1,0 +1,12 @@
+Read the audit trail
+Check who changed what, newest first.
+Events are append-only: the UI offers no edit or delete.
+Refresh reloads the latest 100 events.
+
+- Open the Audit tab from Admin.
+- Read When, Actor, Event, and Reference for each record.
+- Select Refresh to reload the latest events.
+
+Result: Audit trail reviewed
+- The Audit tab lists append-only events with actor and reference.
+- Refresh reloaded the latest 100 events from the server.

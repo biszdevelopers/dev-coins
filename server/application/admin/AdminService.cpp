@@ -136,6 +136,8 @@ Json::Value AdminService::listMembers(const AuthContext& context)
         item["status"] = row["status"].as<std::string>();
         item["is_system"] = row["is_system"].as<bool>();
         item["mfa_enabled"] = row["mfa_enabled"].as<bool>();
+        item["must_change_password"] =
+            row["must_change_password"].as<bool>();
         item["created_at"] = row["created_at"].as<std::string>();
 
         Json::Value roles(Json::arrayValue);

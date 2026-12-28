@@ -228,6 +228,10 @@ export function tableEl(
       var cellIndex: number;
       for (cellIndex = 0; cellIndex < cells.length; cellIndex += 1) {
         var cell = document.createElement("td");
+        var cellHeader = headers[cellIndex];
+        if (typeof cellHeader === "string" && cellHeader) {
+          cell.setAttribute("data-label", cellHeader);
+        }
         append(cell, cells[cellIndex]);
         row.appendChild(cell);
       }
@@ -240,16 +244,51 @@ export function tableEl(
 
 export function wrapTable(table: HTMLTableElement): HTMLElement {
   var wrapper = el("div", "table-wrap");
+  wrapper.setAttribute("tabindex", "0");
+  wrapper.setAttribute("role", "region");
+  wrapper.setAttribute("aria-label", "Table, scroll sideways if needed");
   wrapper.appendChild(table);
   return wrapper;
 }
 
 export function showLoading(container: HTMLElement, message: string): void {
   clearChildren(container);
-  container.appendChild(paragraph(message, "muted"));
+  container.appendChild(paragraph(message, "muted loading-message"));
 }
 
 export function showEmpty(container: HTMLElement, message: string): void {
   clearChildren(container);
-  container.appendChild(paragraph(message, "muted"));
+  var box = el("div", "empty-state");
+  box.appendChild(paragraph(message, "muted"));
+  container.appendChild(box);
+}
+
+export function showError(
+  container: HTMLElement,
+  message: string,
+  onRetry?: () => void,
+  helpHref?: string,
+): void {
+  clearChildren(container);
+  var box = el("div", "alert alert-error error-state");
+  box.setAttribute("role", "alert");
+  var text = el("span");
+  text.textContent = message;
+  box.appendChild(text);
+  var actions = el("span", "error-actions");
+  if (onRetry) {
+    var retry = buttonEl("Retry", "button");
+    retry.addEventListener("click", onRetry);
+    actions.appendChild(retry);
+  }
+  if (helpHref) {
+    var help = linkEl(helpHref, "Open help");
+    help.setAttribute("target", "_blank");
+    help.setAttribute("rel", "noopener");
+    actions.appendChild(help);
+  }
+  if (actions.childNodes.length > 0) {
+    box.appendChild(actions);
+  }
+  container.appendChild(box);
 }

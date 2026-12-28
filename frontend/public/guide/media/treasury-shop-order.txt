@@ -1,0 +1,11 @@
+Order from the club shop
+Reserve a club item with DC and track the order.
+DC is taken when the order is placed and stock is reserved.
+
+- Choose the item and quantity in the Club shop.
+- Select Place order.
+- Open My orders to see the new order and its actions.
+
+Result: Shop order placed
+- 15.00 DC was reserved for the order.
+- The order appears under My orders with Confirm delivery and Cancel actions.

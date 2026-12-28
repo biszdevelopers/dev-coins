@@ -40,6 +40,8 @@ std::optional<AuthContext> findAuthContext(
     context.member.username = row["username"].as<std::string>();
     context.member.displayName = row["display_name"].as<std::string>();
     context.member.mfaEnabled = row["mfa_enabled"].as<bool>();
+    context.member.mustChangePassword =
+        row["must_change_password"].as<bool>();
     context.member.organizationName =
         row["organization_name"].as<std::string>();
     context.member.organizationSlug =

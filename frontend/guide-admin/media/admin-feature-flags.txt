@@ -1,0 +1,13 @@
+Disable and re-enable a feature flag
+Turn an optional feature off and back on with a reason.
+Each change is written to the audit trail with your name and reason.
+Required features cannot be disabled.
+
+- Find Auctions and untick its Enabled checkbox.
+- Enter a short reason and confirm Disable feature.
+- The feature is off and shows who changed it, when, and why.
+- Tick Enabled again and give a reason to turn it back on.
+
+Result: Feature flag restored
+- Auctions was disabled with a reason, then enabled again.
+- Both changes were recorded in the audit trail.

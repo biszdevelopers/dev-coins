@@ -1,5 +1,6 @@
 import { generateIdempotencyKey, get, post } from "../core/api-client";
 import { hasAnyRole } from "../core/application";
+import { confirmAction, openDialog, promptForText } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -11,13 +12,13 @@ import {
   paragraph,
   selectEl,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatDc, formatUtc, humanize } from "../core/format";
+import { formatDc, formatLocalWithUtc, humanize } from "../core/format";
 import { isRecord, readItems, readNumber, readString } from "../core/json";
 import { renderTabs } from "../core/tabs";
 import type { TabItem } from "../core/tabs";
@@ -91,14 +92,23 @@ export function renderTreasury(container: HTMLElement): void {
     }
   }
 
-  function loadShop(): void {
+  function loadShop(successMessage?: string): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Club shop", 2));
+    panel.appendChild(
+      paragraph(
+        "Choose an item and quantity, then place the order. DC is taken from your wallet when you order and the stock is reserved for you. Confirm delivery once you receive it, or cancel to get your DC back.",
+        "muted small",
+      ),
+    );
     var notice = alertBox();
     var list = el("div");
     panel.appendChild(notice);
     panel.appendChild(list);
+    if (successMessage) {
+      setNotice(notice, successMessage, "success");
+    }
 
     var orderForm = document.createElement("form");
     orderForm.setAttribute("novalidate", "novalidate");
@@ -107,7 +117,7 @@ export function renderTreasury(container: HTMLElement): void {
     quantity.setAttribute("min", "1");
     var submit = buttonEl("Place order", "submit", "button-primary");
     orderForm.appendChild(formField("Item", itemSelect));
-    orderForm.appendChild(formField("Quantity", quantity));
+    orderForm.appendChild(formField("Quantity", quantity, "Whole number, at least 1."));
     orderForm.appendChild(submit);
     panel.appendChild(orderForm);
     body.appendChild(panel);
@@ -136,10 +146,9 @@ export function renderTreasury(container: HTMLElement): void {
             setNotice(notice, error.message, "error");
             return;
           }
-          setNotice(notice, "Order reserved and DC transferred.", "success");
           orderForm.reset();
           quantity.value = "1";
-          loadShop();
+          loadShop("Order reserved and DC transferred.");
         },
         { idempotencyKey: generateIdempotencyKey() },
       );
@@ -148,7 +157,15 @@ export function renderTreasury(container: HTMLElement): void {
     showLoading(list, "Loading shop...");
     get<unknown>("/shop/items", function (error, data) {
       if (error) {
-        showEmpty(list, "Could not load the shop.");
+        showError(
+          list,
+          "Could not load the shop.",
+          function () {
+            setNotice(notice, "", "error");
+            loadShop();
+          },
+          "/guide/treasury.html",
+        );
         setNotice(notice, error.message, "error");
         return;
       }
@@ -188,19 +205,36 @@ export function renderTreasury(container: HTMLElement): void {
     });
   }
 
-  function loadOrders(): void {
+  function loadOrders(successMessage?: string): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Shop orders", 2));
+    panel.appendChild(
+      paragraph(
+        "Confirm delivery when you receive an item. If something is wrong, open a dispute for treasury review; treasury can refund or complete a disputed order.",
+        "muted small",
+      ),
+    );
     var notice = alertBox();
     var list = el("div");
     panel.appendChild(notice);
     panel.appendChild(list);
+    if (successMessage) {
+      setNotice(notice, successMessage, "success");
+    }
     body.appendChild(panel);
     showLoading(list, "Loading orders...");
     get<unknown>("/shop/orders?limit=100", function (error, data) {
       if (error) {
-        showEmpty(list, "Could not load orders.");
+        showError(
+          list,
+          "Could not load orders.",
+          function () {
+            setNotice(notice, "", "error");
+            loadOrders();
+          },
+          "/guide/treasury.html",
+        );
         setNotice(notice, error.message, "error");
         return;
       }
@@ -229,18 +263,28 @@ export function renderTreasury(container: HTMLElement): void {
             if (!id) {
               return;
             }
-            button.disabled = true;
-            post<unknown>(
-              "/shop/orders/" + encodeURIComponent(id) + "/confirm",
-              { delivery_note: "Confirmed in the browser" },
-              function (confirmError) {
-                button.disabled = false;
-                if (confirmError) {
-                  setNotice(notice, confirmError.message, "error");
-                  return;
-                }
-                setNotice(notice, "Delivery confirmed.", "success");
-                loadOrders();
+            var confirmOrderId = id;
+            confirmAction(
+              {
+                title: "Confirm delivery?",
+                message: "Confirm that you received this item. This completes the order and releases the reserved stock.",
+                confirmLabel: "Confirm delivery",
+                cancelLabel: "Not yet",
+              },
+              function () {
+                button.disabled = true;
+                post<unknown>(
+                  "/shop/orders/" + encodeURIComponent(confirmOrderId) + "/confirm",
+                  { delivery_note: "Confirmed in the browser" },
+                  function (confirmError) {
+                    button.disabled = false;
+                    if (confirmError) {
+                      setNotice(notice, confirmError.message, "error");
+                      return;
+                    }
+                    loadOrders("Delivery confirmed.");
+                  },
+                );
               },
             );
           });
@@ -254,18 +298,29 @@ export function renderTreasury(container: HTMLElement): void {
             if (!id) {
               return;
             }
-            button.disabled = true;
-            post<unknown>(
-              "/shop/orders/" + encodeURIComponent(id) + "/cancel",
-              {},
-              function (cancelError) {
-                button.disabled = false;
-                if (cancelError) {
-                  setNotice(notice, cancelError.message, "error");
-                  return;
-                }
-                setNotice(notice, "Order cancelled and DC refunded.", "success");
-                loadOrders();
+            var cancelOrderId = id;
+            confirmAction(
+              {
+                title: "Cancel this order?",
+                message: "The order is cancelled, the reserved stock is released, and your DC is refunded to your wallet.",
+                confirmLabel: "Cancel and refund",
+                cancelLabel: "Keep order",
+                tone: "danger",
+              },
+              function () {
+                button.disabled = true;
+                post<unknown>(
+                  "/shop/orders/" + encodeURIComponent(cancelOrderId) + "/cancel",
+                  {},
+                  function (cancelError) {
+                    button.disabled = false;
+                    if (cancelError) {
+                      setNotice(notice, cancelError.message, "error");
+                      return;
+                    }
+                    loadOrders("Order cancelled and DC refunded.");
+                  },
+                );
               },
             );
           });
@@ -279,22 +334,41 @@ export function renderTreasury(container: HTMLElement): void {
             if (!id) {
               return;
             }
-            var reason = window.prompt("Describe the delivery problem:");
-            if (!reason || reason.trim().length < 3) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/shop/orders/" + encodeURIComponent(id) + "/dispute",
-              { reason: reason.trim() },
-              function (disputeError) {
-                button.disabled = false;
-                if (disputeError) {
-                  setNotice(notice, disputeError.message, "error");
+            var disputeOrderId = id;
+            promptForText(
+              {
+                title: "Report a delivery problem",
+                message: "Describe what went wrong with this order. Treasury reviews the dispute and decides whether to refund your DC or complete the order as delivered.",
+                confirmLabel: "Open dispute",
+                tone: "danger",
+                fields: [
+                  {
+                    name: "reason",
+                    label: "What went wrong",
+                    type: "textarea",
+                    required: true,
+                    minLength: 3,
+                    hint: "At least 3 characters.",
+                  },
+                ],
+              },
+              function (reason) {
+                if (!reason || reason.trim().length < 3) {
                   return;
                 }
-                setNotice(notice, "Dispute opened for treasury review.", "success");
-                loadOrders();
+                button.disabled = true;
+                post<unknown>(
+                  "/shop/orders/" + encodeURIComponent(disputeOrderId) + "/dispute",
+                  { reason: reason.trim() },
+                  function (disputeError) {
+                    button.disabled = false;
+                    if (disputeError) {
+                      setNotice(notice, disputeError.message, "error");
+                      return;
+                    }
+                    loadOrders("Dispute opened for treasury review.");
+                  },
+                );
               },
             );
           });
@@ -309,25 +383,41 @@ export function renderTreasury(container: HTMLElement): void {
             if (!id) {
               return;
             }
-            if (!window.confirm("Refund this disputed order and return DC to the buyer?")) {
-              return;
-            }
-            var note = window.prompt("Resolution note (optional):", "");
-            if (note === null) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/shop/orders/" + encodeURIComponent(id) + "/resolve",
-              { action: "REFUND", note: note.trim() },
-              function (resolveError) {
-                button.disabled = false;
-                if (resolveError) {
-                  setNotice(notice, resolveError.message, "error");
+            var refundOrderId = id;
+            openDialog(
+              {
+                title: "Refund this disputed order?",
+                message: "This returns the buyer's DC and closes the dispute. The note below is saved with the resolution.",
+                confirmLabel: "Refund buyer",
+                cancelLabel: "Keep dispute open",
+                tone: "danger",
+                fields: [
+                  {
+                    name: "note",
+                    label: "Resolution note (optional)",
+                    type: "textarea",
+                    hint: "Explain the decision for the record.",
+                  },
+                ],
+              },
+              function (result) {
+                if (!result) {
                   return;
                 }
-                setNotice(notice, "Disputed order refunded.", "success");
-                loadOrders();
+                var note = result.values["note"] || "";
+                button.disabled = true;
+                post<unknown>(
+                  "/shop/orders/" + encodeURIComponent(refundOrderId) + "/resolve",
+                  { action: "REFUND", note: note.trim() },
+                  function (resolveError) {
+                    button.disabled = false;
+                    if (resolveError) {
+                      setNotice(notice, resolveError.message, "error");
+                      return;
+                    }
+                    loadOrders("Disputed order refunded.");
+                  },
+                );
               },
             );
           });
@@ -341,25 +431,40 @@ export function renderTreasury(container: HTMLElement): void {
             if (!id) {
               return;
             }
-            if (!window.confirm("Resolve this dispute by delivering the item and completing the order?")) {
-              return;
-            }
-            var note = window.prompt("Resolution note (optional):", "");
-            if (note === null) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/shop/orders/" + encodeURIComponent(id) + "/resolve",
-              { action: "COMPLETE", note: note.trim() },
-              function (resolveError) {
-                button.disabled = false;
-                if (resolveError) {
-                  setNotice(notice, resolveError.message, "error");
+            var completeOrderId = id;
+            openDialog(
+              {
+                title: "Complete this disputed order?",
+                message: "This resolves the dispute by marking the item as delivered and closing the case without a refund. The note below is saved with the resolution.",
+                confirmLabel: "Complete delivery",
+                cancelLabel: "Keep dispute open",
+                fields: [
+                  {
+                    name: "note",
+                    label: "Resolution note (optional)",
+                    type: "textarea",
+                    hint: "Explain the decision for the record.",
+                  },
+                ],
+              },
+              function (result) {
+                if (!result) {
                   return;
                 }
-                setNotice(notice, "Disputed order completed.", "success");
-                loadOrders();
+                var note = result.values["note"] || "";
+                button.disabled = true;
+                post<unknown>(
+                  "/shop/orders/" + encodeURIComponent(completeOrderId) + "/resolve",
+                  { action: "COMPLETE", note: note.trim() },
+                  function (resolveError) {
+                    button.disabled = false;
+                    if (resolveError) {
+                      setNotice(notice, resolveError.message, "error");
+                      return;
+                    }
+                    loadOrders("Disputed order completed.");
+                  },
+                );
               },
             );
           });
@@ -370,7 +475,7 @@ export function renderTreasury(container: HTMLElement): void {
           String(readNumber(order, "quantity")),
           formatDc(readNumber(order, "total_minor")),
           humanize(status),
-          formatUtc(readString(order, "created_at")),
+          formatLocalWithUtc(readString(order, "created_at")),
           actions,
         ]);
       }
@@ -380,10 +485,16 @@ export function renderTreasury(container: HTMLElement): void {
     });
   }
 
-  function loadRequests(): void {
+  function loadRequests(successMessage?: string): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Member procurement requests", 2));
+    panel.appendChild(
+      paragraph(
+        "Describe an item the club should buy and why it helps. Treasury reviews each request and marks it accepted or declined; accepted requests are included in planning.",
+        "muted small",
+      ),
+    );
     var notice = alertBox();
     var list = el("div");
     var form = document.createElement("form");
@@ -401,6 +512,9 @@ export function renderTreasury(container: HTMLElement): void {
     panel.appendChild(form);
     panel.appendChild(list);
     body.appendChild(panel);
+    if (successMessage) {
+      setNotice(notice, successMessage, "success");
+    }
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
@@ -428,9 +542,8 @@ export function renderTreasury(container: HTMLElement): void {
             setNotice(notice, error.message, "error");
             return;
           }
-          setNotice(notice, "Request submitted.", "success");
           form.reset();
-          loadRequests();
+          loadRequests("Request submitted.");
         },
       );
     });
@@ -438,7 +551,15 @@ export function renderTreasury(container: HTMLElement): void {
     showLoading(list, "Loading requests...");
     get<unknown>("/treasury/requests?limit=100", function (error, data) {
       if (error) {
-        showEmpty(list, "Could not load requests.");
+        showError(
+          list,
+          "Could not load requests.",
+          function () {
+            setNotice(notice, "", "error");
+            loadRequests();
+          },
+          "/guide/treasury.html",
+        );
         setNotice(notice, error.message, "error");
         return;
       }
@@ -461,25 +582,75 @@ export function renderTreasury(container: HTMLElement): void {
             if (!id) {
               return;
             }
-            var accepted = window.confirm("Accept this request? Choose Cancel to decline.");
-            button.disabled = true;
-            post<unknown>(
-              "/treasury/requests/" + encodeURIComponent(id) + "/decide",
+            var acceptRequestId = id;
+            confirmAction(
               {
-                status: accepted ? "ACCEPTED" : "DECLINED",
-                note: accepted ? "Included in planning" : "Declined by treasury",
+                title: "Accept this request?",
+                message: "Accepting adds the request to treasury planning with the note \"Included in planning\".",
+                confirmLabel: "Accept request",
+                cancelLabel: "Keep pending",
               },
-              function (error) {
-                button.disabled = false;
-                if (error) {
-                  setNotice(notice, error.message, "error");
-                  return;
-                }
-                loadRequests();
+              function () {
+                button.disabled = true;
+                post<unknown>(
+                  "/treasury/requests/" + encodeURIComponent(acceptRequestId) + "/decide",
+                  {
+                    status: "ACCEPTED",
+                    note: "Included in planning",
+                  },
+                  function (error) {
+                    button.disabled = false;
+                    if (error) {
+                      setNotice(notice, error.message, "error");
+                      return;
+                    }
+                    loadRequests("Request accepted.");
+                  },
+                );
               },
             );
           });
-          actions = decide;
+          var decline = buttonEl("Decline", "button", "button-danger");
+          decline.setAttribute("data-request-id", readString(request, "id"));
+          decline.addEventListener("click", function (event) {
+            var button = event.currentTarget as HTMLButtonElement;
+            var id = button.getAttribute("data-request-id");
+            if (!id) {
+              return;
+            }
+            var declineRequestId = id;
+            confirmAction(
+              {
+                title: "Decline this request?",
+                message: "Declining records the request as declined with the note \"Declined by treasury\".",
+                confirmLabel: "Decline request",
+                cancelLabel: "Keep pending",
+                tone: "danger",
+              },
+              function () {
+                button.disabled = true;
+                post<unknown>(
+                  "/treasury/requests/" + encodeURIComponent(declineRequestId) + "/decide",
+                  {
+                    status: "DECLINED",
+                    note: "Declined by treasury",
+                  },
+                  function (error) {
+                    button.disabled = false;
+                    if (error) {
+                      setNotice(notice, error.message, "error");
+                      return;
+                    }
+                    loadRequests("Request declined.");
+                  },
+                );
+              },
+            );
+          });
+          var decisionActions = el("div", "table-actions");
+          decisionActions.appendChild(decide);
+          decisionActions.appendChild(decline);
+          actions = decisionActions;
         }
         rows.push([
           readString(request, "title"),
@@ -507,7 +678,7 @@ export function renderTreasury(container: HTMLElement): void {
     });
   }
 
-  function loadBudget(): void {
+  function loadBudget(successMessage?: string): void {
     if (!admin) {
       setTab("shop");
       return;
@@ -519,11 +690,22 @@ export function renderTreasury(container: HTMLElement): void {
     var list = el("div");
     panel.appendChild(notice);
     panel.appendChild(list);
+    if (successMessage) {
+      setNotice(notice, successMessage, "success");
+    }
     body.appendChild(panel);
     showLoading(list, "Loading budget...");
     get<unknown>("/treasury/budget", function (error, data) {
       if (error) {
-        showEmpty(list, "Could not load the budget.");
+        showError(
+          list,
+          "Could not load the budget.",
+          function () {
+            setNotice(notice, "", "error");
+            loadBudget();
+          },
+          "/guide/treasury.html",
+        );
         setNotice(notice, error.message, "error");
         return;
       }
@@ -557,7 +739,7 @@ export function renderTreasury(container: HTMLElement): void {
     });
   }
 
-  function loadProcurement(): void {
+  function loadProcurement(successMessage?: string): void {
     if (!admin) {
       setTab("shop");
       return;
@@ -565,10 +747,19 @@ export function renderTreasury(container: HTMLElement): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Procurement", 2));
+    panel.appendChild(
+      paragraph(
+        "Add suppliers and proposals as needed, then choose a proposal and an action to move it through approval, ordering, receiving, or cancellation.",
+        "muted small",
+      ),
+    );
     var notice = alertBox();
     var list = el("div");
     panel.appendChild(notice);
     panel.appendChild(list);
+    if (successMessage) {
+      setNotice(notice, successMessage, "success");
+    }
 
     var supplierForm = document.createElement("form");
     supplierForm.setAttribute("novalidate", "novalidate");
@@ -642,7 +833,15 @@ export function renderTreasury(container: HTMLElement): void {
       showLoading(list, "Loading procurement...");
       get<unknown>("/treasury/procurement?limit=100", function (error, data) {
         if (error) {
-          showEmpty(list, "Could not load procurement.");
+          showError(
+            list,
+            "Could not load procurement.",
+            function () {
+              setNotice(notice, "", "error");
+              loadLists();
+            },
+            "/guide/treasury.html",
+          );
           setNotice(notice, error.message, "error");
           return;
         }
@@ -803,7 +1002,7 @@ export function renderTreasury(container: HTMLElement): void {
     loadLists();
   }
 
-  function loadShopManagement(): void {
+  function loadShopManagement(successMessage?: string): void {
     if (!admin) {
       setTab("shop");
       return;
@@ -811,10 +1010,19 @@ export function renderTreasury(container: HTMLElement): void {
     clearChildren(body);
     var panel = el("div", "panel");
     panel.appendChild(heading("Manage shop inventory", 2));
+    panel.appendChild(
+      paragraph(
+        "List club inventory for sale in the shop, or withdraw an active listing so it can no longer be ordered.",
+        "muted small",
+      ),
+    );
     var notice = alertBox();
     var list = el("div");
     panel.appendChild(notice);
     panel.appendChild(list);
+    if (successMessage) {
+      setNotice(notice, successMessage, "success");
+    }
 
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");

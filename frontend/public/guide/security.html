@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Enable or disable multi-factor authentication, change your password, export your personal data, request account deletion, and appeal a sanction.">
+<title>Security and privacy - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html" class="active" aria-current="page">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Your account</span></li>
+<li aria-current="page">Security and privacy</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="security-and-privacy">Security and privacy</h1>
+<p>The <strong>Security</strong> page (listed as <strong>Security</strong> in the navigation) holds account protection, password changes, your personal data export, account deletion requests, and sanctions on your account.</p>
+<p><strong>Who this is for:</strong> every signed-in member. <strong>Before you start:</strong> sign in. To change MFA settings you need your current password and an authenticator app (for example a phone app that generates 6-digit codes).</p>
+<figure class="guide-shot"><img data-light="screenshots/security-overview-light.png" data-dark="screenshots/security-overview-dark.png" src="screenshots/security-overview-light.png" alt="Security and privacy page with Account security, Change password, Export your data, Account deletion request, and Sanctions" loading="lazy" decoding="async"><figcaption>Security and privacy: MFA, password, data export, deletion request, and sanctions.</figcaption></figure>
+<h2 id="enable-multi-factor-authentication-mfa">Enable multi-factor authentication (MFA)</h2>
+<p>MFA adds a 6-digit code from an authenticator app to sign-in and to sensitive actions. DevCoin Monetary Council (DMC) monetary actions, including creating proposals and voting, require MFA.</p>
+<ol><li>Open <strong>Security</strong>.</li><li>Under <strong>Account security</strong>, enter your <strong>Current password</strong>.</li><li>Press <strong>Start MFA enrollment</strong>.</li><li>A <strong>Complete MFA enrollment</strong> panel appears with a <strong>Secret</strong> and an <strong>Authenticator URI</strong>. Add the secret to your authenticator app, or use <strong>Open authenticator link</strong> on a device that supports <code>otpauth://</code> links.</li><li>Enter the current 6-digit code from the app in <strong>Authenticator code</strong>.</li><li>Press <strong>Confirm MFA</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;MFA enabled.&quot; The line &quot;Multi-factor authentication: Enabled&quot; appears and future sign-ins ask for a code after your password.</p>
+<figure class="guide-shot"><img data-light="screenshots/security-mfa-enroll-light.png" data-dark="screenshots/security-mfa-enroll-dark.png" src="screenshots/security-mfa-enroll-light.png" alt="Complete MFA enrollment panel with Secret, Authenticator URI, Authenticator code, and Confirm MFA" loading="lazy" decoding="async"><figcaption>Add the secret to your authenticator app, then confirm with the current code.</figcaption></figure>
+<figure class="guide-video" data-video="security-enable-mfa"><video controls preload="none" poster="media/security-enable-mfa.jpg" aria-label="Enable multi-factor authentication"><source src="media/security-enable-mfa.mp4" type="video/mp4"><track kind="captions" src="media/security-enable-mfa.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/security-enable-mfa.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Enable multi-factor authentication</span> <span class="guide-video-links"><a href="media/security-enable-mfa.txt">Read transcript</a> <a href="media/security-enable-mfa.vtt">Captions</a> <a href="media/security-enable-mfa.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter your current password.&quot;; &quot;Enter the authenticator code.&quot;; &quot;The server did not return an MFA enrollment.&quot; — reload and try again. An invalid code message means the code did not match; wait for the next code and retry. If you lose the authenticator later, ask an administrator for a recovery code with <strong>Clear MFA</strong> ticked.</p>
+<h2 id="disable-mfa">Disable MFA</h2>
+<ol><li>Under <strong>Account security</strong>, when MFA is enabled, enter your <strong>Current password</strong>.</li><li>Enter the current <strong>Authenticator code</strong>.</li><li>Press <strong>Disable MFA</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;MFA disabled.&quot; If you are a DMC member you cannot create proposals or vote until you enable MFA again.</p>
+<h2 id="change-your-password">Change your password</h2>
+<ol><li>In <strong>Change password</strong>, enter your <strong>Current password</strong>.</li><li>Enter a <strong>New password</strong> of at least 12 characters and repeat it in <strong>Confirm new password</strong>.</li><li>If MFA is enabled, enter the current <strong>Authenticator code</strong>.</li><li>Press <strong>Change password</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Password changed.&quot; and the form clears. Other sessions are not signed out by a password change; use an administrator if you need sessions revoked.</p>
+<figure class="guide-shot"><img data-light="screenshots/security-password-result-light.png" data-dark="screenshots/security-password-result-dark.png" src="screenshots/security-password-result-light.png" alt="Change password panel after a successful change with the Password changed notice" loading="lazy" decoding="async"><figcaption>A successful password change clears the form and shows the confirmation.</figcaption></figure>
+<figure class="guide-video" data-video="security-change-password"><video controls preload="none" poster="media/security-change-password.jpg" aria-label="Change your password"><source src="media/security-change-password.mp4" type="video/mp4"><track kind="captions" src="media/security-change-password.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/security-change-password.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Change your password</span> <span class="guide-video-links"><a href="media/security-change-password.txt">Read transcript</a> <a href="media/security-change-password.vtt">Captions</a> <a href="media/security-change-password.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter your current password.&quot;; &quot;New password must be at least 12 characters.&quot;; &quot;New passwords do not match.&quot;; &quot;Enter your authenticator code.&quot; Fix the field and submit again.</p>
+<h2 id="export-your-data">Export your data</h2>
+<ol><li>In <strong>Export your data</strong>, press <strong>Preview export</strong> to see the JSON in the page.</li><li>Press <strong>Download my data (JSON)</strong> to save <code>dcms-export.json</code> to your computer.</li></ol>
+<p>The export contains your member records and ledger activity. Keep it private because it includes personal and account details. <strong>Common error:</strong> &quot;The export was empty.&quot; if the server returned no data; try again or contact an administrator.</p>
+<h2 id="request-account-deletion">Request account deletion</h2>
+<ol><li>In <strong>Account deletion request</strong>, enter a <strong>Reason</strong>.</li><li>Press <strong>Request account deletion</strong>.</li></ol>
+<p><strong>What happens next:</strong> the request is recorded as a complaint for review and you see a reference number and status. Financial and audit records may be retained where legally required. An administrator reviews the request; deletion is not instant and cannot be undone once completed.</p>
+<p><strong>Common error:</strong> &quot;Enter a reason.&quot;; &quot;Reason must be 2000 characters or fewer.&quot;</p>
+<h2 id="appeal-a-sanction">Appeal a sanction</h2>
+<p>If the sanctions feature is enabled, the <strong>Sanctions</strong> panel lists sanctions on your account (<strong>Kind</strong>, <strong>Status</strong>, <strong>Reason</strong>, <strong>Starts</strong>, <strong>Ends</strong>) and lets you appeal an active one within seven days.</p>
+<ol><li>In the <strong>Appeal</strong> form, choose the <strong>Sanction</strong> from the list of active sanctions.</li><li>Enter a <strong>Reason</strong> explaining why the sanction should be reviewed.</li><li>Optionally add <strong>Evidence</strong> (text).</li><li>Press <strong>Appeal</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Appeal recorded.&quot; The sanction status becomes appealed and an administrator or appeal reviewer records a decision (Upheld or Overturned).</p>
+<p><strong>Common errors:</strong> &quot;No active sanction can be appealed.&quot; — there is no active sanction available to appeal, or the seven-day window has passed.</p>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="sign-in.html">Sign in, invitations, and account recovery</a> for recovery codes and temporary passwords.</li><li><a href="governance.html">Governance</a> for the MFA requirement on DMC actions.</li><li><a href="glossary.html">Glossary</a> for <strong>MFA</strong>, <strong>Sanction</strong>, and <strong>Appeal</strong>.</li><li><a href="troubleshooting.html">Troubleshooting</a> for session and data-export problems.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/analytics.html"><span class="guide-pager-label">Previous</span> Analytics</a><a class="guide-pager-next" href="/guide/glossary.html"><span class="guide-pager-label">Next</span> Glossary</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

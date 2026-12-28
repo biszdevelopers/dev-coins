@@ -220,13 +220,27 @@ function bindLogout(): void {
   });
 }
 
+export function setCurrentSessionMember(member: Member): void {
+  if (session) {
+    session.member = member;
+  }
+}
+
 export function initApplication(onReady: (session: AppSession) => void): void {
   setUnauthorizedHandler(function () {
     if (redirecting) {
       return;
     }
     redirecting = true;
-    window.location.href = "login.html?expired=1";
+    var next =
+      window.location.pathname +
+      window.location.search +
+      window.location.hash;
+    var target = "login.html?expired=1";
+    if (next.indexOf("/login.html") !== 0 && next.charAt(0) === "/") {
+      target += "&next=" + encodeURIComponent(next);
+    }
+    window.location.href = target;
   });
 
   bindLogout();

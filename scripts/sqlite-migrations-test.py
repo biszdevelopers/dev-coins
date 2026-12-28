@@ -38,6 +38,12 @@ def check_migrations():
     ]
     assert any(name.startswith("004_") for name in names)
     assert any(name.startswith("005_") for name in names)
+    assert any(name.startswith("006_") for name in names)
+    member_columns = {
+        row[1]: row for row in connection.execute('PRAGMA table_info("members")')
+    }
+    assert member_columns["must_change_password"][3] == 1
+    assert member_columns["must_change_password"][4] == "0"
 
     for table, columns in TIMESTAMP_COLUMNS.items():
         for column in columns:
@@ -184,6 +190,7 @@ def check_generator():
     trigger_sql = generator.emit_sqlite_triggers({"assets": []}, triggers)
     assert "assets_owner_organization_update" not in trigger_sql
     assert "feature_flags" in generator.POST_BASELINE_TABLES
+    assert "members.must_change_password" in generator.POST_BASELINE_COLUMNS
 
     def fake_psql_json(_url, sql):
         if "FROM pg_attribute" in sql:

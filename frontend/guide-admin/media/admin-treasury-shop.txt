@@ -1,0 +1,12 @@
+Manage the club shop
+List club inventory for DC, then resolve a disputed member order.
+Treasury admin actions require a verified second factor.
+
+- Open Manage shop and describe the listing.
+- Select List item to publish the listing.
+- Open My orders to review the disputed order.
+- Select Refund, add a note, and confirm the resolution.
+
+Result: Listing added and dispute refunded
+- Guide demo keyboard is listed at 15.00 DC with 1 available.
+- The disputed order was refunded and is now Cancelled.

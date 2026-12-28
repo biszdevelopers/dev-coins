@@ -1,0 +1,13 @@
+Author a Build Lab scenario
+Create a scenario draft, save it, and publish it from the Author tab.
+Definitions use the same validation rules as the content loader.
+
+- Open the Author tab. Administrators see the scenario list and authoring form.
+- Fill Code, Title, Mode, Difficulty, Reward XP, and a valid Definition JSON.
+- Select Save draft to validate and store version 1.
+- Select Publish to make the saved scenario available to members.
+- The Scenarios tab now lists the published scenario for members.
+
+Result: Scenario published
+- guide-demo-scenario was created, saved as a draft, and published.
+- The new scenario now appears on the Scenarios tab.

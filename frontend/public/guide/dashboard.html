@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Check your wallet balance, send DC to another member, read recent activity and disclosures, and file a complaint.">
+<title>Dashboard - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html" class="active" aria-current="page">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Start</span></li>
+<li aria-current="page">Dashboard</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="dashboard">Dashboard</h1>
+<p>The Dashboard is your home screen. It shows your balances, a quick way to send DC, your latest ledger entries, official disclosures, and a complaint form.</p>
+<p><strong>Who this is for:</strong> every signed-in member. <strong>Before you start:</strong> sign in. To send DC you need the recipient's exact username and enough available DC.</p>
+<figure class="guide-shot"><img data-light="screenshots/dashboard-overview-light.png" data-dark="screenshots/dashboard-overview-dark.png" src="screenshots/dashboard-overview-light.png" alt="Dashboard with Start here cards, Wallets table, Send DC form, Recent activity, Disclosures, and File a complaint" loading="lazy" decoding="async"><figcaption>The Dashboard: Start here shortcuts, wallets, Send DC, recent activity, disclosures, and complaints.</figcaption></figure>
+<figure class="guide-video" data-video="dashboard-overview"><video controls preload="none" poster="media/dashboard-overview.jpg" aria-label="Dashboard overview: balances, transfers, and activity"><source src="media/dashboard-overview.mp4" type="video/mp4"><track kind="captions" src="media/dashboard-overview.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/dashboard-overview.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Dashboard overview: balances, transfers, and activity</span> <span class="guide-video-links"><a href="media/dashboard-overview.txt">Read transcript</a> <a href="media/dashboard-overview.vtt">Captions</a> <a href="media/dashboard-overview.mp4">Download video</a></span></figcaption></figure>
+<h2 id="what-is-on-the-screen">What is on the screen</h2>
+<ul><li><strong>Start here</strong> — shortcuts: <strong>Check my DC and XP</strong>, <strong>Find work to earn DC</strong>, <strong>Buy or sell items</strong>, and <strong>Open the guide</strong>.</li><li><strong>Wallets</strong> — total balance and a table of each wallet kind and balance.</li><li><strong>Send DC</strong> — direct transfer form.</li><li><strong>Recent activity</strong> — the last 10 ledger transactions with <strong>Refresh</strong>.</li><li><strong>Disclosures</strong> — official notices published by administrators, newest versions with effective date.</li><li><strong>File a complaint</strong> — private complaint form.</li></ul>
+<h2 id="send-dc-to-another-member">Send DC to another member</h2>
+<ol><li>Scroll to <strong>Send DC</strong>.</li><li>Enter the <strong>Recipient username</strong> exactly as the other member's username (not their display name).</li><li>Enter the <strong>Amount</strong> in DC, for example <code>125.50</code>. Up to two decimal places.</li><li>Optionally add a <strong>Description</strong> (up to 200 characters). It appears on the ledger for both of you.</li><li>Press <strong>Send DC</strong>.</li></ol>
+<p><strong>What happens next:</strong> a success notice reads &quot;Sent 125.50 DC to username. Transaction ID: ...&quot;. The form clears and your Wallets and Recent activity refresh. The recipient sees the transfer in their Dashboard, Wallet, and Notifications. Transfers cannot be reversed, so check the username first.</p>
+<figure class="guide-shot"><img data-light="screenshots/wallet-send-dc-form-light.png" data-dark="screenshots/wallet-send-dc-form-dark.png" src="screenshots/wallet-send-dc-form-light.png" alt="Send DC panel with Recipient username, Amount, Description, and Send DC button" loading="lazy" decoding="async"><figcaption>Fill in the recipient's username, the DC amount, and an optional description.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/wallet-send-dc-result-light.png" data-dark="screenshots/wallet-send-dc-result-dark.png" src="screenshots/wallet-send-dc-result-light.png" alt="Dashboard after a successful transfer showing the sent notice with the transaction ID" loading="lazy" decoding="async"><figcaption>A successful transfer shows the amount, recipient, and transaction ID.</figcaption></figure>
+<figure class="guide-video" data-video="wallet-send-dc"><video controls preload="none" poster="media/wallet-send-dc.jpg" aria-label="Send DC from the Dashboard"><source src="media/wallet-send-dc.mp4" type="video/mp4"><track kind="captions" src="media/wallet-send-dc.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/wallet-send-dc.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Send DC from the Dashboard</span> <span class="guide-video-links"><a href="media/wallet-send-dc.txt">Read transcript</a> <a href="media/wallet-send-dc.vtt">Captions</a> <a href="media/wallet-send-dc.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong></p>
+<ul><li>&quot;Enter a recipient username.&quot; — the field is empty.</li><li>&quot;Enter an amount in DC.&quot; / &quot;Amount must be greater than zero.&quot; / &quot;Enter DC with at most two decimal places, for example 125.50.&quot; — fix the amount.</li><li>&quot;Description must be 200 characters or fewer.&quot; — shorten the description.</li><li>Insufficient balance, unknown recipient, or sending to yourself: the server explains the problem in the red notice above the form. Check the username and your available balance.</li></ul>
+<h2 id="check-balances-and-recent-activity">Check balances and recent activity</h2>
+<ol><li>In <strong>Wallets</strong>, read &quot;Total balance: ...&quot; and the per-wallet table.</li><li>In <strong>Recent activity</strong>, press <strong>Refresh</strong> to reload. The table lists <strong>Date</strong>, <strong>Type</strong>, <strong>Description</strong>, and <strong>Amount</strong>; &quot;Showing 10 of N transactions.&quot; tells you there are more in <strong>Wallet</strong> or the ledger.</li><li>For XP balances and conversions open <a href="wallet.html">Wallet</a>.</li></ol>
+<h2 id="read-disclosures">Read disclosures</h2>
+<p>The <strong>Disclosures</strong> panel lists published organizational and financial notices. Each notice shows a title, <strong>Version</strong>, <strong>Effective</strong> date, and body text. If none are published it says &quot;No disclosures have been published.&quot; You do not need to do anything; read them for rules that apply to your membership.</p>
+<h2 id="file-a-complaint">File a complaint</h2>
+<ol><li>Scroll to <strong>File a complaint</strong>.</li><li>Enter a <strong>Subject</strong> (up to 200 characters).</li><li>Describe the problem in <strong>Complaint</strong> (up to 20,000 characters). Include dates, usernames, and order or bounty references when you can.</li><li>Press <strong>Submit complaint</strong>.</li></ol>
+<p><strong>What happens next:</strong> a success notice gives a reference number, for example &quot;Complaint filed. Reference: ... Status: Open.&quot; Complaints are visible only to administrators, evaluators, and auditors. An administrator records a resolution; keep the reference number for follow-up. You can also see your own complaint status in <a href="troubleshooting.html">Troubleshooting</a> links or ask an administrator.</p>
+<figure class="guide-shot"><img data-light="screenshots/dashboard-complaint-form-light.png" data-dark="screenshots/dashboard-complaint-form-dark.png" src="screenshots/dashboard-complaint-form-light.png" alt="File a complaint panel with Subject, Complaint, and Submit complaint" loading="lazy" decoding="async"><figcaption>Write a clear subject and include the facts, dates, and usernames in the complaint body.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/dashboard-complaint-result-light.png" data-dark="screenshots/dashboard-complaint-result-dark.png" src="screenshots/dashboard-complaint-result-light.png" alt="Complaint panel after submitting, showing the reference number and Open status" loading="lazy" decoding="async"><figcaption>After submitting you get a reference number and status; staff are the only ones who can read the complaint.</figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter a subject.&quot; / &quot;Enter complaint details.&quot; / &quot;Subject must be 200 characters or fewer.&quot; / &quot;Complaint details must be 20000 characters or fewer.&quot; Correct the field and submit again.</p>
+<h2 id="header-tools">Header tools</h2>
+<ul><li><strong>Find</strong> opens the search panel. Matching screens open in the app, guide pages open in a new tab.</li><li><strong>Help</strong> opens this guide.</li><li><strong>Simple mode</strong> makes text larger and reduces the navigation groups.</li><li><strong>Dark mode / Light mode</strong> switches the theme.</li><li><strong>Log out</strong> ends your session on this browser.</li></ul>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="wallet.html">Wallet</a> for XP balances and DC-to-XP conversion.</li><li><a href="sign-in.html">Sign in, invitations, and account recovery</a> if you were signed out unexpectedly.</li><li><a href="notifications.html">Notifications</a> for updates about transfers, work, and orders.</li><li><a href="security.html">Security</a> to change your password or enable MFA.</li><li><a href="troubleshooting.html">Troubleshooting</a> if a panel shows &quot;Could not load ...&quot;.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/sign-in.html"><span class="guide-pager-label">Previous</span> Sign in, invitations, and account recovery</a><a class="guide-pager-next" href="/guide/wallet.html"><span class="guide-pager-label">Next</span> Wallet</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

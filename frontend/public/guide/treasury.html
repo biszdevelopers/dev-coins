@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Order club shop items with DC, confirm or cancel orders, open a dispute, submit a procurement request, and use the administrator tabs for budget, procurement, and shop inventory.">
+<title>Treasury - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html" class="active" aria-current="page">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Money</span></li>
+<li aria-current="page">Treasury</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="treasury">Treasury</h1>
+<p>The Treasury page runs the club shop. Members buy real club inventory with DC; administrators list items, record the separate USD procurement budget, and manage suppliers and purchase proposals.</p>
+<p><strong>Who this is for:</strong> every signed-in member can use <strong>Shop</strong>, <strong>My orders</strong>, and <strong>Requests</strong>. Administrators and market administrators also see <strong>Budget</strong>, <strong>Procurement</strong>, and <strong>Manage shop</strong>. <strong>Before you start:</strong> sign in and have enough DC for an order.</p>
+<figure class="guide-shot"><img data-light="screenshots/treasury-overview-light.png" data-dark="screenshots/treasury-overview-dark.png" src="screenshots/treasury-overview-light.png" alt="Treasury page with Shop tab, Club shop table, and Item, Quantity, Place order form" loading="lazy" decoding="async"><figcaption>The Shop tab lists items, condition, DC price, and available quantity.</figcaption></figure>
+<h2 id="order-from-the-club-shop">Order from the club shop</h2>
+<ol><li>Open <strong>Treasury</strong> from <strong>Money</strong>; the <strong>Shop</strong> tab opens first.</li><li>Read the <strong>Club shop</strong> table: <strong>Item</strong>, <strong>Description</strong>, <strong>Condition</strong>, <strong>Price</strong>, <strong>Available</strong>. Available is stock minus reserved units.</li><li>In the order form choose the <strong>Item</strong> and enter a <strong>Quantity</strong> of at least 1.</li><li>Press <strong>Place order</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Order reserved and DC transferred.&quot; The order appears under <strong>My orders</strong> with status <strong>Reserved</strong>, and stock is reserved for you. You then confirm delivery or cancel for a refund.</p>
+<figure class="guide-video" data-video="treasury-shop-order"><video controls preload="none" poster="media/treasury-shop-order.jpg" aria-label="Order an item from the club shop"><source src="media/treasury-shop-order.mp4" type="video/mp4"><track kind="captions" src="media/treasury-shop-order.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/treasury-shop-order.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Order an item from the club shop</span> <span class="guide-video-links"><a href="media/treasury-shop-order.txt">Read transcript</a> <a href="media/treasury-shop-order.vtt">Captions</a> <a href="media/treasury-shop-order.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;The shop has no item selected.&quot; — the shop has no items. &quot;Enter a positive quantity.&quot; — quantity must be 1 or more. If the server rejects the order, stock may have run out or your DC balance is too low.</p>
+<h2 id="confirm-cancel-or-dispute-an-order">Confirm, cancel, or dispute an order</h2>
+<ol><li>Open the <strong>My orders</strong> tab.</li><li>Find your order in the <strong>Shop orders</strong> table: <strong>Item</strong>, <strong>Quantity</strong>, <strong>Total</strong>, <strong>Status</strong>, <strong>Created</strong>, <strong>Actions</strong>.</li><li>While the order is <strong>Reserved</strong>:<ul><li>Press <strong>Confirm delivery</strong> and confirm to complete the order and release the payment to the club.</li><li>Press <strong>Cancel</strong> and confirm to cancel and refund the DC.</li><li>Press <strong>Dispute</strong> if there is a delivery problem. Describe the problem in <strong>What went wrong</strong> (at least 3 characters) and submit.</li></ul></li><li>Wait for treasury staff to resolve a disputed order.</li></ol>
+<p><strong>What happens next:</strong> &quot;Delivery confirmed.&quot;, &quot;Order cancelled and DC refunded.&quot;, or &quot;Dispute opened for treasury review.&quot; The order status changes to <strong>Completed</strong>, <strong>Cancelled</strong>, or <strong>Disputed</strong>.</p>
+<figure class="guide-shot"><img data-light="screenshots/treasury-order-result-light.png" data-dark="screenshots/treasury-order-result-dark.png" src="screenshots/treasury-order-result-light.png" alt="My orders tab showing a Reserved order with Confirm delivery, Cancel, and Dispute buttons" loading="lazy" decoding="async"><figcaption>Reserved orders can be confirmed, cancelled for a refund, or disputed.</figcaption></figure>
+<p><strong>Common errors:</strong> buttons disappear once the order is no longer <strong>Reserved</strong>. A dispute needs a short description; cancelling the prompt does nothing.</p>
+<h2 id="submit-a-procurement-request">Submit a procurement request</h2>
+<p>Use this to suggest an item the club should buy.</p>
+<ol><li>Open the <strong>Requests</strong> tab.</li><li>In <strong>Member procurement requests</strong>, enter the <strong>Item</strong>, explain <strong>Why it helps</strong>, and optionally give an <strong>Estimated USD cost</strong>.</li><li>Press <strong>Submit request</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Request submitted.&quot; Your request appears in the table with status <strong>Open</strong>; a treasurer or administrator can <strong>Decide</strong> (accept) or <strong>Decline</strong> it. <strong>Common errors:</strong> &quot;Enter an item.&quot; / &quot;Item must be 200 characters or fewer.&quot; An invalid estimate is treated as zero.</p>
+<figure class="guide-shot"><img data-light="screenshots/treasury-request-form-light.png" data-dark="screenshots/treasury-request-form-dark.png" src="screenshots/treasury-request-form-light.png" alt="Member procurement requests tab with Item, Why it helps, Estimated USD cost, and Submit request" loading="lazy" decoding="async"><figcaption>Requests record what the club should buy and why; acceptance adds it to planning.</figcaption></figure>
+<h2 id="administrator-resolve-disputes-and-decide-requests">Administrator: resolve disputes and decide requests</h2>
+<ul><li>On <strong>My orders</strong>, <strong>Disputed</strong> orders show <strong>Refund</strong> and <strong>Complete delivery</strong> for administrators. Confirm the dialog, optionally add a <strong>Resolution note</strong>, and the order becomes <strong>Refunded</strong> or <strong>Completed</strong>.</li><li>On <strong>Requests</strong>, <strong>Open</strong> requests show <strong>Decide</strong> and <strong>Decline</strong>. <strong>Decide</strong> opens &quot;Accept this request?&quot; with confirm button <strong>Accept request</strong> (adds it to planning). <strong>Decline</strong> opens &quot;Decline this request?&quot; with confirm button <strong>Decline request</strong>.</li></ul>
+<h2 id="administrator-budget-and-procurement">Administrator: budget and procurement</h2>
+<ol><li>Open the <strong>Budget</strong> tab to read <strong>Procurement budget</strong> rows: <strong>Category</strong>, <strong>Budget</strong>, <strong>Committed</strong>, <strong>Spent</strong>, <strong>Remaining</strong>, plus <strong>Total remaining</strong>. It is read-only.</li><li>Open the <strong>Procurement</strong> tab.</li><li><strong>Add supplier:</strong> enter <strong>Supplier name</strong> and <strong>Contact</strong>, press <strong>Add supplier</strong>.</li><li><strong>Submit proposal:</strong> choose <strong>Category</strong> (Equipment and electronics, Books and learning materials, Everyday stationery, Member-requested goods, Future physical collectibles, Contingencies), optional <strong>Supplier</strong>, <strong>Item</strong>, <strong>Description</strong>, <strong>Quantity</strong>, and <strong>Estimated USD cost</strong>. Press <strong>Submit proposal</strong>.</li><li><strong>Apply action:</strong> choose the <strong>Procurement</strong> proposal and an <strong>Action</strong>:<ul><li><strong>Approve</strong> — optional <strong>Reason</strong>.</li><li><strong>Mark ordered</strong> — no extra fields.</li><li><strong>Receive</strong> — enter <strong>Actual USD cost</strong> and <strong>Receipt reference</strong> (both required).</li><li><strong>Cancel</strong> — enter a <strong>Reason</strong> (at least 3 characters). Press <strong>Apply action</strong>.</li></ul></li></ol>
+<p><strong>What happens next:</strong> &quot;Supplier recorded.&quot;, &quot;Procurement proposal submitted.&quot;, or &quot;Procurement updated.&quot; Received items can then be listed in the shop. <strong>Common errors:</strong> &quot;Enter a supplier name.&quot;; &quot;Enter an item, positive quantity, and estimated cost.&quot;; &quot;Enter the actual cost and receipt reference.&quot;; &quot;Enter a cancellation reason.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/treasury-admin-procurement-light.png" data-dark="screenshots/treasury-admin-procurement-dark.png" src="screenshots/treasury-admin-procurement-light.png" alt="Procurement tab with Add supplier, Submit proposal, and Apply action forms above the proposals table" loading="lazy" decoding="async"><figcaption>Procurement tracks suppliers, proposals, approvals, receipts, and budget commitments.</figcaption></figure>
+<h2 id="administrator-manage-shop-inventory">Administrator: manage shop inventory</h2>
+<ol><li>Open the <strong>Manage shop</strong> tab.</li><li>To list stock, in <strong>Manage shop inventory</strong> choose the <strong>Asset</strong>, enter <strong>Shop title</strong>, <strong>Description</strong>, <strong>Condition</strong>, <strong>Price in DC</strong>, and <strong>Quantity</strong>, then press <strong>List item</strong>.</li><li>To remove a listing, choose the <strong>Active listing</strong> and press <strong>Withdraw listing</strong> (confirm).</li><li>The table below shows <strong>Listing</strong>, <strong>Price</strong>, <strong>Available</strong>, and <strong>Reserved</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Item listed.&quot; or &quot;Listing withdrawn.&quot; <strong>Common errors:</strong> &quot;Enter an asset, title, price, and quantity.&quot;; &quot;Select a listing.&quot;; a valid positive DC price is required.</p>
+<figure class="guide-shot"><img data-light="screenshots/treasury-admin-manage-light.png" data-dark="screenshots/treasury-admin-manage-dark.png" src="screenshots/treasury-admin-manage-light.png" alt="Manage shop tab with List item and Withdraw listing forms and the inventory table" loading="lazy" decoding="async"><figcaption>Administrators list real assets in the shop and withdraw listings.</figcaption></figure>
+<h2 id="related-tasks">Related tasks</h2>
+<ul><li><a href="markets.html">Markets</a> for the exchange order book.</li><li><a href="assets.html">Assets</a> to add or value the inventory listed here.</li><li><a href="printing.html">Printing</a> for physical card editions and orders.</li><li><a href="glossary.html">Glossary</a> for <strong>Escrow</strong>, <strong>Reserved</strong>, <strong>Procurement</strong>, and <strong>Budget</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/markets.html"><span class="guide-pager-label">Previous</span> Markets</a><a class="guide-pager-next" href="/guide/printing.html"><span class="guide-pager-label">Next</span> Printing</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

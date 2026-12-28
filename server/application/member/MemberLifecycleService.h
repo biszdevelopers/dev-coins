@@ -24,6 +24,10 @@ class MemberLifecycleService
                                       const std::string& memberId,
                                       const Json::Value& body);
 
+    static Json::Value resetMemberPassword(const AuthContext& context,
+                                           const std::string& memberId,
+                                           const Json::Value& body);
+
     // Public endpoints. The invitation or recovery token is the credential.
     static Json::Value registerMember(const Json::Value& body);
 

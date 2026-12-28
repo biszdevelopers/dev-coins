@@ -1,0 +1,12 @@
+Suspend and reactivate a member
+Pause access for a member, then restore it.
+Suspend pauses access; Reactivate restores it.
+Both actions are written to the audit trail.
+
+- Find Bob in the Members tab and select Suspend.
+- The notice confirms the change and Bob's status is Suspended.
+- Select Reactivate to restore access.
+
+Result: Member suspended and reactivated
+- Bob's status changed to Suspended, then back to Active.
+- Both changes were recorded in the audit trail.

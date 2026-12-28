@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="How to sign in, redeem an invitation code, recover a locked account with a code or temporary password, and complete a forced password change.">
+<title>Sign in, invitations, and account recovery - DCMS Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="public">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="/guide/index.html">DCMS Guide</a>
+
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="/guide/index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try wallet, bounty, password, or glossary">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Get started</h2><ul class="guide-nav-list"><li><a href="/guide/index.html">DCMS member guide</a></li><li><a href="/guide/getting-started.html">Getting started</a></li><li><a href="/guide/sign-in.html" class="active" aria-current="page">Sign in, invitations, and account recovery</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Start</h2><ul class="guide-nav-list"><li><a href="/guide/dashboard.html">Dashboard</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="/guide/wallet.html">Wallet</a></li><li><a href="/guide/markets.html">Markets</a></li><li><a href="/guide/treasury.html">Treasury</a></li><li><a href="/guide/printing.html">Printing</a></li><li><a href="/guide/services.html">Services</a></li><li><a href="/guide/assets.html">Assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Contribute</h2><ul class="guide-nav-list"><li><a href="/guide/bounties.html">Bounties</a></li><li><a href="/guide/evidence.html">Evidence</a></li><li><a href="/guide/ai-subsidy.html">AI subsidy</a></li><li><a href="/guide/governance.html">Governance</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Learn and collect</h2><ul class="guide-nav-list"><li><a href="/guide/archive.html">Archive</a></li><li><a href="/guide/build-lab.html">Build Lab</a></li><li><a href="/guide/atlas.html">Atlas</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Your account</h2><ul class="guide-nav-list"><li><a href="/guide/profile.html">Profile</a></li><li><a href="/guide/notifications.html">Notifications</a></li><li><a href="/guide/analytics.html">Analytics</a></li><li><a href="/guide/security.html">Security and privacy</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Reference</h2><ul class="guide-nav-list"><li><a href="/guide/glossary.html">Glossary</a></li><li><a href="/guide/statuses.html">Statuses</a></li><li><a href="/guide/troubleshooting.html">Troubleshooting</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="/guide/index.html">Guide home</a></li>
+<li><span>Get started</span></li>
+<li aria-current="page">Sign in, invitations, and account recovery</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="sign-in-invitations-and-account-recovery">Sign in, invitations, and account recovery</h1>
+<p>The sign-in page is the front door of DCMS. It handles normal sign-in, invitations for new members, recovery when you cannot sign in, and accounts that must choose a new password first.</p>
+<p><strong>Who this is for:</strong> everyone. <strong>Before you start:</strong> have your username and password ready. For an invitation you need the one-time invitation code from an administrator. For a locked account you need a recovery code or temporary password from an administrator.</p>
+<figure class="guide-shot"><img data-light="screenshots/sign-in-overview-light.png" data-dark="screenshots/sign-in-overview-dark.png" src="screenshots/sign-in-overview-light.png" alt="DCMS sign-in page with Username, Password, Sign in, and the organization, invitation, and recovery expandable sections" loading="lazy" decoding="async"><figcaption>The sign-in page. Invitation and recovery forms live in the expandable sections below the main form.</figcaption></figure>
+<h2 id="sign-in">Sign in</h2>
+<ol><li>Open the DCMS sign-in page.</li><li>Enter your <strong>Username</strong>.</li><li>Enter your <strong>Password</strong>. Use the show-password button inside the field if you want to check what you typed.</li><li>Press <strong>Sign in</strong>.</li><li>If your account uses multi-factor authentication (MFA), an <strong>Authenticator code</strong> field appears. Enter the current 6-digit code from your authenticator app and press <strong>Sign in</strong> again.</li></ol>
+<p><strong>What happens next:</strong> you land on the <strong>Dashboard</strong>. If an administrator gave you a temporary password, DCMS opens the <strong>Choose a new password</strong> screen first (see below).</p>
+<figure class="guide-shot"><img data-light="screenshots/sign-in-mfa-light.png" data-dark="screenshots/sign-in-mfa-dark.png" src="screenshots/sign-in-mfa-light.png" alt="Sign-in form after the server asks for an authenticator code" loading="lazy" decoding="async"><figcaption>MFA step: enter the code from your authenticator app and press Sign in again.</figcaption></figure>
+<p><strong>Common sign-in errors:</strong></p>
+<div class="guide-table-wrap"><table><thead><tr><th>Message</th><th>What to do</th></tr></thead><tbody><tr><td>&quot;Enter your username.&quot; / &quot;Enter your password.&quot;</td><td>Fill in both fields.</td></tr><tr><td>&quot;Invalid username or password.&quot;</td><td>Check spelling and capitals (usernames are not case sensitive). If it still fails, ask an administrator for a recovery code.</td></tr><tr><td>&quot;Invalid username, password, or authenticator code.&quot;</td><td>Re-enter the current authenticator code; codes change every 30 seconds. Make sure your device clock is accurate.</td></tr><tr><td>&quot;Enter the organization or classroom slug, then sign in again.&quot;</td><td>Open <strong>Signing in to a classroom or another organization?</strong> and enter the slug your administrator gave you. Leave it blank for the default developers club.</td></tr><tr><td>&quot;Your session expired or you need to sign in. Sign in again to continue.&quot;</td><td>Your previous session ended. Sign in again; your work is saved.</td></tr></tbody></table></div>
+<h2 id="redeem-an-invitation-code">Redeem an invitation code</h2>
+<p>New members join with a one-time invitation code. The code works once and grants the opening allocation set by your organization.</p>
+<ol><li>On the sign-in page, open <strong>Have an invitation code?</strong>.</li><li>Enter the 64-character <strong>Invitation code</strong> exactly as given, without spaces.</li><li>Choose a <strong>Username</strong>. Use 3 to 40 characters: lowercase letters a-z, numbers 0-9, underscore, dot, or dash.</li><li>Enter a <strong>Display name</strong> (your name as other members see it).</li><li>Choose a <strong>Password</strong> of at least 12 characters, then repeat it in <strong>Confirm password</strong>.</li><li>Press <strong>Create account</strong>.</li></ol>
+<p><strong>What happens next:</strong> a notice says your account is ready and your username is filled in on the sign-in form. Sign in with the username and password you chose.</p>
+<figure class="guide-shot"><img data-light="screenshots/sign-in-invitation-form-light.png" data-dark="screenshots/sign-in-invitation-form-dark.png" src="screenshots/sign-in-invitation-form-light.png" alt="Open invitation form with Invitation code, Username, Display name, Password, and Confirm password" loading="lazy" decoding="async"><figcaption>Redeem an invitation: paste the one-time code, pick a username, and choose a password of at least 12 characters.</figcaption></figure>
+<figure class="guide-video" data-video="redeem-invitation"><video controls preload="none" poster="media/redeem-invitation.jpg" aria-label="Redeem an invitation code and create an account"><source src="media/redeem-invitation.mp4" type="video/mp4"><track kind="captions" src="media/redeem-invitation.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/redeem-invitation.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Redeem an invitation code and create an account</span> <span class="guide-video-links"><a href="media/redeem-invitation.txt">Read transcript</a> <a href="media/redeem-invitation.vtt">Captions</a> <a href="media/redeem-invitation.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong></p>
+<ul><li>&quot;Enter the 64-character invitation code.&quot; The code is incomplete or has an extra character. Copy it again; spaces at the start or end are ignored.</li><li>&quot;Use 3-40 characters: a-z, 0-9, underscore, dot, or dash.&quot; Change the username.</li><li>&quot;The password must be at least 12 characters.&quot; Choose a longer password.</li><li>&quot;The passwords do not match.&quot; Type the same password in both fields.</li><li>The server rejects the code: it may be expired, already used, or revoked. Ask an administrator for a new invitation.</li></ul>
+<figure class="guide-shot"><img data-light="screenshots/sign-in-invitation-result-light.png" data-dark="screenshots/sign-in-invitation-result-dark.png" src="screenshots/sign-in-invitation-result-light.png" alt="Sign-in form after a successful invitation with the ready notice and username filled in" loading="lazy" decoding="async"><figcaption>After redeeming an invitation the username is filled in; sign in with the password you just chose.</figcaption></figure>
+<h2 id="complete-a-forced-password-change-temporary-password">Complete a forced password change (temporary password)</h2>
+<p>If an administrator reset your password, DCMS shows <strong>Choose a new password</strong> as soon as you sign in. The temporary password stops working after this step.</p>
+<ol><li>In <strong>Temporary password</strong>, enter the temporary password the administrator gave you.</li><li>Choose a <strong>New password</strong> of at least 12 characters.</li><li>Repeat it in <strong>Confirm new password</strong>.</li><li>If MFA is enabled on the account, enter the current <strong>Authenticator code</strong>.</li><li>Press <strong>Save new password</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Password changed. Loading your workspace...&quot; and the screen you asked for opens. Ask the administrator for a new temporary password if you lose it before finishing; do not reuse the temporary one.</p>
+<figure class="guide-shot"><img data-light="screenshots/sign-in-first-password-change-light.png" data-dark="screenshots/sign-in-first-password-change-dark.png" src="screenshots/sign-in-first-password-change-light.png" alt="Forced Choose a new password screen with Temporary password, New password, Confirm new password, and Save new password" loading="lazy" decoding="async"><figcaption>The forced password change screen after an administrator reset your password.</figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter your temporary password.&quot;; &quot;The new password must be at least 12 characters.&quot;; &quot;The new passwords do not match.&quot;; &quot;Enter your authenticator code.&quot; Correct the field and press <strong>Save new password</strong> again.</p>
+<h2 id="recover-an-account-with-a-recovery-code">Recover an account with a recovery code</h2>
+<p>Use this when you forgot your password or lost access to your authenticator app. An administrator issues the one-time code after confirming who you are. A recovery code resets your password, ends every existing session, and (if the administrator chose) clears MFA.</p>
+<ol><li>On the sign-in page, open <strong>Forgot your password?</strong>.</li><li>Enter the 64-character <strong>Recovery code</strong>.</li><li>Choose a <strong>New password</strong> (at least 12 characters) and repeat it in <strong>Confirm new password</strong>.</li><li>Press <strong>Reset password</strong>.</li></ol>
+<p><strong>What happens next:</strong> a notice says your password was reset and your username is filled in. Sign in with the new password. If MFA was cleared, you will be asked to set up a new authenticator under <strong>Security</strong> after signing in.</p>
+<figure class="guide-shot"><img data-light="screenshots/sign-in-recover-form-light.png" data-dark="screenshots/sign-in-recover-form-dark.png" src="screenshots/sign-in-recover-form-light.png" alt="Open recovery form with Recovery code, New password, Confirm new password, and Reset password" loading="lazy" decoding="async"><figcaption>Recover an account with the one-time recovery code from an administrator.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/sign-in-recover-result-light.png" data-dark="screenshots/sign-in-recover-result-dark.png" src="screenshots/sign-in-recover-result-light.png" alt="Sign-in form after a successful password reset with the reset notice and username filled in" loading="lazy" decoding="async"><figcaption>After a reset, sign in with the new password.</figcaption></figure>
+<figure class="guide-video" data-video="sign-in"><video controls preload="none" poster="media/sign-in.jpg" aria-label="Sign in to DCMS, including the MFA step"><source src="media/sign-in.mp4" type="video/mp4"><track kind="captions" src="media/sign-in.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/sign-in.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Sign in to DCMS, including the MFA step</span> <span class="guide-video-links"><a href="media/sign-in.txt">Read transcript</a> <a href="media/sign-in.vtt">Captions</a> <a href="media/sign-in.mp4">Download video</a></span></figcaption></figure>
+<figure class="guide-video" data-video="recover-account"><video controls preload="none" poster="media/recover-account.jpg" aria-label="Recover a locked account with a recovery code"><source src="media/recover-account.mp4" type="video/mp4"><track kind="captions" src="media/recover-account.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/recover-account.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Recover a locked account with a recovery code</span> <span class="guide-video-links"><a href="media/recover-account.txt">Read transcript</a> <a href="media/recover-account.vtt">Captions</a> <a href="media/recover-account.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter the 64-character recovery code.&quot; means the code is incomplete or already used. &quot;The password must be at least 12 characters.&quot; and &quot;The passwords do not match.&quot; are checked before sending. If the server says the code is invalid or expired, ask an administrator to issue a new one.</p>
+<h2 id="if-you-are-still-stuck">If you are still stuck</h2>
+<ul><li>A recovery code or temporary password only comes from an administrator. Staff never ask you to share your password or authenticator code with them.</li><li>If you can sign in but MFA is lost, ask an administrator for a recovery code with <strong>Clear MFA</strong> ticked.</li><li>For other problems see <a href="troubleshooting.html">Troubleshooting</a> or the <a href="glossary.html">Glossary</a> for <strong>Recovery code</strong>, <strong>MFA</strong>, and <strong>Session</strong>.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="/guide/getting-started.html"><span class="guide-pager-label">Previous</span> Getting started</a><a class="guide-pager-next" href="/guide/dashboard.html"><span class="guide-pager-label">Next</span> Dashboard</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS member guide. Screenshots and demos use synthetic data.</p>
+<p class="guide-footer-links"><a href="/guide/index.html">Guide home</a> <a href="/guide/glossary.html">Glossary</a> <a href="/guide/sign-in.html">Sign-in help</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

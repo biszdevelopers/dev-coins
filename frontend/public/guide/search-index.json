@@ -1,0 +1,1668 @@
+{
+  "entries": [
+    {
+      "title": "DCMS member guide",
+      "url": "/guide/index.html",
+      "summary": "Step-by-step help for every screen in the DevCoin Member System, with screenshots, short demo videos, and plain-language explanations.",
+      "section": "Get started",
+      "headings": [
+        "Start here",
+        "Guides by screen",
+        "How to read a page"
+      ]
+    },
+    {
+      "title": "Start here",
+      "url": "/guide/index.html#start-here",
+      "summary": "DCMS member guide",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "Guides by screen",
+      "url": "/guide/index.html#guides-by-screen",
+      "summary": "DCMS member guide",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "How to read a page",
+      "url": "/guide/index.html#how-to-read-a-page",
+      "summary": "DCMS member guide",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "Getting started",
+      "url": "/guide/getting-started.html",
+      "summary": "Tour of the DCMS window, top bar, search, Simple mode, theme toggle, and the first tasks to complete after you sign in.",
+      "section": "Get started",
+      "headings": [
+        "Find your way around",
+        "Your first tasks",
+        "What the words mean"
+      ]
+    },
+    {
+      "title": "Find your way around",
+      "url": "/guide/getting-started.html#find-your-way-around",
+      "summary": "Getting started",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "Your first tasks",
+      "url": "/guide/getting-started.html#your-first-tasks",
+      "summary": "Getting started",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "What the words mean",
+      "url": "/guide/getting-started.html#what-the-words-mean",
+      "summary": "Getting started",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "Sign in, invitations, and account recovery",
+      "url": "/guide/sign-in.html",
+      "summary": "How to sign in, redeem an invitation code, recover a locked account with a code or temporary password, and complete a forced password change.",
+      "section": "Get started",
+      "headings": [
+        "Sign in",
+        "Redeem an invitation code",
+        "Complete a forced password change (temporary password)",
+        "Recover an account with a recovery code",
+        "If you are still stuck"
+      ]
+    },
+    {
+      "title": "Sign in",
+      "url": "/guide/sign-in.html#sign-in",
+      "summary": "Sign in, invitations, and account recovery",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "Redeem an invitation code",
+      "url": "/guide/sign-in.html#redeem-an-invitation-code",
+      "summary": "Sign in, invitations, and account recovery",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "Complete a forced password change (temporary password)",
+      "url": "/guide/sign-in.html#complete-a-forced-password-change-temporary-password",
+      "summary": "Sign in, invitations, and account recovery",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "Recover an account with a recovery code",
+      "url": "/guide/sign-in.html#recover-an-account-with-a-recovery-code",
+      "summary": "Sign in, invitations, and account recovery",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "If you are still stuck",
+      "url": "/guide/sign-in.html#if-you-are-still-stuck",
+      "summary": "Sign in, invitations, and account recovery",
+      "section": "Get started",
+      "headings": []
+    },
+    {
+      "title": "Dashboard",
+      "url": "/guide/dashboard.html",
+      "summary": "Check your wallet balance, send DC to another member, read recent activity and disclosures, and file a complaint.",
+      "section": "Start",
+      "headings": [
+        "What is on the screen",
+        "Send DC to another member",
+        "Check balances and recent activity",
+        "Read disclosures",
+        "File a complaint",
+        "Header tools",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "What is on the screen",
+      "url": "/guide/dashboard.html#what-is-on-the-screen",
+      "summary": "Dashboard",
+      "section": "Start",
+      "headings": []
+    },
+    {
+      "title": "Send DC to another member",
+      "url": "/guide/dashboard.html#send-dc-to-another-member",
+      "summary": "Dashboard",
+      "section": "Start",
+      "headings": []
+    },
+    {
+      "title": "Check balances and recent activity",
+      "url": "/guide/dashboard.html#check-balances-and-recent-activity",
+      "summary": "Dashboard",
+      "section": "Start",
+      "headings": []
+    },
+    {
+      "title": "Read disclosures",
+      "url": "/guide/dashboard.html#read-disclosures",
+      "summary": "Dashboard",
+      "section": "Start",
+      "headings": []
+    },
+    {
+      "title": "File a complaint",
+      "url": "/guide/dashboard.html#file-a-complaint",
+      "summary": "Dashboard",
+      "section": "Start",
+      "headings": []
+    },
+    {
+      "title": "Header tools",
+      "url": "/guide/dashboard.html#header-tools",
+      "summary": "Dashboard",
+      "section": "Start",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/dashboard.html#related-tasks",
+      "summary": "Dashboard",
+      "section": "Start",
+      "headings": []
+    },
+    {
+      "title": "Wallet",
+      "url": "/guide/wallet.html",
+      "summary": "Read your DC and XP balances, convert DC to XP with a locked quote, review XP history, and find the Send DC form.",
+      "section": "Money",
+      "headings": [
+        "Check your balances",
+        "Send DC to another member",
+        "Convert DC to XP",
+        "Read XP history",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Check your balances",
+      "url": "/guide/wallet.html#check-your-balances",
+      "summary": "Wallet",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Send DC to another member",
+      "url": "/guide/wallet.html#send-dc-to-another-member",
+      "summary": "Wallet",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Convert DC to XP",
+      "url": "/guide/wallet.html#convert-dc-to-xp",
+      "summary": "Wallet",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Read XP history",
+      "url": "/guide/wallet.html#read-xp-history",
+      "summary": "Wallet",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/wallet.html#related-tasks",
+      "summary": "Wallet",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Markets",
+      "url": "/guide/markets.html",
+      "summary": "Browse club markets, read the order book and recent trades, place buy and sell limit orders, and cancel open orders.",
+      "section": "Money",
+      "headings": [
+        "Browse a market",
+        "Place a buy or sell order",
+        "Cancel an open order",
+        "DMC member tools",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Browse a market",
+      "url": "/guide/markets.html#browse-a-market",
+      "summary": "Markets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Place a buy or sell order",
+      "url": "/guide/markets.html#place-a-buy-or-sell-order",
+      "summary": "Markets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Cancel an open order",
+      "url": "/guide/markets.html#cancel-an-open-order",
+      "summary": "Markets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "DMC member tools",
+      "url": "/guide/markets.html#dmc-member-tools",
+      "summary": "Markets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/markets.html#related-tasks",
+      "summary": "Markets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Treasury",
+      "url": "/guide/treasury.html",
+      "summary": "Order club shop items with DC, confirm or cancel orders, open a dispute, submit a procurement request, and use the administrator tabs for budget, procurement, and shop inventory.",
+      "section": "Money",
+      "headings": [
+        "Order from the club shop",
+        "Confirm, cancel, or dispute an order",
+        "Submit a procurement request",
+        "Administrator: resolve disputes and decide requests",
+        "Administrator: budget and procurement",
+        "Administrator: manage shop inventory",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Order from the club shop",
+      "url": "/guide/treasury.html#order-from-the-club-shop",
+      "summary": "Treasury",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Confirm, cancel, or dispute an order",
+      "url": "/guide/treasury.html#confirm-cancel-or-dispute-an-order",
+      "summary": "Treasury",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Submit a procurement request",
+      "url": "/guide/treasury.html#submit-a-procurement-request",
+      "summary": "Treasury",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Administrator: resolve disputes and decide requests",
+      "url": "/guide/treasury.html#administrator-resolve-disputes-and-decide-requests",
+      "summary": "Treasury",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Administrator: budget and procurement",
+      "url": "/guide/treasury.html#administrator-budget-and-procurement",
+      "summary": "Treasury",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Administrator: manage shop inventory",
+      "url": "/guide/treasury.html#administrator-manage-shop-inventory",
+      "summary": "Treasury",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/treasury.html#related-tasks",
+      "summary": "Treasury",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Printing",
+      "url": "/guide/printing.html",
+      "summary": "Order physical print editions of Archive cards, track print orders, cancel or report defects, and (for administrators) manage editions, production batches, shipments, and batch exports.",
+      "section": "Money",
+      "headings": [
+        "Order a print edition",
+        "Track, cancel, or report a defect",
+        "Administrator: manage editions and orders",
+        "Create a draft edition",
+        "Change an edition's status",
+        "Move an order through production",
+        "Record a shipment",
+        "Download a batch CSV",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Order a print edition",
+      "url": "/guide/printing.html#order-a-print-edition",
+      "summary": "Printing",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Track, cancel, or report a defect",
+      "url": "/guide/printing.html#track-cancel-or-report-a-defect",
+      "summary": "Printing",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Administrator: manage editions and orders",
+      "url": "/guide/printing.html#administrator-manage-editions-and-orders",
+      "summary": "Printing",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Create a draft edition",
+      "url": "/guide/printing.html#create-a-draft-edition",
+      "summary": "Printing",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Change an edition's status",
+      "url": "/guide/printing.html#change-an-edition-s-status",
+      "summary": "Printing",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Move an order through production",
+      "url": "/guide/printing.html#move-an-order-through-production",
+      "summary": "Printing",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Record a shipment",
+      "url": "/guide/printing.html#record-a-shipment",
+      "summary": "Printing",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Download a batch CSV",
+      "url": "/guide/printing.html#download-a-batch-csv",
+      "summary": "Printing",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/printing.html#related-tasks",
+      "summary": "Printing",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Services",
+      "url": "/guide/services.html",
+      "summary": "Offer an educational or technical service, order a service with DC held in escrow, mark delivery, confirm completion, open a dispute, and resolve disputes as staff.",
+      "section": "Money",
+      "headings": [
+        "Publish a service",
+        "Order a service",
+        "Deliver and confirm completion",
+        "Open a dispute",
+        "Resolve a dispute (administrators and evaluators)",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Publish a service",
+      "url": "/guide/services.html#publish-a-service",
+      "summary": "Services",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Order a service",
+      "url": "/guide/services.html#order-a-service",
+      "summary": "Services",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Deliver and confirm completion",
+      "url": "/guide/services.html#deliver-and-confirm-completion",
+      "summary": "Services",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Open a dispute",
+      "url": "/guide/services.html#open-a-dispute",
+      "summary": "Services",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Resolve a dispute (administrators and evaluators)",
+      "url": "/guide/services.html#resolve-a-dispute-administrators-and-evaluators",
+      "summary": "Services",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/services.html#related-tasks",
+      "summary": "Services",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Assets",
+      "url": "/guide/assets.html",
+      "summary": "View club inventory and valuations, bid in asset auctions, confirm receipt, and use council and administrator tools for adding, valuing, acquiring, auctioning, and tracking assets.",
+      "section": "Money",
+      "headings": [
+        "Inspect inventory and valuations",
+        "Bid in an auction",
+        "Winner and dispute actions",
+        "DMC member tools: add, acquire, and auction assets",
+        "Add an asset",
+        "Acquire an asset",
+        "Create an auction",
+        "Asset lifecycle and disposal (administrators and market administrators)",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Inspect inventory and valuations",
+      "url": "/guide/assets.html#inspect-inventory-and-valuations",
+      "summary": "Assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Bid in an auction",
+      "url": "/guide/assets.html#bid-in-an-auction",
+      "summary": "Assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Winner and dispute actions",
+      "url": "/guide/assets.html#winner-and-dispute-actions",
+      "summary": "Assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "DMC member tools: add, acquire, and auction assets",
+      "url": "/guide/assets.html#dmc-member-tools-add-acquire-and-auction-assets",
+      "summary": "Assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Add an asset",
+      "url": "/guide/assets.html#add-an-asset",
+      "summary": "Assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Acquire an asset",
+      "url": "/guide/assets.html#acquire-an-asset",
+      "summary": "Assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Create an auction",
+      "url": "/guide/assets.html#create-an-auction",
+      "summary": "Assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Asset lifecycle and disposal (administrators and market administrators)",
+      "url": "/guide/assets.html#asset-lifecycle-and-disposal-administrators-and-market-administrators",
+      "summary": "Assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/assets.html#related-tasks",
+      "summary": "Assets",
+      "section": "Money",
+      "headings": []
+    },
+    {
+      "title": "Bounties",
+      "url": "/guide/bounties.html",
+      "summary": "Find paid work, claim a bounty, submit work and milestones, join a team, answer a defence, and use content proposals.",
+      "section": "Contribute",
+      "headings": [
+        "Browse and filter bounties",
+        "Claim a bounty",
+        "Submit work and milestones",
+        "Work with a team",
+        "Answer a defence",
+        "Reviewer tasks (reviewers and administrators)",
+        "Create a bounty",
+        "Review a submission",
+        "Schedule a defence and save verification",
+        "Content proposals",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Browse and filter bounties",
+      "url": "/guide/bounties.html#browse-and-filter-bounties",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Claim a bounty",
+      "url": "/guide/bounties.html#claim-a-bounty",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Submit work and milestones",
+      "url": "/guide/bounties.html#submit-work-and-milestones",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Work with a team",
+      "url": "/guide/bounties.html#work-with-a-team",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Answer a defence",
+      "url": "/guide/bounties.html#answer-a-defence",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Reviewer tasks (reviewers and administrators)",
+      "url": "/guide/bounties.html#reviewer-tasks-reviewers-and-administrators",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Create a bounty",
+      "url": "/guide/bounties.html#create-a-bounty",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Review a submission",
+      "url": "/guide/bounties.html#review-a-submission",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Schedule a defence and save verification",
+      "url": "/guide/bounties.html#schedule-a-defence-and-save-verification",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Content proposals",
+      "url": "/guide/bounties.html#content-proposals",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/bounties.html#related-tasks",
+      "summary": "Bounties",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Evidence",
+      "url": "/guide/evidence.html",
+      "summary": "Upload proof for submissions, claims, complaints, and valuations in chunks, track its review status, and (for reviewers) record evidence decisions.",
+      "section": "Contribute",
+      "headings": [
+        "Upload evidence",
+        "Find and download evidence",
+        "Review evidence (administrators and auditors)",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Upload evidence",
+      "url": "/guide/evidence.html#upload-evidence",
+      "summary": "Evidence",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Find and download evidence",
+      "url": "/guide/evidence.html#find-and-download-evidence",
+      "summary": "Evidence",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Review evidence (administrators and auditors)",
+      "url": "/guide/evidence.html#review-evidence-administrators-and-auditors",
+      "summary": "Evidence",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/evidence.html#related-tasks",
+      "summary": "Evidence",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "AI subsidy",
+      "url": "/guide/ai-subsidy.html",
+      "summary": "Claim support for verified AI costs on accepted bounty work, track claims, appeal a decision, and (for reviewers) approve or reject claims.",
+      "section": "Contribute",
+      "headings": [
+        "Submit a claim",
+        "Track claims",
+        "Appeal a claim decision",
+        "Review claims (reviewers)",
+        "Maintain model prices (administrators and DMC members)",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Submit a claim",
+      "url": "/guide/ai-subsidy.html#submit-a-claim",
+      "summary": "AI subsidy",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Track claims",
+      "url": "/guide/ai-subsidy.html#track-claims",
+      "summary": "AI subsidy",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Appeal a claim decision",
+      "url": "/guide/ai-subsidy.html#appeal-a-claim-decision",
+      "summary": "AI subsidy",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Review claims (reviewers)",
+      "url": "/guide/ai-subsidy.html#review-claims-reviewers",
+      "summary": "AI subsidy",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Maintain model prices (administrators and DMC members)",
+      "url": "/guide/ai-subsidy.html#maintain-model-prices-administrators-and-dmc-members",
+      "summary": "AI subsidy",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/ai-subsidy.html#related-tasks",
+      "summary": "AI subsidy",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Governance",
+      "url": "/guide/governance.html",
+      "summary": "Read proposals and votes, follow DMC thresholds, cast a council vote, create proposals (DMC members), and record deadline suspensions (administrators).",
+      "section": "Contribute",
+      "headings": [
+        "Read proposals and thresholds",
+        "Cast a vote (DMC members)",
+        "Create a proposal (DMC members)",
+        "Deadline suspensions (administrators)",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Read proposals and thresholds",
+      "url": "/guide/governance.html#read-proposals-and-thresholds",
+      "summary": "Governance",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Cast a vote (DMC members)",
+      "url": "/guide/governance.html#cast-a-vote-dmc-members",
+      "summary": "Governance",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Create a proposal (DMC members)",
+      "url": "/guide/governance.html#create-a-proposal-dmc-members",
+      "summary": "Governance",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Deadline suspensions (administrators)",
+      "url": "/guide/governance.html#deadline-suspensions-administrators",
+      "summary": "Governance",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/governance.html#related-tasks",
+      "summary": "Governance",
+      "section": "Contribute",
+      "headings": []
+    },
+    {
+      "title": "Archive",
+      "url": "/guide/archive.html",
+      "summary": "Pull collectible cards with earned XP, manage your binder, browse the catalog, customize and dismantle cards, trade on the card market, scratch weekly cards, and track achievements.",
+      "section": "Learn and collect",
+      "headings": [
+        "Pull cards",
+        "Redeem a selection voucher",
+        "Binder, customizing, and dismantling",
+        "Catalog, direct purchase, crafting, and wishlist",
+        "Card market: listings, offers, and swaps",
+        "Scratch cards",
+        "Achievements",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Pull cards",
+      "url": "/guide/archive.html#pull-cards",
+      "summary": "Archive",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Redeem a selection voucher",
+      "url": "/guide/archive.html#redeem-a-selection-voucher",
+      "summary": "Archive",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Binder, customizing, and dismantling",
+      "url": "/guide/archive.html#binder-customizing-and-dismantling",
+      "summary": "Archive",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Catalog, direct purchase, crafting, and wishlist",
+      "url": "/guide/archive.html#catalog-direct-purchase-crafting-and-wishlist",
+      "summary": "Archive",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Card market: listings, offers, and swaps",
+      "url": "/guide/archive.html#card-market-listings-offers-and-swaps",
+      "summary": "Archive",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Scratch cards",
+      "url": "/guide/archive.html#scratch-cards",
+      "summary": "Archive",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Achievements",
+      "url": "/guide/archive.html#achievements",
+      "summary": "Archive",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/archive.html#related-tasks",
+      "summary": "Archive",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Build Lab",
+      "url": "/guide/build-lab.html",
+      "summary": "Play engineering scenarios solo, co-op, or duel, manage sessions, build decks, and (for administrators) author and publish scenarios.",
+      "section": "Learn and collect",
+      "headings": [
+        "Start and play a scenario",
+        "Resume a session or join another player",
+        "Build a deck",
+        "Author scenarios (administrators)",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Start and play a scenario",
+      "url": "/guide/build-lab.html#start-and-play-a-scenario",
+      "summary": "Build Lab",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Resume a session or join another player",
+      "url": "/guide/build-lab.html#resume-a-session-or-join-another-player",
+      "summary": "Build Lab",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Build a deck",
+      "url": "/guide/build-lab.html#build-a-deck",
+      "summary": "Build Lab",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Author scenarios (administrators)",
+      "url": "/guide/build-lab.html#author-scenarios-administrators",
+      "summary": "Build Lab",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/build-lab.html#related-tasks",
+      "summary": "Build Lab",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Atlas",
+      "url": "/guide/atlas.html",
+      "summary": "Follow learning campaigns, complete chapters, submit challenge evidence, and track community objectives.",
+      "section": "Learn and collect",
+      "headings": [
+        "Complete a chapter",
+        "Submit a challenge",
+        "Community objectives",
+        "Challenge review (reviewers and administrators)",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Complete a chapter",
+      "url": "/guide/atlas.html#complete-a-chapter",
+      "summary": "Atlas",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Submit a challenge",
+      "url": "/guide/atlas.html#submit-a-challenge",
+      "summary": "Atlas",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Community objectives",
+      "url": "/guide/atlas.html#community-objectives",
+      "summary": "Atlas",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Challenge review (reviewers and administrators)",
+      "url": "/guide/atlas.html#challenge-review-reviewers-and-administrators",
+      "summary": "Atlas",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/atlas.html#related-tasks",
+      "summary": "Atlas",
+      "section": "Learn and collect",
+      "headings": []
+    },
+    {
+      "title": "Profile",
+      "url": "/guide/profile.html",
+      "summary": "Edit your public profile, choose visibility and privacy switches, pick a favorite card and mastery tracks, look up member profiles, and view the leaderboard.",
+      "section": "Your account",
+      "headings": [
+        "Edit your profile",
+        "Read your mastery",
+        "Look up another member",
+        "Verified contribution leaderboard",
+        "Award mastery (administrators)",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Edit your profile",
+      "url": "/guide/profile.html#edit-your-profile",
+      "summary": "Profile",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Read your mastery",
+      "url": "/guide/profile.html#read-your-mastery",
+      "summary": "Profile",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Look up another member",
+      "url": "/guide/profile.html#look-up-another-member",
+      "summary": "Profile",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Verified contribution leaderboard",
+      "url": "/guide/profile.html#verified-contribution-leaderboard",
+      "summary": "Profile",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Award mastery (administrators)",
+      "url": "/guide/profile.html#award-mastery-administrators",
+      "summary": "Profile",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/profile.html#related-tasks",
+      "summary": "Profile",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Notifications",
+      "url": "/guide/notifications.html",
+      "summary": "Read account, contribution, market, and Archive updates, filter to unread items, mark one notification read, or mark all read.",
+      "section": "Your account",
+      "headings": [
+        "Read notifications",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Read notifications",
+      "url": "/guide/notifications.html#read-notifications",
+      "summary": "Notifications",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/notifications.html#related-tasks",
+      "summary": "Notifications",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Analytics",
+      "url": "/guide/analytics.html",
+      "summary": "Read the DevCoin Price Index snapshot, basket, and observations, plus supply, analytics, and audit reports for authorized roles.",
+      "section": "Your account",
+      "headings": [
+        "Read the price index",
+        "Reports for staff roles",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Read the price index",
+      "url": "/guide/analytics.html#read-the-price-index",
+      "summary": "Analytics",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Reports for staff roles",
+      "url": "/guide/analytics.html#reports-for-staff-roles",
+      "summary": "Analytics",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/analytics.html#related-tasks",
+      "summary": "Analytics",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Security and privacy",
+      "url": "/guide/security.html",
+      "summary": "Enable or disable multi-factor authentication, change your password, export your personal data, request account deletion, and appeal a sanction.",
+      "section": "Your account",
+      "headings": [
+        "Enable multi-factor authentication (MFA)",
+        "Disable MFA",
+        "Change your password",
+        "Export your data",
+        "Request account deletion",
+        "Appeal a sanction",
+        "Related tasks"
+      ]
+    },
+    {
+      "title": "Enable multi-factor authentication (MFA)",
+      "url": "/guide/security.html#enable-multi-factor-authentication-mfa",
+      "summary": "Security and privacy",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Disable MFA",
+      "url": "/guide/security.html#disable-mfa",
+      "summary": "Security and privacy",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Change your password",
+      "url": "/guide/security.html#change-your-password",
+      "summary": "Security and privacy",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Export your data",
+      "url": "/guide/security.html#export-your-data",
+      "summary": "Security and privacy",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Request account deletion",
+      "url": "/guide/security.html#request-account-deletion",
+      "summary": "Security and privacy",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Appeal a sanction",
+      "url": "/guide/security.html#appeal-a-sanction",
+      "summary": "Security and privacy",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Related tasks",
+      "url": "/guide/security.html#related-tasks",
+      "summary": "Security and privacy",
+      "section": "Your account",
+      "headings": []
+    },
+    {
+      "title": "Glossary",
+      "url": "/guide/glossary.html",
+      "summary": "Plain-language definitions of DC, XP, basis points, escrow, envelopes, sanctions, recovery codes, and other DCMS terms.",
+      "section": "Reference",
+      "headings": [
+        "DC",
+        "XP",
+        "BPS",
+        "VWAP",
+        "TWAP",
+        "HAIRCUT",
+        "ESCROW",
+        "QUORUM",
+        "ENVELOPE",
+        "ISSUANCE",
+        "RETIREMENT",
+        "DMC",
+        "DCPI",
+        "DEFENCE",
+        "SANCTION",
+        "APPEAL",
+        "MILESTONE",
+        "RECOVERY_CODE",
+        "Wallet",
+        "Bounty",
+        "Evidence",
+        "Archive",
+        "Treatment",
+        "Fragments",
+        "Selection voucher",
+        "Build Lab",
+        "Atlas",
+        "Market",
+        "Treasury",
+        "Printing",
+        "Service",
+        "Governance",
+        "Asset",
+        "Auction",
+        "Notification",
+        "MFA",
+        "Session",
+        "Profile visibility",
+        "Mastery stage",
+        "Micro-USD",
+        "Comparator",
+        "Clawback",
+        "Quarantined",
+        "Dispute",
+        "Feature flag",
+        "Audit trail"
+      ]
+    },
+    {
+      "title": "DC",
+      "url": "/guide/glossary.html#dc",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "XP",
+      "url": "/guide/glossary.html#xp",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "BPS",
+      "url": "/guide/glossary.html#bps",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "VWAP",
+      "url": "/guide/glossary.html#vwap",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "TWAP",
+      "url": "/guide/glossary.html#twap",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "HAIRCUT",
+      "url": "/guide/glossary.html#haircut",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "ESCROW",
+      "url": "/guide/glossary.html#escrow",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "QUORUM",
+      "url": "/guide/glossary.html#quorum",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "ENVELOPE",
+      "url": "/guide/glossary.html#envelope",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "ISSUANCE",
+      "url": "/guide/glossary.html#issuance",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "RETIREMENT",
+      "url": "/guide/glossary.html#retirement",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "DMC",
+      "url": "/guide/glossary.html#dmc",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "DCPI",
+      "url": "/guide/glossary.html#dcpi",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "DEFENCE",
+      "url": "/guide/glossary.html#defence",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "SANCTION",
+      "url": "/guide/glossary.html#sanction",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "APPEAL",
+      "url": "/guide/glossary.html#appeal",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "MILESTONE",
+      "url": "/guide/glossary.html#milestone",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "RECOVERY_CODE",
+      "url": "/guide/glossary.html#recovery_code",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Wallet",
+      "url": "/guide/glossary.html#wallet",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Bounty",
+      "url": "/guide/glossary.html#bounty",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Evidence",
+      "url": "/guide/glossary.html#evidence",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Archive",
+      "url": "/guide/glossary.html#archive",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Treatment",
+      "url": "/guide/glossary.html#treatment",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Fragments",
+      "url": "/guide/glossary.html#fragments",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Selection voucher",
+      "url": "/guide/glossary.html#selection-voucher",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Build Lab",
+      "url": "/guide/glossary.html#build-lab",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Atlas",
+      "url": "/guide/glossary.html#atlas",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Market",
+      "url": "/guide/glossary.html#market",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Treasury",
+      "url": "/guide/glossary.html#treasury",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Printing",
+      "url": "/guide/glossary.html#printing",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Service",
+      "url": "/guide/glossary.html#service",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Governance",
+      "url": "/guide/glossary.html#governance",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Asset",
+      "url": "/guide/glossary.html#asset",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Auction",
+      "url": "/guide/glossary.html#auction",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Notification",
+      "url": "/guide/glossary.html#notification",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "MFA",
+      "url": "/guide/glossary.html#mfa",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Session",
+      "url": "/guide/glossary.html#session",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Profile visibility",
+      "url": "/guide/glossary.html#profile-visibility",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Mastery stage",
+      "url": "/guide/glossary.html#mastery-stage",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Micro-USD",
+      "url": "/guide/glossary.html#micro-usd",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Comparator",
+      "url": "/guide/glossary.html#comparator",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Clawback",
+      "url": "/guide/glossary.html#clawback",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Quarantined",
+      "url": "/guide/glossary.html#quarantined",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Dispute",
+      "url": "/guide/glossary.html#dispute",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Feature flag",
+      "url": "/guide/glossary.html#feature-flag",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Audit trail",
+      "url": "/guide/glossary.html#audit-trail",
+      "summary": "Glossary",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Statuses",
+      "url": "/guide/statuses.html",
+      "summary": "What each status label means across wallets, bounties, evidence, orders, proposals, and admin screens.",
+      "section": "Reference",
+      "headings": [
+        "General labels",
+        "Bounties",
+        "Evidence",
+        "Shop, print, and service orders",
+        "Markets and auctions",
+        "Governance and AI subsidy",
+        "Archive",
+        "Admin and account labels"
+      ]
+    },
+    {
+      "title": "General labels",
+      "url": "/guide/statuses.html#general-labels",
+      "summary": "Statuses",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Bounties",
+      "url": "/guide/statuses.html#bounties",
+      "summary": "Statuses",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Evidence",
+      "url": "/guide/statuses.html#evidence",
+      "summary": "Statuses",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Shop, print, and service orders",
+      "url": "/guide/statuses.html#shop-print-and-service-orders",
+      "summary": "Statuses",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Markets and auctions",
+      "url": "/guide/statuses.html#markets-and-auctions",
+      "summary": "Statuses",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Governance and AI subsidy",
+      "url": "/guide/statuses.html#governance-and-ai-subsidy",
+      "summary": "Statuses",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Archive",
+      "url": "/guide/statuses.html#archive",
+      "summary": "Statuses",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Admin and account labels",
+      "url": "/guide/statuses.html#admin-and-account-labels",
+      "summary": "Statuses",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Troubleshooting",
+      "url": "/guide/troubleshooting.html",
+      "summary": "Fix common DCMS problems such as sign-in failures, missing sections, disabled features, stuck orders, upload errors, display issues, and session expiry.",
+      "section": "Reference",
+      "headings": [
+        "Sign-in and account access",
+        "A section or button is missing",
+        "\"Could not load ...\" messages",
+        "Evidence uploads",
+        "Money, orders, and balances",
+        "Bounties, Atlas, and Build Lab",
+        "Display and accessibility",
+        "Complaints, appeals, and corrections",
+        "Related pages"
+      ]
+    },
+    {
+      "title": "Sign-in and account access",
+      "url": "/guide/troubleshooting.html#sign-in-and-account-access",
+      "summary": "Troubleshooting",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "A section or button is missing",
+      "url": "/guide/troubleshooting.html#a-section-or-button-is-missing",
+      "summary": "Troubleshooting",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "\"Could not load ...\" messages",
+      "url": "/guide/troubleshooting.html#could-not-load-messages",
+      "summary": "Troubleshooting",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Evidence uploads",
+      "url": "/guide/troubleshooting.html#evidence-uploads",
+      "summary": "Troubleshooting",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Money, orders, and balances",
+      "url": "/guide/troubleshooting.html#money-orders-and-balances",
+      "summary": "Troubleshooting",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Bounties, Atlas, and Build Lab",
+      "url": "/guide/troubleshooting.html#bounties-atlas-and-build-lab",
+      "summary": "Troubleshooting",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Display and accessibility",
+      "url": "/guide/troubleshooting.html#display-and-accessibility",
+      "summary": "Troubleshooting",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Complaints, appeals, and corrections",
+      "url": "/guide/troubleshooting.html#complaints-appeals-and-corrections",
+      "summary": "Troubleshooting",
+      "section": "Reference",
+      "headings": []
+    },
+    {
+      "title": "Related pages",
+      "url": "/guide/troubleshooting.html#related-pages",
+      "summary": "Troubleshooting",
+      "section": "Reference",
+      "headings": []
+    }
+  ]
+}

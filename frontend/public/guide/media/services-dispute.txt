@@ -1,0 +1,13 @@
+Open a service dispute
+Ask a reviewer to step in when a service order goes wrong.
+Bob's 50.00 DC stays in escrow while the dispute is open.
+
+- Find the held order under Orders.
+- Select Dispute on the held order.
+- Describe what went wrong. A clear reason needs at least 20 characters.
+- Choose Open dispute.
+- The order now shows Disputed for staff to review.
+
+Result: Dispute opened
+- Bob's order is marked Disputed.
+- Escrowed DC stays held until an administrator or evaluator resolves the dispute.

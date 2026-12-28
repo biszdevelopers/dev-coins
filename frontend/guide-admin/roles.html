@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Staff guide to DCMS staff and member roles, which roles are assignable in the role editor, how to edit a member's roles, and how to grant least privilege.">
+<title>Roles and permissions - DCMS Admin Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="admin">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="index.html">Admin guide</a>
+<span class="guide-badge">Admin guide</span>
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try members, password reset, sanctions, or audit">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Start here</h2><ul class="guide-nav-list"><li><a href="index.html">Admin guide</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">People</h2><ul class="guide-nav-list"><li><a href="members.html">Members and accounts</a></li><li><a href="roles.html" class="active" aria-current="page">Roles and permissions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Review</h2><ul class="guide-nav-list"><li><a href="reviews.html">Reviews, complaints, and sanctions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="money.html">Money, treasury, printing, and assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Records and system</h2><ul class="guide-nav-list"><li><a href="records.html">Records, disclosures, and audit</a></li><li><a href="system.html">System settings and content tools</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="index.html">Admin guide home</a></li>
+<li><span>People</span></li>
+<li aria-current="page">Roles and permissions</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="roles-and-permissions-admin-only">Roles and permissions (ADMIN only)</h1>
+<p>DCMS uses role codes to decide which screens and actions an account can use. This page explains each role, how role editing works on <strong>Admin → Members</strong>, and why some roles appear read-only.</p>
+<p><strong>Who can read this page:</strong> ADMIN only. <strong>Who can assign roles:</strong> ADMIN, through the role editor for the assignable roles and through member creation or invitations for the same assignable set. <strong>Before you start:</strong> decide which permissions the member actually needs; grant the smallest set.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-roles-editor-light.png" data-dark="screenshots/admin-roles-editor-dark.png" src="screenshots/admin-roles-editor-light.png" alt="Roles for username panel with read-only role checkboxes, assignable role checkboxes, Save roles button" loading="lazy" decoding="async"><figcaption>Roles outside the assignable set are shown checked and disabled; only MARKET_ADMIN, BOUNTY_REVIEWER, AUDITOR, and MEMBER can be changed here.</figcaption></figure>
+<h2 id="role-codes">Role codes</h2>
+<div class="guide-table-wrap"><table><thead><tr><th>Role</th><th>What it is for</th><th>Assignable in the role editor?</th></tr></thead><tbody><tr><td><strong>ADMIN</strong></td><td>Manages members, roles, sanctions, recovery, settings, and administrative records</td><td>No (read-only)</td></tr><tr><td><strong>MEMBER</strong></td><td>Uses the wallet, bounties, markets, learning features, and member services</td><td>Yes</td></tr><tr><td><strong>DMC_MEMBER</strong></td><td>Votes on monetary proposals and approves issuance or retirement within the constitution</td><td>No (read-only)</td></tr><tr><td><strong>EVALUATOR</strong></td><td>Reviews bounty submissions, evidence, and evaluations assigned to them</td><td>No (read-only)</td></tr><tr><td><strong>MARKET_ADMIN</strong></td><td>Manages market reference data and exchange records; helps with treasury, printing, and asset lifecycle</td><td>Yes</td></tr><tr><td><strong>BOUNTY_REVIEWER</strong></td><td>Reviews and judges bounty work and defences; can create bounties and review content proposals</td><td>Yes</td></tr><tr><td><strong>AUDITOR</strong></td><td>Reads operational records, reviews evidence, and checks audit and integrity information</td><td>Yes</td></tr><tr><td><strong>ARCHIVE_ADMIN</strong></td><td>Maintains Archive card definitions and related content</td><td>No (read-only)</td></tr><tr><td><strong>TREASURY_ADMIN</strong></td><td>Manages shop inventory, orders, procurement, and treasury records</td><td>No (read-only)</td></tr><tr><td><strong>APPEAL_REVIEWER</strong></td><td>Reviews appeals and records decisions</td><td>No (read-only)</td></tr><tr><td><strong>MODERATOR</strong></td><td>Reviews abuse flags and member conduct records</td><td>No (read-only)</td></tr></tbody></table></div>
+<p><strong>Who can open the Admin page in the app:</strong> accounts with <strong>ADMIN</strong>, <strong>EVALUATOR</strong>, or <strong>AUDITOR</strong>. Other staff roles use their related screens (Treasury, Printing, Bounties, Evidence, Analytics) and the Admin guide pages their manifest roles allow. The Admin guide page access list is in the <a href="index.html">Admin guide home</a>.</p>
+<h2 id="edit-a-member-s-roles">Edit a member's roles</h2>
+<ol><li>Open <strong>Admin</strong> and choose the <strong>Members</strong> tab.</li><li>Find the member and press <strong>Roles</strong> in their row.</li><li>The <strong>Roles for &lt;username&gt;</strong> panel appears below the member table.</li><li>Roles the member already holds outside the assignable set (for example ADMIN or DMC_MEMBER) are shown ticked and disabled with the note &quot;Roles outside the assignable set are read-only here.&quot; They are preserved automatically when you save.</li><li>Tick or untick the assignable roles: <strong>MARKET_ADMIN</strong>, <strong>BOUNTY_REVIEWER</strong>, <strong>AUDITOR</strong>, <strong>MEMBER</strong>.</li><li>Press <strong>Save roles</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Roles updated.&quot; The member table reloads with the new role list and the editor closes. The change is written to the audit trail.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-roles-saved-light.png" data-dark="screenshots/admin-roles-saved-dark.png" src="screenshots/admin-roles-saved-light.png" alt="Members tab after saving roles with the Roles updated notice and the updated roles column" loading="lazy" decoding="async"><figcaption>Saving roles reloads the table; the role change appears in the member's Roles column and in the audit trail.</figcaption></figure>
+<figure class="guide-video" data-video="admin-roles"><video controls preload="none" poster="media/admin-roles.jpg" aria-label="Edit a member's assignable roles"><source src="media/admin-roles.mp4" type="video/mp4"><track kind="captions" src="media/admin-roles.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-roles.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Edit a member's assignable roles</span> <span class="guide-video-links"><a href="media/admin-roles.txt">Read transcript</a> <a href="media/admin-roles.vtt">Captions</a> <a href="media/admin-roles.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong></p>
+<ul><li>The <strong>Roles</strong> button is missing for your own account (&quot;Current account&quot;) and for the built-in system account. Ask another administrator to change your roles.</li><li>&quot;Could not load members.&quot; — reload and try again.</li><li>The server rejects the save when a role is not assignable or the member is a system account; read the message in the notice bar.</li></ul>
+<h2 id="granting-roles-outside-the-assignable-set">Granting roles outside the assignable set</h2>
+<p>Roles such as ADMIN, DMC_MEMBER, EVALUATOR, ARCHIVE_ADMIN, TREASURY_ADMIN, APPEAL_REVIEWER, and MODERATOR are deliberately not editable in the Admin role editor. They are granted outside this screen by the operator's bootstrap or database administration process, which should be recorded in change management. Do not try to work around this in the browser.</p>
+<h2 id="least-privilege-examples">Least-privilege examples</h2>
+<ul><li>A member who only participates in the economy needs <strong>MEMBER</strong>.</li><li>A member who helps review bounties needs <strong>BOUNTY_REVIEWER</strong>; add <strong>MEMBER</strong> if they also use member features.</li><li>A member who only audits records needs <strong>AUDITOR</strong> (which also lets them open the Admin page and read control-plane tabs without changing them).</li><li>A member who handles exchange and treasury operations needs <strong>MARKET_ADMIN</strong>; treasury-specific administration may also need operator-granted roles.</li><li>Remove roles when duties end. Review role membership whenever a member leaves a staff duty; the audit trail records every change.</li></ul>
+<h2 id="related-guide-pages">Related guide pages</h2>
+<ul><li><a href="members.html">Members and accounts</a> for adding members and invitations with roles.</li><li><a href="reviews.html">Reviews, complaints, and sanctions</a> for what evaluators, moderators, appeal reviewers, and bounty reviewers do.</li><li><a href="money.html">Money, treasury, printing, and assets</a> for treasury and market administrator duties.</li><li><a href="records.html">Records, disclosures, and audit</a> for auditor duties.</li><li><a href="system.html">System settings and content tools</a> for administrator control-plane settings.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="members.html"><span class="guide-pager-label">Previous</span> Members and accounts</a><a class="guide-pager-next" href="reviews.html"><span class="guide-pager-label">Next</span> Reviews, complaints, and sanctions</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS staff guide. Do not share member secrets, recovery codes, or personal data.</p>
+<p class="guide-footer-links"><a href="index.html">Admin guide home</a> <a href="index.html">All admin pages</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

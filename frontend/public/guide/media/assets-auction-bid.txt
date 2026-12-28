@@ -1,0 +1,12 @@
+Bid in an asset auction
+Review the auction terms and place a valid bid in DC.
+The seeded auction reserve is 15.00 DC with a 1.00 DC minimum increment.
+
+- The Assets page shows Inventory, asset detail, Auctions, and the selected auction.
+- The auction detail lists terms and bids, with a Place a bid form.
+- Enter a 16.00 DC bid and select Place bid.
+- The Bids table shows Alice leading with 16.00 DC and DC held in escrow.
+
+Result: Bid placed
+- Alice bid 16.00 DC, above the 15.00 DC reserve and minimum increment.
+- The Bids table shows Alice as the leading bidder and 16.00 DC is held in escrow.

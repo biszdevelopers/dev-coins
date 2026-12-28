@@ -12,6 +12,7 @@ import {
   paragraph,
   setNotice,
   showEmpty,
+  showError,
   showLoading,
   tableEl,
   wrapTable,
@@ -149,7 +150,7 @@ export function renderWallet(container: HTMLElement): void {
   conversionPanel.appendChild(heading("Convert DC to XP", 2));
   conversionPanel.appendChild(
     paragraph(
-      "Conversion is one way: DC transfers to the Club Treasury and you receive deterministic-use XP at the published rate. XP never converts back to DC or cash.",
+      "Conversion is one way: DC transfers to the Club Treasury and you receive deterministic-use XP at the published rate. XP never converts back to DC or cash, so only convert what you plan to spend.",
       "muted small",
     ),
   );
@@ -160,7 +161,11 @@ export function renderWallet(container: HTMLElement): void {
   var amountInput = inputEl("dc_amount", "text");
   amountInput.setAttribute("inputmode", "decimal");
   conversionForm.appendChild(
-    formField("DC amount", amountInput, "Whole DC only, for example 25."),
+    formField(
+      "DC amount",
+      amountInput,
+      "Whole DC only, for example 25. Get a quote to see how much XP you would receive before you confirm.",
+    ),
   );
   var quoteButton = buttonEl("Get quote", "submit", "button-primary");
   conversionForm.appendChild(quoteButton);
@@ -213,7 +218,7 @@ export function renderWallet(container: HTMLElement): void {
   function loadDcBalance(): void {
     get<unknown>("/wallets", function (error, data) {
       if (error || !isRecord(data) || !Array.isArray(data["items"])) {
-        dcLine.textContent = "Available balance: unavailable";
+        dcLine.textContent = "Available balance: unavailable. Use Refresh to try again.";
         return;
       }
       var total = asNumber(data["total"]);
@@ -235,7 +240,15 @@ export function renderWallet(container: HTMLElement): void {
     get<unknown>("/xp", function (error, data) {
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(summaryBody, "Could not load XP balances.");
+        showError(
+          summaryBody,
+          "Could not load XP balances.",
+          function () {
+            setNotice(sectionError, "", "error");
+            loadSummary();
+          },
+          "/guide/wallet.html",
+        );
         return;
       }
       var summary = parseSummary(data);
@@ -260,7 +273,15 @@ export function renderWallet(container: HTMLElement): void {
       function (error, data) {
         if (error) {
           setNotice(sectionError, error.message, "error");
-          showEmpty(historyBody, "Could not load XP history.");
+          showError(
+            historyBody,
+            "Could not load XP history.",
+            function () {
+              setNotice(sectionError, "", "error");
+              loadHistory();
+            },
+            "/guide/wallet.html",
+          );
           return;
         }
         var items: XpEvent[] = [];
@@ -326,7 +347,7 @@ export function renderWallet(container: HTMLElement): void {
     var confirm = buttonEl("Confirm conversion", "button", "button-primary");
     quoteBody.appendChild(confirm);
     var warning = paragraph(
-      "This conversion is final. The quoted rate is locked only after you confirm.",
+      "This conversion is final and one way: XP cannot be returned to DC or cash. The quoted rate is locked only after you confirm.",
       "muted small",
     );
     quoteBody.appendChild(warning);
@@ -396,7 +417,7 @@ export function renderWallet(container: HTMLElement): void {
       function (error, data) {
         if (error) {
           setNotice(conversionFeedback, error.message, "error");
-          showEmpty(quoteBody, "No quote available.");
+          showEmpty(quoteBody, "No quote available. Check the amount and select Get quote to try again.");
           return;
         }
         var quote = parseQuote(data);

@@ -9,13 +9,20 @@ import {
   paragraph,
   setNotice,
   showEmpty,
+  showError,
   showLoading,
   tableEl,
   wrapTable,
 } from "../core/dom";
-import { formatDc, formatInteger, formatUtc, toNumber } from "../core/format";
+import { formatBps, formatDc, formatInteger, formatUtc, toNumber } from "../core/format";
 import type { Numeric } from "../core/format";
+import { termInfo } from "../core/labels";
 import type { IndexResponse, IndexSnapshot } from "../core/models";
+
+function termDescription(term: string, fallback: string): string {
+  var info = termInfo(term);
+  return info ? info.description : fallback;
+}
 
 function usdPerDc(value: Numeric | null): string {
   if (value === null || typeof value === "undefined" || value === "") {
@@ -29,7 +36,7 @@ function renderSnapshot(container: HTMLElement, snapshot: IndexSnapshot): void {
   var fisher =
     snapshot.fisher_index_bps === null || typeof snapshot.fisher_index_bps === "undefined"
       ? "\u2014"
-      : formatInteger(snapshot.fisher_index_bps) + " bps";
+      : formatBps(snapshot.fisher_index_bps);
   var rows: string[][] = [
     ["Observation count", formatInteger(snapshot.observation_count)],
     ["Category count", formatInteger(snapshot.category_count)],
@@ -38,10 +45,22 @@ function renderSnapshot(container: HTMLElement, snapshot: IndexSnapshot): void {
     ["Computed at", formatUtc(snapshot.computed_at)],
     ["USD per DC", usdPerDc(snapshot.dcpi_usd_cents_per_dc)],
     ["Fisher index", fisher],
-    ["VWAP", formatDc(snapshot.vwap_minor)],
-    ["TWAP", formatDc(snapshot.twap_minor)],
+    ["Average traded price (VWAP)", formatDc(snapshot.vwap_minor)],
+    ["Time-weighted average price (TWAP)", formatDc(snapshot.twap_minor)],
   ];
   container.appendChild(wrapTable(tableEl(["Measure", "Value"], rows)));
+  container.appendChild(
+    paragraph(
+      "The Fisher index summarizes the overall price level for the basket and is shown in basis points (100 bps = 1%). " +
+        "Average traded price (VWAP): " +
+        termDescription("VWAP", "the average traded price, weighted by how much was traded.") +
+        " Time-weighted average price (TWAP): " +
+        termDescription("TWAP", "the average price over time, reducing the effect of single trades.") +
+        " Basis points (bps): " +
+        termDescription("BPS", "a share of 10,000; 100 bps = 1% and 1,000 bps = 10%."),
+      "muted small",
+    ),
+  );
   if (snapshot.stale === true) {
     var warning = el("div", "alert alert-warning");
     warning.setAttribute("role", "status");
@@ -58,19 +77,25 @@ function buildReportPanel(title: string, path: string): HTMLElement {
   var body = el("div");
   panel.appendChild(feedback);
   panel.appendChild(body);
-  showLoading(body, "Loading report...");
-  get<unknown>(path, function (error, data) {
-    if (error) {
-      setNotice(feedback, error.message, "error");
-      showEmpty(body, "Could not load this report.");
-      return;
-    }
-    if (!data) {
-      showEmpty(body, "No report data available.");
-      return;
-    }
-    renderData(body, data);
-  });
+
+  function loadReport(): void {
+    showLoading(body, "Loading report...");
+    get<unknown>(path, function (error, data) {
+      if (error) {
+        setNotice(feedback, error.message, "error");
+        showError(body, "Could not load this report.", loadReport, "/guide/analytics.html");
+        return;
+      }
+      if (!data) {
+        showEmpty(body, "No report data available.");
+        return;
+      }
+      setNotice(feedback, "", "error");
+      renderData(body, data);
+    });
+  }
+
+  loadReport();
   return panel;
 }
 
@@ -78,6 +103,12 @@ export function renderReports(container: HTMLElement): void {
   container.appendChild(heading("Analytics", 1));
   container.appendChild(
     paragraph("DevCoin price index, supply reports, and audit history.", "muted"),
+  );
+  container.appendChild(
+    paragraph(
+      "Read the price index snapshot, supply and analytics reports, and recent audit events. Index measures are shown in DC unless noted.",
+      "muted small",
+    ),
   );
 
   var sectionError = alertBox();
@@ -94,7 +125,7 @@ export function renderReports(container: HTMLElement): void {
     get<IndexResponse>("/index", function (error, data) {
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(indexBody, "Could not load the index.");
+        showError(indexBody, "Could not load the index.", loadIndex, "/guide/analytics.html");
         return;
       }
       if (!data) {
@@ -107,6 +138,7 @@ export function renderReports(container: HTMLElement): void {
         return;
       }
       clearChildren(indexBody);
+      setNotice(sectionError, "", "error");
       indexBody.appendChild(heading("Snapshot", 3));
       renderSnapshot(indexBody, data.snapshot);
       if (typeof data.basket !== "undefined") {
@@ -138,25 +170,35 @@ export function renderReports(container: HTMLElement): void {
     auditPanel.appendChild(auditBody);
     container.appendChild(auditPanel);
 
-    showLoading(auditBody, "Loading audit events...");
-    get<unknown>(
-      withQuery("/reports/audit", [
-        ["limit", 50],
-        ["offset", 0],
-      ]),
-      function (error, data) {
-        if (error) {
-          setNotice(auditFeedback, error.message, "error");
-          showEmpty(auditBody, "Could not load audit events.");
-          return;
-        }
-        if (!data) {
-          showEmpty(auditBody, "No audit events available.");
-          return;
-        }
-        renderData(auditBody, data);
-      },
-    );
+    var loadAudit: () => void = function (): void {
+      showLoading(auditBody, "Loading audit events...");
+      get<unknown>(
+        withQuery("/reports/audit", [
+          ["limit", 50],
+          ["offset", 0],
+        ]),
+        function (error, data) {
+          if (error) {
+            setNotice(auditFeedback, error.message, "error");
+            showError(
+              auditBody,
+              "Could not load audit events.",
+              loadAudit,
+              "/guide/analytics.html",
+            );
+            return;
+          }
+          if (!data) {
+            showEmpty(auditBody, "No audit events available.");
+            return;
+          }
+          setNotice(auditFeedback, "", "error");
+          renderData(auditBody, data);
+        },
+      );
+    };
+
+    loadAudit();
   }
 
   loadIndex();

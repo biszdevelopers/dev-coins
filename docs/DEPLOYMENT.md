@@ -48,6 +48,9 @@ transferring, installing, migrating, and starting the service are manual actions
 dcms-linux-x86_64/
   bin/dcms-server
   share/dcms/frontend/
+  share/dcms/frontend/guide/
+  share/dcms/frontend/docs/
+  share/dcms/guide-admin/
   share/dcms/migrations-postgres/
   share/dcms/migrations-sqlite/
   share/dcms/content/
@@ -60,6 +63,9 @@ dcms-windows-x86_64/
   bin/dcms-server.exe
   bin/*.dll
   share/dcms/frontend/
+  share/dcms/frontend/guide/
+  share/dcms/frontend/docs/
+  share/dcms/guide-admin/
   share/dcms/migrations-postgres/
   share/dcms/migrations-sqlite/
   share/dcms/content/
@@ -72,7 +78,16 @@ dcms-windows-x86_64/
 - `bin/dcms-server` (or `bin/dcms-server.exe`) is the production executable.
   The simulator and test binaries are not included.
 - `share/dcms/frontend` is the built ES5 frontend. Node.js and pnpm are not
-  required on the server.
+  required on the server. It contains the ES5 member guide and demo media under
+  `/guide/` and the bundled reference documentation under `/docs/`.
+- `share/dcms/guide-admin` is the staff-only guide and demo media. It sits
+  beside `frontend/` and is served only after server-side role checks at
+  `/guide/admin/`. Set `DCMS_ADMIN_GUIDE_DIR` if you relocate it. Production
+  startup fails if the public guide, bundled docs, or admin guide are missing.
+- Admin password resets return a one-time temporary password and set
+  `must_change_password`; members are required to choose a new password before
+  using the rest of the application. Run migration `006_member_forced_password_change.sql`
+  for your database engine before starting this release.
 - `share/dcms/migrations-postgres` is the complete forward-only migration set
   for PostgreSQL; `share/dcms/migrations-sqlite` is the SQLite set. The server
   defaults to the repository paths `database/migrations-postgres` and
@@ -107,7 +122,7 @@ Download and verify from a shell (choose `gh`, `curl`, or `wget`; this example
 uses `curl`):
 
 ```bash
-VERSION=v0.4.2
+VERSION=v0.5.0
 mkdir -p "/tmp/dcms-$VERSION"
 curl -fL -o "/tmp/dcms-$VERSION/dcms-linux-x86_64.tar.gz" \
   "https://github.com/biszdevelopers/dev-coins/releases/download/$VERSION/dcms-linux-x86_64.tar.gz"
@@ -131,7 +146,7 @@ wget -q -O "dcms-linux-x86_64.tar.gz.sha256" \
 Install under a versioned prefix:
 
 ```bash
-VERSION=v0.4.2
+VERSION=v0.5.0
 RELEASE_DIR="/opt/dcms/releases/$VERSION"
 sudo install -d -o root -g root -m 0755 /opt/dcms /opt/dcms/releases "$RELEASE_DIR"
 sudo tar -xzf dcms-linux-x86_64.tar.gz --strip-components=1 -C "$RELEASE_DIR"
@@ -224,7 +239,7 @@ The Windows archive is self-contained for Windows 10/11 x86-64. Download it
 with PowerShell `Invoke-WebRequest`, `curl.exe`, or `gh`:
 
 ```powershell
-$Version = "v0.4.2"
+$Version = "v0.5.0"
 $Dir = Join-Path $env:TEMP "dcms-$Version"
 New-Item -ItemType Directory -Force $Dir | Out-Null
 Invoke-WebRequest "https://github.com/biszdevelopers/dev-coins/releases/download/$Version/dcms-windows-x86_64.zip" -OutFile "$Dir\dcms-windows-x86_64.zip"
@@ -487,11 +502,11 @@ file before exposing the release.
 
 ## 5. Download, verify, and install the Linux release
 
-Set the version you are installing. The examples use `v0.4.2`; replace it with
+Set the version you are installing. The examples use `v0.5.0`; replace it with
 the release you intend to run.
 
 ```bash
-VERSION=v0.4.2
+VERSION=v0.5.0
 RELEASE_DIR="/opt/dcms/releases/$VERSION"
 mkdir -p "/tmp/dcms-$VERSION"
 curl -fL -o "/tmp/dcms-$VERSION/dcms-linux-x86_64.tar.gz" \

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Staff guide for the Admin Overview, feature flags, maintenance mode, organization settings (thresholds, budget, index, XP rate), deadline suspensions, Build Lab and Atlas authoring, and AI model pricing.">
+<title>System settings and content tools - DCMS Admin Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="admin">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="index.html">Admin guide</a>
+<span class="guide-badge">Admin guide</span>
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try members, password reset, sanctions, or audit">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Start here</h2><ul class="guide-nav-list"><li><a href="index.html">Admin guide</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">People</h2><ul class="guide-nav-list"><li><a href="members.html">Members and accounts</a></li><li><a href="roles.html">Roles and permissions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Review</h2><ul class="guide-nav-list"><li><a href="reviews.html">Reviews, complaints, and sanctions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="money.html">Money, treasury, printing, and assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Records and system</h2><ul class="guide-nav-list"><li><a href="records.html">Records, disclosures, and audit</a></li><li><a href="system.html" class="active" aria-current="page">System settings and content tools</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="index.html">Admin guide home</a></li>
+<li><span>Records and system</span></li>
+<li aria-current="page">System settings and content tools</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="system-settings-and-content-tools">System settings and content tools</h1>
+<p>This page covers the control plane: <strong>Admin → Overview</strong>, <strong>Features</strong> (feature flags and maintenance mode), <strong>Settings</strong> (organization thresholds, budget, index, and XP rate), plus staff content tools that live on other screens (deadline suspensions, Build Lab authoring, Atlas authoring, AI model pricing).</p>
+<p><strong>Who can read this page:</strong> ADMIN, AUDITOR. <strong>Who can change things:</strong> ADMIN, and any change that says &quot;requires MFA&quot; or &quot;require a verified second factor&quot; also needs a verified second factor. AUDITOR has read-only access to Overview, Features, Settings, and Audit; Save and toggle controls are disabled. <strong>Before you start:</strong> enable MFA on <strong>Security</strong>, and know why the change is needed — most changes ask for a reason that is written to the audit trail.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-features-light.png" data-dark="screenshots/admin-features-dark.png" src="screenshots/admin-features-light.png" alt="Administration Features tab grouped by category with feature tables showing Feature, Enabled checkbox, and Scope" loading="lazy" decoding="async"><figcaption>Feature flags are grouped by category; toggling one asks for a reason and is recorded in the audit trail.</figcaption></figure>
+<h2 id="overview-admin-auditor">Overview (ADMIN, AUDITOR)</h2>
+<p>Open <strong>Admin → Overview</strong> to read deployment statistics and <strong>Recent activity</strong>. Key fields: <strong>Engine</strong>, <strong>Database size</strong>, <strong>Members (N active)</strong>, <strong>Wallets</strong>, <strong>Ledger transactions</strong>, <strong>Active sessions</strong>, <strong>Audit events</strong>, <strong>Migrations applied</strong>, <strong>Integrity</strong>, <strong>Disabled features</strong>, and <strong>Maintenance mode</strong> (on/off). This tab is read-only. Use <a href="records.html">Records, disclosures, and audit</a> for how to read the activity table.</p>
+<h2 id="feature-flags-admin-toggles-auditor-reads">Feature flags (ADMIN toggles; AUDITOR reads)</h2>
+<ol><li>Open <strong>Admin → Features</strong>.</li><li>Features are grouped by category in tables with <strong>Feature</strong>, <strong>Enabled</strong>, and <strong>Scope</strong>. Each feature shows its label, description, required marker, and the last change (who, when, reason).</li><li>Tick or untick the <strong>Enabled</strong> checkbox for a feature.</li><li>Enter a reason when prompted (&quot;Reason for enabling/disabling &lt;label&gt; (recorded in the audit trail)&quot;). Entering an empty reason is allowed by the dialog but a clear reason is strongly preferred because it is kept in the audit trail.</li><li>Confirm. The list reloads with the new state and &quot;Last changed by ... at ...: reason&quot;.</li></ol>
+<p><strong>What happens next:</strong> &quot;Feature enabled.&quot; or &quot;Feature disabled.&quot; Navigation entries and actions appear or disappear for members immediately after a refresh. Required features show &quot;Required feature; cannot be disabled.&quot; and their checkbox is disabled. Auditors see &quot;Auditors have read-only access to feature state.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-feature-toggle-light.png" data-dark="screenshots/admin-feature-toggle-dark.png" src="screenshots/admin-feature-toggle-light.png" alt="Features tab with a feature checkbox and Last changed by line" loading="lazy" decoding="async"><figcaption>Each feature shows its scope, state, and last change; toggles require a reason for the audit trail.</figcaption></figure>
+<figure class="guide-video" data-video="admin-feature-flags"><video controls preload="none" poster="media/admin-feature-flags.jpg" aria-label="Enable and disable a feature flag"><source src="media/admin-feature-flags.mp4" type="video/mp4"><track kind="captions" src="media/admin-feature-flags.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-feature-flags.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Enable and disable a feature flag</span> <span class="guide-video-links"><a href="media/admin-feature-flags.txt">Read transcript</a> <a href="media/admin-feature-flags.vtt">Captions</a> <a href="media/admin-feature-flags.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> the server rejects disabling a required feature or a flag without a valid reason; the checkbox reverts and the notice explains why. If a member cannot find a screen, check the matching feature flag here first.</p>
+<h2 id="maintenance-mode-admin">Maintenance mode (ADMIN)</h2>
+<p>Maintenance mode is a feature flag named for operations. When it is on, the Overview row <strong>Maintenance mode</strong> reads &quot;on&quot; and members see the maintenance state instead of normal work.</p>
+<ol><li>Open <strong>Admin → Features</strong>.</li><li>Find the maintenance mode feature (Scope column shows &quot;operational&quot;).</li><li>Tick it to turn maintenance mode on, enter a reason such as the change window or incident reference, and confirm.</li><li>When the work is finished, untick it, give a reason, and confirm.</li></ol>
+<p><strong>What happens next:</strong> members are blocked from normal actions while it is on. Turn it off as soon as the work completes; leaving it on locks members out. <strong>Common errors:</strong> the audit trail records both the enable and disable events with your reason; check the Overview <strong>Maintenance mode</strong> value after changing it.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-maintenance-light.png" data-dark="screenshots/admin-maintenance-dark.png" src="screenshots/admin-maintenance-light.png" alt="Admin Overview showing Maintenance mode on and the feature list with the maintenance flag" loading="lazy" decoding="async"><figcaption>Maintenance mode is visible on Overview and controlled from the Features tab.</figcaption></figure>
+<figure class="guide-video" data-video="admin-maintenance"><video controls preload="none" poster="media/admin-maintenance.jpg" aria-label="Turn maintenance mode on and off safely"><source src="media/admin-maintenance.mp4" type="video/mp4"><track kind="captions" src="media/admin-maintenance.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-maintenance.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Turn maintenance mode on and off safely</span> <span class="guide-video-links"><a href="media/admin-maintenance.txt">Read transcript</a> <a href="media/admin-maintenance.vtt">Captions</a> <a href="media/admin-maintenance.mp4">Download video</a></span></figcaption></figure>
+<h2 id="organization-settings-admin-auditor-reads">Organization settings (ADMIN; AUDITOR reads)</h2>
+<p>Open <strong>Admin → Settings</strong>. The panel notes &quot;Changes are audited and require a verified second factor.&quot; Fields:</p>
+<div class="guide-table-wrap"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>Procurement budget (USD cents)</strong></td><td>Total USD procurement budget expressed in cents (for example 50000 = $500.00)</td></tr><tr><td><strong>Index window (days)</strong></td><td>Days of observations included in the DCPI snapshot</td></tr><tr><td><strong>Index minimum trades</strong></td><td>Minimum trades before an index snapshot is valid</td></tr><tr><td><strong>Index minimum categories</strong></td><td>Minimum market categories represented</td></tr><tr><td><strong>Index minimum members</strong></td><td>Minimum distinct members trading</td></tr><tr><td><strong>Quorum (bps)</strong></td><td>Participation quorum for votes, in basis points (100 bps = 1%)</td></tr><tr><td><strong>Issuance threshold (bps)</strong></td><td>Approval threshold for issuance proposals</td></tr><tr><td><strong>Extraordinary threshold (bps)</strong></td><td>Threshold for extraordinary proposals</td></tr><tr><td><strong>Retirement threshold (bps)</strong></td><td>Threshold for retirement proposals</td></tr><tr><td><strong>XP rate (milli)</strong></td><td>Rate used for DC-to-XP quotes, in thousandths</td></tr></tbody></table></div>
+<p>Change the fields you need, then press <strong>Save settings</strong>. <strong>What happens next:</strong> the notice says &quot;Settings saved.&quot; and the change is recorded in the audit trail. Auditors see the fields but <strong>Save settings</strong> is disabled. <strong>Common errors:</strong> negative or invalid numbers are rejected by the server or browser minimum; a missing second factor is rejected with an MFA message — verify your authenticator and try again.</p>
+<p><strong>Governance caution:</strong> quorum and threshold changes alter how monetary votes are decided. Change them only after a recorded governance decision, and write the proposal reference in the change record if your process requires it.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-settings-light.png" data-dark="screenshots/admin-settings-dark.png" src="screenshots/admin-settings-light.png" alt="Administration Settings tab with Procurement budget, Index, Quorum, Issuance, Extraordinary, Retirement threshold, and XP rate fields" loading="lazy" decoding="async"><figcaption>Organization settings change thresholds, budget, index rules, and the XP rate; saving requires a verified second factor.</figcaption></figure>
+<figure class="guide-shot"><img data-light="screenshots/admin-settings-saved-light.png" data-dark="screenshots/admin-settings-saved-dark.png" src="screenshots/admin-settings-saved-light.png" alt="Settings tab after saving with the Settings saved notice" loading="lazy" decoding="async"><figcaption>Settings saved is recorded in the audit trail with your administrator account.</figcaption></figure>
+<h2 id="deadline-suspensions-admin-with-mfa">Deadline suspensions (ADMIN with MFA)</h2>
+<p>Deadline suspensions are recorded on the <strong>Governance</strong> page, not under Admin.</p>
+<ol><li>Open <strong>Governance</strong> and scroll to <strong>Deadline suspensions</strong>.</li><li>Choose <strong>Scope</strong>: <strong>Organization-wide</strong>, <strong>Bounty</strong>, <strong>Bounty milestone</strong>, or <strong>Individual member</strong>.</li><li>Enter <strong>Member id</strong> for an individual extension or <strong>Bounty or milestone id</strong> for a project-specific extension.</li><li>Enter the <strong>Original deadline</strong> and <strong>Revised deadline</strong> (after the original and in the future).</li><li>Enter a <strong>Reason</strong> of at least 20 characters and press <strong>Record suspension</strong>.</li></ol>
+<p><strong>What happens next:</strong> &quot;Deadline suspension recorded.&quot; The table lists <strong>Scope</strong>, <strong>Member</strong>, <strong>Original</strong>, <strong>Revised</strong>, <strong>Reason</strong>, and <strong>Authorized by</strong>. <strong>Common errors:</strong> &quot;MFA is required to record deadline suspensions.&quot;; &quot;Enter a reason of at least 20 characters.&quot;; &quot;Enter the member id for an individual extension.&quot;; &quot;Enter the bounty or milestone id for a project-specific extension.&quot;</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-deadlines-light.png" data-dark="screenshots/admin-deadlines-dark.png" src="screenshots/admin-deadlines-light.png" alt="Governance page Deadline suspensions panel with Scope, Member id, Bounty or milestone id, deadlines, Reason, and Record suspension" loading="lazy" decoding="async"><figcaption>Deadline extensions are recorded with original and revised times and the authorizing administrator.</figcaption></figure>
+<h2 id="build-lab-authoring-admin">Build Lab authoring (ADMIN)</h2>
+<p>Open <strong>Build Lab → Author</strong>. The tab lists scenarios and provides a form for <strong>Code</strong>, <strong>Title</strong>, <strong>Mode</strong>, <strong>Difficulty</strong>, <strong>Reward XP</strong>, and <strong>Definition JSON</strong> with <strong>Save draft</strong>, <strong>Publish</strong>, <strong>Preview sandbox</strong>, and <strong>New scenario</strong>. Press <strong>Edit</strong> on a scenario to load it (the code locks while editing). Saving creates a new version and unpublishes the scenario until you press <strong>Publish</strong>. Preview starts a sandbox session and never pays XP. <strong>Common errors:</strong> invalid JSON or schema errors are returned with the field message; a code must be a lowercase slug of 3-80 characters.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-buildlab-author-light.png" data-dark="screenshots/admin-buildlab-author-dark.png" src="screenshots/admin-buildlab-author-light.png" alt="Build Lab Author tab with scenario list and definition editor including Save draft, Publish, Preview sandbox, and New scenario" loading="lazy" decoding="async"><figcaption>Authoring validates definitions, saves versions, previews sandbox sessions, and publishes.</figcaption></figure>
+<h2 id="atlas-authoring-and-community-objectives-admin">Atlas authoring and community objectives (ADMIN)</h2>
+<p>Open <strong>Atlas</strong> and scroll to <strong>Atlas authoring</strong>:</p>
+<ol><li><strong>Region draft:</strong> enter <strong>Region code</strong>, <strong>Name</strong>, <strong>Description</strong>, <strong>Sort order</strong>, optional <strong>Season code</strong>, <strong>Season starts</strong>, <strong>Season ends</strong>, press <strong>Save region draft</strong>.</li><li><strong>Challenge draft:</strong> enter <strong>Challenge code</strong>, <strong>Title</strong>, <strong>Prompt</strong>, <strong>Kind</strong> (Coding, Writing, Research, Design, Other), <strong>Difficulty</strong> (Intro, Standard, Advanced, Expert), <strong>XP reward</strong>, <strong>Evidence required</strong>, <strong>Rubric JSON</strong>, press <strong>Save challenge draft</strong>.</li><li><strong>Chapter draft:</strong> enter <strong>Chapter code</strong>, <strong>Region</strong>, <strong>Title</strong>, <strong>Description</strong>, <strong>Knowledge entry</strong>, <strong>Sort order</strong>, <strong>Prerequisite</strong> (None or a chapter), <strong>Scenario</strong> (None or a Build Lab scenario), <strong>Challenge</strong> (None or a challenge), <strong>XP reward</strong>, press <strong>Save chapter draft</strong>.</li><li><strong>Publish:</strong> choose <strong>Content type</strong> (Region, Challenge, Chapter), <strong>Code</strong>, and press <strong>Publish</strong>.</li></ol>
+<p><strong>Community objectives</strong> (also on Atlas): administrators create a shared goal with <strong>Code</strong>, <strong>Title</strong>, <strong>Description</strong>, <strong>Verified source</strong> (Accepted bounty contributions, Accepted Atlas challenges, Completed Build Lab sessions), optional <strong>Source filter</strong>, <strong>Threshold</strong>, <strong>Reward XP per participant</strong>, <strong>Starts</strong>, and <strong>Ends</strong>, then press <strong>Create objective</strong>. Press <strong>Settle</strong> to check and pay a completed objective, or <strong>Cancel</strong> and confirm to stop it (final). <strong>Common errors:</strong> &quot;Code must be a lowercase slug of 3 to 80 characters.&quot;; &quot;Enter a title.&quot;; draft and publish actions return server validation messages.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-atlas-author-light.png" data-dark="screenshots/admin-atlas-author-dark.png" src="screenshots/admin-atlas-author-light.png" alt="Atlas page with Atlas authoring region, challenge, chapter, and publish forms and Community objectives" loading="lazy" decoding="async"><figcaption>Atlas authoring saves drafts, publishes content, and manages community objectives.</figcaption></figure>
+<h2 id="ai-model-pricing-registry-admin-dmc_member">AI model pricing registry (ADMIN, DMC_MEMBER)</h2>
+<p>Open <strong>AI subsidy</strong> and scroll to <strong>Model pricing registry</strong>. Enter <strong>Provider</strong>, <strong>Model</strong>, <strong>Version</strong>, <strong>Input price, USD per million tokens</strong>, <strong>Output price, USD per million tokens</strong>, and <strong>Official reference</strong>, then press <strong>Register model</strong>. <strong>What happens next:</strong> &quot;Model registered.&quot; and the model becomes available in claim forms. Use official price references only; do not invent prices.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-ai-models-light.png" data-dark="screenshots/admin-ai-models-dark.png" src="screenshots/admin-ai-models-light.png" alt="AI subsidy page Model pricing registry form with Provider, Model, Version, token prices, Official reference, and Register model" loading="lazy" decoding="async"><figcaption>Only official model prices belong in the registry; claims compare against them.</figcaption></figure>
+<h2 id="related-guide-pages">Related guide pages</h2>
+<ul><li><a href="records.html">Records, disclosures, and audit</a> to verify changes in the audit trail.</li><li><a href="money.html">Money, treasury, printing, and assets</a> for budget and procurement effects.</li><li><a href="reviews.html">Reviews, complaints, and sanctions</a> for member-facing decisions.</li><li><a href="roles.html">Roles and permissions</a> for which roles see these tools.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="records.html"><span class="guide-pager-label">Previous</span> Records, disclosures, and audit</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS staff guide. Do not share member secrets, recovery codes, or personal data.</p>
+<p class="guide-footer-links"><a href="index.html">Admin guide home</a> <a href="index.html">All admin pages</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

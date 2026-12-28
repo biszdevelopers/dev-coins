@@ -1,6 +1,7 @@
 import { generateIdempotencyKey, get, post, put, withQuery } from "../core/api-client";
 import { featureEnabled, getSession, hasAnyRole } from "../core/application";
 import { renderRewards } from "../core/data-view";
+import { confirmAction, openDialog, promptForText } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -14,12 +15,13 @@ import {
   setHidden,
   setNotice,
   showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatDc, formatUtc, humanize, truncate } from "../core/format";
+import { formatBps, formatDc, formatLocalWithUtc, formatUtc, humanize, truncate } from "../core/format";
 import { readItems, isRecord, readString } from "../core/json";
 import type {
   Bounty,
@@ -46,28 +48,28 @@ interface BountyList {
 
 var statusOptions = [
   { value: "", label: "All statuses" },
-  { value: "DRAFT", label: "DRAFT" },
-  { value: "OPEN", label: "OPEN" },
-  { value: "CLAIMED", label: "CLAIMED" },
-  { value: "SUBMITTED", label: "SUBMITTED" },
-  { value: "UNDER_REVIEW", label: "UNDER_REVIEW" },
-  { value: "ACCEPTED", label: "ACCEPTED" },
-  { value: "REVISION_REQUESTED", label: "REVISION_REQUESTED" },
-  { value: "REJECTED", label: "REJECTED" },
-  { value: "CANCELLED", label: "CANCELLED" },
+  { value: "DRAFT", label: humanize("DRAFT") },
+  { value: "OPEN", label: humanize("OPEN") },
+  { value: "CLAIMED", label: humanize("CLAIMED") },
+  { value: "SUBMITTED", label: humanize("SUBMITTED") },
+  { value: "UNDER_REVIEW", label: humanize("UNDER_REVIEW") },
+  { value: "ACCEPTED", label: humanize("ACCEPTED") },
+  { value: "REVISION_REQUESTED", label: humanize("REVISION_REQUESTED") },
+  { value: "REJECTED", label: humanize("REJECTED") },
+  { value: "CANCELLED", label: humanize("CANCELLED") },
 ];
 
 var difficultyOptions = [
-  { value: "INTRO", label: "INTRO" },
-  { value: "STANDARD", label: "STANDARD" },
-  { value: "ADVANCED", label: "ADVANCED" },
-  { value: "EXPERT", label: "EXPERT" },
+  { value: "INTRO", label: humanize("INTRO") },
+  { value: "STANDARD", label: humanize("STANDARD") },
+  { value: "ADVANCED", label: humanize("ADVANCED") },
+  { value: "EXPERT", label: humanize("EXPERT") },
 ];
 
 var decisionOptions = [
-  { value: "ACCEPTED", label: "ACCEPTED" },
-  { value: "REVISION_REQUESTED", label: "REVISION_REQUESTED" },
-  { value: "REJECTED", label: "REJECTED" },
+  { value: "ACCEPTED", label: humanize("ACCEPTED") },
+  { value: "REVISION_REQUESTED", label: humanize("REVISION_REQUESTED") },
+  { value: "REJECTED", label: humanize("REJECTED") },
 ];
 
 interface MilestoneRowControls {
@@ -186,7 +188,7 @@ export function renderBounties(container: HTMLElement): void {
     showLoading(rewardsBody, "Loading rewards...");
     get<unknown>("/rewards", function (error, data) {
       if (error) {
-        showEmpty(rewardsBody, "Could not load rewards.");
+        showError(rewardsBody, "Could not load rewards.", loadRewards, "/guide/bounties.html");
         return;
       }
       renderRewards(rewardsBody, readItems(data));
@@ -211,6 +213,12 @@ export function renderBounties(container: HTMLElement): void {
   ): HTMLElement {
     var panel = el("div", "panel");
     panel.appendChild(heading("Review a submission", 3));
+    panel.appendChild(
+      paragraph(
+        "Choose a submitted piece of work, record your decision, and score it. An acceptance pays the reward and closes the bounty. A revision request sends the work back to the participant; a rejection ends the review.",
+        "muted small",
+      ),
+    );
     var feedback = alertBox();
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
@@ -249,7 +257,13 @@ export function renderBounties(container: HTMLElement): void {
     var submit = buttonEl("Submit review", "submit", "button-primary");
 
     form.appendChild(formField("Submission", submissionSelect));
-    form.appendChild(formField("Decision", decision));
+    form.appendChild(
+      formField(
+        "Decision",
+        decision,
+        "Accepted pays the reward, revision requested sends the work back, and rejected closes the review.",
+      ),
+    );
 
     var criteria = rubricCriteriaOf(bounty);
     var rubricNames: string[] = [];
@@ -278,7 +292,13 @@ export function renderBounties(container: HTMLElement): void {
         rubricNames.push(criterion.name);
         rubricWeights.push(weight);
         rubricInputs.push(score);
-        form.appendChild(formField(criterion.name + " (weight " + weight + ")", score));
+        form.appendChild(
+          formField(
+            criterion.name + " (weight " + weight + ")",
+            score,
+            "Whole number from 0 to 100.",
+          ),
+        );
       }
       computedTotal = paragraph("Computed total: 0", "muted");
       form.appendChild(computedTotal);
@@ -291,8 +311,16 @@ export function renderBounties(container: HTMLElement): void {
       form.appendChild(formField("Total score", legacyTotal, "Whole number from 0 to 100."));
     }
 
-    form.appendChild(formField("Comments", comments));
-    form.appendChild(formField("Reward amount", reward, "Required for a final acceptance."));
+    form.appendChild(
+      formField("Comments", comments, "Notes shared with the participant."),
+    );
+    form.appendChild(
+      formField(
+        "Reward amount",
+        reward,
+        "In DC. Required for a final acceptance, unless the submission completes a milestone.",
+      ),
+    );
     var payoutHint = paragraph("", "hint");
     form.appendChild(payoutHint);
     form.appendChild(submit);
@@ -471,6 +499,8 @@ export function renderBounties(container: HTMLElement): void {
       );
     });
 
+    panel.appendChild(feedback);
+    panel.appendChild(form);
     return panel;
   }
 
@@ -483,12 +513,14 @@ export function renderBounties(container: HTMLElement): void {
     }
     var seats = typeof team.seats_available === "undefined" ? 0 : Number(team.seats_available);
     var maxSize = typeof team.max_team_size === "undefined" ? 1 : Number(team.max_team_size);
+    var totalShareBps =
+      typeof team.total_share_bps === "undefined" ? 0 : Number(team.total_share_bps);
     panel.appendChild(
       paragraph(
-        "Seats: " + (maxSize - seats) + " of " + maxSize + " filled | Shares total: " +
-          (typeof team.total_share_bps === "undefined" ? 0 : team.total_share_bps) +
-          " bps | Allocation " +
-          (team.allocation_accepted ? "accepted" : "pending consent"),
+        "Seats: " + (maxSize - seats) + " of " + maxSize + " filled | Team shares: " +
+          formatBps(totalShareBps) + " | Allocation " +
+          (team.allocation_accepted ? "accepted" : "pending consent") +
+          ". Team shares split the reward between members and must add up to 10,000 bps (100%).",
         "muted",
       ),
     );
@@ -561,7 +593,7 @@ export function renderBounties(container: HTMLElement): void {
         rows.push([
           memberLabel(member),
           member.is_leader ? "Leader" : "\u2014",
-          String(typeof member.share_bps === "undefined" ? 0 : member.share_bps) + " bps",
+          formatBps(typeof member.share_bps === "undefined" ? 0 : member.share_bps),
           humanize(member.status ? member.status : ""),
           member.allocation_accepted ? "Yes" : "No",
           actions.childNodes.length > 0 ? actions : "\u2014",
@@ -652,23 +684,65 @@ export function renderBounties(container: HTMLElement): void {
       var shareForm = document.createElement("form");
       shareForm.setAttribute("novalidate", "novalidate");
       shareForm.appendChild(heading("Set exact shares", 4));
+      shareForm.appendChild(
+        paragraph(
+          "Enter each active member's share of the reward in basis points (1,000 bps = 10%). Shares must add up to 10,000 bps (100%). After saving, changed members must accept the allocation again.",
+          "muted small",
+        ),
+      );
       var shareRows: ShareRowControls[] = [];
+      var shareTotalHint = paragraph("", "hint");
+      var updateShareTotalHint = function (): void {
+        var total = 0;
+        var totalIndex: number;
+        for (totalIndex = 0; totalIndex < shareRows.length; totalIndex += 1) {
+          var totalRow = shareRows[totalIndex];
+          if (totalRow) {
+            var parsedRow = parseNonNegativeInteger(totalRow.input.value);
+            if (parsedRow.ok) {
+              total += parsedRow.value;
+            }
+          }
+        }
+        shareTotalHint.textContent = "Total: " + formatBps(total);
+      };
+      var addShareRow = function (shareMember: BountyTeamMember, rowNumber: number): void {
+        var shareInput = inputEl("share_member_" + rowNumber, "text");
+        shareInput.setAttribute("inputmode", "numeric");
+        shareInput.value = String(
+          typeof shareMember.share_bps === "undefined" ? 0 : shareMember.share_bps,
+        );
+        var sharePercent = paragraph("", "hint");
+        var updatePercent = function (): void {
+          var parsedShare = parseNonNegativeInteger(shareInput.value);
+          sharePercent.textContent = parsedShare.ok
+            ? "= " + (parsedShare.value / 100).toFixed(2) + "%"
+            : "";
+        };
+        shareInput.addEventListener("input", function () {
+          updatePercent();
+          updateShareTotalHint();
+        });
+        updatePercent();
+        shareRows.push({ memberId: shareMember.member_id, input: shareInput });
+        var shareField = formField(
+          memberLabel(shareMember) + " share (bps)",
+          shareInput,
+          "Whole number from 0 to 10000. 1,000 bps = 10%.",
+        );
+        shareField.appendChild(sharePercent);
+        shareForm.appendChild(shareField);
+      };
       var memberIndex: number;
       for (memberIndex = 0; memberIndex < members.length; memberIndex += 1) {
         var shareMember = members[memberIndex];
         if (!shareMember || shareMember.status !== "ACTIVE") {
           continue;
         }
-        var shareInput = inputEl("share_member_" + memberIndex, "text");
-        shareInput.setAttribute("inputmode", "numeric");
-        shareInput.value = String(
-          typeof shareMember.share_bps === "undefined" ? 0 : shareMember.share_bps,
-        );
-        shareRows.push({ memberId: shareMember.member_id, input: shareInput });
-        shareForm.appendChild(
-          formField(memberLabel(shareMember) + " share (bps)", shareInput, "0 to 10000."),
-        );
+        addShareRow(shareMember, memberIndex);
       }
+      updateShareTotalHint();
+      shareForm.appendChild(shareTotalHint);
       var shareFeedback = alertBox();
       var saveShares = buttonEl("Save shares", "submit");
       shareForm.appendChild(shareFeedback);
@@ -686,7 +760,11 @@ export function renderBounties(container: HTMLElement): void {
           }
           var parsed = parseNonNegativeInteger(shareRow.input.value);
           if (!parsed.ok || parsed.value > 10000) {
-            setNotice(shareFeedback, "Shares must be whole numbers from 0 to 10000.", "error");
+            setNotice(
+              shareFeedback,
+              "Shares must be whole numbers from 0 to 10000 bps (0% to 100%).",
+              "error",
+            );
             shareRow.input.focus();
             return;
           }
@@ -694,7 +772,11 @@ export function renderBounties(container: HTMLElement): void {
           shareTotal += parsed.value;
         }
         if (shareTotal !== 10000) {
-          setNotice(shareFeedback, "Shares must total exactly 10000 basis points.", "error");
+          setNotice(
+            shareFeedback,
+            "Shares must total exactly 10000 basis points (100%).",
+            "error",
+          );
           return;
         }
         saveShares.disabled = true;
@@ -724,6 +806,12 @@ export function renderBounties(container: HTMLElement): void {
   ): HTMLElement {
     var panel = el("div", "panel");
     panel.appendChild(heading("Milestones", 3));
+    panel.appendChild(
+      paragraph(
+        "Milestones are agreed stages of the bounty. Each stage has its own amount and deadline, and the amounts together cannot exceed the maximum reward.",
+        "muted small",
+      ),
+    );
     if (milestones.length === 0) {
       panel.appendChild(paragraph("No milestones defined.", "muted"));
       return panel;
@@ -744,8 +832,8 @@ export function renderBounties(container: HTMLElement): void {
         milestone.title,
         formatDc(milestone.amount_minor),
         humanize(milestone.status ? milestone.status : ""),
-        formatUtc(milestone.deadline),
-        milestone.settled_at ? formatUtc(milestone.settled_at) : "\u2014",
+        formatLocalWithUtc(milestone.deadline),
+        milestone.settled_at ? formatLocalWithUtc(milestone.settled_at) : "\u2014",
       ]);
     }
     panel.appendChild(
@@ -784,10 +872,10 @@ export function renderBounties(container: HTMLElement): void {
     meta.push("Reward: " + rewardRange(bounty));
     meta.push("Max team size: " + (bounty.max_team_size ? bounty.max_team_size : 1));
     if (bounty.deadline) {
-      meta.push("Deadline: " + formatUtc(bounty.deadline));
+      meta.push("Deadline: " + formatLocalWithUtc(bounty.deadline));
     }
     if (bounty.registration_deadline) {
-      meta.push("Registration deadline: " + formatUtc(bounty.registration_deadline));
+      meta.push("Registration deadline: " + formatLocalWithUtc(bounty.registration_deadline));
     }
     if (bounty.reviewer_username) {
       meta.push("Reviewer: " + bounty.reviewer_username);
@@ -888,8 +976,26 @@ export function renderBounties(container: HTMLElement): void {
       }
       var milestoneSelect = selectEl("milestone_id", milestoneOptions);
       var submitButton = buttonEl("Submit work", "submit");
-      submitForm.appendChild(formField("Submission", content, "Describe the delivered work."));
-      submitForm.appendChild(formField("Milestone", milestoneSelect, "Optional milestone this work completes."));
+      submitForm.appendChild(
+        paragraph(
+          "Describe what you finished and submit it for review. Choose a milestone to submit only that stage, or leave the final option to submit the whole bounty.",
+          "muted small",
+        ),
+      );
+      submitForm.appendChild(
+        formField(
+          "Submission",
+          content,
+          "Describe the delivered work. At most 20,000 characters.",
+        ),
+      );
+      submitForm.appendChild(
+        formField(
+          "Milestone",
+          milestoneSelect,
+          "Optional. Pick the milestone this work completes, or leave as a final submission.",
+        ),
+      );
       submitForm.appendChild(submitButton);
       actionsPanel.appendChild(submitFeedback);
       actionsPanel.appendChild(submitForm);
@@ -979,8 +1085,17 @@ export function renderBounties(container: HTMLElement): void {
         return;
       }
       if (error) {
-        showEmpty(detail, "Could not load this bounty.");
         setNotice(sectionError, error.message, "error");
+        showError(
+          detail,
+          "Could not load this bounty.",
+          function () {
+            if (selectedId === id) {
+              loadDetail(id);
+            }
+          },
+          "/guide/bounties.html",
+        );
         return;
       }
       if (!data) {
@@ -1023,7 +1138,7 @@ export function renderBounties(container: HTMLElement): void {
         humanize(bounty.status),
         rewardRange(bounty),
         bounty.max_team_size ? String(bounty.max_team_size) : "1",
-        formatUtc(bounty.deadline),
+        formatLocalWithUtc(bounty.deadline),
         select,
       ]);
     }
@@ -1043,7 +1158,7 @@ export function renderBounties(container: HTMLElement): void {
     get<BountyList>(withQuery("/bounties", [["status", status]]), function (error, data) {
       if (error) {
         setNotice(sectionError, error.message, "error");
-        showEmpty(listBody, "Could not load bounties.");
+        showError(listBody, "Could not load bounties.", loadBounties, "/guide/bounties.html");
         return;
       }
       var items = data && data.items ? data.items : [];
@@ -1078,6 +1193,12 @@ export function renderBounties(container: HTMLElement): void {
     panel.appendChild(
       paragraph("Reviewers and administrators can publish new bounties.", "muted small"),
     );
+    panel.appendChild(
+      paragraph(
+        "Fill in the brief and reward range, then create the bounty. It appears in the bounty list as Open for members to claim. Milestones are optional stages with their own amounts and deadlines.",
+        "muted small",
+      ),
+    );
     var feedback = alertBox();
     var form = document.createElement("form");
     form.setAttribute("novalidate", "novalidate");
@@ -1105,26 +1226,38 @@ export function renderBounties(container: HTMLElement): void {
     form.appendChild(formField("Title", title));
     form.appendChild(formField("Category", category, "For example: EDUCATION, TOOLING, RESEARCH."));
     form.appendChild(formField("Difficulty", difficulty));
-    form.appendChild(formField("Minimum reward", rewardMin, "DC amount."));
-    form.appendChild(formField("Maximum reward", rewardMax, "DC amount, at least the minimum."));
+    form.appendChild(formField("Minimum reward", rewardMin, "Reward in DC, greater than zero."));
+    form.appendChild(formField("Maximum reward", rewardMax, "Reward in DC, at least the minimum reward."));
     form.appendChild(formField("Max team size", maxTeamSize, "Whole number from 1 to 8."));
-    form.appendChild(formField("Deadline", deadline, "Optional. Local date and time."));
     form.appendChild(
-      formField("Registration deadline", registrationDeadline, "Optional. Local date and time."),
+      formField("Deadline", deadline, "Optional. Local date and time. Must be in the future."),
+    );
+    form.appendChild(
+      formField(
+        "Registration deadline",
+        registrationDeadline,
+        "Optional. Local date and time. Must be in the future.",
+      ),
     );
     form.appendChild(formField("Description", description));
     form.appendChild(formField("Objective", objective));
     form.appendChild(formField("Deliverables", deliverables));
     form.appendChild(formField("Acceptance criteria", criteria));
-    form.appendChild(formField("Reviewer username", reviewer, "Optional."));
-    form.appendChild(formField("Envelope proposal ID", envelope, "Optional issuance envelope."));
+    form.appendChild(formField("Reviewer username", reviewer, "Optional. The reviewer judges submissions for this bounty."));
+    form.appendChild(
+      formField(
+        "Envelope proposal ID",
+        envelope,
+        "Optional. Approved spending envelope (a pre-approved limit, not a wallet) that funds this bounty.",
+      ),
+    );
 
     var milestoneRows: MilestoneRowControls[] = [];
     var milestoneContainer = el("div");
     form.appendChild(heading("Milestones", 3));
     form.appendChild(
       paragraph(
-        "Optional individually assessable milestones. Their amounts must stay within the maximum reward.",
+        "Optional milestones are separately assessed stages of the bounty. Each has its own amount and deadline, and their amounts together must stay within the maximum reward.",
         "muted small",
       ),
     );
@@ -1141,10 +1274,14 @@ export function renderBounties(container: HTMLElement): void {
       var milestoneDeadline = inputEl("milestone_deadline_" + ordinal, "datetime-local");
       row.appendChild(formField("Milestone " + ordinal + " title", milestoneTitle));
       row.appendChild(
-        formField("Milestone " + ordinal + " amount", milestoneAmount, "DC amount."),
+        formField("Milestone " + ordinal + " amount", milestoneAmount, "Amount in DC."),
       );
       row.appendChild(
-        formField("Milestone " + ordinal + " deadline", milestoneDeadline, "Optional."),
+        formField(
+          "Milestone " + ordinal + " deadline",
+          milestoneDeadline,
+          "Optional. Local date and time.",
+        ),
       );
       var remove = buttonEl("Remove", "button");
       row.appendChild(remove);
@@ -1377,7 +1514,7 @@ function renderDefences(): HTMLElement {
   panel.appendChild(heading("Demonstrations and defences", 2));
   panel.appendChild(
     paragraph(
-      "A reviewer schedules a defence within five days, asks questions, and records the understanding score. The participant answers or declines.",
+      "A defence is a short question-and-answer check before a final review decision. A reviewer schedules it within five days, asks questions, and records an understanding score from 0 to 100. The participant answers the questions or declines the defence.",
       "muted small",
     ),
   );
@@ -1405,10 +1542,30 @@ function renderDefences(): HTMLElement {
     );
     var notes = textAreaEl("notes", 2);
     var submit = buttonEl("Schedule defence", "submit", "button-primary");
-    form.appendChild(formField("Submission id", submission));
-    form.appendChild(formField("Scheduled at", scheduled));
-    form.appendChild(formField("Mode", mode));
-    form.appendChild(formField("Notes", notes));
+    form.appendChild(
+      paragraph(
+        "Schedule a defence for a submission under review. The participant is notified and can answer questions on this page. The time must be in the future and within five days.",
+        "muted small",
+      ),
+    );
+    form.appendChild(
+      formField("Submission id", submission, "ID of the submission under review."),
+    );
+    form.appendChild(
+      formField(
+        "Scheduled at",
+        scheduled,
+        "Local date and time. Must be in the future and within five days.",
+      ),
+    );
+    form.appendChild(
+      formField(
+        "Mode",
+        mode,
+        "In person is face to face, remote is a live call, and asynchronous means written answers.",
+      ),
+    );
+    form.appendChild(formField("Notes", notes, "Optional context for the participant."));
     form.appendChild(submit);
     panel.appendChild(form);
     form.addEventListener("submit", function (event) {
@@ -1460,8 +1617,22 @@ function renderDefences(): HTMLElement {
     var reproducibility = textAreaEl("reproducibility_record", 2);
     var isolated = textAreaEl("isolated_execution", 2);
     var saveVerification = buttonEl("Save verification", "submit", "button-primary");
-    verificationForm.appendChild(formField("Submission id", verificationSubmission));
-    verificationForm.appendChild(formField("Manual test record", manualRecord));
+    verificationForm.appendChild(
+      paragraph(
+        "Record what you checked for this submission: manual tests, acceptance checklist, source inspection, benchmarks, reproducibility, and isolated execution. Saved records stay with the submission for reviewers and auditors.",
+        "muted small",
+      ),
+    );
+    verificationForm.appendChild(
+      formField(
+        "Submission id",
+        verificationSubmission,
+        "ID of the submission under review.",
+      ),
+    );
+    verificationForm.appendChild(
+      formField("Manual test record", manualRecord, "What you ran and what you saw."),
+    );
     verificationForm.appendChild(formField("Acceptance checklist", checklist));
     verificationForm.appendChild(formField("Source inspection", sourceInspection));
     verificationForm.appendChild(formField("Benchmark evidence", benchmark));
@@ -1512,8 +1683,8 @@ function renderDefences(): HTMLElement {
     showLoading(listBody, "Loading defences...");
     get<unknown>("/defences", function (error, data) {
       if (error) {
-        showEmpty(listBody, "Could not load defences.");
         setNotice(notice, error.message, "error");
+        showError(listBody, "Could not load defences.", loadDefences, "/guide/bounties.html");
         return;
       }
       var items = readItems(data);
@@ -1534,10 +1705,10 @@ function renderDefences(): HTMLElement {
           paragraph(
             readString(item, "participant") + " - " +
               humanize(readString(item, "mode")) + " - " +
-              formatUtc(readString(item, "scheduled_at")) + " - " +
+              formatLocalWithUtc(readString(item, "scheduled_at")) + " - " +
               humanize(readString(item, "status")) +
               (item["understanding_score"] != null
-                ? " - understanding " + String(item["understanding_score"])
+                ? " - understanding score " + String(item["understanding_score"]) + "/100"
                 : ""),
             "muted small",
           ),
@@ -1567,22 +1738,43 @@ function renderDefences(): HTMLElement {
               if (!questionId || !targetDefenceId) {
                 return;
               }
-              var response = window.prompt("Your answer:");
-              if (!response || !response.trim()) {
-                return;
-              }
-              button.disabled = true;
-              post<unknown>(
-                "/defences/" + encodeURIComponent(targetDefenceId) + "/responses",
-                { question_id: questionId, response: response.trim() },
-                function (answerError) {
-                  button.disabled = false;
-                  if (answerError) {
-                    setNotice(notice, answerError.message, "error");
+              var answerQuestionId: string = questionId;
+              var answerDefenceId: string = targetDefenceId;
+              promptForText(
+                {
+                  title: "Answer defence question",
+                  message:
+                    "Your answer is recorded for the reviewer. Answer in your own words.",
+                  confirmLabel: "Submit answer",
+                  fields: [
+                    {
+                      name: "response",
+                      label: "Your answer",
+                      type: "textarea",
+                      required: true,
+                      maxLength: 10000,
+                      hint: "At most 10,000 characters.",
+                    },
+                  ],
+                },
+                function (response) {
+                  if (!response || !response.trim()) {
                     return;
                   }
-                  setNotice(notice, "Answer recorded.", "success");
-                  loadDefences();
+                  button.disabled = true;
+                  post<unknown>(
+                    "/defences/" + encodeURIComponent(answerDefenceId) + "/responses",
+                    { question_id: answerQuestionId, response: response.trim() },
+                    function (answerError) {
+                      button.disabled = false;
+                      if (answerError) {
+                        setNotice(notice, answerError.message, "error");
+                        return;
+                      }
+                      setNotice(notice, "Answer recorded.", "success");
+                      loadDefences();
+                    },
+                  );
                 },
               );
             });
@@ -1598,22 +1790,43 @@ function renderDefences(): HTMLElement {
             if (!targetDefenceId) {
               return;
             }
-            var question = window.prompt("Question for the participant:");
-            if (!question || question.trim().length < 10) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/defences/" + encodeURIComponent(targetDefenceId) + "/questions",
-              { question: question.trim() },
-              function (askError) {
-                button.disabled = false;
-                if (askError) {
-                  setNotice(notice, askError.message, "error");
+            var askDefenceId: string = targetDefenceId;
+            promptForText(
+              {
+                title: "Ask a defence question",
+                message:
+                  "The participant sees this question on this page and answers it before you record the outcome.",
+                confirmLabel: "Add question",
+                fields: [
+                  {
+                    name: "question",
+                    label: "Question for the participant",
+                    type: "textarea",
+                    required: true,
+                    minLength: 10,
+                    maxLength: 5000,
+                    hint: "At least 10 characters. Ask one clear question about the work.",
+                  },
+                ],
+              },
+              function (question) {
+                if (!question || question.trim().length < 10) {
                   return;
                 }
-                setNotice(notice, "Question added.", "success");
-                loadDefences();
+                button.disabled = true;
+                post<unknown>(
+                  "/defences/" + encodeURIComponent(askDefenceId) + "/questions",
+                  { question: question.trim() },
+                  function (askError) {
+                    button.disabled = false;
+                    if (askError) {
+                      setNotice(notice, askError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Question added.", "success");
+                    loadDefences();
+                  },
+                );
               },
             );
           });
@@ -1627,32 +1840,74 @@ function renderDefences(): HTMLElement {
             if (!targetDefenceId) {
               return;
             }
-            var scoreText = window.prompt("Understanding score 0-100:");
-            var score = parseInt(scoreText || "", 10);
-            if (isNaN(score) || score < 0 || score > 100) {
-              return;
-            }
-            var outcome = window.prompt("Outcome note:");
-            if (!outcome || outcome.trim().length < 3) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/defences/" + encodeURIComponent(targetDefenceId) + "/complete",
-              {
-                understanding_score: score,
-                outcome_note: outcome.trim(),
-              },
-              function (finishError) {
-                button.disabled = false;
-                if (finishError) {
-                  setNotice(notice, finishError.message, "error");
-                  return;
-                }
-                setNotice(notice, "Defence outcome recorded.", "success");
-                loadDefences();
-              },
-            );
+            var outcomeDefenceId: string = targetDefenceId;
+            var openOutcome = function (scoreValue: string, noteValue: string): void {
+              openDialog(
+                {
+                  title: "Record defence outcome",
+                  message:
+                    "Record the understanding score and a short outcome note. The participant is notified when the defence is completed.",
+                  confirmLabel: "Record outcome",
+                  fields: [
+                    {
+                      name: "understanding_score",
+                      label: "Understanding score (0-100)",
+                      value: scoreValue,
+                      inputMode: "numeric",
+                      required: true,
+                      hint: "Whole number from 0 to 100.",
+                    },
+                    {
+                      name: "outcome_note",
+                      label: "Outcome note",
+                      type: "textarea",
+                      value: noteValue,
+                      required: true,
+                      minLength: 3,
+                      hint: "At least 3 characters. Summarize how the defence went.",
+                    },
+                  ],
+                },
+                function (result) {
+                  if (!result) {
+                    return;
+                  }
+                  var scoreText = result.values["understanding_score"];
+                  var outcome = result.values["outcome_note"];
+                  var score = parseInt(scoreText || "", 10);
+                  if (isNaN(score) || score < 0 || score > 100) {
+                    setNotice(
+                      notice,
+                      "Understanding score must be a whole number from 0 to 100.",
+                      "error",
+                    );
+                    openOutcome(scoreText || "", outcome || "");
+                    return;
+                  }
+                  if (!outcome || outcome.trim().length < 3) {
+                    return;
+                  }
+                  button.disabled = true;
+                  post<unknown>(
+                    "/defences/" + encodeURIComponent(outcomeDefenceId) + "/complete",
+                    {
+                      understanding_score: score,
+                      outcome_note: outcome.trim(),
+                    },
+                    function (finishError) {
+                      button.disabled = false;
+                      if (finishError) {
+                        setNotice(notice, finishError.message, "error");
+                        return;
+                      }
+                      setNotice(notice, "Defence outcome recorded.", "success");
+                      loadDefences();
+                    },
+                  );
+                },
+              );
+            };
+            openOutcome("", "");
           });
           block.appendChild(finish);
         }
@@ -1663,21 +1918,34 @@ function renderDefences(): HTMLElement {
           decline.addEventListener("click", function (event) {
             var button = event.currentTarget as HTMLButtonElement;
             var targetDefenceId = button.getAttribute("data-defence-id");
-            if (!targetDefenceId || !window.confirm("Decline the required defence?")) {
+            if (!targetDefenceId) {
               return;
             }
-            button.disabled = true;
-            post<unknown>(
-              "/defences/" + encodeURIComponent(targetDefenceId) + "/decline",
-              {},
-              function (declineError) {
-                button.disabled = false;
-                if (declineError) {
-                  setNotice(notice, declineError.message, "error");
-                  return;
-                }
-                setNotice(notice, "Defence declined.", "success");
-                loadDefences();
+            var declineDefenceId: string = targetDefenceId;
+            confirmAction(
+              {
+                title: "Decline defence",
+                message:
+                  "Declining closes this defence and records an understanding score of 0 with the note \"Participant declined the required defence.\" This cannot be undone.",
+                confirmLabel: "Decline defence",
+                cancelLabel: "Keep defence",
+                tone: "danger",
+              },
+              function () {
+                button.disabled = true;
+                post<unknown>(
+                  "/defences/" + encodeURIComponent(declineDefenceId) + "/decline",
+                  {},
+                  function (declineError) {
+                    button.disabled = false;
+                    if (declineError) {
+                      setNotice(notice, declineError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Defence declined.", "success");
+                    loadDefences();
+                  },
+                );
               },
             );
           });
@@ -1705,6 +1973,12 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
       "muted small",
     ),
   );
+  panel.appendChild(
+    paragraph(
+      "Fill in the form and submit it for reviewer approval. A reviewer can accept the proposal, opening a content bounty with a reward range, or reject it with a reason.",
+      "muted small",
+    ),
+  );
   var notice = alertBox();
   var form = document.createElement("form");
   form.setAttribute("novalidate", "novalidate");
@@ -1728,11 +2002,17 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
   var license = inputEl("license", "text");
   var attribution = inputEl("attribution", "text");
   var submit = buttonEl("Submit proposal", "submit", "button-primary");
-  form.appendChild(formField("Kind", kind));
-  form.appendChild(formField("Title", title));
-  form.appendChild(formField("Description", description));
-  form.appendChild(formField("License", license, "Optional. State the license for accepted work."));
-  form.appendChild(formField("Attribution", attribution, "Optional. Name the original creator."));
+  form.appendChild(formField("Kind", kind, "The type of content this proposal is for."));
+  form.appendChild(formField("Title", title, "Short name for the proposal. At most 200 characters."));
+  form.appendChild(
+    formField(
+      "Description",
+      description,
+      "What you propose and why it fits. At least 20 characters, at most 20,000.",
+    ),
+  );
+  form.appendChild(formField("License", license, "Optional. State the license for accepted work. At most 200 characters."));
+  form.appendChild(formField("Attribution", attribution, "Optional. Name the original creator. At most 200 characters."));
   form.appendChild(submit);
   panel.appendChild(notice);
   panel.appendChild(form);
@@ -1747,8 +2027,13 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
     showLoading(listBody, "Loading proposals...");
     get<unknown>("/content/proposals", function (error, data) {
       if (error) {
-        showEmpty(listBody, "Could not load content proposals.");
         setNotice(notice, error.message, "error");
+        showError(
+          listBody,
+          "Could not load content proposals.",
+          loadProposals,
+          "/guide/bounties.html",
+        );
         return;
       }
       var items = readItems(data);
@@ -1779,33 +2064,63 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
             if (!id) {
               return;
             }
-            var minimumText = window.prompt("Minimum reward in DC:", "30");
-            var maximumText = window.prompt("Maximum reward in DC:", "100");
-            var minimum = parseDc(minimumText || "", false);
-            var maximum = parseDc(maximumText || "", false);
-            if (!minimum.ok || !maximum.ok || maximum.value < minimum.value) {
-              setNotice(notice, "Enter a valid reward range.", "error");
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/content/proposals/" + encodeURIComponent(id) + "/review",
+            var proposalId: string = id;
+            openDialog(
               {
-                decision: "ACCEPTED",
-                note: "Accepted as a content bounty.",
-                reward_min: minimum.value,
-                reward_max: maximum.value,
-                difficulty: "STANDARD",
+                title: "Accept proposal and open bounty",
+                message:
+                  "Accepting turns this proposal into an open content bounty with difficulty Standard. Set the reward range for the new bounty in DC.",
+                confirmLabel: "Accept proposal",
+                fields: [
+                  {
+                    name: "reward_min",
+                    label: "Minimum reward in DC",
+                    value: "30",
+                    inputMode: "decimal",
+                    required: true,
+                    hint: "Greater than zero, with up to two decimal places.",
+                  },
+                  {
+                    name: "reward_max",
+                    label: "Maximum reward in DC",
+                    value: "100",
+                    inputMode: "decimal",
+                    required: true,
+                    hint: "At least the minimum reward.",
+                  },
+                ],
               },
-              function (reviewError) {
-                button.disabled = false;
-                if (reviewError) {
-                  setNotice(notice, reviewError.message, "error");
+              function (result) {
+                if (!result) {
                   return;
                 }
-                setNotice(notice, "Proposal accepted and bounty opened.", "success");
-                loadProposals();
-                reloadBounties();
+                var minimum = parseDc(result.values["reward_min"] || "", false);
+                var maximum = parseDc(result.values["reward_max"] || "", false);
+                if (!minimum.ok || !maximum.ok || maximum.value < minimum.value) {
+                  setNotice(notice, "Enter a valid reward range.", "error");
+                  return;
+                }
+                button.disabled = true;
+                post<unknown>(
+                  "/content/proposals/" + encodeURIComponent(proposalId) + "/review",
+                  {
+                    decision: "ACCEPTED",
+                    note: "Accepted as a content bounty.",
+                    reward_min: minimum.value,
+                    reward_max: maximum.value,
+                    difficulty: "STANDARD",
+                  },
+                  function (reviewError) {
+                    button.disabled = false;
+                    if (reviewError) {
+                      setNotice(notice, reviewError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Proposal accepted and bounty opened.", "success");
+                    loadProposals();
+                    reloadBounties();
+                  },
+                );
               },
             );
           });
@@ -1819,22 +2134,44 @@ function renderContentProposals(reloadBounties: () => void): HTMLElement {
             if (!id) {
               return;
             }
-            var note = window.prompt("Reason for rejecting the proposal:");
-            if (!note || note.trim().length < 10) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/content/proposals/" + encodeURIComponent(id) + "/review",
-              { decision: "REJECTED", note: note.trim() },
-              function (reviewError) {
-                button.disabled = false;
-                if (reviewError) {
-                  setNotice(notice, reviewError.message, "error");
+            var rejectProposalId: string = id;
+            promptForText(
+              {
+                title: "Reject proposal",
+                message:
+                  "The rejection reason is recorded with the proposal. The proposal will not become a bounty.",
+                confirmLabel: "Reject proposal",
+                cancelLabel: "Keep proposal",
+                tone: "danger",
+                fields: [
+                  {
+                    name: "note",
+                    label: "Reason for rejecting the proposal",
+                    type: "textarea",
+                    required: true,
+                    minLength: 10,
+                    hint: "At least 10 characters. Explain what needs to change.",
+                  },
+                ],
+              },
+              function (note) {
+                if (!note || note.trim().length < 10) {
                   return;
                 }
-                setNotice(notice, "Proposal rejected.", "success");
-                loadProposals();
+                button.disabled = true;
+                post<unknown>(
+                  "/content/proposals/" + encodeURIComponent(rejectProposalId) + "/review",
+                  { decision: "REJECTED", note: note.trim() },
+                  function (reviewError) {
+                    button.disabled = false;
+                    if (reviewError) {
+                      setNotice(notice, reviewError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Proposal rejected.", "success");
+                    loadProposals();
+                  },
+                );
               },
             );
           });

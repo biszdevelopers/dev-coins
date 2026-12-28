@@ -1,0 +1,13 @@
+Browse bounties
+Filter the list, open a bounty, and read the reward, rubric, and deadline.
+The seeded open bounty is ready to review as Alice.
+
+- The Bounties page lists open work and opens the first bounty automatically.
+- Filter the list to OPEN bounties and refresh rewards.
+- Open the bounty detail and check the reward range, rubric, and deadline.
+- Use Content proposals to suggest original club content.
+
+Result: Bounty and proposal form reviewed
+- The OPEN filter showed the seeded bounty worth 5.00 to 20.00 DC.
+- The detail panel listed deliverables, acceptance criteria, and the rubric.
+- The Content proposals panel is ready to submit a member suggestion.

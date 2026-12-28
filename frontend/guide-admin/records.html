@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d4d0c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#152238" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Staff guide for publishing disclosures, reading the audit trail and recent activity, and reading supply, analytics, and audit reports.">
+<title>Records, disclosures, and audit - DCMS Admin Guide</title>
+<link rel="icon" href="data:,">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body class="guide-body" data-guide-kind="admin">
+<a class="guide-skip-link" href="#guide-main">Skip to content</a>
+<header class="guide-header">
+<div class="guide-wrap guide-header-inner">
+<div class="guide-brand-wrap">
+<a class="guide-logo" href="/" data-app-link="back">DCMS</a>
+<span class="guide-brand-sep" aria-hidden="true">/</span>
+<a class="guide-brand" href="index.html">Admin guide</a>
+<span class="guide-badge">Admin guide</span>
+</div>
+<div class="guide-header-actions">
+<a class="guide-header-link" href="/" data-app-link="back">Back to DCMS</a>
+<button type="button" class="guide-theme-toggle" data-theme-toggle>Dark mode</button>
+</div>
+</div>
+</header>
+<section class="guide-searchbar" aria-label="Guide search">
+<div class="guide-wrap">
+<form class="guide-search" role="search" data-guide-search action="index.html" method="get">
+<label class="guide-search-label" for="guide-search-input">Search this guide</label>
+<input id="guide-search-input" name="q" type="search" autocomplete="off" placeholder="Try members, password reset, sanctions, or audit">
+<button type="submit" class="guide-button guide-search-button">Search</button>
+</form>
+<div class="guide-search-results" data-guide-results role="region" aria-live="polite" aria-label="Search results" hidden></div>
+</div>
+</section>
+<div class="guide-wrap guide-layout">
+<button type="button" class="guide-nav-toggle" data-guide-nav-toggle aria-expanded="false" aria-controls="guide-sidebar">Contents</button>
+<aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar>
+<nav class="guide-nav" aria-label="Guide contents"><div class="guide-nav-group"><h2 class="guide-nav-title">Start here</h2><ul class="guide-nav-list"><li><a href="index.html">Admin guide</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">People</h2><ul class="guide-nav-list"><li><a href="members.html">Members and accounts</a></li><li><a href="roles.html">Roles and permissions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Review</h2><ul class="guide-nav-list"><li><a href="reviews.html">Reviews, complaints, and sanctions</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Money</h2><ul class="guide-nav-list"><li><a href="money.html">Money, treasury, printing, and assets</a></li></ul></div><div class="guide-nav-group"><h2 class="guide-nav-title">Records and system</h2><ul class="guide-nav-list"><li><a href="records.html" class="active" aria-current="page">Records, disclosures, and audit</a></li><li><a href="system.html">System settings and content tools</a></li></ul></div></nav>
+</aside>
+<main class="guide-main" id="guide-main">
+<nav class="guide-breadcrumbs" aria-label="Breadcrumb">
+<ol>
+<li><a href="index.html">Admin guide home</a></li>
+<li><span>Records and system</span></li>
+<li aria-current="page">Records, disclosures, and audit</li>
+</ol>
+</nav>
+<article class="guide-article">
+<h1 id="records-disclosures-and-audit">Records, disclosures, and audit</h1>
+<p>This page covers records that explain what happened and what the organization has told members: <strong>Disclosures</strong>, the <strong>Audit</strong> tab, the <strong>Overview</strong> recent activity table, and the staff reports on <strong>Analytics</strong>.</p>
+<p><strong>Who can read this page:</strong> ADMIN, AUDITOR. <strong>Who can perform the actions:</strong> ADMIN publishes disclosures; ADMIN and AUDITOR read the audit trail and reports. <strong>Before you start:</strong> treat audit payloads and member references as confidential; quote only what is needed for the task.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-disclosures-light.png" data-dark="screenshots/admin-disclosures-dark.png" src="screenshots/admin-disclosures-light.png" alt="Administration Operations tab Publish a disclosure panel with Title, Body, Effective at, and Publish disclosure" loading="lazy" decoding="async"><figcaption>Disclosures are official member-facing notices; publishing creates a new version that takes effect at the chosen time.</figcaption></figure>
+<h2 id="publish-a-disclosure-admin">Publish a disclosure (ADMIN)</h2>
+<ol><li>Open <strong>Admin → Operations</strong> and find <strong>Publish a disclosure</strong>.</li><li>Enter a <strong>Title</strong> (up to 200 characters).</li><li>Enter the <strong>Body</strong> (up to 20,000 characters). Plain text is shown as written; keep it factual and specific.</li><li>Optionally set <strong>Effective at</strong> (local date and time). Leave it empty to make the disclosure effective now.</li><li>Press <strong>Publish disclosure</strong>.</li></ol>
+<p><strong>What happens next:</strong> the notice says &quot;Disclosure published. Version N.&quot; Every active disclosure appears to members on the <strong>Dashboard</strong> in the <strong>Disclosures</strong> panel with its version, effective date, and body. Publishing again creates a new version; do not paste secrets or personal data into a disclosure.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-disclosures-published-light.png" data-dark="screenshots/admin-disclosures-published-dark.png" src="screenshots/admin-disclosures-published-light.png" alt="Publish a disclosure panel after publishing with the Disclosure published notice and version number" loading="lazy" decoding="async"><figcaption>A published disclosure shows its version in the confirmation and appears on every member Dashboard.</figcaption></figure>
+<figure class="guide-video" data-video="admin-disclosures"><video controls preload="none" poster="media/admin-disclosures.jpg" aria-label="Publish a member disclosure"><source src="media/admin-disclosures.mp4" type="video/mp4"><track kind="captions" src="media/admin-disclosures.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-disclosures.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Publish a member disclosure</span> <span class="guide-video-links"><a href="media/admin-disclosures.txt">Read transcript</a> <a href="media/admin-disclosures.vtt">Captions</a> <a href="media/admin-disclosures.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Enter a title.&quot;; &quot;Title must be 200 characters or fewer.&quot;; &quot;Enter body text.&quot;; &quot;Body must be 20000 characters or fewer.&quot;; &quot;Enter a valid date and time.&quot; for an invalid effective time. If the panel does not appear, confirm you are an administrator; disclosures are admin-only.</p>
+<h2 id="read-the-audit-trail-admin-auditor">Read the audit trail (ADMIN, AUDITOR)</h2>
+<ol><li>Open <strong>Admin</strong> and choose the <strong>Audit</strong> tab.</li><li>Press <strong>Refresh</strong> to reload the latest 100 events.</li><li>Read the table: <strong>When</strong> (UTC), <strong>Actor</strong> (username or &quot;system&quot;), <strong>Event</strong> (humanized event type with a short payload summary), and <strong>Reference</strong> (type and id).</li></ol>
+<p>Events are append-only: the UI offers no edit or delete. Use the reference type and id to find the related member, bounty, order, or setting. If an event payload is long it is truncated in the table (160 characters plus &quot;...&quot;); use the reference and other records to see details.</p>
+<figure class="guide-shot"><img data-light="screenshots/admin-audit-light.png" data-dark="screenshots/admin-audit-dark.png" src="screenshots/admin-audit-light.png" alt="Administration Audit tab with Refresh button and audit table showing When, Actor, Event, and Reference" loading="lazy" decoding="async"><figcaption>The audit trail lists append-only events with actor, humanized event type, payload summary, and reference.</figcaption></figure>
+<figure class="guide-video" data-video="admin-audit"><video controls preload="none" poster="media/admin-audit.jpg" aria-label="Read the audit trail and refresh events"><source src="media/admin-audit.mp4" type="video/mp4"><track kind="captions" src="media/admin-audit.vtt" srclang="en" label="English captions"><p>Your browser cannot play this video. <a href="media/admin-audit.mp4">Download the video</a>.</p></video><figcaption><span class="guide-video-title">Watch demo: Read the audit trail and refresh events</span> <span class="guide-video-links"><a href="media/admin-audit.txt">Read transcript</a> <a href="media/admin-audit.vtt">Captions</a> <a href="media/admin-audit.mp4">Download video</a></span></figcaption></figure>
+<p><strong>Common errors:</strong> &quot;Could not load audit trail.&quot; — reload or sign in again. Auditors have read-only access; no action buttons appear here.</p>
+<h2 id="overview-recent-activity-admin-auditor">Overview recent activity (ADMIN, AUDITOR)</h2>
+<p>The <strong>Admin → Overview</strong> tab shows deployment statistics (<strong>Engine</strong>, <strong>Database size</strong>, <strong>Members</strong> active count, <strong>Wallets</strong>, <strong>Ledger transactions</strong>, <strong>Active sessions</strong>, <strong>Audit events</strong>, <strong>Migrations applied</strong>, <strong>Integrity</strong>, <strong>Disabled features</strong>, <strong>Maintenance mode</strong>) and the <strong>Recent activity</strong> table with <strong>When</strong>, <strong>Actor</strong>, <strong>Event</strong>, and <strong>Reference</strong>. Use it as a quick health check before deeper investigation. If <strong>Maintenance mode</strong> reads on, check the maintenance flag explanation in <a href="system.html">System settings and content tools</a>.</p>
+<h2 id="reports-on-analytics-admin-auditor-dmc_member-evaluator">Reports on Analytics (ADMIN, AUDITOR, DMC_MEMBER, EVALUATOR)</h2>
+<ol><li>Open <strong>Analytics</strong> from <strong>Your account</strong>.</li><li>Read the public <strong>Price index</strong> panel (snapshot, basket, observations).</li><li>Staff roles also see:<ul><li><strong>Supply report</strong> — supply, issuance, and retirement figures.</li><li><strong>Analytics report</strong> — economy activity summaries.</li><li><strong>Audit events</strong> — the latest 50 audit events.</li></ul></li><li>If a panel shows &quot;Could not load this report.&quot; or &quot;No report data available.&quot;, reload or check your session.</li></ol>
+<figure class="guide-shot"><img data-light="screenshots/admin-reports-light.png" data-dark="screenshots/admin-reports-dark.png" src="screenshots/admin-reports-light.png" alt="Analytics page with Supply report, Analytics report, and Audit events panels visible to staff" loading="lazy" decoding="async"><figcaption>Staff roles see the Supply report, Analytics report, and Audit events on Analytics.</figcaption></figure>
+<h2 id="records-checklist-for-investigations">Records checklist for investigations</h2>
+<ol><li>Start from the record (member, bounty, order, complaint) and note its reference id.</li><li>Search the <strong>Audit</strong> tab by actor, event, or reference. Refresh if the action was recent.</li><li>Read the <strong>Overview → Recent activity</strong> for a quick sequence of events.</li><li>For money questions, read <strong>Analytics → Supply report</strong> and the relevant <strong>Treasury</strong> or <strong>Assets</strong> table.</li><li>Record your findings in the relevant complaint resolution, abuse flag review, sanction note, or disclosure. Do not edit or delete records directly in the database.</li></ol>
+<h2 id="related-guide-pages">Related guide pages</h2>
+<ul><li><a href="reviews.html">Reviews, complaints, and sanctions</a> for recording outcomes.</li><li><a href="money.html">Money, treasury, printing, and assets</a> for the records behind money events.</li><li><a href="system.html">System settings and content tools</a> for settings and flags that appear in the audit trail.</li><li><a href="members.html">Members and accounts</a> for account actions.</li></ul>
+</article>
+<nav class="guide-pager" aria-label="Previous and next pages"><a class="guide-pager-prev" href="money.html"><span class="guide-pager-label">Previous</span> Money, treasury, printing, and assets</a><a class="guide-pager-next" href="system.html"><span class="guide-pager-label">Next</span> System settings and content tools</a></nav>
+</main>
+</div>
+<footer class="guide-footer">
+<div class="guide-wrap">
+<p>DCMS staff guide. Do not share member secrets, recovery codes, or personal data.</p>
+<p class="guide-footer-links"><a href="index.html">Admin guide home</a> <a href="index.html">All admin pages</a> <a href="/" data-app-link="back">Back to DCMS</a></p>
+</div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,11 @@
+Review quarantined evidence
+Uploads stay quarantined until an administrator or auditor records a decision.
+Alice uploaded two evidence files from her Evidence screen.
+
+- Choose a quarantined file, then set a decision and reason.
+- Select Record review to save the decision.
+- Review the second file as Verified so it can be used.
+
+Result: Evidence reviewed
+- Attendance notes were marked Insufficient with a reason.
+- The sign-in scan was Verified and is now usable under its visibility.

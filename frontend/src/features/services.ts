@@ -1,5 +1,7 @@
 import { get, post } from "../core/api-client";
 import { getSession, hasAnyRole } from "../core/application";
+import { confirmAction, promptForText } from "../core/dialogs";
+import type { DialogOptions } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -10,13 +12,13 @@ import {
   inputEl,
   paragraph,
   setNotice,
-  showEmpty,
+  showError,
   showLoading,
   tableEl,
   textAreaEl,
   wrapTable,
 } from "../core/dom";
-import { formatDc, formatUtc, humanize, truncate } from "../core/format";
+import { formatDc, formatLocalWithUtc, humanize, truncate } from "../core/format";
 import { isRecord, readItems, readString } from "../core/json";
 import { parseDc } from "../core/validation";
 
@@ -24,8 +26,14 @@ export function renderServices(container: HTMLElement): void {
   container.appendChild(heading("Service marketplace", 1));
   container.appendChild(
     paragraph(
-      "Offer an educational or technical service with a defined scope, deliverable, price, and completion conditions. Payment is held in escrow until the buyer confirms completion.",
+      "Offer an educational or technical service with a defined scope, deliverable, price, and completion conditions. Payment is held in escrow until the buyer confirms completion: escrow means the system keeps the buyer's DC safe until the buyer confirms or a dispute is resolved.",
       "muted",
+    ),
+  );
+  container.appendChild(
+    paragraph(
+      "To offer a service, describe what you will do, what you will deliver, and how the buyer can tell it is complete. Buyers order from your listing; you mark delivery, then the buyer confirms before escrow releases the DC.",
+      "muted small",
     ),
   );
 
@@ -69,6 +77,12 @@ export function renderServices(container: HTMLElement): void {
 
   var orderPanel = el("div", "panel");
   orderPanel.appendChild(heading("Orders", 2));
+  orderPanel.appendChild(
+    paragraph(
+      "Providers mark work delivered; buyers confirm completion to release escrow. Either side can open a dispute, which an administrator or evaluator resolves.",
+      "muted small",
+    ),
+  );
   orderPanel.appendChild(ordersBody);
   container.appendChild(orderPanel);
 
@@ -76,7 +90,15 @@ export function renderServices(container: HTMLElement): void {
     showLoading(listingsBody, "Loading service listings...");
     get<unknown>("/services/listings", function (error, data) {
       if (error) {
-        showEmpty(listingsBody, "Could not load service listings.");
+        showError(
+          listingsBody,
+          "Could not load service listings.",
+          function () {
+            setNotice(notice, "", "error");
+            loadListings();
+          },
+          "/guide/services.html",
+        );
         setNotice(notice, error.message, "error");
         return;
       }
@@ -102,22 +124,33 @@ export function renderServices(container: HTMLElement): void {
           order.addEventListener("click", function (event) {
             var button = event.currentTarget as HTMLButtonElement;
             var id = button.getAttribute("data-listing-id");
-            if (!id || !window.confirm("Place this service order and hold the DC in escrow?")) {
+            if (!id) {
               return;
             }
-            button.disabled = true;
-            post<unknown>(
-              "/services/listings/" + encodeURIComponent(id) + "/orders",
-              {},
-              function (orderError) {
-                button.disabled = false;
-                if (orderError) {
-                  setNotice(notice, orderError.message, "error");
-                  return;
-                }
-                setNotice(notice, "Order placed and DC held in escrow.", "success");
-                loadListings();
-                loadOrders();
+            var listingId = id;
+            confirmAction(
+              {
+                title: "Place this service order?",
+                message: "Your DC is held in escrow while the provider completes the work. It is released to the provider when you confirm completion.",
+                confirmLabel: "Order service",
+                cancelLabel: "Not now",
+              },
+              function () {
+                button.disabled = true;
+                post<unknown>(
+                  "/services/listings/" + encodeURIComponent(listingId) + "/orders",
+                  {},
+                  function (orderError) {
+                    button.disabled = false;
+                    if (orderError) {
+                      setNotice(notice, orderError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Order placed and DC held in escrow.", "success");
+                    loadListings();
+                    loadOrders();
+                  },
+                );
               },
             );
           });
@@ -129,21 +162,33 @@ export function renderServices(container: HTMLElement): void {
           cancel.addEventListener("click", function (event) {
             var button = event.currentTarget as HTMLButtonElement;
             var id = button.getAttribute("data-listing-id");
-            if (!id || !window.confirm("Cancel this service listing?")) {
+            if (!id) {
               return;
             }
-            button.disabled = true;
-            post<unknown>(
-              "/services/listings/" + encodeURIComponent(id) + "/cancel",
-              {},
-              function (cancelError) {
-                button.disabled = false;
-                if (cancelError) {
-                  setNotice(notice, cancelError.message, "error");
-                  return;
-                }
-                setNotice(notice, "Listing cancelled.", "success");
-                loadListings();
+            var cancelListingId = id;
+            confirmAction(
+              {
+                title: "Cancel this service listing?",
+                message: "The listing stops accepting new orders and is removed from open listings. Orders already placed are not affected.",
+                confirmLabel: "Cancel listing",
+                cancelLabel: "Keep listing",
+                tone: "danger",
+              },
+              function () {
+                button.disabled = true;
+                post<unknown>(
+                  "/services/listings/" + encodeURIComponent(cancelListingId) + "/cancel",
+                  {},
+                  function (cancelError) {
+                    button.disabled = false;
+                    if (cancelError) {
+                      setNotice(notice, cancelError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Listing cancelled.", "success");
+                    loadListings();
+                  },
+                );
               },
             );
           });
@@ -173,7 +218,15 @@ export function renderServices(container: HTMLElement): void {
     showLoading(ordersBody, "Loading service orders...");
     get<unknown>("/services/orders", function (error, data) {
       if (error) {
-        showEmpty(ordersBody, "Could not load service orders.");
+        showError(
+          ordersBody,
+          "Could not load service orders.",
+          function () {
+            setNotice(notice, "", "error");
+            loadOrders();
+          },
+          "/guide/services.html",
+        );
         setNotice(notice, error.message, "error");
         return;
       }
@@ -197,11 +250,21 @@ export function renderServices(container: HTMLElement): void {
         var id = readString(item, "id");
         if (status === "HELD" && provider === username) {
           actions.appendChild(
-            actionButton("Deliver", id, "/deliver", { note: "Delivered." }, loadOrders),
+            actionButton("Deliver", id, "/deliver", { note: "Delivered." }, loadOrders, {
+              title: "Mark this order as delivered?",
+              message: "The buyer will be notified to review the work and confirm completion.",
+              confirmLabel: "Mark delivered",
+            }),
           );
         }
         if (status === "DELIVERED" && buyer === username) {
-          actions.appendChild(actionButton("Confirm", id, "/complete", {}, loadOrders));
+          actions.appendChild(
+            actionButton("Confirm", id, "/complete", {}, loadOrders, {
+              title: "Confirm completion and release escrow?",
+              message: "The DC held in escrow is released to the provider. This cannot be undone.",
+              confirmLabel: "Release payment",
+            }),
+          );
         }
         if (
           (status === "HELD" || status === "DELIVERED") &&
@@ -215,22 +278,42 @@ export function renderServices(container: HTMLElement): void {
             if (!targetOrderId) {
               return;
             }
-            var reason = window.prompt("Describe the problem (at least 20 characters):");
-            if (!reason || reason.trim().length < 20) {
-              return;
-            }
-            button.disabled = true;
-            post<unknown>(
-              "/services/orders/" + encodeURIComponent(targetOrderId) + "/dispute",
-              { reason: reason.trim() },
-              function (disputeError) {
-                button.disabled = false;
-                if (disputeError) {
-                  setNotice(notice, disputeError.message, "error");
+            var disputedOrderId = targetOrderId;
+            promptForText(
+              {
+                title: "Open a service dispute",
+                message: "Explain the problem with this order. A clear description of at least 20 characters helps the reviewer decide what went wrong.",
+                confirmLabel: "Open dispute",
+                tone: "danger",
+                fields: [
+                  {
+                    name: "reason",
+                    label: "What went wrong",
+                    type: "textarea",
+                    required: true,
+                    minLength: 20,
+                    hint: "At least 20 characters.",
+                  },
+                ],
+              },
+              function (reason) {
+                if (!reason || reason.trim().length < 20) {
                   return;
                 }
-                setNotice(notice, "Dispute opened.", "success");
-                loadOrders();
+                button.disabled = true;
+                post<unknown>(
+                  "/services/orders/" + encodeURIComponent(disputedOrderId) + "/dispute",
+                  { reason: reason.trim() },
+                  function (disputeError) {
+                    button.disabled = false;
+                    if (disputeError) {
+                      setNotice(notice, disputeError.message, "error");
+                      return;
+                    }
+                    setNotice(notice, "Dispute opened.", "success");
+                    loadOrders();
+                  },
+                );
               },
             );
           });
@@ -244,6 +327,11 @@ export function renderServices(container: HTMLElement): void {
               "/resolve",
               { decision: "RELEASE", note: "The completion conditions were met." },
               loadOrders,
+              {
+                title: "Release escrow to the provider?",
+                message: "This resolves the dispute in the provider's favor and pays out the escrowed DC. The buyer is not refunded.",
+                confirmLabel: "Release payment",
+              },
             ),
           );
           actions.appendChild(
@@ -253,6 +341,12 @@ export function renderServices(container: HTMLElement): void {
               "/resolve",
               { decision: "REFUND", note: "The completion conditions were not met." },
               loadOrders,
+              {
+                title: "Refund escrow to the buyer?",
+                message: "This resolves the dispute in the buyer's favor and returns the escrowed DC. The provider is not paid.",
+                confirmLabel: "Refund buyer",
+                tone: "danger",
+              },
             ),
           );
         }
@@ -262,7 +356,7 @@ export function renderServices(container: HTMLElement): void {
           provider,
           formatDc(item["amount_minor"] as number),
           humanize(status),
-          formatUtc(readString(item, "created_at")),
+          formatLocalWithUtc(readString(item, "created_at")),
           actions,
         ]);
       }
@@ -283,23 +377,31 @@ export function renderServices(container: HTMLElement): void {
     suffix: string,
     body: Record<string, unknown>,
     reload: () => void,
+    dialog?: DialogOptions,
   ): HTMLButtonElement {
     var button = buttonEl(label, "button");
     button.addEventListener("click", function () {
-      button.disabled = true;
-      post<unknown>(
-        "/services/orders/" + encodeURIComponent(orderId) + suffix,
-        body,
-        function (error) {
-          button.disabled = false;
-          if (error) {
-            setNotice(notice, error.message, "error");
-            return;
-          }
-          setNotice(notice, label + " recorded.", "success");
-          reload();
-        },
-      );
+      function submit(): void {
+        button.disabled = true;
+        post<unknown>(
+          "/services/orders/" + encodeURIComponent(orderId) + suffix,
+          body,
+          function (error) {
+            button.disabled = false;
+            if (error) {
+              setNotice(notice, error.message, "error");
+              return;
+            }
+            setNotice(notice, label + " recorded.", "success");
+            reload();
+          },
+        );
+      }
+      if (dialog) {
+        confirmAction(dialog, submit);
+      } else {
+        submit();
+      }
     });
     return button;
   }

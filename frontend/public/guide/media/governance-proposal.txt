@@ -1,0 +1,12 @@
+Create a governance proposal
+As a DMC member with verified MFA, open an issuance proposal paying Bob.
+Only DMC members see Create a proposal, and the action requires MFA.
+
+- Fill in Kind, Category, Amount, Recipient, Title, Rationale, and impact fields.
+- Select Create proposal.
+- Open the new proposal and verify the recipient and status.
+
+Result: Proposal created
+- The ISSUANCE proposal asks for 25.00 DC to be issued to bob.
+- It appears in the Proposals table with status OPEN.
+- DMC members can now cast votes on the proposal.

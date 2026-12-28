@@ -112,6 +112,17 @@ drogon::HttpResponsePtr guarded(const drogon::HttpRequestPtr& request,
                 throw ApiError(403, "CSRF_FAILED",
                                "Missing or invalid CSRF token");
         }
+        if (context->member.mustChangePassword)
+        {
+            const std::string path = request->path();
+            if (path != "/api/v1/auth/me" &&
+                path != "/api/v1/auth/password" &&
+                path != "/api/v1/auth/logout")
+                throw ApiError(
+                    403,
+                    "PASSWORD_CHANGE_REQUIRED",
+                    "You must choose a new password before continuing.");
+        }
         auto response = handler(*context);
         applySecurityHeaders(response);
         return response;

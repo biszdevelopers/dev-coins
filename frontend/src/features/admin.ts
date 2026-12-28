@@ -1,5 +1,6 @@
 import { get, post, put } from "../core/api-client";
 import { getSession, hasAnyRole, hasRole } from "../core/application";
+import { confirmAction, promptForText } from "../core/dialogs";
 import {
   alertBox,
   buttonEl,
@@ -17,6 +18,7 @@ import {
 } from "../core/dom";
 import { formatUtc, humanize } from "../core/format";
 import { isRecord, jsonText, readNumber, readString } from "../core/json";
+import { roleInfo } from "../core/labels";
 import { renderTabs } from "../core/tabs";
 import type { TabItem } from "../core/tabs";
 import { renderAdminOperations } from "./utilities";
@@ -66,6 +68,55 @@ function bytes(value: number): string {
   return String(value) + " B";
 }
 
+interface PasswordResetResult {
+  username: string;
+  temporaryPassword: string;
+}
+
+function copyTemporaryPassword(
+  text: string,
+  field: HTMLInputElement,
+  done: (copied: boolean) => void,
+): void {
+  function fallback(): void {
+    field.focus();
+    field.select();
+    var copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (copyError) {
+      void copyError;
+      copied = false;
+    }
+    done(copied);
+  }
+  var nav = navigator as unknown as {
+    clipboard?: { writeText?: (value: string) => unknown };
+  };
+  var clipboard = nav.clipboard;
+  if (clipboard && typeof clipboard.writeText === "function") {
+    var pending: unknown = null;
+    try {
+      pending = clipboard.writeText(text);
+    } catch (writeError) {
+      void writeError;
+      pending = null;
+    }
+    if (pending && typeof (pending as { then?: unknown }).then === "function") {
+      (pending as { then: (onOk: () => void, onFail: () => void) => void }).then(
+        function () {
+          done(true);
+        },
+        function () {
+          fallback();
+        },
+      );
+      return;
+    }
+  }
+  fallback();
+}
+
 function roleEditor(
   memberId: string,
   username: string,
@@ -75,38 +126,72 @@ function roleEditor(
 ): HTMLElement {
   var panel = el("div", "panel");
   panel.appendChild(heading("Roles for " + username, 3));
-  var checks = el("div");
+  panel.appendChild(
+    paragraph(
+      "MEMBER is the base role for everyday club use. MARKET_ADMIN manages market reference data, BOUNTY_REVIEWER judges bounty work, and AUDITOR reads operational and audit records. Choose the roles this member should have and save to apply them.",
+      "muted small",
+    ),
+  );
+
+  var assignable = el("div");
+  assignable.appendChild(heading("Assignable roles", 4));
+  ASSIGNABLE_ROLES.forEach(function (code) {
+    var info = roleInfo(code);
+    var row = el("div");
+    row.appendChild(
+      checkboxField(
+        info.label + " (" + code + ")",
+        code,
+        current.indexOf(code) >= 0,
+      ),
+    );
+    row.appendChild(paragraph(info.description, "muted small"));
+    assignable.appendChild(row);
+  });
+  panel.appendChild(assignable);
+
   var preserved: string[] = [];
   READ_ONLY_ROLES.forEach(function (code) {
     if (current.indexOf(code) < 0) {
       return;
     }
     preserved.push(code);
-    var row = checkboxField(code, code, true);
-    var input = row.querySelector('input[name="' + code + '"]') as HTMLInputElement | null;
-    if (input) {
-      input.disabled = true;
-    }
-    checks.appendChild(row);
   });
-  ASSIGNABLE_ROLES.forEach(function (code) {
-    checks.appendChild(checkboxField(code, code, current.indexOf(code) >= 0));
-  });
-  panel.appendChild(checks);
+  var fixed = el("div");
+  fixed.appendChild(heading("Privileged roles", 4));
+  fixed.appendChild(
+    paragraph(
+      "Privileged roles such as Administrator, Evaluator, and Auditor are assigned by the operator or bootstrap process. They are kept unchanged here and cannot be added or removed on this screen.",
+      "muted small",
+    ),
+  );
   if (preserved.length > 0) {
-    panel.appendChild(
-      paragraph(
-        "Roles outside the assignable set are read-only here.",
-        "muted small",
-      ),
+    preserved.forEach(function (code) {
+      var info = roleInfo(code);
+      var row = el("div");
+      var field = checkboxField(info.label + " (" + code + ")", code, true);
+      var input = field.querySelector(
+        'input[name="' + code + '"]',
+      ) as HTMLInputElement | null;
+      if (input) {
+        input.disabled = true;
+      }
+      row.appendChild(field);
+      row.appendChild(paragraph(info.description, "muted small"));
+      fixed.appendChild(row);
+    });
+  } else {
+    fixed.appendChild(
+      paragraph("This member currently has no privileged roles.", "muted small"),
     );
   }
+  panel.appendChild(fixed);
 
   var save = buttonEl("Save roles", "button");
   save.addEventListener("click", function () {
     var selected: string[] = preserved.slice();
     ASSIGNABLE_ROLES.forEach(function (code) {
-      var input = checks.querySelector(
+      var input = assignable.querySelector(
         'input[name="' + code + '"]',
       ) as HTMLInputElement | null;
       if (input && input.checked) {
@@ -146,6 +231,13 @@ export function renderAdmin(container: HTMLElement): void {
     );
     return;
   }
+
+  container.appendChild(
+    paragraph(
+      "Check deployment health, turn optional features on or off, manage members and their roles, change organization settings, and read the audit trail. Administrative actions are recorded in the audit trail; some changes need a verified second factor.",
+      "muted",
+    ),
+  );
 
   var feedback = alertBox();
   var tabBar = el("div", "tab-bar");
@@ -277,34 +369,47 @@ export function renderAdmin(container: HTMLElement): void {
               return;
             }
             var desired = toggle.checked;
-            var reason = window.prompt(
-              "Reason for " +
-                (desired ? "enabling " : "disabling ") +
-                feature.label +
-                " (recorded in the audit trail)",
-              "",
-            );
-            if (reason === null) {
-              toggle.checked = !desired;
-              return;
-            }
-            toggle.disabled = true;
-            put<unknown>(
-              "/admin/features/" + encodeURIComponent(feature.code),
-              { enabled: desired, reason: reason },
-              function (putError) {
-                toggle.disabled = false;
-                if (putError) {
+            promptForText(
+              {
+                title: (desired ? "Enable " : "Disable ") + feature.label + "?",
+                message:
+                  "Give a short reason. It is recorded in the audit trail with your name.",
+                fields: [
+                  {
+                    name: "reason",
+                    label: "Reason",
+                    type: "textarea",
+                    required: false,
+                    placeholder: "Why this change is needed",
+                  },
+                ],
+                confirmLabel: desired ? "Enable feature" : "Disable feature",
+                tone: desired ? "primary" : "danger",
+              },
+              function (reason) {
+                if (reason === null) {
                   toggle.checked = !desired;
-                  setNotice(feedback, putError.message, "error");
                   return;
                 }
-                setNotice(
-                  feedback,
-                  feature.label + (desired ? " enabled." : " disabled."),
-                  "success",
+                toggle.disabled = true;
+                put<unknown>(
+                  "/admin/features/" + encodeURIComponent(feature.code),
+                  { enabled: desired, reason: reason },
+                  function (putError) {
+                    toggle.disabled = false;
+                    if (putError) {
+                      toggle.checked = !desired;
+                      setNotice(feedback, putError.message, "error");
+                      return;
+                    }
+                    setNotice(
+                      feedback,
+                      feature.label + (desired ? " enabled." : " disabled."),
+                      "success",
+                    );
+                    loadFeatures();
+                  },
                 );
-                loadFeatures();
               },
             );
           });
@@ -355,11 +460,72 @@ export function renderAdmin(container: HTMLElement): void {
   var selectedMemberId = "";
   var selectedMemberName = "";
   var selectedMemberRoles: string[] = [];
+  var passwordResetResult: PasswordResetResult | null = null;
+
+  function buildPasswordResetPanel(result: PasswordResetResult): HTMLElement {
+    var panel = el("div", "panel");
+    panel.appendChild(heading("Temporary password for " + result.username, 3));
+    panel.appendChild(
+      paragraph(
+        "Shown once. Share it privately; the member must choose a new password at next sign-in.",
+        "muted small",
+      ),
+    );
+    var field = inputEl("temporary_password", "text", result.temporaryPassword);
+    field.readOnly = true;
+    field.setAttribute("autocomplete", "off");
+    field.setAttribute("spellcheck", "false");
+    field.addEventListener("click", function () {
+      field.select();
+    });
+    panel.appendChild(formField("Temporary password", field));
+    var copyStatus = paragraph("", "muted small");
+    copyStatus.setAttribute("role", "status");
+    var copy = buttonEl("Copy temporary password", "button", "button-primary");
+    copy.addEventListener("click", function () {
+      copyTemporaryPassword(
+        result.temporaryPassword,
+        field,
+        function (copied) {
+          copyStatus.textContent = copied
+            ? "Copied to clipboard."
+            : "Password selected. Press Ctrl+C to copy.";
+        },
+      );
+    });
+    var close = buttonEl("Close", "button");
+    close.addEventListener("click", function () {
+      passwordResetResult = null;
+      loadMembers();
+    });
+    var actions = el("div", "table-actions");
+    actions.appendChild(copy);
+    actions.appendChild(close);
+    panel.appendChild(actions);
+    panel.appendChild(copyStatus);
+    return panel;
+  }
 
   function loadMembers(): void {
     clearChildren(body);
+    if (passwordResetResult) {
+      var resetPanel = buildPasswordResetPanel(passwordResetResult);
+      body.appendChild(resetPanel);
+      var resetField = resetPanel.querySelector(
+        'input[name="temporary_password"]',
+      ) as HTMLInputElement | null;
+      if (resetField) {
+        resetField.focus();
+      }
+    }
     var panel = el("div", "panel");
     panel.appendChild(heading("Members", 2));
+    panel.appendChild(
+      paragraph(
+        "Search for members and manage their access: suspend or reactivate, edit roles, reset a password, revoke sessions, or anonymize an account. Reset password sets a one-time temporary password, ends existing sessions, and clears MFA.",
+        "muted small",
+      ),
+    );
 
     var filters = el("div", "filters");
     var query = inputEl("query", "search", memberQuery);
@@ -478,26 +644,87 @@ export function renderAdmin(container: HTMLElement): void {
 
           var memberIdValue = readString(item, "id");
           var memberNameValue = readString(item, "username");
+          if (item["is_system"] !== true) {
+            var resetPassword = buttonEl("Reset password", "button");
+            resetPassword.addEventListener("click", function () {
+              confirmAction(
+                {
+                  title: "Reset password for " + memberNameValue,
+                  details: [
+                    "A temporary password will be shown once.",
+                    "Existing sessions end.",
+                    "MFA will be cleared so the member can set up a new authenticator.",
+                  ],
+                  confirmLabel: "Reset password and MFA",
+                  tone: "danger",
+                },
+                function () {
+                  post<unknown>(
+                    "/members/" +
+                      encodeURIComponent(memberIdValue) +
+                      "/password-reset",
+                    { reset_mfa: true },
+                    function (resetError, data) {
+                      if (resetError) {
+                        setNotice(feedback, resetError.message, "error");
+                        return;
+                      }
+                      var payload = asRecord(data) || {};
+                      var temporaryPassword = readString(
+                        payload,
+                        "temporary_password",
+                      );
+                      if (!temporaryPassword) {
+                        setNotice(
+                          feedback,
+                          "The password was reset, but no temporary password was returned. Reset again to get a new one.",
+                          "error",
+                        );
+                        loadMembers();
+                        return;
+                      }
+                      setNotice(feedback, "", "muted");
+                      passwordResetResult = {
+                        username:
+                          readString(payload, "username") || memberNameValue,
+                        temporaryPassword: temporaryPassword,
+                      };
+                      loadMembers();
+                    },
+                  );
+                },
+              );
+            });
+            actions.appendChild(resetPassword);
+          }
+
           var revoke = buttonEl("Revoke sessions", "button");
           revoke.addEventListener("click", function () {
-            if (
-              !window.confirm(
-                "Sign " + memberNameValue + " out of every active session?",
-              )
-            ) {
-              return;
-            }
-            revoke.disabled = true;
-            post<unknown>(
-              "/members/" + encodeURIComponent(memberIdValue) + "/revoke-sessions",
-              {},
-              function (revokeError) {
-                revoke.disabled = false;
-                if (revokeError) {
-                  setNotice(feedback, revokeError.message, "error");
-                  return;
-                }
-                setNotice(feedback, "Member sessions revoked.", "success");
+            confirmAction(
+              {
+                title: "Revoke sessions for " + memberNameValue + "?",
+                message:
+                  "Every active session for this member will be signed out.",
+                details: ["They can sign in again with their current password."],
+                confirmLabel: "Revoke sessions",
+                tone: "danger",
+              },
+              function () {
+                revoke.disabled = true;
+                post<unknown>(
+                  "/members/" +
+                    encodeURIComponent(memberIdValue) +
+                    "/revoke-sessions",
+                  {},
+                  function (revokeError) {
+                    revoke.disabled = false;
+                    if (revokeError) {
+                      setNotice(feedback, revokeError.message, "error");
+                      return;
+                    }
+                    setNotice(feedback, "Member sessions revoked.", "success");
+                  },
+                );
               },
             );
           });
@@ -505,25 +732,43 @@ export function renderAdmin(container: HTMLElement): void {
 
           var anonymize = buttonEl("Anonymize", "button", "button-danger");
           anonymize.addEventListener("click", function () {
-            var confirmation = window.prompt(
-              "Type ANONYMIZE to permanently anonymize " + memberNameValue + ":",
-              "",
-            );
-            if (confirmation !== "ANONYMIZE") {
-              return;
-            }
-            anonymize.disabled = true;
-            post<unknown>(
-              "/members/" + encodeURIComponent(memberIdValue) + "/anonymize",
-              { confirmation: "ANONYMIZE" },
-              function (anonymizeError) {
-                anonymize.disabled = false;
-                if (anonymizeError) {
-                  setNotice(feedback, anonymizeError.message, "error");
+            promptForText(
+              {
+                title: "Anonymize " + memberNameValue + "?",
+                message:
+                  "This permanently removes personal details from the account and cannot be undone.",
+                fields: [
+                  {
+                    name: "confirmation",
+                    label: "Type ANONYMIZE to confirm",
+                    type: "text",
+                    required: true,
+                    autocomplete: "off",
+                  },
+                ],
+                confirmLabel: "Anonymize member",
+                tone: "danger",
+              },
+              function (confirmation) {
+                if (confirmation !== "ANONYMIZE") {
                   return;
                 }
-                setNotice(feedback, "Member anonymized.", "success");
-                loadMembers();
+                anonymize.disabled = true;
+                post<unknown>(
+                  "/members/" +
+                    encodeURIComponent(memberIdValue) +
+                    "/anonymize",
+                  { confirmation: "ANONYMIZE" },
+                  function (anonymizeError) {
+                    anonymize.disabled = false;
+                    if (anonymizeError) {
+                      setNotice(feedback, anonymizeError.message, "error");
+                      return;
+                    }
+                    setNotice(feedback, "Member anonymized.", "success");
+                    loadMembers();
+                  },
+                );
               },
             );
           });
@@ -678,6 +923,7 @@ export function renderAdmin(container: HTMLElement): void {
 
   function setTab(name: string): void {
     clearChildren(body);
+    passwordResetResult = null;
     setNotice(feedback, "", "muted");
     var names: Array<[string, string]> = [
       ["overview", "Overview"],

@@ -1,0 +1,12 @@
+Trade cards on the card market
+List a binder card for XP, then cancel the listing.
+Card market trades settle in XP and charge a 5% fee on sales.
+
+- Open the Catalog tab to browse cards and their actions.
+- Open the Binder, inspect the card, and list it for 150 XP.
+- The Card market tab shows the active listing under My listings.
+- Select Cancel listing to remove it and unlock the card.
+
+Result: Listing created and cancelled
+- Boolean Garden was listed for 150 XP.
+- The listing was cancelled and the card is available in the binder again.
