@@ -6,7 +6,8 @@ the source and feature audit, 2026-12-14 for the dual-backend verification,
 2026-12-19 for the dark-mode, mobile, login, CSP, and full screenshot coverage
 pass, 2026-12-19 for the published `v0.4.0` release verification, and
 2026-12-19 for the merged docs site and published `v0.4.1` release
-verification, and 2026-12-20 for the published `v0.4.2` release verification.
+verification, 2026-12-20 for the published `v0.4.2` release verification, and
+2026-12-28 for the published `v0.5.0` release verification.
 The results were recorded against the current working
 tree after the security hardening in migration 007, the session-bound MFA
 changes, the XP/Archive implementation in migrations 010-012, the Build Lab
@@ -318,6 +319,65 @@ on `main` record this verification without moving the release tag.
   PostgreSQL 18 and SQLite integration tests, secret scans, packaging,
   runtime verification, and metadata checks. Documentation workflow run
   `50578026617` built and deployed successfully.
+
+### 2.7 Published v0.5.0 release (2026-12-28)
+
+- Commit `dc00b54` (`feat(app): add approachable UX, bundled guides, and
+  headless demos`) delivered the 0.5.0 feature release: grouped navigation and
+  Find search, remembered light/dark and Simple mode, contextual guide links,
+  shared in-app dialogs, responsive mobile row cards, plain-language labels,
+  admin temporary-password reset with forced password change, migration
+  `006_member_forced_password_change.sql`, the protected admin guide, the
+  bundled member guide and reference docs, and headless screenshots and demo
+  videos for every guide task.
+- Local verification passed:
+  - `pnpm lint`, `pnpm typecheck`, and `pnpm build` including strict
+    `build-guide.mjs`, `check-guide.mjs --strict-media`, and the ES5 scan.
+  - Guide validation: 24 public pages, 7 staff pages, 129 screenshot IDs with
+    light/dark PNGs (258 files), and 55 demo videos with MP4/JPG/VTT/TXT
+    companions (220 files); 5,868 guide assertions passed; media total about
+    60 MB.
+  - Browser tests (Playwright headless Chromium): **23 passed** — WCAG A/AA
+    axe scans in light and dark, member navigation and mobile at 320px/375px,
+    theme and Simple mode persistence, Find, guide/admin-guide protection and
+    deep-link return after sign-in, temporary-password reset and forced change,
+    bundled docs, CSP, and login/recovery forms.
+  - CTest: **359/359 passed**. SQLite migrations `001`–`006`, recovery and
+    admin-password-reset regressions passed. API suites run against fresh
+    seeded databases: smoke 23, member lifecycle 8, features 12, admin password
+    reset 8, printing 7, treasury 11, archive 8, Build Lab 10, Build Lab
+    authoring 8, evidence 12, AI subsidy 12, Atlas 10, Atlas authoring 7,
+    governance timers 5, services 5, asset lifecycle 5, profiles 6, community
+    objectives 5, verification 2, deadline suspensions 3, defence 4, abuse
+    flags 4, content proposals 4, evidence retention 4, sanctions/penalties 3,
+    and database integrity 7 (1 documented skip) — **193 passed, 0 failed**.
+  - VitePress docs build, bundled docs build with base `/docs/`, and Pages
+    build with base `/dev-coins/` passed; the Pages artifact contains the public
+    guide and no admin guide.
+- GitHub Actions:
+  - CI run [52226282275](https://github.com/biszdevelopers/dev-coins/actions/runs/52226282275)
+    passed (Linux, Windows, frontend with strict guide/media build, docs, Docker
+    image and Compose validation).
+  - Documentation run
+    [52226282250](https://github.com/biszdevelopers/dev-coins/actions/runs/52226282250)
+    built and deployed the public docs and guide.
+  - Security run
+    [52226282162](https://github.com/biszdevelopers/dev-coins/actions/runs/52226282162)
+    passed (ASan/UBSan, TSan, clang-tidy, dependency audit, SBOM, and secret
+    scan).
+  - Release run
+    [52226290740](https://github.com/biszdevelopers/dev-coins/actions/runs/52226290740)
+    succeeded and published **DCMS v0.5.0** as Latest at
+    <https://github.com/biszdevelopers/dev-coins/releases/tag/v0.5.0> with:
+    - `dcms-linux-x86_64.tar.gz` (65,287,702 bytes) and `.sha256`
+    - `dcms-windows-x86_64.zip` (71,394,062 bytes) and `.sha256`
+    - `SHA256SUMS`
+  - Release asset SHA-256 digests:
+    Linux `0f8d458e6ac605c2348872502ae6acaf8c3ba18baad35c9d3b52f5c7b2c13828`,
+    Windows `0a8bc5b9d990c2d155559663181e9d2c86f472572a2cf7ee0f2e4f868fb0b01e`.
+    The Linux and Windows release jobs passed CTest 359/359, temporary
+    PostgreSQL 18 and SQLite integration tests, secret scans, guide/docs/admin
+    guide packaging checks, runtime verification, and metadata checks.
 
 ## 3. Build
 
